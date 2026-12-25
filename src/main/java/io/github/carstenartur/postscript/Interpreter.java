@@ -538,41 +538,41 @@ public final class Interpreter {
             var inverse=new GraphicsModel.Matrix(m.d()/det,-m.b()/det,-m.c()/det,m.a()/det,
                 (m.c()*m.f()-m.d()*m.e())/det,(m.b()*m.e()-m.a()*m.f())/det);
             var placement=graphics.matrix().concat(inverse);
-            byte[] encoded=imageBytes(source,(int)encodedLength,depth);
+            var encoded=new ImageInput(source,depth);
             byte[] samples=new byte[(int)count];
             int max=(1<<bits)-1;
-            for(int y=0;y<height;y++)for(int x=0;x<width*components;x++){
-                tick();
-                long bit=(long)x*bits;
-                int value=0;
-                for(int k=0;k<bits;k++){
-                    long offset=bit+k;
-                    int octet=Byte.toUnsignedInt(encoded[(int)(y*rowBytes+offset/8)]);
-                    value=(value<<1)|((octet>>(7-(int)(offset%8)))&1);
+            for(int y=0;y<height;y++){
+                int buffer=0,available=0;
+                for(int x=0;x<width*components;x++){
+                    tick();
+                    while(available<bits){buffer=(buffer<<8)|encoded.next();available+=8;}
+                    available-=bits;
+                    int value=(buffer>>>available)&max;
+                    samples[y*width*components+x]=(byte)(((polarity?value:max-value)*255+max/2)/max);
                 }
-                samples[y*width*components+x]=(byte)(((polarity?value:max-value)*255+max/2)/max);
             }
             graphics.image(new RasterImage(width,height,format,samples,placement,limit));
         }
-        byte[] imageBytes(Object source,int length,int depth){
-            byte[] result=new byte[length];
-            int offset=0;
-            while(offset<length){
-                Object chunk=source;
-                if(source instanceof Procedure p){
-                    if(noAccessObjects.contains(p))throw error("invalidaccess");
-                    tick();
-                    run(p.executable(),depth+1);
-                    chunk=pop();
+        final class ImageInput {
+            private final Object source;
+            private final int depth;
+            private String chunk="";
+            private int offset;
+            private boolean used;
+            ImageInput(Object source,int depth){this.source=source;this.depth=depth;}
+            int next(){
+                if(offset==chunk.length()){
+                    Object value=source;
+                    if(source instanceof Procedure p){
+                        if(noAccessObjects.contains(p))throw error("invalidaccess");
+                        tick();run(p.executable(),depth+1);value=pop();
+                    }else if(used)throw error("rangecheck");
+                    used=true;
+                    readable(value);chunk=textOperand(value);offset=0;
+                    if(chunk.isEmpty())throw error("rangecheck");
                 }
-                readable(chunk);
-                String data=textOperand(chunk);
-                if(data.isEmpty())throw error("rangecheck");
-                int n=Math.min(length-offset,data.length());
-                for(int i=0;i<n;i++){tick();result[offset++]=(byte)data.charAt(i);}
-                if(!(source instanceof Procedure)&&offset<length)throw error("rangecheck");
+                tick();return chunk.charAt(offset++)&255;
             }
-            return result;
         }
         double[] rectangleOperands() {
             Object top=pop();
