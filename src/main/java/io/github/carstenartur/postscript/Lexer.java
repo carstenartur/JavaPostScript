@@ -1,0 +1,76 @@
+package io.github.carstenartur.postscript;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+
+/** Lexical scanner; does not execute or resolve names. */
+public final class Lexer {
+    public enum Kind { NUMBER, NAME, LITERAL_NAME, STRING, DELIMITER }
+    public record Token(Kind kind, String text, int offset) {}
+    private Lexer() {}
+    private static boolean space(char c) {
+        return c == 0 || c == 9 || c == 10 || c == 12 || c == 13 || c == 32;
+    }
+    private static boolean delimiter(char c) { return "()<>[]{}/%".indexOf(c) >= 0; }
+    public static List<Token> scan(String source, int maxTokens) {
+        Objects.requireNonNull(source);
+        if (maxTokens <= 0 || source.length() > 1_000_000)
+            throw new IllegalArgumentException("lexical limit");
+        List<Token> result = new ArrayList<>();
+        int i = 0;
+        while (i < source.length()) {
+            char c = source.charAt(i);
+            if (space(c)) { i++; continue; }
+            if (c == '%') {
+                while (i < source.length() && source.charAt(i) != '\n' && source.charAt(i) != '\r') i++;
+                continue;
+            }
+            if (result.size() >= maxTokens) throw new IllegalArgumentException("token limit");
+            int start = i++;
+            if (c == '(') {
+                int depth = 1;
+                StringBuilder value = new StringBuilder();
+                while (i < source.length() && depth > 0) {
+                    char ch = source.charAt(i++);
+                    if (ch == '\\') {
+                        if (i == source.length()) throw new IllegalArgumentException("unfinished escape");
+                        char e = source.charAt(i++);
+                        if (e == '\r' || e == '\n') {
+                            if (e == '\r' && i < source.length() && source.charAt(i) == '\n') i++;
+                            continue;
+                        }
+                        if (e >= '0' && e <= '7') {
+                            int n = e - '0';
+                            for (int j=1; j<3 && i<source.length() && source.charAt(i)>='0' && source.charAt(i)<='7'; j++)
+                                n = n*8 + source.charAt(i++)-'0';
+                            value.append((char)(n & 255));
+                        } else value.append(switch(e) {
+                            case 'n' -> '\n'; case 'r' -> '\r'; case 't' -> '\t';
+                            case 'b' -> '\b'; case 'f' -> '\f'; default -> e;
+                        });
+                    } else if (ch == '(') { depth++; value.append(ch); }
+                    else if (ch == ')') { if (--depth > 0) value.append(ch); }
+                    else if (ch == '\r') {
+                        if (i < source.length() && source.charAt(i) == '\n') i++;
+                        value.append('\n');
+                    } else value.append(ch);
+                }
+                if (depth != 0) throw new IllegalArgumentException("unterminated string at " + start);
+                result.add(new Token(Kind.STRING, value.toString(), start));
+            } else if (c == '/') {
+                while (i < source.length() && !space(source.charAt(i)) && !delimiter(source.charAt(i))) i++;
+                result.add(new Token(Kind.LITERAL_NAME, source.substring(start+1,i), start));
+            } else if (delimiter(c)) {
+                if ((c == '<' || c == '>') && i < source.length() && source.charAt(i) == c) i++;
+                result.add(new Token(Kind.DELIMITER, source.substring(start,i), start));
+            } else {
+                while (i < source.length() && !space(source.charAt(i)) && !delimiter(source.charAt(i))) i++;
+                String word = source.substring(start,i);
+                Kind kind = word.matches("[+-]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?") ? Kind.NUMBER : Kind.NAME;
+                result.add(new Token(kind,word,start));
+            }
+        }
+        return List.copyOf(result);
+    }
+}
