@@ -37,6 +37,8 @@ class CorpusIT {
         assertTrue(count>=3,"Expected Matplotlib, Gnuplot and Graphviz fixtures");
         assertTrue(report.stream().anyMatch(s->s.startsWith("matplotlib-lines.eps\tRENDERED\t")),"Matplotlib regression");
         assertTrue(report.stream().anyMatch(s->s.startsWith("gnuplot-lines.eps\tRENDERED\t")),"Gnuplot regression");
+        if(Boolean.getBoolean("corpus.inkscape.required"))
+            assertTrue(report.stream().anyMatch(s->s.startsWith("inkscape-shapes.eps\tRENDERED\t")),"Inkscape regression");
         if(Boolean.getBoolean("corpus.strict"))
             assertTrue(report.stream().noneMatch(s->s.contains("\tUNSUPPORTED\t")), "Unsupported corpus documents");
     }
