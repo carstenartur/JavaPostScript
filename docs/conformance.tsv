@@ -29,7 +29,7 @@ clip	implemented-unverified
 clippath	missing
 closefile	partial
 closepath	implemented-unverified
-colorimage	missing
+colorimage	partial
 concat	implemented-unverified
 concatmatrix	implemented-unverified
 copy	partial
@@ -108,7 +108,7 @@ idtransform	implemented-unverified
 if	implemented-unverified
 ifelse	implemented-unverified
 image	partial
-imagemask	missing
+imagemask	partial
 index	implemented-unverified
 initclip	missing
 initgraphics	missing
