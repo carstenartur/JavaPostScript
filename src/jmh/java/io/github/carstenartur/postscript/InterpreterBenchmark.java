@@ -14,7 +14,7 @@ public class InterpreterBenchmark {
     @Param({"100","1000","10000"}) public int iterations;
     private Interpreter interpreter;
     private String numeric, graphics;
-    private Interpreter.Program numericProgram, graphicsProgram, arrayCopyProgram;
+    private Interpreter.Program numericProgram, graphicsProgram, arrayCopyProgram, procedureMutationProgram;
     private GraphicsModel.Page page;
     private final Viewport viewport=new Viewport(0,0,100,100);
     private final SvgRenderer svg=new SvgRenderer();
@@ -29,11 +29,15 @@ public class InterpreterBenchmark {
         arrayCopyProgram=interpreter.compile("/a "+(iterations+1)+" array def a 0 42 put a 1 a 0 "+iterations+" getinterval putinterval a 1 get");
         if(!interpreter.execute(arrayCopyProgram).equals(java.util.List.of(42.0)))
             throw new IllegalStateException("Incorrect array copy fixture");
+        procedureMutationProgram=interpreter.compile("/p {0} def 1 1 "+iterations+" {/p load 0 3 -1 roll put} for p");
+        if(!interpreter.execute(procedureMutationProgram).equals(java.util.List.of((double)iterations)))
+            throw new IllegalStateException("Incorrect procedure mutation fixture");
         page=interpreter.render(graphicsProgram);
         if(!interpreter.execute(numericProgram).equals(java.util.List.of((double)iterations))
                 ||page.drawings().getFirst().path().size()!=iterations+1)
             throw new IllegalStateException("Incorrect benchmark fixture");
     }
+    @Benchmark public Object executeProcedureMutation() {return interpreter.execute(procedureMutationProgram);}
     @Benchmark public Object executeArrayCopy() {return interpreter.execute(arrayCopyProgram);}
     @Benchmark public Object compileNumeric() {return interpreter.compile(numeric);}
     @Benchmark public Object executeNumeric() {return interpreter.execute(numericProgram);}
