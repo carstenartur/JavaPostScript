@@ -54,10 +54,10 @@ currentpagedevice	missing
 currentpoint	implemented-unverified
 currentrgbcolor	implemented-unverified
 curveto	implemented-unverified
-cvi	missing
+cvi	partial
 cvlit	missing
-cvn	missing
-cvr	missing
+cvn	partial
+cvr	partial
 cvrs	missing
 cvs	missing
 cvx	missing
