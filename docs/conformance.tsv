@@ -47,12 +47,12 @@ currentdict	implemented-unverified
 currentfile	missing
 currentfont	implemented-unverified
 currentglobal	missing
-currentgray	missing
+currentgray	implemented-unverified
 currentmatrix	implemented-unverified
 currentpacking	missing
 currentpagedevice	missing
 currentpoint	implemented-unverified
-currentrgbcolor	missing
+currentrgbcolor	implemented-unverified
 curveto	implemented-unverified
 cvi	missing
 cvlit	missing
@@ -227,3 +227,7 @@ xor	implemented-unverified
 xshow	missing
 xyshow	missing
 yshow	missing
+currentlinewidth	implemented-unverified
+currentmiterlimit	implemented-unverified
+currentlinecap	implemented-unverified
+currentlinejoin	implemented-unverified
