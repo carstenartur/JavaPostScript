@@ -23,7 +23,7 @@ bytesavailable	missing
 ceiling	implemented-unverified
 charpath	missing
 clear	implemented-unverified
-cleardictstack	missing
+cleardictstack	implemented-unverified
 cleartomark	implemented-unverified
 clip	implemented-unverified
 clippath	missing
@@ -36,7 +36,7 @@ copy	partial
 copypage	missing
 cos	implemented-unverified
 count	implemented-unverified
-countdictstack	missing
+countdictstack	implemented-unverified
 counttomark	implemented-unverified
 cshow	missing
 currentcmykcolor	missing
@@ -66,7 +66,7 @@ defaultmatrix	implemented-unverified
 definefont	partial
 defineresource	missing
 dict	implemented-unverified
-dictstack	missing
+dictstack	partial
 div	implemented-unverified
 dtransform	implemented-unverified
 dup	implemented-unverified
