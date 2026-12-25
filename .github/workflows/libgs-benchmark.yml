@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'benchmarks/libgs_batch.c'
+      - 'benchmarks/JavaBatch.java'
       - '.github/workflows/libgs-benchmark.yml'
   workflow_dispatch:
 permissions:
@@ -22,9 +23,11 @@ jobs:
       - run: |
           cc -std=c17 -O2 -Wall -Wextra -Werror benchmarks/libgs_batch.c -lgs -o target/libgs-batch
           mkdir -p target/libgs-results
+          javac -Xlint:all -Werror -cp target/classes -d target/classes benchmarks/JavaBatch.java
           for input in target/corpus/*.eps; do
             name=$(basename "$input" .eps)
             target/libgs-batch "$input" "target/libgs-results/$name.png" > "target/libgs-results/$name.tsv"
+            java -Djava.awt.headless=true -cp target/classes JavaBatch "$input" "target/libgs-results/$name-java.png" > "target/libgs-results/$name-java.tsv"
             gs -q -dSAFER -dBATCH -dNOPAUSE -dEPSCrop -sDEVICE=png16m -r72 -dGraphicsAlphaBits=4 -dTextAlphaBits=4 -sOutputFile="target/libgs-results/$name-reference.png" "$input"
           done
           python3 - <<'PY'
@@ -32,6 +35,11 @@ jobs:
           from PIL import Image
           import statistics
           for p in sorted(Path("target/libgs-results").glob("*.tsv")):
+              if p.stem.endswith("-java"):
+                  times=[float(line.split()[1]) for line in p.read_text().splitlines()]
+                  assert len(times)==50
+                  print(p.stem, "median ms", statistics.median(times), "mean ms", statistics.mean(times))
+                  continue
               a=Image.open(p.with_suffix(".png")).convert("RGB")
               b=Image.open(p.with_name(p.stem+"-reference.png")).convert("RGB")
               assert a.size==b.size and a.tobytes()==b.tobytes(), p
