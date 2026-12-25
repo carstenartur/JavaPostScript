@@ -315,7 +315,9 @@ public final class Interpreter {
             return (int)n;
         }
         @SuppressWarnings("unchecked")
-        void setArray(List<?> a,int i,Object value) { writable(a); ((List<Object>)a).set(i,value); }
+        void setArray(List<?> a,int i,Object value) { writable(a); mutations.set((List<Object>)a,i,value); }
+        private final VmUndoLog undoLog=new VmUndoLog(this::tick);
+        private final VmMutations mutations=new VmMutations(undoLog);
         void command(Command command,int depth) {
             String name=command.text();
             Object value=lookup(name);
@@ -469,7 +471,7 @@ public final class Interpreter {
                     Object operand=pop();
                     if (!(pop() instanceof Name n)) throw error("typecheck");
                     dictionaries.getLast().writable();
-                    dictionaries.getLast().put(n.text(),operand);
+                    mutations.put(dictionaries.getLast(),n.text(),operand);
                 }
                 case DICT -> {
                     size(pop());
@@ -584,14 +586,14 @@ public final class Interpreter {
                 case UNDEF -> {
                     Object key=pop(),target=pop();
                     if(!(key instanceof Name n)||!(target instanceof Dictionary d)) throw error("typecheck");
-                    d.writable();d.remove(n.text());
+                    d.writable();mutations.remove(d,n.text());
                 }
                 case STORE -> {
                     Object value=pop();
                     if(!(pop() instanceof Name n)) throw error("typecheck");
                     var d=containing(n.text());
                     var target=d==null?dictionaries.getLast():d;
-                    target.writable();target.put(n.text(),value);
+                    target.writable();mutations.put(target,n.text(),value);
                 }
                 case LOAD -> {
                     if (!(pop() instanceof Name n)) throw error("typecheck");
@@ -666,7 +668,7 @@ public final class Interpreter {
                     writable(to);
                     if(index>to.size()||from.size()>to.size()-index) throw error("rangecheck");
                     for(int i=0;i<from.size();i++) tick();
-                    if(from instanceof PsArray src && to instanceof PsArray dst) dst.copyFrom(index,src);
+                    if(!undoLog.active() && from instanceof PsArray src && to instanceof PsArray dst) dst.copyFrom(index,src);
                     else {
                         var values=new ArrayList<>(from);
                         for(int i=0;i<values.size();i++) setArray(to,index+i,values.get(i));
@@ -685,7 +687,7 @@ public final class Interpreter {
                 }
                 case PUT -> {
                     Object item=pop(),key=pop(),target=pop();
-                    if (target instanceof Dictionary d && key instanceof Name n) {d.writable();d.put(n.text(),item);}
+                    if (target instanceof Dictionary d && key instanceof Name n) {d.writable();mutations.put(d,n.text(),item);}
                     else if (target instanceof List<?> a) {
                         int i=size(key);
                         if (i>=a.size()) throw error("rangecheck");
