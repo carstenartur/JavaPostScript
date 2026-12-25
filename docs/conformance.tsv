@@ -159,7 +159,7 @@ repeat	implemented-unverified
 resetfile	missing
 resourceforall	missing
 resourcestatus	missing
-restore	missing
+restore	partial
 reversepath	missing
 rlineto	implemented-unverified
 rmoveto	implemented-unverified
@@ -168,7 +168,7 @@ rotate	partial
 round	implemented-unverified
 rrand	missing
 run	missing
-save	missing
+save	partial
 scale	partial
 scalefont	partial
 selectfont	partial
