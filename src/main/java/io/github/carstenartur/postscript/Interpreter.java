@@ -370,6 +370,7 @@ public final class Interpreter {
         private final Set<Object> globalObjects=Collections.newSetFromMap(new IdentityHashMap<>());
         boolean globalObject(Object o){return o==global||o==system||globalObjects.contains(o);}
         void checkGlobalReference(Object target,Object value){if(globalObject(target)&&composite(value)&&!globalObject(value)) throw error("invalidaccess");}
+        String dictionaryKey(Object key){if(key instanceof Name n)return n.text();if(key instanceof String s){readable(s);return s;}if(key instanceof PsString s){readable(s);return s.toString();}throw error("typecheck");}
         void putDictionary(Dictionary target,String key,Object value){writable(target);checkGlobalReference(target,value);if(globalObject(target)) target.put(key,value);else mutations.put(target,key,value);}
         void removeDictionary(Dictionary target,String key){writable(target);if(globalObject(target)) target.remove(key);else mutations.remove(target,key);}
         private record VmSave(VmUndoLog.Checkpoint token,long epoch,GraphicsState.Checkpoint graphics,Dictionary font,List<Dictionary> fontStack) {}
@@ -773,8 +774,8 @@ public final class Interpreter {
                 case USERDICT -> push(user);
                 case KNOWN -> {
                     Object key=pop(),target=pop();
-                    if(!(key instanceof Name n)||!(target instanceof Dictionary d)) throw error("typecheck");
-                    readable(d);push(d.containsKey(n.text()));
+                    if(!(target instanceof Dictionary d)) throw error("typecheck");
+                    readable(d);push(d.containsKey(dictionaryKey(key)));
                 }
                 case WHERE -> {
                     if(!(pop() instanceof Name n)) throw error("typecheck");
@@ -783,8 +784,8 @@ public final class Interpreter {
                 }
                 case UNDEF -> {
                     Object key=pop(),target=pop();
-                    if(!(key instanceof Name n)||!(target instanceof Dictionary d)) throw error("typecheck");
-                    d.writable();removeDictionary(d,n.text());
+                    if(!(target instanceof Dictionary d)) throw error("typecheck");
+                    d.writable();removeDictionary(d,dictionaryKey(key));
                 }
                 case STORE -> {
                     Object value=pop();
@@ -884,14 +885,15 @@ public final class Interpreter {
                         int i=size(key);
                         if (i>=a.size()) throw error("rangecheck");
                         push(a.get(i));
-                    } else if (target instanceof Dictionary d && key instanceof Name n) {
-                        if (!d.containsKey(n.text())) throw error("undefined: "+n.text());
-                        push(d.get(n.text()));
+                    } else if (target instanceof Dictionary d) {
+                        String name=dictionaryKey(key);
+                        if (!d.containsKey(name)) throw error("undefined: "+name);
+                        push(d.get(name));
                     } else throw error("typecheck");
                 }
                 case PUT -> {
                     Object item=pop(),key=pop(),target=pop();
-                    if (target instanceof Dictionary d && key instanceof Name n) {d.writable();putDictionary(d,n.text(),item);}
+                    if (target instanceof Dictionary d) {d.writable();putDictionary(d,dictionaryKey(key),item);}
                     else if(target instanceof PsString s) {int i=size(key),b=integer(item);if(i>=s.length()||b<0||b>255) throw error("rangecheck");writable(s);if(undoLog.active()&&!globalObject(s)){int old=s.get(i);undoLog.record(()->s.set(i,old));}s.set(i,b);}
                     else if (target instanceof List<?> a) {
                         int i=size(key);
