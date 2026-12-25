@@ -900,7 +900,13 @@ public final class Interpreter {
                 }
                 case PUT -> {
                     Object item=pop(),key=pop(),target=pop();
-                    if (target instanceof Dictionary d) {d.writable();putDictionary(d,dictionaryKey(key),item);}
+                    if(target instanceof Procedure p){
+                        writable(p);int index=size(key);if(index>=p.body.size())throw error("rangecheck");checkGlobalReference(p,item);
+                        var old=p.body;var oldInstructions=p.instructions;
+                        if(undoLog.active()&&!globalObject(p))undoLog.record(()->{p.body=old;p.instructions=oldInstructions;});
+                        var replacement=new ArrayList<>(old);replacement.set(index,item);p.replaceBody(replacement);
+                    }
+                    else if (target instanceof Dictionary d) {d.writable();putDictionary(d,dictionaryKey(key),item);}
                     else if(target instanceof PsString s) {int i=size(key),b=integer(item);if(i>=s.length()||b<0||b>255) throw error("rangecheck");writable(s);if(undoLog.active()&&!globalObject(s)){int old=s.get(i);undoLog.record(()->s.set(i,old));}s.set(i,b);}
                     else if (target instanceof List<?> a) {
                         int i=size(key);
