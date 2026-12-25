@@ -22,22 +22,33 @@ public final class Lexer {
     /** Incremental scanner with a shared raw input position. */
     public static final class Cursor {
         private final String source;
+        private final java.util.function.IntSupplier filtered;
+        private final StringBuilder buffer=new StringBuilder();
+        private boolean eof;
         private final int maxTokens;
         private int i,count;
         public Cursor(String source,int maxTokens) {
-            this.source=Objects.requireNonNull(source);
+            this.source=Objects.requireNonNull(source);this.filtered=null;
             if(maxTokens<=0||source.length()>1_000_000) throw new IllegalArgumentException("lexical limit");
             this.maxTokens=maxTokens;
         }
+        Cursor(java.util.function.IntSupplier filtered,int maxTokens){this.source=null;this.filtered=Objects.requireNonNull(filtered);if(maxTokens<=0)throw new IllegalArgumentException("lexical limit");this.maxTokens=maxTokens;}
+        private boolean available(int index){
+            if(source!=null)return index<source.length();
+            while(buffer.length()<=index&&!eof){int b=filtered.getAsInt();if(b<0){eof=true;break;}if(b>255||buffer.length()>=1_000_000)throw new IllegalArgumentException("lexical limit");buffer.append((char)b);}
+            return index<buffer.length();
+        }
+        private char at(int index){return source!=null?source.charAt(index):buffer.charAt(index);}
+        private String slice(int start,int end){return source!=null?source.substring(start,end):buffer.substring(start,end);}
         public int position(){return i;}
-        void consumeTokenSeparator(){if(i<source.length()&&space(source.charAt(i))){char c=source.charAt(i++);if(c==13&&i<source.length()&&source.charAt(i)==10)i++;}}
-        public int readByte(){if(i==source.length()) return -1;int value=source.charAt(i);if(value>255) throw new IllegalArgumentException("non-byte input");i++;return value;}
+        void consumeTokenSeparator(){if(available(i)&&space(at(i))){char c=at(i++);if(c==13&&available(i)&&at(i)==10)i++;}}
+        public int readByte(){if(!available(i)) return -1;int value=at(i);if(value>255) throw new IllegalArgumentException("non-byte input");i++;return value;}
         public Token next(){
-        while (i < source.length()) {
-            char c = source.charAt(i);
+        while (available(i)) {
+            char c = at(i);
             if (space(c)) { i++; continue; }
             if (c == '%') {
-                while (i < source.length() && source.charAt(i) != '\n' && source.charAt(i) != '\r') i++;
+                while (available(i) && at(i) != '\n' && at(i) != '\r') i++;
                 continue;
             }
             if (count++ >= maxTokens) throw new IllegalArgumentException("token limit");
@@ -45,19 +56,19 @@ public final class Lexer {
             if (c == '(') {
                 int depth = 1;
                 StringBuilder value = new StringBuilder();
-                while (i < source.length() && depth > 0) {
-                    char ch = source.charAt(i++);
+                while (available(i) && depth > 0) {
+                    char ch = at(i++);
                     if (ch == '\\') {
-                        if (i == source.length()) throw new IllegalArgumentException("unfinished escape");
-                        char e = source.charAt(i++);
+                        if (!available(i)) throw new IllegalArgumentException("unfinished escape");
+                        char e = at(i++);
                         if (e == '\r' || e == '\n') {
-                            if (e == '\r' && i < source.length() && source.charAt(i) == '\n') i++;
+                            if (e == '\r' && available(i) && at(i) == '\n') i++;
                             continue;
                         }
                         if (e >= '0' && e <= '7') {
                             int n = e - '0';
-                            for (int j=1; j<3 && i<source.length() && source.charAt(i)>='0' && source.charAt(i)<='7'; j++)
-                                n = n*8 + source.charAt(i++)-'0';
+                            for (int j=1; j<3 && available(i) && at(i)>='0' && at(i)<='7'; j++)
+                                n = n*8 + at(i++)-'0';
                             value.append((char)(n & 255));
                         } else value.append(switch(e) {
                             case 'n' -> '\n'; case 'r' -> '\r'; case 't' -> '\t';
@@ -66,20 +77,20 @@ public final class Lexer {
                     } else if (ch == '(') { depth++; value.append(ch); }
                     else if (ch == ')') { if (--depth > 0) value.append(ch); }
                     else if (ch == '\r') {
-                        if (i < source.length() && source.charAt(i) == '\n') i++;
+                        if (available(i) && at(i) == '\n') i++;
                         value.append('\n');
                     } else value.append(ch);
                 }
                 if (depth != 0) throw new IllegalArgumentException("unterminated string at " + start);
                 return new Token(Kind.STRING, value.toString(), start);
             } else if (c == '/') {
-                while (i < source.length() && !space(source.charAt(i)) && !delimiter(source.charAt(i))) i++;
-                return new Token(Kind.LITERAL_NAME, source.substring(start+1,i), start);
-            } else if (c == '<' && (i == source.length() || (source.charAt(i) != '<' && source.charAt(i) != '~'))) {
+                while (available(i) && !space(at(i)) && !delimiter(at(i))) i++;
+                return new Token(Kind.LITERAL_NAME, slice(start+1,i), start);
+            } else if (c == '<' && (!available(i) || (at(i) != '<' && at(i) != '~'))) {
                 StringBuilder value = new StringBuilder();
                 int high = -1;
-                while (i < source.length() && source.charAt(i) != '>') {
-                    char ch = source.charAt(i++);
+                while (available(i) && at(i) != '>') {
+                    char ch = at(i++);
                     if (space(ch)) continue;
                     int digit = ch >= '0' && ch <= '9' ? ch-'0' :
                         ch >= 'a' && ch <= 'f' ? ch-'a'+10 :
@@ -88,16 +99,16 @@ public final class Lexer {
                     if (high < 0) high = digit;
                     else { value.append((char)((high << 4) | digit)); high = -1; }
                 }
-                if (i == source.length()) throw new IllegalArgumentException("unterminated hex string at " + start);
+                if (!available(i)) throw new IllegalArgumentException("unterminated hex string at " + start);
                 i++;
                 if (high >= 0) value.append((char)(high << 4));
                 return new Token(Kind.STRING,value.toString(),start);
             } else if (delimiter(c)) {
-                if ((c == '<' || c == '>') && i < source.length() && source.charAt(i) == c) i++;
-                return new Token(Kind.DELIMITER, source.substring(start,i), start);
+                if ((c == '<' || c == '>') && available(i) && at(i) == c) i++;
+                return new Token(Kind.DELIMITER, slice(start,i), start);
             } else {
-                while (i < source.length() && !space(source.charAt(i)) && !delimiter(source.charAt(i))) i++;
-                String word = source.substring(start,i);
+                while (available(i) && !space(at(i)) && !delimiter(at(i))) i++;
+                String word = slice(start,i);
                 Kind kind = word.matches("[+-]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?") ? Kind.NUMBER : Kind.NAME;
                 return new Token(kind,word,start);
             }
