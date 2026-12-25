@@ -20,8 +20,28 @@ class NumericDifferentialIT {
             programs.add(a+" cos");
             programs.add(a+" "+b+" atan");
         }
+        compare(programs,"numeric-differential");
+    }
+    @Test void compareMatrices() throws Exception {
+        var random=new Random(20261226L);
+        var programs=new ArrayList<String>();
+        for(int i=0;i<100;i++) {
+            int a=random.nextInt(7)+1,d=random.nextInt(7)+1,b=random.nextInt(3),c=random.nextInt(3);
+            if(a*d==b*c) d+=3;
+            String m="["+a+" "+b+" "+c+" "+d+" "+(random.nextInt(21)-10)+" "+(random.nextInt(21)-10)+"]";
+            String point=(random.nextInt(41)-20)+" "+(random.nextInt(41)-20)+" ";
+            for(String op:List.of("transform","dtransform","itransform","idtransform")) {
+                programs.add(point+m+" "+op+" pop");
+                programs.add(point+m+" "+op+" exch pop");
+            }
+            programs.add(point+m+" matrix invertmatrix transform pop");
+            programs.add(point+m+" matrix invertmatrix transform exch pop");
+        }
+        compare(programs,"matrix-differential");
+    }
+    private static void compare(List<String> programs,String name) throws Exception {
         Path dir=Files.createDirectories(Path.of("target/corpus"));
-        Path source=dir.resolve("numeric-differential.ps"), output=dir.resolve("numeric-differential.txt");
+        Path source=dir.resolve(name+".ps"), output=dir.resolve(name+".txt");
         Files.writeString(source,String.join(" ==\n",programs)+" ==\n");
         var process=new ProcessBuilder(System.getProperty("ghostscript.executable","gs"),
             "-q","-dSAFER","-dBATCH","-dNOPAUSE","-dNODISPLAY",source.toAbsolutePath().toString())
@@ -47,8 +67,8 @@ class NumericDifferentialIT {
             if(!ok) failures++;
             report.add(program+"\t"+expected+"\t"+actual+"\t"+error+"\t"+(ok?"PASS":"FAIL"));
         }
-        Files.write(dir.resolve("numeric-differential.tsv"),report);
-        System.out.println("Numeric differential cases: "+programs.size()+", failures: "+failures);
-        assertEquals(0,failures,"See numeric-differential.tsv");
+        Files.write(dir.resolve(name+".tsv"),report);
+        System.out.println(name+" cases: "+programs.size()+", failures: "+failures);
+        assertEquals(0,failures,"See "+name+".tsv");
     }
 }
