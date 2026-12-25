@@ -31,7 +31,7 @@ closefile	missing
 closepath	implemented-unverified
 colorimage	missing
 concat	implemented-unverified
-concatmatrix	missing
+concatmatrix	implemented-unverified
 copy	partial
 copypage	missing
 cos	implemented-unverified
@@ -112,7 +112,7 @@ imagemask	missing
 index	implemented-unverified
 initclip	missing
 initgraphics	missing
-invertmatrix	missing
+invertmatrix	implemented-unverified
 itransform	implemented-unverified
 known	implemented-unverified
 kshow	missing
