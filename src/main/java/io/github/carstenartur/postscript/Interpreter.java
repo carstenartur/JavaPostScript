@@ -330,6 +330,11 @@ public final class Interpreter {
         }
         final Set<Object> readOnlyObjects=Collections.newSetFromMap(new IdentityHashMap<>());
         boolean composite(Object o) {return o instanceof Dictionary||o instanceof List<?>||o instanceof Procedure||o instanceof String;}
+        List<?> arrayView(List<?> source,int start,int end) {
+            var view=source.subList(start,end);
+            if(!isWritable(source)) readOnlyObjects.add(view);
+            return view;
+        }
         boolean isWritable(Object o) {return composite(o)&&!readOnlyObjects.contains(o)&&(!(o instanceof Dictionary d)||!d.readOnly);}
         void writable(Object o) {if(!isWritable(o)) throw error("invalidaccess");}
         Procedure bind(Procedure p,int depth) {
@@ -489,7 +494,7 @@ public final class Interpreter {
                     for(int i=0;i<n;i++) {tick();setArray(a,i,dictionaries.get(i));}
                     if(a.size()==n) push(a);else {
                         // A subList preserves writes to the original backing array.
-                        push(a.subList(0,n));
+                        push(arrayView(a,0,n));
                     }
                 }
                 case CLEARDICTSTACK -> {
@@ -649,9 +654,7 @@ public final class Interpreter {
                     int count=size(pop()),index=size(pop());Object target=pop();
                     if(target instanceof List<?> a) {
                         if(index>a.size()||count>a.size()-index) throw error("rangecheck");
-                        var view=a.subList(index,index+count);
-                        if(!isWritable(a)) readOnlyObjects.add(view);
-                        push(view);
+                        push(arrayView(a,index,index+count));
                     } else if(target instanceof String s) {
                         if(index>s.length()||count>s.length()-index) throw error("rangecheck");
                         push(s.substring(index,index+count));
