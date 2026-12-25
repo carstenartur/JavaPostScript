@@ -13,6 +13,7 @@ public final class SvgRenderer implements PageRenderer<String> {
         out.append("<g transform=\"matrix(1 0 0 -1 ").append(-v.x()).append(' ').append(v.y()+v.height()).append(")\">");
         var clips=new java.util.IdentityHashMap<Clip,Integer>();
         for(var d:page.drawings()) {
+                if(d.raster()!=null)throw new UnsupportedOperationException("Raster rendering not implemented");
             int groups=0;
             for(var c=d.clip();c!=null;c=c.parent()) {
                 Integer id=clips.get(c);
