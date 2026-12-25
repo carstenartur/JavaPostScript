@@ -1,0 +1,40 @@
+name: Dense vector allocation profiling
+on:
+  push:
+    branches: [feature/packed-path-prototype]
+    paths: ['.github/workflows/packed-vector-jfr.yml', 'src/main/java/io/github/carstenartur/postscript/GraphicsModel.java', 'benchmarks/RetainedPage.java']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  profile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - run: sudo apt-get update && sudo apt-get install -y gnuplot-nox
+      - run: mvn -B -Pbenchmarks clean verify
+      - run: |
+          mkdir -p target/corpus target/profiles
+          sed -e 's/^set samples .*/set samples 100000/' corpus/vector-stress.gp > target/profiles/dense.gp
+          gnuplot target/profiles/dense.gp
+          sha256sum target/corpus/gnuplot-vector-stress.eps > target/profiles/fixture.txt
+          git rev-parse HEAD > target/profiles/revision.txt
+          for enabled in false true; do
+            java -jar target/*-benchmarks.jar '.*WarmPngBenchmark.convert' -p=document=gnuplot-vector-stress.eps -f 1 -wi 5 -i 5 -w 2s -r 2s -prof gc -jvmArgsAppend "-Dpostscript.packedPaths=$enabled -XX:StartFlightRecording=filename=$(pwd)/target/profiles/$enabled.jfr,settings=profile,dumponexit=true"
+            java benchmarks/JfrHotspots.java "target/profiles/$enabled.jfr" | tee "target/profiles/$enabled.hotspots.txt"
+            java -Djava.awt.headless=true -Dpostscript.packedPaths="$enabled" -cp target/classes benchmarks/RetainedPage.java target/corpus/gnuplot-vector-stress.eps > "target/profiles/$enabled.heap.txt"
+            head -40 "target/profiles/$enabled.heap.txt"
+            grep "^Total" "target/profiles/$enabled.heap.txt"
+            jfr summary "target/profiles/$enabled.jfr" > "target/profiles/$enabled.summary.txt"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dense-vector-jfr
+          path: target/profiles/

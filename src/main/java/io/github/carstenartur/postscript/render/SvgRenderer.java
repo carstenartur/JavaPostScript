@@ -56,15 +56,17 @@ public final class SvgRenderer implements PageRenderer<String> {
         return out.append("</g></svg>").toString();
     }
     private static void path(StringBuilder out,java.util.List<Segment> segments,Matrix m,double det) {
-        for(var s:segments) switch(s) {
-            case Move a -> {out.append('M');point(out,a.point(),m,det);}
-            case Line a -> {out.append('L');point(out,a.point(),m,det);}
-            case Curve a -> {out.append('C');point(out,a.first(),m,det);point(out,a.second(),m,det);point(out,a.end(),m,det);}
-            case Close ignored -> out.append("Z ");
-        }
+        io.github.carstenartur.postscript.GraphicsModel.traverse(segments,new PathSink(){
+            public void move(double x,double y){out.append('M');point(out,x,y,m,det);}
+            public void line(double x,double y){out.append('L');point(out,x,y,m,det);}
+            public void curve(double x1,double y1,double x2,double y2,double x3,double y3){
+                out.append('C');point(out,x1,y1,m,det);point(out,x2,y2,m,det);point(out,x3,y3,m,det);
+            }
+            public void close(){out.append("Z ");}
+        });
     }
-    private static void point(StringBuilder out,Point p,Matrix m,double det) {
-        double x=p.x()-m.e(),y=p.y()-m.f();
+    private static void point(StringBuilder out,double px,double py,Matrix m,double det) {
+        double x=px-m.e(),y=py-m.f();
         double a=(m.d()*x-m.c()*y)/det,b=(-m.b()*x+m.a()*y)/det;
         if(!Double.isFinite(a)||!Double.isFinite(b)) throw new IllegalArgumentException("Invalid transformed point");
         out.append(a).append(' ').append(b).append(' ');

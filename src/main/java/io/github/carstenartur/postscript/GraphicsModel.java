@@ -20,9 +20,28 @@ public final class GraphicsModel {
     public record Line(Point point) implements Segment {}
     public record Curve(Point first,Point second,Point end) implements Segment {}
     public record Close() implements Segment {}
+    public interface PathSink {
+        void move(double x,double y);
+        void line(double x,double y);
+        void curve(double x1,double y1,double x2,double y2,double x3,double y3);
+        void close();
+    }
+    public static void traverse(List<Segment> path,PathSink sink){
+        if(path instanceof PackedPath packed){packed.traverse(sink);return;}
+        for(Segment segment:path)switch(segment){
+            case Move m -> sink.move(m.point().x(),m.point().y());
+            case Line l -> sink.line(l.point().x(),l.point().y());
+            case Curve c -> sink.curve(c.first().x(),c.first().y(),c.second().x(),c.second().y(),c.end().x(),c.end().y());
+            case Close ignored -> sink.close();
+        }
+    }
     public enum Paint { STROKE,FILL,EVEN_ODD_FILL }
+    private static List<Segment> immutablePath(List<Segment> path){
+        if(path instanceof PackedPath)return path;
+        return Boolean.getBoolean("postscript.packedPaths")?new PackedPath(path):List.copyOf(path);
+    }
     public record Clip(List<Segment> path,boolean evenOdd,Clip parent) {
-        public Clip {path=List.copyOf(path);}
+        public Clip {path=immutablePath(path);}
     }
     public record Drawing(List<Segment> path,Paint paint,Color color,double lineWidth,Matrix strokeMatrix,double miterLimit,int lineCap,int lineJoin,List<Double> dash,double dashOffset,Clip clip) {
         public Drawing(List<Segment> path,Paint paint,Color color,double lineWidth,Matrix strokeMatrix,double miterLimit,int lineCap,int lineJoin,List<Double> dash,double dashOffset) {
@@ -37,7 +56,7 @@ public final class GraphicsModel {
         public Drawing(List<Segment> path,Paint paint,Color color,double lineWidth,Matrix strokeMatrix) {
             this(path,paint,color,lineWidth,strokeMatrix,10);
         }
-        public Drawing { path=List.copyOf(path);dash=List.copyOf(dash); }
+        public Drawing { path=immutablePath(path);dash=List.copyOf(dash); }
     }
     public record Page(List<Drawing> drawings) {
         public Page { drawings=List.copyOf(drawings); }

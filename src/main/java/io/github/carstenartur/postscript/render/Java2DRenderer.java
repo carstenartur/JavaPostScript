@@ -76,12 +76,12 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
     }
     private static Path2D path(java.util.List<Segment> segments,boolean evenOdd) {
         var path=new Path2D.Double(evenOdd?Path2D.WIND_EVEN_ODD:Path2D.WIND_NON_ZERO,segments.size());
-        for(var s:segments) switch(s) {
-            case Move a -> path.moveTo(a.point().x(),a.point().y());
-            case Line a -> path.lineTo(a.point().x(),a.point().y());
-            case Curve a -> path.curveTo(a.first().x(),a.first().y(),a.second().x(),a.second().y(),a.end().x(),a.end().y());
-            case Close ignored -> path.closePath();
-        }
+        io.github.carstenartur.postscript.GraphicsModel.traverse(segments,new PathSink(){
+            public void move(double x,double y){path.moveTo(x,y);}
+            public void line(double x,double y){path.lineTo(x,y);}
+            public void curve(double x1,double y1,double x2,double y2,double x3,double y3){path.curveTo(x1,y1,x2,y2,x3,y3);}
+            public void close(){path.closePath();}
+        });
         return path;
     }
 }

@@ -1,0 +1,41 @@
+name: Packed vector scaling comparison
+on:
+  push:
+    branches: [feature/packed-path-prototype]
+    paths: ['.github/workflows/packed-vector-scaling.yml', 'src/main/java/io/github/carstenartur/postscript/GraphicsState.java', 'src/main/java/io/github/carstenartur/postscript/PackedPath.java', 'src/main/java/io/github/carstenartur/postscript/GraphicsModel.java']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - run: sudo apt-get update && sudo apt-get install -y gnuplot-nox time
+      - run: mvn -B clean verify
+      - run: |
+          mkdir -p target/scaling
+          printf 'samples\tmode\ttrial\tpeak_kib\n' > target/scaling/rss.tsv
+          for n in 200 2000 10000 20000 100000; do
+            base=target/scaling/$n
+            sed -e "s/^set samples .*/set samples $n/" -e "s|^set output .*|set output '$base.eps'|" corpus/vector-stress.gp > "$base.gp"
+            gnuplot "$base.gp"
+            for entry in false:1 true:1 true:2 false:2; do
+              enabled=${entry%:*}
+              trial=${entry#*:}
+              /usr/bin/time -f '%M' -o "$base.rss" java -Djava.awt.headless=true -Dpostscript.packedPaths="$enabled" -cp target/classes io.github.carstenartur.postscript.render.EpsRasterCli "$base.eps" "$base-$enabled-$trial.png"
+              printf '%s\t%s\t%s\t%s\n' "$n" "$enabled" "$trial" "$(cat "$base.rss")" >> target/scaling/rss.tsv
+            done
+            for image in "$base"-*.png; do cmp "$base-false-1.png" "$image"; done
+          done
+          cat target/scaling/rss.tsv
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: packed-vector-scaling
+          path: target/scaling/
