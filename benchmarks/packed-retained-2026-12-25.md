@@ -19,3 +19,14 @@ Warm PNG JFR measurement: off 74828.555 ± 9615.575 µs/op, on 73149.125 ± 9276
 | dvips | 12040.434 | 11767.329 | 3255376 | 3234935 |
 
 Timing uncertainties overlap; no established runtime gain. Allocation differences small. [Corrected scaling run 51846524802](https://github.com/carstenartur/JavaPostScript/actions/runs/51846524802) also passed all PNG comparisons, but peak RSS remains effectively unchanged. Await isolated model heap estimate before deciding adoption.
+
+## Live heap before and after releasing page
+
+[Run 51846691705](https://github.com/carstenartur/JavaPostScript/actions/runs/51846691705), revision 34241bede4f1cf294c8db952a206de0c27fd052b.
+
+| Mode | Live bytes with page | Live bytes after release | Difference | Object count difference |
+|---|---:|---:|---:|---:|
+| Object | 9473944 | 3616744 | 5857200 | 224727 |
+| Packed | 6050688 | 3603248 | 2447440 | 3122 |
+
+Estimated page-associated live heap decreases 58.22%; object count difference decreases 98.61%. Single JVM per mode, histogram difference rather than dominator retained size; unrelated runtime changes may contribute. Dense fixture only. Peak RSS remains unchanged and runtime gain not established. This supports retaining packed paths as an optional memory-oriented representation, not a universal speed claim.
