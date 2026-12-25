@@ -14,8 +14,11 @@ jobs:
           cache: maven
       - run: sudo apt-get update && sudo apt-get install -y gnuplot-nox python3-matplotlib graphviz
       - run: mvn -B -Pcorpus,benchmarks,document-benchmarks,benchmark-smoke clean verify exec:exec@jmh
+      - run: python3 benchmarks/plot_jmh.py --output target/jmh-charts "smoke-${GITHUB_SHA:0:8}=target/jmh-results.json"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: document-jmh
-          path: target/jmh-results.json
+          path: |
+            target/jmh-results.json
+            target/jmh-charts/
