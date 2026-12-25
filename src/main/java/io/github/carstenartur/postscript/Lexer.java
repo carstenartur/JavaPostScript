@@ -13,6 +13,28 @@ public final class Lexer {
         return c == 0 || c == 9 || c == 10 || c == 12 || c == 13 || c == 32;
     }
     private static boolean delimiter(char c) { return "()<>[]{}/%".indexOf(c) >= 0; }
+    private static boolean digit(char c){return c>='0'&&c<='9';}
+    static boolean numberWord(String word){
+        int n=word.length(),p=0;
+        if(n==0)return false;
+        char first=word.charAt(0);
+        if(first=='+'||first=='-')p++;
+        int digits=0;
+        while(p<n&&digit(word.charAt(p))){p++;digits++;}
+        if(p<n&&word.charAt(p)=='.'){
+            p++;
+            while(p<n&&digit(word.charAt(p))){p++;digits++;}
+        }
+        if(digits==0)return false;
+        if(p<n&&(word.charAt(p)=='e'||word.charAt(p)=='E')){
+            p++;
+            if(p<n&&(word.charAt(p)=='+'||word.charAt(p)=='-'))p++;
+            int start=p;
+            while(p<n&&digit(word.charAt(p)))p++;
+            if(p==start)return false;
+        }
+        return p==n;
+    }
     public static List<Token> scan(String source, int maxTokens) {
         var cursor=new Cursor(source,maxTokens);
         List<Token> result=new ArrayList<>();
@@ -109,7 +131,7 @@ public final class Lexer {
             } else {
                 while (available(i) && !space(at(i)) && !delimiter(at(i))) i++;
                 String word = slice(start,i);
-                Kind kind = word.matches("[+-]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?") ? Kind.NUMBER : Kind.NAME;
+                Kind kind = numberWord(word) ? Kind.NUMBER : Kind.NAME;
                 return new Token(kind,word,start);
             }
         }
