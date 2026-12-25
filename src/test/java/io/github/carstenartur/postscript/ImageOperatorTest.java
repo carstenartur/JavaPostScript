@@ -36,6 +36,18 @@ class ImageOperatorTest {
         assertArrayEquals(new byte[]{0,85,(byte)170,(byte)255},streamed.drawings().getFirst().raster().samples());
         assertThrows(IllegalArgumentException.class,()->interpreter.renderStreaming("1 1 8 [1 0 0 1 0 0] {()} image"));
     }
+    @Test void svgEmbeddedPng() throws java.io.IOException {
+        var page=new Interpreter(1000).renderStreaming("2 2 8 [1 0 0 1 0 0] <0055AAFF> image");
+        String svg=new io.github.carstenartur.postscript.render.SvgRenderer().render(page,new Viewport(0,0,2,2));
+        String marker="data:image/png;base64,";
+        int start=svg.indexOf(marker);
+        assertTrue(start>=0);
+        start+=marker.length();
+        byte[] png=java.util.Base64.getDecoder().decode(svg.substring(start,svg.indexOf('"',start)));
+        var image=javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(png));
+        assertNotNull(image);
+        assertArrayEquals(new int[]{0xff000000,0xff555555,0xffaaaaaa,0xffffffff},image.getRGB(0,0,2,2,null,0,2));
+    }
     @Test void maskPolarity(){
         var interpreter=new Interpreter(1000);
         var page=interpreter.renderStreaming("2 1 false [1 0 0 1 0 0] <80> imagemask");
