@@ -96,7 +96,7 @@ forall	partial
 gcheck	missing
 ge	implemented-unverified
 get	partial
-getinterval	missing
+getinterval	partial
 globaldict	implemented-unverified
 glyphshow	partial
 grestore	implemented-unverified
@@ -144,7 +144,7 @@ pathforall	missing
 pop	implemented-unverified
 print	missing
 put	partial
-putinterval	missing
+putinterval	partial
 rand	missing
 rcheck	partial
 rcurveto	implemented-unverified
