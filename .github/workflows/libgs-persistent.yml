@@ -37,6 +37,7 @@ jobs:
             rm results/"$name"-*.png
           done
           mvn -B -Pbenchmarks exec:exec@jmh '-Djmh.include=.*WarmPngBenchmark.convert' '-Djmh.parameter=-p=document=gnuplot-lines.eps,matplotlib-lines.eps,graphviz-graph.eps,inkscape-shapes.eps,dvips-typesetting.eps' -Djmh.output=results/java.json
+      - run: python3 benchmarks/summarize_persistent.py results | tee results/summary.tsv
       - uses: actions/upload-artifact@v4
         if: always()
         with:
