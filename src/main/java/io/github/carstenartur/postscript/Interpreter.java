@@ -683,8 +683,8 @@ public final class Interpreter {
                 case CURRENTMITERLIMIT -> push(graphics.miterLimit());
                 case CURRENTLINECAP -> push((double)graphics.lineCap());
                 case CURRENTLINEJOIN -> push((double)graphics.lineJoin());
-                case CURRENTGRAY -> {var color=graphics.color();push(0.3*color.r()+0.59*color.g()+0.11*color.b());}
-                case CURRENTRGBCOLOR -> {var color=graphics.color();push(color.r());push(color.g());push(color.b());}
+                case CURRENTGRAY -> {var color=graphics.color();push(0.3*color.red()+0.59*color.green()+0.11*color.blue());}
+                case CURRENTRGBCOLOR -> {var color=graphics.color();push(color.red());push(color.green());push(color.blue());}
                 case SETLINECAP -> graphics.lineCap(stack.popNumber());
                 case SETDASH -> {
                     double offset=stack.popNumber();
