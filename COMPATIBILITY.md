@@ -1,0 +1,2 @@
+# Experimental subset
+Supports decimal numeric operands, comments, add, sub, mul, div, neg, dup, exch, pop and clear. Stack results are returned bottom first. All numbers are represented as double; integer semantics and standard PostScript error handling are not implemented. No procedures, dictionaries, graphics, strings, EPS rendering or file access yet. Not a conforming PostScript interpreter. Instances are not thread safe.
