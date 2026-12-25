@@ -1,10 +1,5 @@
 name: EPS phase timing
 on:
-  pull_request:
-    paths:
-      - '.github/workflows/phase-timing.yml'
-      - 'benchmarks/plot_phases.py'
-      - 'src/main/java/io/github/carstenartur/postscript/render/EpsRasterCli.java'
   workflow_dispatch:
 permissions:
   contents: read
@@ -21,7 +16,7 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y gnuplot-nox python3-matplotlib graphviz inkscape texlive-latex-base ghostscript
       - run: mvn -B -Pcorpus,inkscape-corpus,dvips-corpus,ghostscript clean verify
       - run: |
-          printf 'document\ttrial\tinit_ns\tread_ns\tdsc_ns\tinterpret_ns\traster_ns\tpng_ns\twall_ns\n' > target/phases.tsv
+          printf 'document\ttrial\tinit_ns\tpath_ns\tdsc_io_ns\tinterpret_io_ns\traster_ns\tpng_ns\twall_ns\n' > target/phases.tsv
           for input in target/corpus/*.eps; do
             for trial in 1 2 3 4 5; do
               start=$(date +%s%N)

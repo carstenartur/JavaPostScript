@@ -1,8 +1,5 @@
 name: Dense vector allocation profiling
 on:
-  push:
-    branches: [feature/packed-path-prototype]
-    paths: ['.github/workflows/packed-vector-jfr.yml', 'src/main/java/io/github/carstenartur/postscript/GraphicsModel.java', 'benchmarks/RetainedPage.java']
   workflow_dispatch:
 permissions:
   contents: read

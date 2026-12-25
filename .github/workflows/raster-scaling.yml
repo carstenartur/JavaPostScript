@@ -1,7 +1,5 @@
 name: Raster scaling reference
 on:
-  pull_request:
-    paths: ['corpus/generate-raster.py', '.github/workflows/raster-scaling.yml']
   workflow_dispatch:
 permissions:
   contents: read

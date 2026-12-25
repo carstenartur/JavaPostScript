@@ -1,7 +1,5 @@
 name: Raster decoder ABBA
 on:
-  pull_request:
-    paths: ['.github/workflows/raster-decoder-abba.yml']
   workflow_dispatch:
 permissions:
   contents: read

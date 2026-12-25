@@ -19,3 +19,10 @@ JMH runs in an external JVM, with its own forks and GC profiler. Results are in 
 For paired comparisons, check out baseline and candidate in separate directories and run the same Maven command in ABBA order on the same host, with distinct jmh.output paths. The existing CI comparison workflows still orchestrate checkout and aggregation separately; migration to a common local comparison driver is pending.
 
 Future Maven entry points: CLI conversion, Ghostscript differential integration tests, architecture verification, release packaging and Maven Central publication. These are not implemented yet.
+
+Performance, JMH and allocation-profiling workflows are manual (`workflow_dispatch`)
+so source or documentation changes do not repeatedly run expensive benchmarks.
+Use local `mvn test` first; dispatch measurement workflows only when an explicit
+comparison is needed. Normal CI, code quality, the EPS corpus and raster reference
+checks remain automatic. A commit published with `[skip ci]` still needs the normal
+validation before merging; do not treat a skipped check as green.

@@ -9,6 +9,16 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class PngOutputTest {
     @TempDir Path directory;
+    @Test void overwriteTruncatesLargerFile() throws Exception {
+        var image=new BufferedImage(1,1,BufferedImage.TYPE_INT_ARGB);
+        for(var profile:PngOutput.Profile.values()){
+            Path path=directory.resolve(profile+"-overwrite.png");
+            java.nio.file.Files.write(path,new byte[100_000]);
+            PngOutput.write(image,path,profile);
+            assertTrue(java.nio.file.Files.size(path)<1000,profile.name());
+            assertEquals(1,ImageIO.read(path.toFile()).getWidth());
+        }
+    }
     @Test void allProfilesPreserveAlphaAndColor() throws Exception {
         var image=new BufferedImage(3,2,BufferedImage.TYPE_INT_ARGB);
         int[] pixels={0xff123456,0x80123456,0x00123456,0xffffffff,0xff000000,0x01020304};

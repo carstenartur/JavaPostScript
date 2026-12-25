@@ -1,8 +1,5 @@
 name: Glyph cache performance
 on:
-  pull_request:
-    paths:
-      - '.github/workflows/glyph-cache-benchmark.yml'
   workflow_dispatch:
 permissions:
   contents: read

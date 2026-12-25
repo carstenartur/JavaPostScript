@@ -1,7 +1,5 @@
 name: Raster decoder JFR profiling
 on:
-  pull_request:
-    paths: ['.github/workflows/raster-jfr.yml']
   workflow_dispatch:
 permissions:
   contents: read

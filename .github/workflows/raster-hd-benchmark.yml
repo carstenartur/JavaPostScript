@@ -1,7 +1,5 @@
 name: High resolution raster benchmarks
 on:
-  pull_request:
-    paths: ['.github/workflows/raster-hd-benchmark.yml']
   workflow_dispatch:
 permissions:
   contents: read

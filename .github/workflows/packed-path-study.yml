@@ -1,7 +1,5 @@
 name: Packed path comparison
 on:
-  push:
-    branches: [feature/packed-path-prototype]
   workflow_dispatch:
 permissions:
   contents: read

@@ -8,16 +8,18 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-PHASES = ("init_ns", "read_ns", "dsc_ns", "interpret_ns", "raster_ns", "png_ns")
+# Separate historical and streaming schemas instead of comparing incompatible I/O buckets.
+PHASES = ("init_ns", "read_ns", "dsc_ns", "interpret_ns", "path_ns", "dsc_io_ns", "interpret_io_ns", "raster_ns", "png_ns")
 def read(path):
     groups = defaultdict(list)
     with open(path, encoding="utf-8", newline="") as stream:
         for row in csv.DictReader(stream, delimiter="\t"):
-            values = [int(row[k]) for k in PHASES]
+            values = [int(row[k]) if k in row else float("nan") for k in PHASES]
+            observed = [v for v in values if v == v]
             wall = int(row["wall_ns"])
-            if min(values) < 0 or wall < sum(values):
+            if min(observed) < 0 or wall < sum(observed):
                 raise ValueError(f"Invalid phase timing: {row}")
-            groups[row["document"]].append([v / 1e6 for v in values + [wall - sum(values)]])
+            groups[row["document"]].append([v / 1e6 for v in values + [wall - sum(observed)]])
     if not groups:
         raise ValueError("No phase measurements")
     return {name: [median(col) for col in zip(*rows)] for name, rows in groups.items()}
