@@ -849,7 +849,8 @@ public final class Interpreter {
                 }
                 case LENGTH -> {
                     Object o=pop();readable(o);
-                    if (o instanceof List<?> a) push((double)a.size());
+                    if (o instanceof Procedure p) push((double)p.body.size());
+                    else if (o instanceof List<?> a) push((double)a.size());
                     else if (o instanceof Dictionary d) push((double)d.size());
                     else if (o instanceof String s) push((double)s.length());
                     else if(o instanceof PsString s) push((double)s.length());
@@ -880,7 +881,8 @@ public final class Interpreter {
                 case GET -> {
                     Object key=pop(), target=pop();
                     try {readable(target);
-                    if(target instanceof PsString s) {int i=size(key);if(i>=s.length()) throw error("rangecheck");push((double)s.get(i));}
+                    if(target instanceof Procedure p) {int i=size(key);if(i>=p.body.size())throw error("rangecheck");push(p.body.get(i));}
+                    else if(target instanceof PsString s) {int i=size(key);if(i>=s.length()) throw error("rangecheck");push((double)s.get(i));}
                     else if(target instanceof String s) {int i=size(key);if(i>=s.length()) throw error("rangecheck");push((double)s.charAt(i));}
                     else if (target instanceof List<?> a) {
                         int i=size(key);
