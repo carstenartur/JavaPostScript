@@ -7,20 +7,24 @@ import java.util.function.DoubleBinaryOperator;
 public final class Interpreter {
     public record Name(String text) {}
     public static final class Procedure {
-        private final List<Object> body;
-        private final Instructions instructions;
+        private List<Object> body;
+        private Instructions instructions;
         public Procedure(List<Object> body) {
             this.body=List.copyOf(body);
             this.instructions=new Instructions(this.body);
         }
         public List<Object> body() {return body;}
+        private void replaceBody(List<Object> replacement) {
+            body=List.copyOf(replacement);
+            instructions=new Instructions(body);
+        }
         @Override public boolean equals(Object other) {
             return other instanceof Procedure p && body.equals(p.body);
         }
         @Override public int hashCode() {return body.hashCode();}
     }
     private enum Opcode {
-        ADD("add"), SUB("sub"), MUL("mul"), DIV("div"), NEG("neg"), DUP("dup"), EXCH("exch"), POP("pop"), CLEAR("clear"), NULL("null"), TRUE("true"), FALSE("false"), EQ("eq"), LT("lt"), GT("gt"), DEF("def"), DICT("dict"), BEGIN("begin"), END("end"), CURRENTDICT("currentdict"), LOAD("load"), ARRAY_OPEN("["), ARRAY_CLOSE("]"), DICT_OPEN("<<"), DICT_CLOSE(">>"), ARRAY("array"), LENGTH("length"), GET("get"), PUT("put"), GSAVE("gsave"), GRESTORE("grestore"), NEWPATH("newpath"), MOVETO("moveto"), LINETO("lineto"), CURVETO("curveto"), CLOSEPATH("closepath"), STROKE("stroke"), FILL("fill"), EOFILL("eofill"), SETLINEWIDTH("setlinewidth"), SETGRAY("setgray"), SETRGBCOLOR("setrgbcolor"), TRANSLATE("translate"), SCALE("scale"), ROTATE("rotate"), EXEC("exec"), IF("if"), IFELSE("ifelse"), REPEAT("repeat"), UNKNOWN("");
+        ADD("add"), SUB("sub"), MUL("mul"), DIV("div"), NEG("neg"), DUP("dup"), EXCH("exch"), POP("pop"), CLEAR("clear"), NULL("null"), TRUE("true"), FALSE("false"), EQ("eq"), LT("lt"), GT("gt"), DEF("def"), DICT("dict"), BEGIN("begin"), END("end"), CURRENTDICT("currentdict"), LOAD("load"), ARRAY_OPEN("["), ARRAY_CLOSE("]"), DICT_OPEN("<<"), DICT_CLOSE(">>"), ARRAY("array"), LENGTH("length"), GET("get"), PUT("put"), GSAVE("gsave"), GRESTORE("grestore"), NEWPATH("newpath"), MOVETO("moveto"), LINETO("lineto"), CURVETO("curveto"), CLOSEPATH("closepath"), STROKE("stroke"), FILL("fill"), EOFILL("eofill"), SETLINEWIDTH("setlinewidth"), SETGRAY("setgray"), SETRGBCOLOR("setrgbcolor"), TRANSLATE("translate"), SCALE("scale"), ROTATE("rotate"), BIND("bind"), EXEC("exec"), IF("if"), IFELSE("ifelse"), REPEAT("repeat"), UNKNOWN("");
         final String text;
         Opcode(String text) { this.text=text; }
         static final Map<String,Opcode> BY_NAME;
@@ -34,7 +38,7 @@ public final class Interpreter {
         Command(String text) { this(text,Opcode.BY_NAME.getOrDefault(text,Opcode.UNKNOWN)); }
     }
     private static final class Instructions {
-        private static final byte NUMBER=0, OBJECT=1, COMMAND=2;
+        private static final byte NUMBER=0, OBJECT=1, COMMAND=2, BOUND=3;
         final byte[] kinds;
         final double[] numbers;
         final Object[] operands;
@@ -46,7 +50,7 @@ public final class Interpreter {
                 if(item instanceof Double value) {
                     kinds[i]=NUMBER;numbers[i]=value;
                 } else {
-                    kinds[i]=item instanceof Command?COMMAND:OBJECT;
+                    kinds[i]=item instanceof Command?COMMAND:item instanceof Opcode?BOUND:OBJECT;
                     operands[i]=item;
                 }
             }
@@ -145,6 +149,21 @@ public final class Interpreter {
             }
             return null;
         }
+        final IdentityHashMap<Procedure,Procedure> runtimeProcedures=new IdentityHashMap<>();
+        Procedure materialize(Procedure template,int depth) {
+            if(depth>=128) throw error("execution nesting limit");
+            var existing=runtimeProcedures.get(template);
+            if(existing!=null) return existing;
+            var body=new ArrayList<Object>(template.body().size());
+            for(Object item:template.body()) {
+                tick();
+                body.add(item instanceof Procedure nested?materialize(nested,depth+1):item);
+            }
+            var result=new Procedure(body);
+            runtimeProcedures.put(template,result);
+            runtimeProcedures.put(result,result);
+            return result;
+        }
         int remaining = limit;
         final GraphicsState graphics = new GraphicsState(this::tick);
         void tick() { if (remaining-- <= 0) throw error("execution limit"); }
@@ -164,8 +183,12 @@ public final class Interpreter {
                 tick();
                 switch(body.kinds[i]) {
                     case Instructions.NUMBER -> push(body.numbers[i]);
-                    case Instructions.OBJECT -> push(body.operands[i]);
+                    case Instructions.OBJECT -> {
+                        Object item=body.operands[i];
+                        push(item instanceof Procedure p?materialize(p,depth+1):item);
+                    }
                     case Instructions.COMMAND -> command((Command)body.operands[i],depth);
+                    case Instructions.BOUND -> operator((Opcode)body.operands[i],depth);
                     default -> throw new AssertionError("Invalid instruction");
                 }
             }
@@ -185,7 +208,23 @@ public final class Interpreter {
                 else push(value);
                 return;
             }
-            switch(command.opcode()) {
+            if(command.opcode()==Opcode.UNKNOWN) throw error("undefined: "+name);
+            operator(command.opcode(),depth);
+        }
+        Procedure bind(Procedure p,int depth) {
+            if(depth>=128) throw error("execution nesting limit");
+            var body=new ArrayList<Object>(p.body().size());
+            for(Object item:p.body()) {
+                tick();
+                if(item instanceof Command c && c.opcode()!=Opcode.UNKNOWN && lookup(c.text())==null) body.add(c.opcode());
+                else if(item instanceof Procedure nested) body.add(bind(nested,depth+1));
+                else body.add(item);
+            }
+            p.replaceBody(body);
+            return p;
+        }
+        void operator(Opcode opcode,int depth) {
+            switch(opcode) {
                 case ADD -> binary((a,b)->a+b);
                 case SUB -> binary((a,b)->a-b);
                 case MUL -> binary((a,b)->a*b);
@@ -302,6 +341,7 @@ public final class Interpreter {
                 case TRANSLATE -> { double y=stack.popNumber(),x=stack.popNumber();graphics.concat(new GraphicsModel.Matrix(1,0,0,1,x,y)); }
                 case SCALE -> { double y=stack.popNumber(),x=stack.popNumber();graphics.concat(new GraphicsModel.Matrix(x,0,0,y,0,0)); }
                 case ROTATE -> { double a=Math.toRadians(stack.popNumber()),s=Math.sin(a),c=Math.cos(a);graphics.concat(new GraphicsModel.Matrix(c,s,-s,c,0,0)); }
+                case BIND -> push(bind(procedure(pop()),depth+1));
                 case EXEC -> run(procedure(pop()).instructions,depth+1);
                 case IF -> {
                     Procedure p=procedure(pop());
@@ -317,7 +357,7 @@ public final class Interpreter {
                     if (count<0 || count!=Math.rint(count) || count>Integer.MAX_VALUE) throw error("rangecheck");
                     for (int i=0;i<(int)count;i++) { tick(); run(p.instructions,depth+1); }
                 }
-                default -> throw error("undefined: "+name);
+                default -> throw error("undefined: "+opcode.text);
             }
         }
     }
