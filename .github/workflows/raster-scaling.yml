@@ -16,7 +16,7 @@ jobs:
           java-version: '25'
           cache: maven
       - run: sudo apt-get update && sudo apt-get install -y ghostscript python3-pil
-      - run: mvn -B clean verify
+      - run: mvn -B -Pbenchmarks clean verify
       - run: |
           mkdir -p target/raster-scaling
           for n in 16 64 128 256 512; do
@@ -31,6 +31,7 @@ jobs:
               echo "Conversion failed at $n; investigate resource limits or decoder errors"
             fi
           done
+      - run: mvn -B -Pbenchmarks exec:exec@jmh '-Djmh.include=.*RasterDocumentBenchmark.*' '-Djmh.parameter=-p=size=16,64,128' -Djmh.forks=2 -Djmh.warmup=3 -Djmh.measurements=3 -Djmh.output=target/raster-scaling/jmh.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
