@@ -1,0 +1,58 @@
+name: Renderer document performance comparison
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/renderer-document-comparison.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: tooling
+      - uses: actions/checkout@v4
+        with:
+          ref: 76ed566808898f67f787404d81362eb37d737b57
+          path: baseline
+      - uses: actions/checkout@v4
+        with:
+          ref: a988d92afe54ba459b81c3ea90303055dc529503
+          path: candidate
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+          cache-dependency-path: baseline/pom.xml
+      - run: sudo apt-get update && sudo apt-get install -y gnuplot-nox python3-matplotlib graphviz inkscape texlive-latex-base ghostscript
+      - run: |
+          mkdir results
+          for revision in baseline candidate; do
+            (cd "$revision" && mvn -B -Pcorpus,inkscape-corpus,dvips-corpus,ghostscript,benchmarks clean verify)
+            git -C "$revision" rev-parse HEAD >> results/revisions.txt
+          done
+          cp baseline/target/corpus/*.eps candidate/target/corpus/
+          (cd candidate && mvn -B -Pcorpus,inkscape-corpus,dvips-corpus,ghostscript -Dcorpus.strict=true failsafe:integration-test failsafe:verify)
+          sha256sum baseline/target/corpus/*.eps > results/fixtures.txt
+          java -version > results/java.txt 2>&1
+          lscpu > results/cpu.txt
+      - run: |
+          for entry in baseline:1 candidate:1 candidate:2 baseline:2; do
+            revision=${entry%:*}
+            round=${entry#*:}
+            (cd "$revision" && mvn -B -Pbenchmarks exec:exec@jmh '-Djmh.include=.*DocumentBenchmark\.(raster|streamingEndToEndRaster)' '-Djmh.parameter=-p=document=gnuplot-lines.eps,matplotlib-lines.eps,graphviz-graph.eps,inkscape-shapes.eps' -Djmh.forks=2 -Djmh.warmup=3 -Djmh.measurements=3)
+            cp "$revision/target/jmh-results.json" "results/$revision-$round.json"
+            (cd "$revision" && mvn -B -Pbenchmarks exec:exec@jmh '-Djmh.include=.*StreamingDvipsBenchmark\.(raster|streamingEndToEndRaster)' '-Djmh.parameter=-p=document=dvips-typesetting.eps' -Djmh.forks=2 -Djmh.warmup=3 -Djmh.measurements=3)
+            cp "$revision/target/jmh-results.json" "results/$revision-dvips-$round.json"
+          done
+          python3 tooling/benchmarks/plot_jmh.py --output results/charts baseline-1=results/baseline-1.json candidate-1=results/candidate-1.json candidate-2=results/candidate-2.json baseline-2=results/baseline-2.json
+          python3 tooling/benchmarks/plot_jmh.py --output results/dvips-charts baseline-1=results/baseline-dvips-1.json candidate-1=results/candidate-dvips-1.json candidate-2=results/candidate-dvips-2.json baseline-2=results/baseline-dvips-2.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: renderer-document-comparison
+          path: results/
