@@ -24,7 +24,7 @@ public final class Interpreter {
         @Override public int hashCode() {return body.hashCode();}
     }
     private enum Opcode {
-        ADD("add"), SUB("sub"), MUL("mul"), DIV("div"), NEG("neg"), ABS("abs"), SQRT("sqrt"), EXP("exp"), LN("ln"), LOG("log"), SIN("sin"), COS("cos"), ATAN("atan"), FLOOR("floor"), CEILING("ceiling"), ROUND("round"), TRUNCATE("truncate"), IDIV("idiv"), MOD("mod"), DUP("dup"), COUNT("count"), INDEX("index"), COPY("copy"), ROLL("roll"), EXCH("exch"), POP("pop"), CLEAR("clear"), MARK("mark"), CLEARTOMARK("cleartomark"), COUNTTOMARK("counttomark"), NULL("null"), TRUE("true"), FALSE("false"), TYPE("type"), EQ("eq"), NE("ne"), LE("le"), GE("ge"), AND("and"), OR("or"), XOR("xor"), NOT("not"), BITSHIFT("bitshift"), LT("lt"), GT("gt"), DEF("def"), DICT("dict"), BEGIN("begin"), END("end"), CURRENTDICT("currentdict"), DEFINEFONT("definefont"), FINDFONT("findfont"), SCALEFONT("scalefont"), MAKEFONT("makefont"), SETFONT("setfont"), SELECTFONT("selectfont"), CURRENTFONT("currentfont"), GLYPHSHOW("glyphshow"), STRINGWIDTH("stringwidth"), SHOW("show"), SETCHARWIDTH("setcharwidth"), SETCACHEDEVICE("setcachedevice"), UNDEFINEFONT("undefinefont"), FONTDIRECTORY("FontDirectory"), SYSTEMDICT("systemdict"), USERDICT("userdict"), GLOBALDICT("globaldict"), KNOWN("known"), WHERE("where"), UNDEF("undef"), STORE("store"), LOAD("load"), ARRAY_OPEN("["), ARRAY_CLOSE("]"), DICT_OPEN("<<"), DICT_CLOSE(">>"), ARRAY("array"), LENGTH("length"), GET("get"), PUT("put"), GSAVE("gsave"), GRESTORE("grestore"), NEWPATH("newpath"), MOVETO("moveto"), RMOVETO("rmoveto"), RLINETO("rlineto"), RCURVETO("rcurveto"), CURRENTPOINT("currentpoint"), LINETO("lineto"), CURVETO("curveto"), CLOSEPATH("closepath"), STROKE("stroke"), SHOWPAGE("showpage"), FILL("fill"), EOFILL("eofill"), CLIP("clip"), RECTCLIP("rectclip"), RECTFILL("rectfill"), RECTSTROKE("rectstroke"), EOCLIP("eoclip"), SETLINEWIDTH("setlinewidth"), SETMITERLIMIT("setmiterlimit"), SETLINECAP("setlinecap"), SETLINEJOIN("setlinejoin"), SETDASH("setdash"), CURRENTDASH("currentdash"), SETGRAY("setgray"), SETRGBCOLOR("setrgbcolor"), MATRIX("matrix"), MAKEPATTERN("makepattern"), CURRENTMATRIX("currentmatrix"), DEFAULTMATRIX("defaultmatrix"), SETMATRIX("setmatrix"), CONCAT("concat"), TRANSLATE("translate"), SCALE("scale"), ROTATE("rotate"), READONLY("readonly"), RCHECK("rcheck"), WCHECK("wcheck"), BIND("bind"), EXEC("exec"), IF("if"), IFELSE("ifelse"), REPEAT("repeat"), FOR("for"), FORALL("forall"), LOOP("loop"), EXIT("exit"), UNKNOWN("");
+        ADD("add"), SUB("sub"), MUL("mul"), DIV("div"), NEG("neg"), ABS("abs"), SQRT("sqrt"), EXP("exp"), LN("ln"), LOG("log"), SIN("sin"), COS("cos"), ATAN("atan"), FLOOR("floor"), CEILING("ceiling"), ROUND("round"), TRUNCATE("truncate"), IDIV("idiv"), MOD("mod"), DUP("dup"), COUNT("count"), INDEX("index"), COPY("copy"), ROLL("roll"), EXCH("exch"), POP("pop"), CLEAR("clear"), MARK("mark"), CLEARTOMARK("cleartomark"), COUNTTOMARK("counttomark"), NULL("null"), TRUE("true"), FALSE("false"), TYPE("type"), EQ("eq"), NE("ne"), LE("le"), GE("ge"), AND("and"), OR("or"), XOR("xor"), NOT("not"), BITSHIFT("bitshift"), LT("lt"), GT("gt"), DEF("def"), DICT("dict"), BEGIN("begin"), END("end"), CURRENTDICT("currentdict"), DEFINEFONT("definefont"), FINDFONT("findfont"), SCALEFONT("scalefont"), MAKEFONT("makefont"), SETFONT("setfont"), SELECTFONT("selectfont"), CURRENTFONT("currentfont"), GLYPHSHOW("glyphshow"), STRINGWIDTH("stringwidth"), SHOW("show"), SETCHARWIDTH("setcharwidth"), SETCACHEDEVICE("setcachedevice"), UNDEFINEFONT("undefinefont"), FONTDIRECTORY("FontDirectory"), SYSTEMDICT("systemdict"), USERDICT("userdict"), GLOBALDICT("globaldict"), KNOWN("known"), WHERE("where"), UNDEF("undef"), STORE("store"), LOAD("load"), ARRAY_OPEN("["), ARRAY_CLOSE("]"), DICT_OPEN("<<"), DICT_CLOSE(">>"), ARRAY("array"), LENGTH("length"), GET("get"), PUT("put"), GSAVE("gsave"), GRESTORE("grestore"), NEWPATH("newpath"), MOVETO("moveto"), RMOVETO("rmoveto"), RLINETO("rlineto"), RCURVETO("rcurveto"), CURRENTPOINT("currentpoint"), LINETO("lineto"), CURVETO("curveto"), CLOSEPATH("closepath"), STROKE("stroke"), SHOWPAGE("showpage"), FILL("fill"), EOFILL("eofill"), CLIP("clip"), RECTCLIP("rectclip"), RECTFILL("rectfill"), RECTSTROKE("rectstroke"), EOCLIP("eoclip"), SETLINEWIDTH("setlinewidth"), SETMITERLIMIT("setmiterlimit"), SETLINECAP("setlinecap"), SETLINEJOIN("setlinejoin"), SETDASH("setdash"), CURRENTDASH("currentdash"), SETGRAY("setgray"), SETRGBCOLOR("setrgbcolor"), MATRIX("matrix"), MAKEPATTERN("makepattern"), CURRENTMATRIX("currentmatrix"), DEFAULTMATRIX("defaultmatrix"), SETMATRIX("setmatrix"), CONCAT("concat"), TRANSFORM("transform"), DTRANSFORM("dtransform"), ITRANSFORM("itransform"), IDTRANSFORM("idtransform"), TRANSLATE("translate"), SCALE("scale"), ROTATE("rotate"), READONLY("readonly"), RCHECK("rcheck"), WCHECK("wcheck"), BIND("bind"), EXEC("exec"), IF("if"), IFELSE("ifelse"), REPEAT("repeat"), FOR("for"), FORALL("forall"), LOOP("loop"), EXIT("exit"), UNKNOWN("");
         final String text;
         Opcode(String text) { this.text=text; }
         static final Map<String,Opcode> BY_NAME;
@@ -698,6 +698,27 @@ public final class Interpreter {
                 case CURRENTMATRIX -> writeMatrix(pop(),graphics.matrix());
                 case DEFAULTMATRIX -> writeMatrix(pop(),GraphicsModel.Matrix.identity());
                 case SETMATRIX -> graphics.setMatrix(matrix(pop()));
+                case TRANSFORM,DTRANSFORM,ITRANSFORM,IDTRANSFORM -> {
+                    Object last=pop();
+                    GraphicsModel.Matrix m;
+                    double y;
+                    if(last instanceof List<?>) {m=matrix(last);y=stack.popNumber();}
+                    else {m=graphics.matrix();y=number(last);}
+                    double x=stack.popNumber();
+                    boolean delta=op==Opcode.DTRANSFORM||op==Opcode.IDTRANSFORM;
+                    boolean inverse=op==Opcode.ITRANSFORM||op==Opcode.IDTRANSFORM;
+                    double u,v;
+                    if(inverse) {
+                        if(!delta) {x-=m.e();y-=m.f();}
+                        double det=m.a()*m.d()-m.b()*m.c();
+                        if(det==0||!Double.isFinite(det)) throw error("undefinedresult");
+                        u=(m.d()*x-m.c()*y)/det;v=(m.a()*y-m.b()*x)/det;
+                    } else {
+                        u=m.a()*x+m.c()*y+(delta?0:m.e());
+                        v=m.b()*x+m.d()*y+(delta?0:m.f());
+                    }
+                    u=finite(u);v=finite(v);push(u);push(v);
+                }
                 case CONCAT -> graphics.concat(matrix(pop()));
                 case TRANSLATE -> { double y=stack.popNumber(),x=stack.popNumber();graphics.concat(new GraphicsModel.Matrix(1,0,0,1,x,y)); }
                 case SCALE -> { double y=stack.popNumber(),x=stack.popNumber();graphics.concat(new GraphicsModel.Matrix(x,0,0,y,0,0)); }
