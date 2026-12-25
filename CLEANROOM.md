@@ -1,0 +1,2 @@
+# Provenance
+This initial implementation is independently authored from general PostScript language semantics, without copying historical iText, Sun or Ghostscript source. The intended normative reference is Adobe's PostScript Language Reference, third edition. No formal organizational clean-room separation or full specification audit has yet been performed. Future contributions must document provenance. Ghostscript may be used for black-box comparison only.
