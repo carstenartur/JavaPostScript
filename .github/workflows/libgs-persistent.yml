@@ -1,0 +1,54 @@
+name: Persistent libgs experiment
+on:
+  pull_request:
+    paths:
+      - 'benchmarks/libgs_persistent.c'
+      - '.github/workflows/libgs-persistent.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  experiment:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - run: sudo apt-get update && sudo apt-get install -y libgs-dev ghostscript gnuplot-nox python3-matplotlib python3-pil graphviz inkscape texlive-latex-base
+      - run: mvn -B -Pcorpus,inkscape-corpus,dvips-corpus clean verify
+      - run: |
+          cc -std=c17 -O2 -Wall -Wextra -Werror benchmarks/libgs_persistent.c -lgs -o target/libgs-persistent
+          mkdir -p target/persistent
+          python3 - <<'PY'
+          import pathlib, subprocess, re, statistics
+          from PIL import Image
+          for p in sorted(pathlib.Path("target/corpus").glob("*.eps")):
+              p=p.resolve()
+              base=pathlib.Path("target/persistent").resolve()/p.stem
+              ref=str(base)+"-reference.png"
+              out=str(base)+"-%03d.png"
+              subprocess.run(["gs","-q","-dSAFER","-dBATCH","-dNOPAUSE","-dEPSCrop","-sDEVICE=png16m","-r72","-dGraphicsAlphaBits=4","-dTextAlphaBits=4","-sOutputFile="+ref,str(p)],check=True)
+              source=p.read_bytes()
+              boxes=re.findall(rb"^%%HiResBoundingBox:\s*([-0-9.]+)\s+([-0-9.]+)\s+([-0-9.]+)\s+([-0-9.]+)",source,re.M)
+              if not boxes: boxes=re.findall(rb"^%%BoundingBox:\s*([-0-9.]+)\s+([-0-9.]+)\s+([-0-9.]+)\s+([-0-9.]+)",source,re.M)
+              x,y,_,_=map(float,boxes[-1])
+              with Image.open(ref) as im: w,h=im.size; expected=im.convert("RGB").tobytes()
+              with open(str(base)+".tsv","w") as log:
+                  subprocess.run(["target/libgs-persistent",str(p),out,f"{w}x{h}",f"{-x} {-y}"],stdout=log,check=True,timeout=120)
+              files=sorted(base.parent.glob(base.name+"-[0-9][0-9][0-9].png"))
+              assert len(files)==200,(p,len(files))
+              for file in files:
+                  with Image.open(file) as im:
+                      assert im.size==(w,h) and im.convert("RGB").tobytes()==expected,file
+              times=[float(l.split()[1]) for l in pathlib.Path(str(base)+".tsv").read_text().splitlines()]
+              assert len(times)==100
+              print(p.name,"validated median ms",statistics.median(times),"mean ms",statistics.mean(times))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: persistent-libgs-experiment
+          path: target/persistent/
