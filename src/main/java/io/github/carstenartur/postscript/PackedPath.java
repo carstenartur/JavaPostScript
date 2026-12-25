@@ -10,6 +10,36 @@ final class PackedPath extends AbstractList<Segment> implements RandomAccess {
     private final byte[] kinds;
     private final int[] offsets;
     private final double[] coordinates;
+    private PackedPath(byte[] kinds,int[] offsets,double[] coordinates){
+        this.kinds=kinds;this.offsets=offsets;this.coordinates=coordinates;
+    }
+    static final class Builder implements PathSink {
+        private byte[] kinds=new byte[16];
+        private int[] offsets=new int[16];
+        private double[] coordinates=new double[32];
+        private int size,used;
+        private void append(byte kind,int count){
+            if(size==kinds.length){
+                int capacity=Math.multiplyExact(size,2);
+                kinds=java.util.Arrays.copyOf(kinds,capacity);
+                offsets=java.util.Arrays.copyOf(offsets,capacity);
+            }
+            int required=Math.addExact(used,count);
+            if(required>coordinates.length)
+                coordinates=java.util.Arrays.copyOf(coordinates,Math.max(required,Math.multiplyExact(coordinates.length,2)));
+            kinds[size]=kind;offsets[size++]=used;
+        }
+        public void move(double x,double y){append((byte)0,2);coordinates[used++]=x;coordinates[used++]=y;}
+        public void line(double x,double y){append((byte)1,2);coordinates[used++]=x;coordinates[used++]=y;}
+        public void curve(double x1,double y1,double x2,double y2,double x3,double y3){
+            append((byte)2,6);
+            coordinates[used++]=x1;coordinates[used++]=y1;coordinates[used++]=x2;coordinates[used++]=y2;coordinates[used++]=x3;coordinates[used++]=y3;
+        }
+        public void close(){append((byte)3,0);}
+        PackedPath snapshot(){
+            return new PackedPath(java.util.Arrays.copyOf(kinds,size),java.util.Arrays.copyOf(offsets,size),java.util.Arrays.copyOf(coordinates,used));
+        }
+    }
     PackedPath(List<Segment> source){
         kinds=new byte[source.size()];
         offsets=new int[source.size()];
