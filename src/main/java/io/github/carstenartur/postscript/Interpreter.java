@@ -41,6 +41,16 @@ public final class Interpreter {
     static Set<String> registeredNames() {return Opcode.BY_NAME.keySet();}
     private record Command(String text,Opcode opcode) {
         Command(String text) { this(text,Opcode.BY_NAME.getOrDefault(text,Opcode.UNKNOWN)); }
+        private static final Map<String,Command> BUILTINS=commands();
+        private static Map<String,Command> commands(){
+            var result=new HashMap<String,Command>();
+            Opcode.BY_NAME.forEach((name,opcode)->result.put(name,new Command(name,opcode)));
+            return Map.copyOf(result);
+        }
+        static Command of(String text){
+            var known=BUILTINS.get(text);
+            return known!=null?known:new Command(text,Opcode.UNKNOWN);
+        }
     }
     private static final class Instructions {
         private static final byte NUMBER=0, OBJECT=1, COMMAND=2, BOUND=3;
@@ -115,7 +125,7 @@ public final class Interpreter {
     private static void parseToken(ArrayDeque<List<Object>> frames,Lexer.Token token) {
             switch (token.kind()) {
                 case NUMBER -> frames.peek().add(finite(Double.parseDouble(token.text())));
-                case NAME -> frames.peek().add(new Command(token.text()));
+                case NAME -> frames.peek().add(Command.of(token.text()));
                 case LITERAL_NAME -> frames.peek().add(new Name(token.text()));
                 case STRING -> frames.peek().add(token.text());
                 case DELIMITER -> {
@@ -126,7 +136,7 @@ public final class Interpreter {
                         var proc = new Procedure(frames.pop());
                         frames.peek().add(proc);
                     } else if (token.text().equals("[") || token.text().equals("]") || token.text().equals("<<") || token.text().equals(">>")) {
-                        frames.peek().add(new Command(token.text()));
+                        frames.peek().add(Command.of(token.text()));
                     } else throw error("unsupported delimiter: " + token.text());
                 }
             }
