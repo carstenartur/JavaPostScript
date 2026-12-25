@@ -1,0 +1,46 @@
+package io.github.carstenartur.postscript;
+
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.HexFormat;
+import javax.imageio.ImageIO;
+import io.github.carstenartur.postscript.render.Java2DDctDecoder;
+import io.github.carstenartur.postscript.render.Java2DFontMetrics;
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+
+class DctDecodeTest {
+    private static byte[] jpeg(int type) throws Exception {
+        var image=new BufferedImage(12,7,type);
+        for(int y=0;y<7;y++)for(int x=0;x<12;x++)image.setRGB(x,y,0xff000000|((x*20)<<16)|((y*30)<<8)|80);
+        var out=new ByteArrayOutputStream();assertTrue(ImageIO.write(image,"JPEG",out));return out.toByteArray();
+    }
+    private Interpreter interpreter(int maxPixels){return new Interpreter(100000,new Java2DFontMetrics(),100000,100000,maxPixels,new Java2DDctDecoder());}
+    @Test void grayscaleAndRgb() throws Exception {
+        for(int type:new int[]{BufferedImage.TYPE_BYTE_GRAY,BufferedImage.TYPE_INT_RGB}){
+            byte[] jpeg=jpeg(type);int n=type==BufferedImage.TYPE_BYTE_GRAY?1:3;var ref=ImageIO.read(new ByteArrayInputStream(jpeg));
+            String ps="<"+HexFormat.of().formatHex(jpeg)+"> /DCTDecode filter "+(12*7*n)+" string readstring pop";
+            byte[] actual=interpreter(1000).executeStreaming(ps).getFirst().toString().getBytes(StandardCharsets.ISO_8859_1);int pos=0;
+            for(int y=0;y<7;y++)for(int x=0;x<12;x++)if(n==1)assertEquals(ref.getRaster().getSample(x,y,0),actual[pos++]&255);else{
+                int rgb=ref.getRGB(x,y);assertEquals(rgb>>>16&255,actual[pos++]&255);assertEquals(rgb>>>8&255,actual[pos++]&255);assertEquals(rgb&255,actual[pos++]&255);
+            }
+        }
+    }
+    @Test void exactEoiAndImageIntegration() throws Exception {
+        byte[] image=jpeg(BufferedImage.TYPE_INT_RGB);
+        var out=new ByteArrayOutputStream();out.write("12 7 8 [12 0 0 -7 0 7] currentfile /DCTDecode filter false 3 colorimage\n".getBytes(StandardCharsets.US_ASCII));out.write(image);out.write("\nshowpage".getBytes(StandardCharsets.US_ASCII));
+        var page=interpreter(1000).renderStreaming(new ByteArrayInputStream(out.toByteArray()));
+        assertEquals(252,page.drawings().getFirst().raster().samples().length);
+    }
+    @Test void truncatedAndLimitAndNoProvider() throws Exception {
+        byte[] bytes=jpeg(BufferedImage.TYPE_INT_RGB);
+        String ps="<"+HexFormat.of().formatHex(bytes)+"> /DCTDecode filter read";
+        assertThrows(IllegalArgumentException.class,()->interpreter(20).executeStreaming(ps));
+        assertThrows(IllegalArgumentException.class,()->new Interpreter(10000).executeStreaming(ps));
+        String truncated="<"+HexFormat.of().formatHex(Arrays.copyOf(bytes,bytes.length-2))+"> /DCTDecode filter read";
+        assertThrows(IllegalArgumentException.class,()->interpreter(1000).executeStreaming(truncated));
+    }
+}

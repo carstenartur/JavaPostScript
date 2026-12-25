@@ -1,0 +1,147 @@
+package io.github.carstenartur.postscript.render;
+
+import io.github.carstenartur.postscript.GraphicsModel;
+import io.github.carstenartur.postscript.GraphicsModel.*;
+import io.github.carstenartur.postscript.RasterImage;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.io.UncheckedIOException;
+import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.zip.DeflaterOutputStream;
+
+/** PDF 1.4 adapter: vector paths, clipping, affine strokes, raster XObjects and soft masks. */
+public final class PdfRenderer implements PageRenderer<byte[]> {
+    private final long maxBytes;
+    private final int maxObjects;
+    public PdfRenderer(){this(128L*1024*1024,100_000);}
+    public PdfRenderer(long maxBytes,int maxObjects){
+        if(maxBytes<=0||maxBytes>9_999_999_999L||maxObjects<5)throw new IllegalArgumentException("PDF limits");
+        this.maxBytes=maxBytes;this.maxObjects=maxObjects;
+    }
+    @Override public byte[] render(Page page,Viewport viewport){return renderPages(List.of(page),viewport);}
+    public byte[] renderPages(List<Page> pages,Viewport viewport){
+        var out=new ByteArrayOutputStream();
+        try{var doc=open(out);for(var page:pages)doc.addPage(page,viewport);doc.finish();return out.toByteArray();}
+        catch(IOException e){throw new UncheckedIOException(e);}
+    }
+    /** Write a PDF incrementally. The caller owns the stream and must call finish exactly once. */
+    public Document open(OutputStream destination) throws IOException {return new Document(destination);}
+    private static String num(double x){
+        if(!Double.isFinite(x))throw new IllegalArgumentException("invalid PDF coordinate");
+        return BigDecimal.valueOf(x).stripTrailingZeros().toPlainString();
+    }
+    private static String numbers(double... values){var result=new StringBuilder();for(double value:values)result.append(num(value)).append(' ');return result.toString();}
+    private static String matrix(Matrix m){return numbers(m.a(),m.b(),m.c(),m.d(),m.e(),m.f())+"cm\n";}
+    private static Matrix inverse(Matrix m){
+        double det=m.a()*m.d()-m.b()*m.c();
+        if(!Double.isFinite(det)||det==0)throw new IllegalArgumentException("singular PDF stroke");
+        return new Matrix(m.d()/det,-m.b()/det,-m.c()/det,m.a()/det,(m.c()*m.f()-m.d()*m.e())/det,(m.b()*m.e()-m.a()*m.f())/det);
+    }
+    private static final class Limited extends OutputStream {
+        final OutputStream target;final long limit;long count;
+        Limited(OutputStream target,long limit){this.target=Objects.requireNonNull(target);this.limit=limit;}
+        private void space(int n){if(n<0||n>limit-count)throw new IllegalArgumentException("limitcheck: PDF output bytes");}
+        @Override public void write(int b)throws IOException{space(1);target.write(b);count++;}
+        @Override public void write(byte[] b,int off,int len)throws IOException{Objects.checkFromIndexSize(off,len,b.length);space(len);target.write(b,off,len);count+=len;}
+        void ascii(String value)throws IOException{write(value.getBytes(StandardCharsets.US_ASCII));}
+        @Override public void flush()throws IOException{target.flush();}
+    }
+    private static void path(Limited content,List<Segment> segments,Matrix transform) throws IOException {
+        try{
+            GraphicsModel.traverse(segments,new PathSink(){
+                private String point(double x,double y){var p=transform.apply(x,y);return numbers(p.x(),p.y());}
+                private void write(String value){try{content.ascii(value);}catch(IOException e){throw new UncheckedIOException(e);}}
+                public void move(double x,double y){write(point(x,y)+"m\n");}
+                public void line(double x,double y){write(point(x,y)+"l\n");}
+                public void curve(double a,double b,double c,double d,double x,double y){write(point(a,b)+point(c,d)+point(x,y)+"c\n");}
+                public void close(){write("h\n");}
+            });
+        }catch(UncheckedIOException e){throw e.getCause();}
+    }
+    public final class Document {
+        private final Limited out;
+        private final ArrayList<Long> offsets=new ArrayList<>();
+        private final ArrayList<Integer> pages=new ArrayList<>();
+        private boolean finished;
+        private Document(OutputStream destination)throws IOException{
+            out=new Limited(destination,maxBytes);
+            offsets.add(0L);reserve();reserve(); // catalog and page tree
+            out.ascii("%PDF-1.4\n%");out.write(new byte[]{(byte)0xe2,(byte)0xe3,(byte)0xcf,(byte)0xd3,10});
+        }
+        private int reserve(){if(offsets.size()>maxObjects)throw new IllegalArgumentException("limitcheck: PDF objects");offsets.add(-1L);return offsets.size()-1;}
+        private void start(int id)throws IOException{if(offsets.get(id)!=-1)throw new IllegalStateException("duplicate PDF object");offsets.set(id,out.count);out.ascii(id+" 0 obj\n");}
+        private void end()throws IOException{out.ascii("\nendobj\n");}
+        private void object(int id,String body)throws IOException{start(id);out.ascii(body);end();}
+        private int stream(String dict,byte[] data)throws IOException{
+            int id=reserve();start(id);out.ascii("<< "+dict+" /Length "+data.length+" >>\nstream\n");out.write(data);out.ascii("\nendstream");end();return id;
+        }
+        private int image(Drawing drawing,boolean alpha)throws IOException{
+            var raster=drawing.raster();boolean gray=alpha||raster.format()==RasterImage.Format.GRAY8;
+            var bytes=new ByteArrayOutputStream();
+            try(var zip=new DeflaterOutputStream(new Limited(bytes,maxBytes-out.count))){
+                int rowSize=Math.multiplyExact(raster.width(),gray?1:3);if(rowSize>maxBytes-out.count)throw new IllegalArgumentException("limitcheck: PDF raster row");byte[] row=new byte[rowSize];
+                for(int y=0;y<raster.height();y++){
+                    int at=0;
+                    for(int x=0;x<raster.width();x++){
+                        if(gray)row[at++]=(byte)raster.sample(x,y,0);
+                        else {
+                            int rgb=raster.format()==RasterImage.Format.MASK8?color(drawing.color()):raster.rgb(x,y);
+                            row[at++]=(byte)(rgb>>>16);row[at++]=(byte)(rgb>>>8);row[at++]=(byte)rgb;
+                        }
+                    }
+                    zip.write(row);
+                }
+            }
+            String mask="";
+            if(!alpha&&raster.format()==RasterImage.Format.MASK8)mask=" /SMask "+image(drawing,true)+" 0 R";
+            return stream("/Type /XObject /Subtype /Image /Width "+raster.width()+" /Height "+raster.height()+" /BitsPerComponent 8 /ColorSpace "+(gray?"/DeviceGray":"/DeviceRGB")+" /Filter /FlateDecode"+mask,bytes.toByteArray());
+        }
+        private int color(Color color){return ((int)Math.round(color.red()*255)<<16)|((int)Math.round(color.green()*255)<<8)|(int)Math.round(color.blue()*255);}
+        public void addPage(Page page,Viewport viewport)throws IOException{
+            if(finished)throw new IllegalStateException("PDF finished");Objects.requireNonNull(page);Objects.requireNonNull(viewport);
+            var data=new ByteArrayOutputStream();var content=new Limited(data,maxBytes-out.count);var resources=new StringBuilder();int imageIndex=0;
+            content.ascii("q\n"+matrix(new Matrix(1,0,0,1,-viewport.x(),-viewport.y())));
+            for(var drawing:page.drawings()){
+                content.ascii("q\n");
+                for(var clip=drawing.clip();clip!=null;clip=clip.parent()){
+                    path(content,clip.path(),Matrix.identity());content.ascii(clip.evenOdd()?"W* n\n":"W n\n");
+                }
+                if(drawing.raster()!=null){
+                    var raster=drawing.raster();String name="Im"+(++imageIndex);int image=image(drawing,false);
+                    resources.append('/').append(name).append(' ').append(image).append(" 0 R ");
+                    var m=raster.imageToPage().concat(new Matrix(raster.width(),0,0,-raster.height(),0,raster.height()));
+                    content.ascii(matrix(m)+"/"+name+" Do\n");
+                }else{
+                    boolean stroke=drawing.paint()==Paint.STROKE;var c=drawing.color();
+                    content.ascii(numbers(c.red(),c.green(),c.blue())+(stroke?"RG\n":"rg\n"));
+                    Matrix transform=Matrix.identity();
+                    if(stroke){
+                        transform=inverse(drawing.strokeMatrix());content.ascii(matrix(drawing.strokeMatrix()));
+                        content.ascii(num(drawing.lineWidth())+" w\n"+drawing.lineCap()+" J\n"+drawing.lineJoin()+" j\n"+num(drawing.miterLimit())+" M\n[");
+                        for(double dash:drawing.dash())content.ascii(num(dash)+" ");content.ascii("] "+num(drawing.dashOffset())+" d\n");
+                    }
+                    path(content,drawing.path(),transform);
+                    content.ascii(stroke?"S\n":drawing.paint()==Paint.EVEN_ODD_FILL?"f*\n":"f\n");
+                }
+                content.ascii("Q\n");
+            }
+            content.ascii("Q\n");int contents=stream("",data.toByteArray());int id=reserve();
+            object(id,"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 "+numbers(viewport.width(),viewport.height())+"] /Resources << /XObject << "+resources+" >> >> /Contents "+contents+" 0 R >>");pages.add(id);
+        }
+        public void finish()throws IOException{
+            if(finished)throw new IllegalStateException("PDF finished");
+            if(pages.isEmpty())throw new IllegalStateException("PDF without pages");finished=true;
+            var kids=new StringBuilder();for(int id:pages)kids.append(id).append(" 0 R ");
+            object(2,"<< /Type /Pages /Count "+pages.size()+" /Kids ["+kids+"] >>");object(1,"<< /Type /Catalog /Pages 2 0 R >>");
+            long xref=out.count;out.ascii("xref\n0 "+offsets.size()+"\n0000000000 65535 f \n");
+            for(int i=1;i<offsets.size();i++){long offset=offsets.get(i);if(offset<0)throw new IllegalStateException("missing PDF object");out.ascii(String.format(Locale.ROOT,"%010d 00000 n \n",offset));}
+            out.ascii("trailer\n<< /Size "+offsets.size()+" /Root 1 0 R >>\nstartxref\n"+xref+"\n%%EOF\n");out.flush();
+        }
+    }
+}

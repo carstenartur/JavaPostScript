@@ -14,17 +14,27 @@ final class DecodeFilter implements AutoCloseable {
     private final Runnable charge;
     private int next=-2;
     private boolean closed;
-    DecodeFilter(String name,IntSupplier source,Runnable charge,int earlyChange){
+    record Options(int earlyChange,int predictor,int colors,int bits,int columns,int colorTransform){
+        Options {
+            if(earlyChange!=0&&earlyChange!=1||predictor!=1&&predictor!=2&&(predictor<10||predictor>15)||colors<=0||columns<=0||
+               bits!=1&&bits!=2&&bits!=4&&bits!=8&&bits!=16||colorTransform< -1||colorTransform>1)throw new IllegalArgumentException("rangecheck: decode parameters");
+        }
+    }
+    DecodeFilter(String name,IntSupplier source,Runnable charge,Options options,DctDecoder dct,int maxInput,int maxSamples,int maxPixels){
         this.charge=charge;
         IntSupplier input=()->{charge.run();return source.getAsInt();};
-        decoder=switch(name){
+        long rowSamples=(long)options.colors()*options.columns();
+        if(options.predictor()!=1&&(rowSamples>maxSamples||rowSamples*options.bits()>8L*maxSamples||rowSamples*options.bits()>Integer.MAX_VALUE))throw new IllegalArgumentException("limitcheck: predictor row");
+        Decoder raw=switch(name){
             case "ASCIIHexDecode" -> new Hex(input);
             case "ASCII85Decode" -> new Ascii85(input);
             case "RunLengthDecode" -> new RunLength(input);
             case "FlateDecode" -> new Flate(input);
-            case "LZWDecode" -> new Lzw(input,earlyChange);
+            case "LZWDecode" -> new Lzw(input,options.earlyChange());
+            case "DCTDecode" -> new Dct(input,options.colorTransform(),dct,maxInput,maxSamples,maxPixels);
             default -> throw new IllegalArgumentException("undefined: "+name);
         };
+        decoder=options.predictor()==1?raw:new Predictor(raw,options,charge);
     }
     // One decoded byte of lookahead consumes the end marker at exact image boundaries.
     int readByte(){
@@ -127,6 +137,76 @@ final class DecodeFilter implements AutoCloseable {
             }catch(DataFormatException e){throw new IllegalArgumentException("ioerror: malformed Flate data",e);}
         }
         @Override public void close(){inflater.end();}
+    }
+    private static final class Dct implements Decoder {
+        private final IntSupplier source;
+        private final int transform,maxInput,maxSamples,maxPixels;
+        private final DctDecoder provider;
+        private byte[] decoded;private int pos;
+        Dct(IntSupplier source,int transform,DctDecoder provider,int maxInput,int maxSamples,int maxPixels){
+            if(provider==null)throw new IllegalArgumentException("unsupported DCTDecode: no JPEG provider");
+            this.source=source;this.transform=transform;this.provider=provider;this.maxInput=maxInput;this.maxSamples=maxSamples;this.maxPixels=maxPixels;
+        }
+        public int read(){
+            if(decoded==null){
+                var image=JpegFrame.read(source,maxInput,maxSamples,maxPixels);
+                decoded=provider.decode(image.bytes(),image.width(),image.height(),image.components(),transform);
+                if(decoded==null||decoded.length!=(long)image.width()*image.height()*image.components())throw malformed();
+            }
+            return pos<decoded.length?Byte.toUnsignedInt(decoded[pos++]):-1;
+        }
+        @Override public void close(){decoded=null;}
+    }
+    private static final class Predictor implements Decoder {
+        private final Decoder raw;
+        private final Runnable charge;
+        private final Options options;
+        private final int rowBytes,bytesPerPixel;
+        private byte[] row,previous;
+        private int pos;
+        Predictor(Decoder raw,Options options,Runnable charge){
+            this.raw=raw;this.options=options;this.charge=charge;
+            rowBytes=(int)(((long)options.colors()*options.columns()*options.bits()+7)/8);
+            bytesPerPixel=(int)(((long)options.colors()*options.bits()+7)/8);
+            row=new byte[rowBytes];previous=new byte[rowBytes];pos=rowBytes;
+        }
+        public int read(){
+            if(pos==rowBytes){
+                charge.run();int first=raw.read();if(first<0)return -1;
+                int filter=options.predictor()==2?-1:first;
+                if(filter< -1||filter>4)throw malformed();
+                int offset=0;
+                if(filter==-1)row[offset++]=(byte)first;
+                for(int i=offset;i<rowBytes;i++){charge.run();int b=raw.read();if(b<0)throw malformed();row[i]=(byte)b;}
+                if(filter==-1)tiff();else png(filter);
+                pos=0;
+            }
+            int b=Byte.toUnsignedInt(row[pos++]);
+            if(pos==rowBytes&&options.predictor()!=2){var tmp=previous;previous=row;row=tmp;}
+            return b;
+        }
+        private void tiff(){
+            int bits=options.bits(),colors=options.colors(),samples=colors*options.columns(),mask=(1<<bits)-1;
+            for(int i=colors;i<samples;i++){
+                charge.run();int value=(sample(i*bits,bits)+sample((i-colors)*bits,bits))&mask;
+                store(i*bits,bits,value);
+            }
+        }
+        private int sample(int offset,int bits){
+            int value=0;for(int i=0;i<bits;i++){int p=offset+i;value=(value<<1)|((row[p>>>3]>>>(7-(p&7)))&1);}return value;
+        }
+        private void store(int offset,int bits,int value){
+            for(int i=0;i<bits;i++){int p=offset+i,m=1<<(7-(p&7));int b=row[p>>>3]&255;row[p>>>3]=(byte)((b&~m)|(((value>>>(bits-i-1))&1)*m));}
+        }
+        private void png(int filter){
+            for(int i=0;i<rowBytes;i++){
+                charge.run();int left=i<bytesPerPixel?0:row[i-bytesPerPixel]&255,up=previous[i]&255,diagonal=i<bytesPerPixel?0:previous[i-bytesPerPixel]&255;
+                int predictor=switch(filter){case 0->0;case 1->left;case 2->up;case 3->(left+up)/2;case 4->paeth(left,up,diagonal);default->throw malformed();};
+                row[i]=(byte)((row[i]&255)+predictor);
+            }
+        }
+        private static int paeth(int a,int b,int c){int p=a+b-c,pa=Math.abs(p-a),pb=Math.abs(p-b),pc=Math.abs(p-c);return pa<=pb&&pa<=pc?a:pb<=pc?b:c;}
+        @Override public void close(){raw.close();}
     }
     private static final class Lzw implements Decoder {
         private final IntSupplier input;
