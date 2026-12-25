@@ -158,6 +158,12 @@ public final class Interpreter {
                 if(bound!=0)System.err.println("postscript.boundpair\t"+ops[a].name()+"\t"+ops[b].name()+"\t"+bound);
             }
         }
+        if(state.operatorCounts!=null){
+            for(var opcode:Opcode.values()){
+                long count=state.operatorCounts[opcode.ordinal()];
+                if(count!=0)System.err.println("postscript.operator\t"+opcode.name()+"\t"+count);
+            }
+        }
         return state;
     }
     private void executeCursor(State state,Lexer.Cursor cursor,int depth) {
@@ -400,7 +406,9 @@ public final class Interpreter {
             }
         }
         int size(Object o) {
-            double n=number(o);
+            return checkedSize(number(o));
+        }
+        int checkedSize(double n) {
             if (n<0 || n!=Math.rint(n) || n>limit) throw error("rangecheck");
             return (int)n;
         }
@@ -601,6 +609,7 @@ public final class Interpreter {
                     graphics.move(origin.x()+m.a()*advance.x()+m.c()*advance.y(),origin.y()+m.b()*advance.x()+m.d()*advance.y());
                 }
 
+        final long[] operatorCounts=Boolean.getBoolean("postscript.operatorCounts")?new long[Opcode.values().length]:null;
         final int opcodeCount=Opcode.values().length;
         final long[] operatorPairs=Boolean.getBoolean("postscript.operatorPairs")?new long[opcodeCount*opcodeCount]:null;
         int previousOpcode=-1;
@@ -611,6 +620,8 @@ public final class Interpreter {
                 if(previousOpcode>=0)operatorPairs[previousOpcode*opcodeCount+current]++;
                 previousOpcode=current;
             }
+
+            if(operatorCounts!=null)operatorCounts[opcode.ordinal()]++;
             switch(opcode) {
                 case ADD -> binary((a,b)->a+b);
                 case SUB -> binary((a,b)->a-b);
@@ -645,7 +656,7 @@ public final class Interpreter {
                 }
                 case DUP -> stack.duplicate();
                 case COUNT -> push((double)stack.size());
-                case INDEX -> {int n=size(pop());if(n>=stack.size()) throw error("stackunderflow");stack.index(n);}
+                case INDEX -> {int n=checkedSize(stack.popNumber());if(n>=stack.size()) throw error("stackunderflow");stack.index(n);}
                 case COPY -> {int n=size(pop());for(int i=0;i<n;i++) tick();stack.copy(n);}
                 case ROLL -> {
                     double shift=stack.popNumber();
