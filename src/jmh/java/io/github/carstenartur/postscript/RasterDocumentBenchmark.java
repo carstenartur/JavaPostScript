@@ -22,8 +22,8 @@ public class RasterDocumentBenchmark {
     private GraphicsModel.Page page;
     private Java2DRenderer renderer;
     @Setup public void setup() throws Exception {
-        interpreter=new Interpreter(1_000_000,new Java2DFontMetrics());
-        document=new EpsReader(interpreter,1_000_000).readStreaming(
+        interpreter=new Interpreter(150_000_000,new Java2DFontMetrics(),60_000_000,25_000_000,9_000_000);
+        document=new EpsReader(interpreter,60_000_000).readStreaming(
             Files.readAllBytes(Path.of("target/raster-scaling",size+".eps")));
         page=document.interpret(interpreter);
         renderer=new Java2DRenderer(1,10_000_000);
