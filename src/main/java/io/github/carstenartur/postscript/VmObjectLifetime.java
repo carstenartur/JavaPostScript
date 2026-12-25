@@ -1,0 +1,28 @@
+package io.github.carstenartur.postscript;
+
+import java.util.IdentityHashMap;
+
+/** Tracks explicitly registered VM allocations by identity and allocation epoch. */
+final class VmObjectLifetime {
+    private final IdentityHashMap<Object,Long> births=new IdentityHashMap<>();
+    private long epoch;
+    long checkpoint(){return epoch;}
+    <T> T allocated(T value){
+        births.putIfAbsent(value,++epoch);
+        return value;
+    }
+    <T> T view(T value,Object backing){
+        births.put(value,births.getOrDefault(backing,0L));
+        return value;
+    }
+    void validate(long checkpoint,Iterable<?> roots,Runnable tick){
+        for(Object root:roots){
+            tick.run();
+            if(births.getOrDefault(root,0L)>checkpoint)
+                throw new IllegalArgumentException("invalidrestore");
+        }
+    }
+    void discardAfter(long checkpoint){
+        births.entrySet().removeIf(entry->entry.getValue()>checkpoint);
+    }
+}
