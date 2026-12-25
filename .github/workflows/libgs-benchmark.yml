@@ -39,6 +39,14 @@ jobs:
               assert len(times)==50
               print(p.stem, "median ms", statistics.median(times), "mean ms", statistics.mean(times))
           PY
+      - name: Measure warm Java on same runner and fixture bytes
+        run: |
+          mvn -B -Pbenchmarks exec:exec@jmh '-Djmh.include=.*WarmPngBenchmark.convert' '-Djmh.parameter=-p=document=gnuplot-lines.eps,matplotlib-lines.eps,graphviz-graph.eps,inkscape-shapes.eps,dvips-typesetting.eps' -Djmh.output=target/libgs-results/java-jmh.json
+          git rev-parse HEAD > target/libgs-results/environment.txt
+          java -version >> target/libgs-results/environment.txt 2>&1
+          gs --version >> target/libgs-results/environment.txt
+          lscpu >> target/libgs-results/environment.txt
+          sha256sum target/corpus/*.eps >> target/libgs-results/environment.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
