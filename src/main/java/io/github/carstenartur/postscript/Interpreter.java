@@ -24,7 +24,7 @@ public final class Interpreter {
         @Override public int hashCode() {return body.hashCode();}
     }
     private enum Opcode {
-        ADD("add"), SUB("sub"), MUL("mul"), DIV("div"), NEG("neg"), DUP("dup"), EXCH("exch"), POP("pop"), CLEAR("clear"), NULL("null"), TRUE("true"), FALSE("false"), EQ("eq"), LT("lt"), GT("gt"), DEF("def"), DICT("dict"), BEGIN("begin"), END("end"), CURRENTDICT("currentdict"), LOAD("load"), ARRAY_OPEN("["), ARRAY_CLOSE("]"), DICT_OPEN("<<"), DICT_CLOSE(">>"), ARRAY("array"), LENGTH("length"), GET("get"), PUT("put"), GSAVE("gsave"), GRESTORE("grestore"), NEWPATH("newpath"), MOVETO("moveto"), RMOVETO("rmoveto"), RLINETO("rlineto"), RCURVETO("rcurveto"), CURRENTPOINT("currentpoint"), LINETO("lineto"), CURVETO("curveto"), CLOSEPATH("closepath"), STROKE("stroke"), FILL("fill"), EOFILL("eofill"), SETLINEWIDTH("setlinewidth"), SETMITERLIMIT("setmiterlimit"), SETLINECAP("setlinecap"), SETLINEJOIN("setlinejoin"), SETGRAY("setgray"), SETRGBCOLOR("setrgbcolor"), TRANSLATE("translate"), SCALE("scale"), ROTATE("rotate"), BIND("bind"), EXEC("exec"), IF("if"), IFELSE("ifelse"), REPEAT("repeat"), UNKNOWN("");
+        ADD("add"), SUB("sub"), MUL("mul"), DIV("div"), NEG("neg"), ABS("abs"), SQRT("sqrt"), EXP("exp"), LN("ln"), LOG("log"), SIN("sin"), COS("cos"), ATAN("atan"), FLOOR("floor"), CEILING("ceiling"), ROUND("round"), TRUNCATE("truncate"), IDIV("idiv"), MOD("mod"), DUP("dup"), EXCH("exch"), POP("pop"), CLEAR("clear"), NULL("null"), TRUE("true"), FALSE("false"), EQ("eq"), LT("lt"), GT("gt"), DEF("def"), DICT("dict"), BEGIN("begin"), END("end"), CURRENTDICT("currentdict"), LOAD("load"), ARRAY_OPEN("["), ARRAY_CLOSE("]"), DICT_OPEN("<<"), DICT_CLOSE(">>"), ARRAY("array"), LENGTH("length"), GET("get"), PUT("put"), GSAVE("gsave"), GRESTORE("grestore"), NEWPATH("newpath"), MOVETO("moveto"), RMOVETO("rmoveto"), RLINETO("rlineto"), RCURVETO("rcurveto"), CURRENTPOINT("currentpoint"), LINETO("lineto"), CURVETO("curveto"), CLOSEPATH("closepath"), STROKE("stroke"), FILL("fill"), EOFILL("eofill"), SETLINEWIDTH("setlinewidth"), SETMITERLIMIT("setmiterlimit"), SETLINECAP("setlinecap"), SETLINEJOIN("setlinejoin"), SETGRAY("setgray"), SETRGBCOLOR("setrgbcolor"), TRANSLATE("translate"), SCALE("scale"), ROTATE("rotate"), BIND("bind"), EXEC("exec"), IF("if"), IFELSE("ifelse"), REPEAT("repeat"), UNKNOWN("");
         final String text;
         Opcode(String text) { this.text=text; }
         static final Map<String,Opcode> BY_NAME;
@@ -230,6 +230,32 @@ public final class Interpreter {
                 case MUL -> binary((a,b)->a*b);
                 case DIV -> binary((a,b)->a/b);
                 case NEG -> push(finite(-stack.popNumber()));
+                case ABS -> push(Math.abs(stack.popNumber()));
+                case SQRT -> push(finite(Math.sqrt(stack.popNumber())));
+                case EXP -> binary(Math::pow);
+                case LN -> push(finite(Math.log(stack.popNumber())));
+                case LOG -> push(finite(Math.log10(stack.popNumber())));
+                case SIN -> push(finite(Math.sin(Math.toRadians(stack.popNumber()%360))));
+                case COS -> push(finite(Math.cos(Math.toRadians(stack.popNumber()%360))));
+                case ATAN -> {
+                    double x=stack.popNumber(),y=stack.popNumber();
+                    if(x==0&&y==0) throw error("undefinedresult");
+                    double angle=Math.toDegrees(Math.atan2(y,x));
+                    push(angle<0?angle+360:angle);
+                }
+                case FLOOR -> push(Math.floor(stack.popNumber()));
+                case CEILING -> push(Math.ceil(stack.popNumber()));
+                case ROUND -> push(Math.floor(stack.popNumber()+0.5));
+                case TRUNCATE -> {double n=stack.popNumber();push(n<0?Math.ceil(n):Math.floor(n));}
+                case IDIV, MOD -> {
+                    double b=stack.popNumber(),a=stack.popNumber();
+                    if(a!=Math.rint(a)||b!=Math.rint(b)||a<Integer.MIN_VALUE||a>Integer.MAX_VALUE||b<Integer.MIN_VALUE||b>Integer.MAX_VALUE) throw error("typecheck");
+                    if(b==0) throw error("undefinedresult");
+                    if(opcode==Opcode.IDIV) {
+                        if(a==Integer.MIN_VALUE&&b==-1) throw error("rangecheck");
+                        push((double)((int)a/(int)b));
+                    } else push((double)((int)a%(int)b));
+                }
                 case DUP -> stack.duplicate();
                 case EXCH -> stack.exchange();
                 case POP -> stack.discard();
