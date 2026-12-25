@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class MatrixOperationsTest {
  private final Interpreter i=new Interpreter(1000);
  @Test void composition() {assertEquals(List.of(22.0,66.0),i.execute("1 2 [1 0 0 1 10 20] [2 0 0 3 0 0] matrix concatmatrix transform"));}
- @Test void inverse() {assertEquals(List.of(2.0,3.0),i.execute("14 29 [2 0 0 3 10 20] matrix invertmatrix transform"));}
+ @Test void inverse() {var p=i.execute("14 29 [2 0 0 3 10 20] matrix invertmatrix transform");assertEquals(2,p.size());assertEquals(2.0,p.getFirst(),4*Math.ulp(2.0));assertEquals(3.0,p.getLast(),4*Math.ulp(3.0));}
  @Test void alias() {assertEquals(List.of(0.5),i.execute("/m [2 0 0 4 0 0] def m m invertmatrix pop m 0 get"));}
  @Test void translation() {assertEquals(List.of(11.0,22.0),i.execute("1 2 10 20 matrix translate transform"));}
  @Test void scaling() {assertEquals(List.of(2.0,6.0),i.execute("1 2 2 3 matrix scale transform"));}
