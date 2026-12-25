@@ -46,7 +46,7 @@ currentdash	implemented-unverified
 currentdict	implemented-unverified
 currentfile	missing
 currentfont	implemented-unverified
-currentglobal	missing
+currentglobal	partial
 currentgray	implemented-unverified
 currentmatrix	implemented-unverified
 currentpacking	missing
@@ -180,7 +180,7 @@ setcolor	missing
 setcolorspace	missing
 setdash	implemented-unverified
 setfont	implemented-unverified
-setglobal	missing
+setglobal	partial
 setgray	implemented-unverified
 setlinecap	implemented-unverified
 setlinejoin	implemented-unverified
