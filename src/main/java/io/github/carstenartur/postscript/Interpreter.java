@@ -149,6 +149,7 @@ public final class Interpreter {
         var state=new State();
         state.input=cursor;
         executeCursor(state,cursor,0);
+        if(state.nameCacheStats)System.err.println("postscript.namecache\t"+state.nameHits+"\t"+state.nameMisses+"\t"+state.nameInvalidations+"\t"+state.nameCapacityMisses);
         if(state.operatorCounts!=null){
             for(var opcode:Opcode.values()){
                 long count=state.operatorCounts[opcode.ordinal()];
@@ -320,13 +321,21 @@ public final class Interpreter {
             return null;
         }
         private final Map<String,Object> nameCache=Boolean.getBoolean("postscript.nameCache")?new HashMap<>():null;
-        private void invalidateNames(){if(nameCache!=null)nameCache.clear();}
+        private final boolean nameCacheStats=nameCache!=null&&Boolean.getBoolean("postscript.nameCacheStats");
+        private long nameHits,nameMisses,nameInvalidations,nameCapacityMisses;
+        private void invalidateNames(){
+            if(nameCache!=null){
+                if(nameCacheStats&&!nameCache.isEmpty())nameInvalidations++;
+                nameCache.clear();
+            }
+        }
         Object lookup(String name){
             if(nameCache==null)return lookupUncached(name);
             Object value=nameCache.get(name);
-            if(value!=null)return value;
+            if(value!=null){if(nameCacheStats)nameHits++;return value;}
+            if(nameCacheStats)nameMisses++;
             value=lookupUncached(name);
-            if(value!=null&&nameCache.size()<256)nameCache.put(name,value);
+            if(value!=null){if(nameCache.size()<256)nameCache.put(name,value);else if(nameCacheStats)nameCapacityMisses++;}
             return value;
         }
         Object lookupUncached(String name) {
