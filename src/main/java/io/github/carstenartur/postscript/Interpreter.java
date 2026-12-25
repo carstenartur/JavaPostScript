@@ -622,12 +622,12 @@ public final class Interpreter {
                     if (stack.isEmpty()) throw error("unmatchedmark");
                     pop();
                     Collections.reverse(items);
-                    push(items);
+                    push(new PsArray(items.toArray()));
                 }
                 case ARRAY -> {
                     int n=size(pop());
                     for (int i=0;i<n;i++) tick();
-                    push(new ArrayList<>(Collections.nCopies(n, NullValue.INSTANCE)));
+                    var data=new Object[n];Arrays.fill(data,NullValue.INSTANCE);push(new PsArray(data));
                 }
                 case ALOAD -> {
                     Object target=pop();
@@ -666,9 +666,11 @@ public final class Interpreter {
                     writable(to);
                     if(index>to.size()||from.size()>to.size()-index) throw error("rangecheck");
                     for(int i=0;i<from.size();i++) tick();
-                    // Snapshot source before writing: overlapping intervals must behave like memmove.
-                    var values=new ArrayList<>(from);
-                    for(int i=0;i<values.size();i++) setArray(to,index+i,values.get(i));
+                    if(from instanceof PsArray src && to instanceof PsArray dst) dst.copyFrom(index,src);
+                    else {
+                        var values=new ArrayList<>(from);
+                        for(int i=0;i<values.size();i++) setArray(to,index+i,values.get(i));
+                    }
                 }
                 case GET -> {
                     Object key=pop(), target=pop();
