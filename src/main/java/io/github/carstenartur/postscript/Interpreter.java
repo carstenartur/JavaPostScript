@@ -142,7 +142,7 @@ public final class Interpreter {
             parseToken(frames,token);
             if(frames.size()==1&&!frames.peek().isEmpty()) {
                 cursor.consumeTokenSeparator();
-                try {state.run(new Instructions(frames.peek()),depth);}
+                try {state.runSingle(frames.peek().getFirst(),depth);}
                 catch(IllegalArgumentException e){throw new IllegalArgumentException(e.getMessage()+" [source offset "+token.offset()+", token "+token.kind()+"]",e); }
                 frames.peek().clear();
             }
@@ -326,6 +326,16 @@ public final class Interpreter {
         void binary(DoubleBinaryOperator op) {
             double b=stack.popNumber(), a=stack.popNumber();
             push(finite(op.applyAsDouble(a,b)));
+        }
+        /** Execute one parsed top-level object without allocating instruction arrays. */
+        void runSingle(Object item,int depth) {
+            if(depth>=128)throw error("execution nesting limit");
+            tick();
+            if(item instanceof Double value) push(value.doubleValue());
+            else if(item instanceof Command cmd) {
+                try {command(cmd,depth);} catch(IllegalArgumentException e){if(input==null)throw e;throw new IllegalArgumentException(e.getMessage()+" [operator "+cmd.text()+"]",e);}
+            } else if(item instanceof Procedure p) push(materialize(p,depth+1));
+            else push(item);
         }
         void run(Instructions body, int depth) {
             if (depth >= 128) throw error("execution nesting limit");
