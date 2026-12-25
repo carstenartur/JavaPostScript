@@ -24,7 +24,7 @@ public final class Interpreter {
         @Override public int hashCode() {return body.hashCode();}
     }
     private enum Opcode {
-        ADD("add"), SUB("sub"), MUL("mul"), DIV("div"), NEG("neg"), ABS("abs"), SQRT("sqrt"), EXP("exp"), LN("ln"), LOG("log"), SIN("sin"), COS("cos"), ATAN("atan"), FLOOR("floor"), CEILING("ceiling"), ROUND("round"), TRUNCATE("truncate"), IDIV("idiv"), MOD("mod"), DUP("dup"), COUNT("count"), INDEX("index"), COPY("copy"), ROLL("roll"), EXCH("exch"), POP("pop"), CLEAR("clear"), NULL("null"), TRUE("true"), FALSE("false"), EQ("eq"), NE("ne"), LE("le"), GE("ge"), AND("and"), OR("or"), XOR("xor"), NOT("not"), BITSHIFT("bitshift"), LT("lt"), GT("gt"), DEF("def"), DICT("dict"), BEGIN("begin"), END("end"), CURRENTDICT("currentdict"), SYSTEMDICT("systemdict"), USERDICT("userdict"), GLOBALDICT("globaldict"), KNOWN("known"), WHERE("where"), UNDEF("undef"), STORE("store"), LOAD("load"), ARRAY_OPEN("["), ARRAY_CLOSE("]"), DICT_OPEN("<<"), DICT_CLOSE(">>"), ARRAY("array"), LENGTH("length"), GET("get"), PUT("put"), GSAVE("gsave"), GRESTORE("grestore"), NEWPATH("newpath"), MOVETO("moveto"), RMOVETO("rmoveto"), RLINETO("rlineto"), RCURVETO("rcurveto"), CURRENTPOINT("currentpoint"), LINETO("lineto"), CURVETO("curveto"), CLOSEPATH("closepath"), STROKE("stroke"), FILL("fill"), EOFILL("eofill"), SETLINEWIDTH("setlinewidth"), SETMITERLIMIT("setmiterlimit"), SETLINECAP("setlinecap"), SETLINEJOIN("setlinejoin"), SETGRAY("setgray"), SETRGBCOLOR("setrgbcolor"), MATRIX("matrix"), CURRENTMATRIX("currentmatrix"), DEFAULTMATRIX("defaultmatrix"), SETMATRIX("setmatrix"), CONCAT("concat"), TRANSLATE("translate"), SCALE("scale"), ROTATE("rotate"), BIND("bind"), EXEC("exec"), IF("if"), IFELSE("ifelse"), REPEAT("repeat"), UNKNOWN("");
+        ADD("add"), SUB("sub"), MUL("mul"), DIV("div"), NEG("neg"), ABS("abs"), SQRT("sqrt"), EXP("exp"), LN("ln"), LOG("log"), SIN("sin"), COS("cos"), ATAN("atan"), FLOOR("floor"), CEILING("ceiling"), ROUND("round"), TRUNCATE("truncate"), IDIV("idiv"), MOD("mod"), DUP("dup"), COUNT("count"), INDEX("index"), COPY("copy"), ROLL("roll"), EXCH("exch"), POP("pop"), CLEAR("clear"), NULL("null"), TRUE("true"), FALSE("false"), EQ("eq"), NE("ne"), LE("le"), GE("ge"), AND("and"), OR("or"), XOR("xor"), NOT("not"), BITSHIFT("bitshift"), LT("lt"), GT("gt"), DEF("def"), DICT("dict"), BEGIN("begin"), END("end"), CURRENTDICT("currentdict"), SYSTEMDICT("systemdict"), USERDICT("userdict"), GLOBALDICT("globaldict"), KNOWN("known"), WHERE("where"), UNDEF("undef"), STORE("store"), LOAD("load"), ARRAY_OPEN("["), ARRAY_CLOSE("]"), DICT_OPEN("<<"), DICT_CLOSE(">>"), ARRAY("array"), LENGTH("length"), GET("get"), PUT("put"), GSAVE("gsave"), GRESTORE("grestore"), NEWPATH("newpath"), MOVETO("moveto"), RMOVETO("rmoveto"), RLINETO("rlineto"), RCURVETO("rcurveto"), CURRENTPOINT("currentpoint"), LINETO("lineto"), CURVETO("curveto"), CLOSEPATH("closepath"), STROKE("stroke"), FILL("fill"), EOFILL("eofill"), SETLINEWIDTH("setlinewidth"), SETMITERLIMIT("setmiterlimit"), SETLINECAP("setlinecap"), SETLINEJOIN("setlinejoin"), SETGRAY("setgray"), SETRGBCOLOR("setrgbcolor"), MATRIX("matrix"), CURRENTMATRIX("currentmatrix"), DEFAULTMATRIX("defaultmatrix"), SETMATRIX("setmatrix"), CONCAT("concat"), TRANSLATE("translate"), SCALE("scale"), ROTATE("rotate"), READONLY("readonly"), RCHECK("rcheck"), WCHECK("wcheck"), BIND("bind"), EXEC("exec"), IF("if"), IFELSE("ifelse"), REPEAT("repeat"), UNKNOWN("");
         final String text;
         Opcode(String text) { this.text=text; }
         static final Map<String,Opcode> BY_NAME;
@@ -220,7 +220,7 @@ public final class Interpreter {
             return (int)n;
         }
         @SuppressWarnings("unchecked")
-        void setArray(List<?> a,int i,Object value) { ((List<Object>)a).set(i,value); }
+        void setArray(List<?> a,int i,Object value) { writable(a); ((List<Object>)a).set(i,value); }
         void command(Command command,int depth) {
             String name=command.text();
             Object value=lookup(name);
@@ -233,7 +233,12 @@ public final class Interpreter {
             if(command.opcode()==Opcode.UNKNOWN) throw error("undefined: "+name);
             operator(command.opcode(),depth);
         }
+        final Set<Object> readOnlyObjects=Collections.newSetFromMap(new IdentityHashMap<>());
+        boolean composite(Object o) {return o instanceof Dictionary||o instanceof List<?>||o instanceof Procedure||o instanceof String;}
+        boolean isWritable(Object o) {return composite(o)&&!readOnlyObjects.contains(o)&&(!(o instanceof Dictionary d)||!d.readOnly);}
+        void writable(Object o) {if(!isWritable(o)) throw error("invalidaccess");}
         Procedure bind(Procedure p,int depth) {
+            if(!isWritable(p)) return p;
             if(depth>=128) throw error("execution nesting limit");
             var body=new ArrayList<Object>(p.body().size());
             for(Object item:p.body()) {
@@ -471,6 +476,13 @@ public final class Interpreter {
                 case TRANSLATE -> { double y=stack.popNumber(),x=stack.popNumber();graphics.concat(new GraphicsModel.Matrix(1,0,0,1,x,y)); }
                 case SCALE -> { double y=stack.popNumber(),x=stack.popNumber();graphics.concat(new GraphicsModel.Matrix(x,0,0,y,0,0)); }
                 case ROTATE -> { double a=Math.toRadians(stack.popNumber()),s=Math.sin(a),c=Math.cos(a);graphics.concat(new GraphicsModel.Matrix(c,s,-s,c,0,0)); }
+                case READONLY -> {
+                    Object value=pop();if(!composite(value)) throw error("typecheck");
+                    if(value instanceof Dictionary d) d.readOnly=true;else readOnlyObjects.add(value);
+                    push(value);
+                }
+                case RCHECK -> {Object value=pop();if(!composite(value)) throw error("typecheck");push(true);}
+                case WCHECK -> {Object value=pop();if(!composite(value)) throw error("typecheck");push(isWritable(value));}
                 case BIND -> push(bind(procedure(pop()),depth+1));
                 case EXEC -> {Object value=pop();if(value instanceof Opcode op) operator(op,depth);else run(procedure(value).instructions,depth+1);}
                 case IF -> {
