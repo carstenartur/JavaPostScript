@@ -18,11 +18,14 @@ final class VmObjectLifetime {
     void validate(long checkpoint,Iterable<?> roots,Runnable tick){
         for(Object root:roots){
             tick.run();
-            if(births.getOrDefault(root,0L)>checkpoint)
+            if(newerThan(checkpoint,root))
                 throw new IllegalArgumentException("invalidrestore");
         }
     }
-    boolean newerThan(long checkpoint,Object value){return births.getOrDefault(value,0L)>checkpoint;}
+    boolean newerThan(long checkpoint,Object value){
+        Long birth=births.get(value);
+        return birth!=null&&birth.longValue()>checkpoint;
+    }
     void discardAfter(long checkpoint){
         births.entrySet().removeIf(entry->entry.getValue()>checkpoint);
     }
