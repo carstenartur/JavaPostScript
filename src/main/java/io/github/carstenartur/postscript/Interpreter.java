@@ -24,7 +24,7 @@ public final class Interpreter {
         @Override public int hashCode() {return body.hashCode();}
     }
     private enum Opcode {
-        ADD("add"), SUB("sub"), MUL("mul"), DIV("div"), NEG("neg"), ABS("abs"), SQRT("sqrt"), EXP("exp"), LN("ln"), LOG("log"), SIN("sin"), COS("cos"), ATAN("atan"), FLOOR("floor"), CEILING("ceiling"), ROUND("round"), TRUNCATE("truncate"), IDIV("idiv"), MOD("mod"), DUP("dup"), COUNT("count"), INDEX("index"), COPY("copy"), ROLL("roll"), EXCH("exch"), POP("pop"), CLEAR("clear"), NULL("null"), TRUE("true"), FALSE("false"), EQ("eq"), LT("lt"), GT("gt"), DEF("def"), DICT("dict"), BEGIN("begin"), END("end"), CURRENTDICT("currentdict"), KNOWN("known"), WHERE("where"), UNDEF("undef"), STORE("store"), LOAD("load"), ARRAY_OPEN("["), ARRAY_CLOSE("]"), DICT_OPEN("<<"), DICT_CLOSE(">>"), ARRAY("array"), LENGTH("length"), GET("get"), PUT("put"), GSAVE("gsave"), GRESTORE("grestore"), NEWPATH("newpath"), MOVETO("moveto"), RMOVETO("rmoveto"), RLINETO("rlineto"), RCURVETO("rcurveto"), CURRENTPOINT("currentpoint"), LINETO("lineto"), CURVETO("curveto"), CLOSEPATH("closepath"), STROKE("stroke"), FILL("fill"), EOFILL("eofill"), SETLINEWIDTH("setlinewidth"), SETMITERLIMIT("setmiterlimit"), SETLINECAP("setlinecap"), SETLINEJOIN("setlinejoin"), SETGRAY("setgray"), SETRGBCOLOR("setrgbcolor"), TRANSLATE("translate"), SCALE("scale"), ROTATE("rotate"), BIND("bind"), EXEC("exec"), IF("if"), IFELSE("ifelse"), REPEAT("repeat"), UNKNOWN("");
+        ADD("add"), SUB("sub"), MUL("mul"), DIV("div"), NEG("neg"), ABS("abs"), SQRT("sqrt"), EXP("exp"), LN("ln"), LOG("log"), SIN("sin"), COS("cos"), ATAN("atan"), FLOOR("floor"), CEILING("ceiling"), ROUND("round"), TRUNCATE("truncate"), IDIV("idiv"), MOD("mod"), DUP("dup"), COUNT("count"), INDEX("index"), COPY("copy"), ROLL("roll"), EXCH("exch"), POP("pop"), CLEAR("clear"), NULL("null"), TRUE("true"), FALSE("false"), EQ("eq"), LT("lt"), GT("gt"), DEF("def"), DICT("dict"), BEGIN("begin"), END("end"), CURRENTDICT("currentdict"), SYSTEMDICT("systemdict"), USERDICT("userdict"), GLOBALDICT("globaldict"), KNOWN("known"), WHERE("where"), UNDEF("undef"), STORE("store"), LOAD("load"), ARRAY_OPEN("["), ARRAY_CLOSE("]"), DICT_OPEN("<<"), DICT_CLOSE(">>"), ARRAY("array"), LENGTH("length"), GET("get"), PUT("put"), GSAVE("gsave"), GRESTORE("grestore"), NEWPATH("newpath"), MOVETO("moveto"), RMOVETO("rmoveto"), RLINETO("rlineto"), RCURVETO("rcurveto"), CURRENTPOINT("currentpoint"), LINETO("lineto"), CURVETO("curveto"), CLOSEPATH("closepath"), STROKE("stroke"), FILL("fill"), EOFILL("eofill"), SETLINEWIDTH("setlinewidth"), SETMITERLIMIT("setmiterlimit"), SETLINECAP("setlinecap"), SETLINEJOIN("setlinejoin"), SETGRAY("setgray"), SETRGBCOLOR("setrgbcolor"), TRANSLATE("translate"), SCALE("scale"), ROTATE("rotate"), BIND("bind"), EXEC("exec"), IF("if"), IFELSE("ifelse"), REPEAT("repeat"), UNKNOWN("");
         final String text;
         Opcode(String text) { this.text=text; }
         static final Map<String,Opcode> BY_NAME;
@@ -68,6 +68,8 @@ public final class Interpreter {
     public enum NullValue { INSTANCE }
     private static final class Dictionary extends HashMap<String,Object> {
         private static final long serialVersionUID = 1L;
+        boolean readOnly;
+        void writable() {if(readOnly) throw error("invalidaccess");}
     }
     private final int limit;
     public Interpreter(int limit) {
@@ -141,7 +143,14 @@ public final class Interpreter {
     private final class State {
         final OperandStack stack = new OperandStack(limit);
         final ArrayList<Dictionary> dictionaries = new ArrayList<>();
-        State() { dictionaries.add(new Dictionary()); }
+        final Dictionary system=new Dictionary(),global=new Dictionary(),user=new Dictionary();
+        State() {
+            for(var entry:Opcode.BY_NAME.entrySet()) system.put(entry.getKey(),entry.getValue());
+            system.put("true",Boolean.TRUE);system.put("false",Boolean.FALSE);system.put("null",NullValue.INSTANCE);
+            system.put("systemdict",system);system.put("globaldict",global);system.put("userdict",user);
+            system.readOnly=true;
+            dictionaries.add(system);dictionaries.add(global);dictionaries.add(user);
+        }
         Dictionary containing(String name) {
             for(int i=dictionaries.size()-1;i>=0;i--) {
                 var dictionary=dictionaries.get(i);
@@ -212,6 +221,7 @@ public final class Interpreter {
             Object value=lookup(name);
             if (value != null) {
                 if (value instanceof Procedure p) run(p.instructions,depth+1);
+                else if(value instanceof Opcode op) operator(op,depth);
                 else push(value);
                 return;
             }
@@ -223,7 +233,7 @@ public final class Interpreter {
             var body=new ArrayList<Object>(p.body().size());
             for(Object item:p.body()) {
                 tick();
-                if(item instanceof Command c && c.opcode()!=Opcode.UNKNOWN && lookup(c.text())==null) body.add(c.opcode());
+                if(item instanceof Command c && lookup(c.text()) instanceof Opcode op) body.add(op);
                 else if(item instanceof Procedure nested) body.add(bind(nested,depth+1));
                 else body.add(item);
             }
@@ -284,6 +294,7 @@ public final class Interpreter {
                 case DEF -> {
                     Object operand=pop();
                     if (!(pop() instanceof Name n)) throw error("typecheck");
+                    dictionaries.getLast().writable();
                     dictionaries.getLast().put(n.text(),operand);
                 }
                 case DICT -> {
@@ -296,10 +307,13 @@ public final class Interpreter {
                     dictionaries.add(d);
                 }
                 case END -> {
-                    if (dictionaries.size() == 1) throw error("dictstackunderflow");
+                    if (dictionaries.size() == 3) throw error("dictstackunderflow");
                     dictionaries.removeLast();
                 }
                 case CURRENTDICT -> push(dictionaries.getLast());
+                case SYSTEMDICT -> push(system);
+                case GLOBALDICT -> push(global);
+                case USERDICT -> push(user);
                 case KNOWN -> {
                     Object key=pop(),target=pop();
                     if(!(key instanceof Name n)||!(target instanceof Dictionary d)) throw error("typecheck");
@@ -313,13 +327,14 @@ public final class Interpreter {
                 case UNDEF -> {
                     Object key=pop(),target=pop();
                     if(!(key instanceof Name n)||!(target instanceof Dictionary d)) throw error("typecheck");
-                    d.remove(n.text());
+                    d.writable();d.remove(n.text());
                 }
                 case STORE -> {
                     Object value=pop();
                     if(!(pop() instanceof Name n)) throw error("typecheck");
                     var d=containing(n.text());
-                    (d==null?dictionaries.getLast():d).put(n.text(),value);
+                    var target=d==null?dictionaries.getLast():d;
+                    target.writable();target.put(n.text(),value);
                 }
                 case LOAD -> {
                     if (!(pop() instanceof Name n)) throw error("typecheck");
@@ -377,7 +392,7 @@ public final class Interpreter {
                 }
                 case PUT -> {
                     Object item=pop(),key=pop(),target=pop();
-                    if (target instanceof Dictionary d && key instanceof Name n) d.put(n.text(),item);
+                    if (target instanceof Dictionary d && key instanceof Name n) {d.writable();d.put(n.text(),item);}
                     else if (target instanceof List<?> a) {
                         int i=size(key);
                         if (i>=a.size()) throw error("rangecheck");
@@ -414,7 +429,7 @@ public final class Interpreter {
                 case SCALE -> { double y=stack.popNumber(),x=stack.popNumber();graphics.concat(new GraphicsModel.Matrix(x,0,0,y,0,0)); }
                 case ROTATE -> { double a=Math.toRadians(stack.popNumber()),s=Math.sin(a),c=Math.cos(a);graphics.concat(new GraphicsModel.Matrix(c,s,-s,c,0,0)); }
                 case BIND -> push(bind(procedure(pop()),depth+1));
-                case EXEC -> run(procedure(pop()).instructions,depth+1);
+                case EXEC -> {Object value=pop();if(value instanceof Opcode op) operator(op,depth);else run(procedure(value).instructions,depth+1);}
                 case IF -> {
                     Procedure p=procedure(pop());
                     if (bool(pop())) run(p.instructions,depth+1);
