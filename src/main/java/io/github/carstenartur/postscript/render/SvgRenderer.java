@@ -11,21 +11,27 @@ public final class SvgRenderer implements PageRenderer<String> {
         var out=new StringBuilder("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"");
         out.append("0 0 ").append(v.width()).append(' ').append(v.height()).append("\">");
         out.append("<g transform=\"matrix(1 0 0 -1 ").append(-v.x()).append(' ').append(v.y()+v.height()).append(")\">");
+        var clips=new java.util.IdentityHashMap<Clip,Integer>();
         for(var d:page.drawings()) {
+            int groups=0;
+            for(var c=d.clip();c!=null;c=c.parent()) {
+                Integer id=clips.get(c);
+                if(id==null) {
+                    id=clips.size();clips.put(c,id);
+                    out.append("<defs><clipPath id=\"clip").append(id).append("\" clipPathUnits=\"userSpaceOnUse\"><path clip-rule=\"")
+                        .append(c.evenOdd()?"evenodd":"nonzero").append("\" d=\"");
+                    path(out,c.path(),Matrix.identity(),1);
+                    out.append("\"/></clipPath></defs>");
+                }
+                out.append("<g clip-path=\"url(#clip").append(id).append(")\">");groups++;
+            }
             boolean stroke=d.paint()==Paint.STROKE;
             Matrix m=stroke?d.strokeMatrix():Matrix.identity();
             double det=m.a()*m.d()-m.b()*m.c();
             if(stroke && (!Double.isFinite(det)||det==0||d.lineWidth()==0))
                 throw new IllegalArgumentException("Unsupported singular or hairline stroke");
             out.append("<path d=\"");
-            for(var s:d.path()) {
-                switch(s) {
-                    case Move a -> {out.append('M');point(out,a.point(),m,det);}
-                    case Line a -> {out.append('L');point(out,a.point(),m,det);}
-                    case Curve a -> {out.append('C');point(out,a.first(),m,det);point(out,a.second(),m,det);point(out,a.end(),m,det);}
-                    case Close ignored -> out.append("Z ");
-                }
-            }
+            path(out,d.path(),m,det);
             out.append('"');
             var color=d.color();
             String rgb="rgb("+(color.red()*100)+"%,"+(color.green()*100)+"%,"+(color.blue()*100)+"%)";
@@ -45,8 +51,17 @@ public final class SvgRenderer implements PageRenderer<String> {
                     .append(d.paint()==Paint.EVEN_ODD_FILL?"evenodd":"nonzero").append('"');
             }
             out.append("/>");
+            for(int i=0;i<groups;i++) out.append("</g>");
         }
         return out.append("</g></svg>").toString();
+    }
+    private static void path(StringBuilder out,java.util.List<Segment> segments,Matrix m,double det) {
+        for(var s:segments) switch(s) {
+            case Move a -> {out.append('M');point(out,a.point(),m,det);}
+            case Line a -> {out.append('L');point(out,a.point(),m,det);}
+            case Curve a -> {out.append('C');point(out,a.first(),m,det);point(out,a.second(),m,det);point(out,a.end(),m,det);}
+            case Close ignored -> out.append("Z ");
+        }
     }
     private static void point(StringBuilder out,Point p,Matrix m,double det) {
         double x=p.x()-m.e(),y=p.y()-m.f();
