@@ -7,6 +7,22 @@ import static org.junit.jupiter.api.Assertions.*;
 import static io.github.carstenartur.postscript.GraphicsModel.*;
 
 class PackedPathTest {
+    @Test void rendererEquivalence(){
+        var source=List.<Segment>of(new Move(new Point(1,1)),new Line(new Point(8,1)),
+            new Curve(new Point(9,2),new Point(9,8),new Point(1,8)),new Close());
+        var packed=new PackedPath(source);
+        var color=new Color(0.2,0.4,0.6);
+        var matrix=Matrix.identity();
+        var a=new Page(List.of(new Drawing(source,Paint.FILL,color,1,matrix)));
+        var b=new Page(List.of(new Drawing(packed,Paint.FILL,color,1,matrix)));
+        var viewport=new io.github.carstenartur.postscript.render.Viewport(0,0,10,10);
+        var svg=new io.github.carstenartur.postscript.render.SvgRenderer();
+        assertEquals(svg.render(a,viewport),svg.render(b,viewport));
+        var raster=new io.github.carstenartur.postscript.render.Java2DRenderer(1,1000);
+        var ia=raster.render(a,viewport);
+        var ib=raster.render(b,viewport);
+        assertArrayEquals(ia.getRGB(0,0,10,10,null,0,10),ib.getRGB(0,0,10,10,null,0,10));
+    }
     @Test void builderGrowthAndSnapshotIsolation(){
         var builder=new PackedPath.Builder();
         builder.move(0,0);
