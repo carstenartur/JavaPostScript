@@ -30,6 +30,18 @@ final class PackedPath extends AbstractList<Segment> implements RandomAccess {
     }
     private void put(int p,Point point){coordinates[p]=point.x();coordinates[p+1]=point.y();}
     private Point point(int p){return new Point(coordinates[p],coordinates[p+1]);}
+    void traverse(PathSink sink){
+        for(int i=0;i<kinds.length;i++){
+            int p=offsets[i];
+            switch(kinds[i]){
+                case 0 -> sink.move(coordinates[p],coordinates[p+1]);
+                case 1 -> sink.line(coordinates[p],coordinates[p+1]);
+                case 2 -> sink.curve(coordinates[p],coordinates[p+1],coordinates[p+2],coordinates[p+3],coordinates[p+4],coordinates[p+5]);
+                case 3 -> sink.close();
+                default -> throw new AssertionError("invalid path kind");
+            }
+        }
+    }
     @Override public int size(){return kinds.length;}
     @Override public Segment get(int index){
         int p=offsets[index];
