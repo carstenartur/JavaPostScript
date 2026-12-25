@@ -773,7 +773,7 @@ public final class Interpreter {
                     clearNativeFonts();
                     for(int i=0;i<text.length();i++){
                         tick();int index=i;
-                        if(undoLog.active()&&!globalObject(s)){int old=s.get(index);undoLog.record(()->s.set(index,old));}
+                        if(journal){int old=s.get(index);undoLog.record(()->s.set(index,old));}
                         s.set(index,text.charAt(i));
                     }
                     var result=s.prefix(text.length());
@@ -958,23 +958,25 @@ public final class Interpreter {
                     if(!(target instanceof PsString s)||!(file instanceof Lexer.Cursor cursor)||cursor!=input) throw error("typecheck");
                     writable(s);
                     clearNativeFonts();
+                    boolean journal=undoLog.active()&&!globalObject(s);
+                    boolean hex=opcode==Opcode.READHEXSTRING;
                     int n=0,high=-1;
                     while(n<s.length()){
                         tick();int value=cursor.readByte();
                         if(value<0) break;
-                        if(opcode==Opcode.READHEXSTRING){
+                        if(hex){
                             int digit=value>='0'&&value<='9'?value-'0':value>='a'&&value<='f'?value-'a'+10:value>='A'&&value<='F'?value-'A'+10:-1;
                             if(digit<0) continue;
                             if(high<0){high=digit;continue;}
                             value=(high<<4)|digit;high=-1;
                         }
                         int index=n++;
-                        if(undoLog.active()&&!globalObject(s)){int old=s.get(index);undoLog.record(()->s.set(index,old));}
+                        if(journal){int old=s.get(index);undoLog.record(()->s.set(index,old));}
                         s.set(index,value);
                     }
                     if(n<s.length()&&high>=0){
                         int index=n++;
-                        if(undoLog.active()&&!globalObject(s)){int old=s.get(index);undoLog.record(()->s.set(index,old));}
+                        if(journal){int old=s.get(index);undoLog.record(()->s.set(index,old));}
                         s.set(index,high<<4);
                     }
                     PsString result=s.prefix(n);
