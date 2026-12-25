@@ -154,6 +154,8 @@ public final class Interpreter {
             for(int a=0;a<ops.length;a++)for(int b=0;b<ops.length;b++){
                 long count=state.operatorPairs[a*ops.length+b];
                 if(count!=0)System.err.println("postscript.pair\t"+ops[a].name()+"\t"+ops[b].name()+"\t"+count);
+                long bound=state.boundPairs[a*ops.length+b];
+                if(bound!=0)System.err.println("postscript.boundpair\t"+ops[a].name()+"\t"+ops[b].name()+"\t"+bound);
             }
         }
         return state;
@@ -387,6 +389,10 @@ public final class Interpreter {
                     }
                     case Instructions.BOUND -> {
                         Opcode op=(Opcode)body.operands[i];
+                        if(boundPairs!=null&&i>0&&body.kinds[i-1]==Instructions.BOUND){
+                            Opcode previous=(Opcode)body.operands[i-1];
+                            boundPairs[previous.ordinal()*opcodeCount+op.ordinal()]++;
+                        }
                         try {operator(op,depth);} catch(IllegalArgumentException e){if(input==null)throw e;throw new IllegalArgumentException(e.getMessage()+" [operator "+op.text+"]",e);}
                     }
                     default -> throw new AssertionError("Invalid instruction");
@@ -598,6 +604,7 @@ public final class Interpreter {
         final int opcodeCount=Opcode.values().length;
         final long[] operatorPairs=Boolean.getBoolean("postscript.operatorPairs")?new long[opcodeCount*opcodeCount]:null;
         int previousOpcode=-1;
+        final long[] boundPairs=operatorPairs==null?null:new long[opcodeCount*opcodeCount];
         void operator(Opcode opcode,int depth) {
             if(operatorPairs!=null){
                 int current=opcode.ordinal();
