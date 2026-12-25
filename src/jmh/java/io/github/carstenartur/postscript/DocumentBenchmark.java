@@ -16,6 +16,7 @@ public class DocumentBenchmark {
     private EpsReader reader;
     private byte[] bytes;
     private EpsReader.Document compiled;
+    private EpsReader.StreamingDocument streaming;
     private GraphicsModel.Page page;
     private final SvgRenderer svg=new SvgRenderer();
     private final Java2DRenderer raster=new Java2DRenderer(1,10_000_000);
@@ -25,7 +26,14 @@ public class DocumentBenchmark {
         bytes=Files.readAllBytes(Path.of("target/corpus",document));
         compiled=reader.read(bytes);
         page=compiled.interpret(interpreter);
+        streaming=reader.readStreaming(bytes);
+        if(!page.equals(streaming.interpret(interpreter))) throw new IllegalStateException("Streaming graphics mismatch");
         if(page.drawings().isEmpty()) throw new IllegalStateException("Empty benchmark document");
+    }
+    @Benchmark public Object streamingInterpret() {return streaming.interpret(interpreter);}
+    @Benchmark public Object streamingEndToEndRaster() {
+        var doc=reader.readStreaming(bytes);
+        return raster.render(doc.interpret(interpreter),doc.viewport());
     }
     @Benchmark public Object compile() {return reader.read(bytes);}
     @Benchmark public Object interpret() {return compiled.interpret(interpreter);}
