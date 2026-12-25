@@ -48,7 +48,7 @@ public final class Interpreter {
         return executeObjects(compile(source));
     }
     public List<Object> executeObjects(Program program) {
-        return List.copyOf(evaluate(program).stack.reversed());
+        return evaluate(program).stack.snapshot();
     }
     public List<Double> execute(Program program) {
         return executeObjects(program).stream().map(Interpreter::number).toList();
@@ -106,7 +106,7 @@ public final class Interpreter {
         throw error("typecheck");
     }
     private final class State {
-        final Deque<Object> stack = new ArrayDeque<>();
+        final OperandStack stack = new OperandStack(limit);
         final Deque<Dictionary> dictionaries = new ArrayDeque<>();
         State() { dictionaries.push(new Dictionary()); }
         Object lookup(String name) {
@@ -116,16 +116,14 @@ public final class Interpreter {
         int remaining = limit;
         final GraphicsState graphics = new GraphicsState(this::tick);
         void tick() { if (remaining-- <= 0) throw error("execution limit"); }
-        void push(Object o) {
-            if (stack.size() >= limit) throw error("stackoverflow");
-            stack.push(o);
-        }
+        void push(Object o) { stack.push(o); }
+        void push(double n) { stack.push(n); }
         Object pop() {
             if (stack.isEmpty()) throw error("stackunderflow");
             return stack.pop();
         }
         void binary(DoubleBinaryOperator op) {
-            double b=number(pop()), a=number(pop());
+            double b=stack.popNumber(), a=stack.popNumber();
             push(finite(op.applyAsDouble(a,b)));
         }
         void run(List<Object> body, int depth) {
@@ -156,17 +154,17 @@ public final class Interpreter {
                 case SUB -> binary((a,b)->a-b);
                 case MUL -> binary((a,b)->a*b);
                 case DIV -> binary((a,b)->a/b);
-                case NEG -> push(finite(-number(pop())));
-                case DUP -> { Object o=pop(); push(o); push(o); }
-                case EXCH -> { Object b=pop(),a=pop(); push(b); push(a); }
-                case POP -> pop();
+                case NEG -> push(finite(-stack.popNumber()));
+                case DUP -> stack.duplicate();
+                case EXCH -> stack.exchange();
+                case POP -> stack.discard();
                 case CLEAR -> stack.clear();
                 case NULL -> push(NullValue.INSTANCE);
                 case TRUE -> push(true);
                 case FALSE -> push(false);
                 case EQ -> { Object b=pop(),a=pop(); push(a.equals(b)); }
-                case LT -> { double b=number(pop()),a=number(pop()); push(a<b); }
-                case GT -> { double b=number(pop()),a=number(pop()); push(a>b); }
+                case LT -> { double b=stack.popNumber(),a=stack.popNumber(); push(a<b); }
+                case GT -> { double b=stack.popNumber(),a=stack.popNumber(); push(a>b); }
                 case DEF -> {
                     Object operand=pop();
                     if (!(pop() instanceof Name n)) throw error("typecheck");
@@ -236,22 +234,22 @@ public final class Interpreter {
                 case GSAVE -> graphics.save();
                 case GRESTORE -> graphics.restore();
                 case NEWPATH -> graphics.clear();
-                case MOVETO -> { double y=number(pop()),x=number(pop()); graphics.move(x,y); }
-                case LINETO -> { double y=number(pop()),x=number(pop()); graphics.line(x,y); }
+                case MOVETO -> { double y=stack.popNumber(),x=stack.popNumber(); graphics.move(x,y); }
+                case LINETO -> { double y=stack.popNumber(),x=stack.popNumber(); graphics.line(x,y); }
                 case CURVETO -> {
-                    double y3=number(pop()),x3=number(pop()),y2=number(pop()),x2=number(pop()),y1=number(pop()),x1=number(pop());
+                    double y3=stack.popNumber(),x3=stack.popNumber(),y2=stack.popNumber(),x2=stack.popNumber(),y1=stack.popNumber(),x1=stack.popNumber();
                     graphics.curve(x1,y1,x2,y2,x3,y3);
                 }
                 case CLOSEPATH -> graphics.close();
                 case STROKE -> graphics.paint(GraphicsModel.Paint.STROKE);
                 case FILL -> graphics.paint(GraphicsModel.Paint.FILL);
                 case EOFILL -> graphics.paint(GraphicsModel.Paint.EVEN_ODD_FILL);
-                case SETLINEWIDTH -> graphics.width(number(pop()));
-                case SETGRAY -> { double g=number(pop());graphics.rgb(g,g,g); }
-                case SETRGBCOLOR -> { double b=number(pop()),g=number(pop()),r=number(pop());graphics.rgb(r,g,b); }
-                case TRANSLATE -> { double y=number(pop()),x=number(pop());graphics.concat(new GraphicsModel.Matrix(1,0,0,1,x,y)); }
-                case SCALE -> { double y=number(pop()),x=number(pop());graphics.concat(new GraphicsModel.Matrix(x,0,0,y,0,0)); }
-                case ROTATE -> { double a=Math.toRadians(number(pop())),s=Math.sin(a),c=Math.cos(a);graphics.concat(new GraphicsModel.Matrix(c,s,-s,c,0,0)); }
+                case SETLINEWIDTH -> graphics.width(stack.popNumber());
+                case SETGRAY -> { double g=stack.popNumber();graphics.rgb(g,g,g); }
+                case SETRGBCOLOR -> { double b=stack.popNumber(),g=stack.popNumber(),r=stack.popNumber();graphics.rgb(r,g,b); }
+                case TRANSLATE -> { double y=stack.popNumber(),x=stack.popNumber();graphics.concat(new GraphicsModel.Matrix(1,0,0,1,x,y)); }
+                case SCALE -> { double y=stack.popNumber(),x=stack.popNumber();graphics.concat(new GraphicsModel.Matrix(x,0,0,y,0,0)); }
+                case ROTATE -> { double a=Math.toRadians(stack.popNumber()),s=Math.sin(a),c=Math.cos(a);graphics.concat(new GraphicsModel.Matrix(c,s,-s,c,0,0)); }
                 case EXEC -> run(procedure(pop()).body(),depth+1);
                 case IF -> {
                     Procedure p=procedure(pop());
@@ -263,7 +261,7 @@ public final class Interpreter {
                 }
                 case REPEAT -> {
                     Procedure p=procedure(pop());
-                    double count=number(pop());
+                    double count=stack.popNumber();
                     if (count<0 || count!=Math.rint(count) || count>Integer.MAX_VALUE) throw error("rangecheck");
                     for (int i=0;i<(int)count;i++) { tick(); run(p.body(),depth+1); }
                 }
