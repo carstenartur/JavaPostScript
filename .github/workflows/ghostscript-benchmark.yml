@@ -24,15 +24,32 @@ jobs:
           cache: maven
       - run: sudo apt-get update && sudo apt-get install -y gnuplot-nox python3-matplotlib graphviz inkscape ghostscript texlive-latex-base
       - run: mvn -B -Pcorpus,inkscape-corpus,dvips-corpus,ghostscript,benchmarks clean verify
-      - if: github.event_name != 'workflow_dispatch' || !inputs.full
+      - if: github.event_name == 'workflow_dispatch' && !inputs.full
         run: mvn -B -Pbenchmarks,benchmark-smoke exec:exec@jmh '-Djmh.include=.*(GhostscriptProcessBenchmark.rasterProcess|GhostscriptProcessBenchmark.javaRasterProcess)' '-Djmh.parameter=-p=document=gnuplot-lines.eps,matplotlib-lines.eps,graphviz-graph.eps,inkscape-shapes.eps,dvips-typesetting.eps'
-      - if: github.event_name == 'workflow_dispatch' && inputs.full
+      - if: github.event_name != 'workflow_dispatch' || inputs.full
         run: mvn -B -Pbenchmarks exec:exec@jmh '-Djmh.include=.*(GhostscriptProcessBenchmark.rasterProcess|GhostscriptProcessBenchmark.javaRasterProcess)' '-Djmh.parameter=-p=document=gnuplot-lines.eps,matplotlib-lines.eps,graphviz-graph.eps,inkscape-shapes.eps,dvips-typesetting.eps'
       - run: |
           java -version > target/process-environment.txt 2>&1
           gs --version >> target/process-environment.txt
           lscpu >> target/process-environment.txt
           sha256sum target/corpus/*.eps >> target/process-environment.txt
+      - name: Measure peak resident memory of child processes
+        run: |
+          printf 'document\tengine\ttrial\tpeak_rss_kib\n' > target/process-rss.tsv
+          for input in target/corpus/*.eps; do
+            for trial in 1 2 3; do
+              for engine in java gs; do
+                if [ "$engine" = java ]; then
+                  cmd=(java -Djava.awt.headless=true -cp target/classes io.github.carstenartur.postscript.render.EpsRasterCli "$input" target/process-rss.png)
+                else
+                  cmd=(gs -q -dSAFER -dBATCH -dNOPAUSE -dEPSCrop -sDEVICE=png16m -r72 -dGraphicsAlphaBits=4 -dTextAlphaBits=4 -sOutputFile=target/process-rss.png "$input")
+                fi
+                /usr/bin/time -f '%M' -o target/rss.tmp "${cmd[@]}"
+                printf '%s\t%s\t%s\t%s\n' "$(basename "$input")" "$engine" "$trial" "$(cat target/rss.tmp)" >> target/process-rss.tsv
+              done
+            done
+          done
+          cat target/process-rss.tsv
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -40,3 +57,4 @@ jobs:
           path: |
             target/jmh-results.json
             target/process-environment.txt
+            target/process-rss.tsv
