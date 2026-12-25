@@ -29,8 +29,12 @@ jobs:
           gs -dSAFER -dBATCH -dNOPAUSE -dEPSCrop -sDEVICE=png16m -r72 -dTextAlphaBits=4 -dGraphicsAlphaBits=4 -sOutputFile=target/vector-gs.png "$input"
           python3 - <<'PY'
           from PIL import Image, ImageChops, ImageStat
-          a=Image.open('target/vector-java.png').convert('RGB')
-          b=Image.open('target/vector-gs.png').convert('RGB')
+          def on_white(path):
+              image=Image.open(path).convert('RGBA')
+              print(path, 'alpha extrema', image.getchannel('A').getextrema())
+              return Image.alpha_composite(Image.new('RGBA',image.size,'white'),image).convert('RGB')
+          a=on_white('target/vector-java.png')
+          b=on_white('target/vector-gs.png')
           assert a.size==b.size, (a.size,b.size)
           mae=sum(ImageStat.Stat(ImageChops.difference(a,b)).mean)/(3*255)
           print(f'dimensions={a.size} normalized_rgb_mae={mae:.8f}')
