@@ -135,6 +135,11 @@ final class GraphicsState {
         if(value!=0&&value!=1&&value!=2) throw new IllegalArgumentException("rangecheck");
         return (int)value;
     }
+    double width() {return width;}
+    double miterLimit() {return miterLimit;}
+    int lineCap() {return lineCap;}
+    int lineJoin() {return lineJoin;}
+    Color color() {return color;}
     void lineCap(double value) {lineCap=lineStyle(value);}
     void dash(List<Double> values,double offset) {
         double sum=0;
