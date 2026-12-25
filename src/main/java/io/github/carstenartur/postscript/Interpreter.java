@@ -520,7 +520,7 @@ public final class Interpreter {
             for(int i=0;i<6;i++) setArray(a,i,v[i]);
             push(a);
         }
-        void rasterImage(RasterImage.Format format){
+        void rasterImage(RasterImage.Format format,int depth){
             Object source=pop();
             var m=matrix(pop());
             boolean mask=format==RasterImage.Format.MASK8;
@@ -530,14 +530,15 @@ public final class Interpreter {
             if(bits!=1&&bits!=2&&bits!=4&&bits!=8&&bits!=12)throw error("rangecheck");
             long count=(long)width*height*components;
             if(width==0||height==0||count>limit)throw error("limitcheck");
-            readable(source);
-            String data=textOperand(source);
             long rowBytes=((long)width*components*bits+7)/8;
-            if(data.length()<rowBytes*height)throw error("rangecheck");
+            long encodedLength=rowBytes*height;
+            if(encodedLength>limit)throw error("limitcheck");
             double det=m.a()*m.d()-m.b()*m.c();
             if(det==0||!Double.isFinite(det))throw error("undefinedresult");
             var inverse=new GraphicsModel.Matrix(m.d()/det,-m.b()/det,-m.c()/det,m.a()/det,
                 (m.c()*m.f()-m.d()*m.e())/det,(m.b()*m.e()-m.a()*m.f())/det);
+            var placement=graphics.matrix().concat(inverse);
+            byte[] encoded=imageBytes(source,(int)encodedLength,depth);
             byte[] samples=new byte[(int)count];
             int max=(1<<bits)-1;
             for(int y=0;y<height;y++)for(int x=0;x<width*components;x++){
@@ -546,12 +547,32 @@ public final class Interpreter {
                 int value=0;
                 for(int k=0;k<bits;k++){
                     long offset=bit+k;
-                    int octet=data.charAt((int)(y*rowBytes+offset/8));
+                    int octet=Byte.toUnsignedInt(encoded[(int)(y*rowBytes+offset/8)]);
                     value=(value<<1)|((octet>>(7-(int)(offset%8)))&1);
                 }
                 samples[y*width*components+x]=(byte)(((polarity?value:max-value)*255+max/2)/max);
             }
-            graphics.image(new RasterImage(width,height,format,samples,graphics.matrix().concat(inverse),limit));
+            graphics.image(new RasterImage(width,height,format,samples,placement,limit));
+        }
+        byte[] imageBytes(Object source,int length,int depth){
+            byte[] result=new byte[length];
+            int offset=0;
+            while(offset<length){
+                Object chunk=source;
+                if(source instanceof Procedure p){
+                    if(noAccessObjects.contains(p))throw error("invalidaccess");
+                    tick();
+                    run(p.executable(),depth+1);
+                    chunk=pop();
+                }
+                readable(chunk);
+                String data=textOperand(chunk);
+                if(data.isEmpty())throw error("rangecheck");
+                int n=Math.min(length-offset,data.length());
+                for(int i=0;i<n;i++){tick();result[offset++]=(byte)data.charAt(i);}
+                if(!(source instanceof Procedure)&&offset<length)throw error("rangecheck");
+            }
+            return result;
         }
         double[] rectangleOperands() {
             Object top=pop();
@@ -1113,9 +1134,9 @@ public final class Interpreter {
                 case STROKE -> graphics.paint(GraphicsModel.Paint.STROKE);
                 case FILL -> graphics.paint(GraphicsModel.Paint.FILL);
                 case RECTCLIP -> graphics.rectClip(rectangleOperands());
-                case IMAGE -> rasterImage(RasterImage.Format.GRAY8);
-                case COLORIMAGE -> {int components=integer(pop());boolean multiple=bool(pop());if(components!=3||multiple)throw error("rangecheck");rasterImage(RasterImage.Format.RGB8);}
-                case IMAGEMASK -> rasterImage(RasterImage.Format.MASK8);
+                case IMAGE -> rasterImage(RasterImage.Format.GRAY8,depth);
+                case COLORIMAGE -> {int components=integer(pop());boolean multiple=bool(pop());if(components!=3||multiple)throw error("rangecheck");rasterImage(RasterImage.Format.RGB8,depth);}
+                case IMAGEMASK -> rasterImage(RasterImage.Format.MASK8,depth);
                 case RECTFILL -> graphics.rectPaint(rectangleOperands(),GraphicsModel.Paint.FILL);
                 case RECTSTROKE -> graphics.rectPaint(rectangleOperands(),GraphicsModel.Paint.STROKE);
                 case CLIP -> graphics.clip(false);
