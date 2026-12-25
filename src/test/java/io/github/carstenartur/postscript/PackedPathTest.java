@@ -15,6 +15,8 @@ class PackedPathTest {
         var matrix=Matrix.identity();
         var a=new Page(List.of(new Drawing(source,Paint.FILL,color,1,matrix)));
         var b=new Page(List.of(new Drawing(packed,Paint.FILL,color,1,matrix)));
+        assertSame(packed,b.drawings().getFirst().path());
+        assertSame(packed,new Clip(packed,false,null).path());
         var viewport=new io.github.carstenartur.postscript.render.Viewport(0,0,10,10);
         var svg=new io.github.carstenartur.postscript.render.SvgRenderer();
         assertEquals(svg.render(a,viewport),svg.render(b,viewport));
