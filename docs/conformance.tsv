@@ -5,7 +5,7 @@ operator	status
 >>	implemented-unverified
 abs	implemented-unverified
 add	implemented-unverified
-aload	missing
+aload	implemented-unverified
 and	implemented-unverified
 arc	missing
 arcn	missing
@@ -13,7 +13,7 @@ arct	missing
 arcto	missing
 array	implemented-unverified
 ashow	missing
-astore	missing
+astore	implemented-unverified
 atan	implemented-unverified
 awidthshow	missing
 begin	implemented-unverified
