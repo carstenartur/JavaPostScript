@@ -24,7 +24,7 @@ public final class Interpreter {
         @Override public int hashCode() {return body.hashCode();}
     }
     private enum Opcode {
-        ADD("add"), SUB("sub"), MUL("mul"), DIV("div"), NEG("neg"), ABS("abs"), SQRT("sqrt"), EXP("exp"), LN("ln"), LOG("log"), SIN("sin"), COS("cos"), ATAN("atan"), FLOOR("floor"), CEILING("ceiling"), ROUND("round"), TRUNCATE("truncate"), IDIV("idiv"), MOD("mod"), DUP("dup"), COUNT("count"), INDEX("index"), COPY("copy"), ROLL("roll"), EXCH("exch"), POP("pop"), CLEAR("clear"), MARK("mark"), CLEARTOMARK("cleartomark"), COUNTTOMARK("counttomark"), NULL("null"), TRUE("true"), FALSE("false"), TYPE("type"), CVN("cvn"), CVI("cvi"), CVR("cvr"), EQ("eq"), NE("ne"), LE("le"), GE("ge"), AND("and"), OR("or"), XOR("xor"), NOT("not"), BITSHIFT("bitshift"), LT("lt"), GT("gt"), DEF("def"), DICT("dict"), BEGIN("begin"), END("end"), CURRENTDICT("currentdict"), COUNTDICTSTACK("countdictstack"), DICTSTACK("dictstack"), CLEARDICTSTACK("cleardictstack"), DEFINEFONT("definefont"), FINDFONT("findfont"), SCALEFONT("scalefont"), MAKEFONT("makefont"), SETFONT("setfont"), SELECTFONT("selectfont"), CURRENTFONT("currentfont"), GLYPHSHOW("glyphshow"), STRINGWIDTH("stringwidth"), SHOW("show"), SETCHARWIDTH("setcharwidth"), SETCACHEDEVICE("setcachedevice"), UNDEFINEFONT("undefinefont"), FONTDIRECTORY("FontDirectory"), SYSTEMDICT("systemdict"), ISOLATIN1ENCODING("ISOLatin1Encoding"), USERDICT("userdict"), GLOBALDICT("globaldict"), KNOWN("known"), WHERE("where"), UNDEF("undef"), STORE("store"), LOAD("load"), ARRAY_OPEN("["), ARRAY_CLOSE("]"), DICT_OPEN("<<"), DICT_CLOSE(">>"), ARRAY("array"), STRING("string"), ALOAD("aload"), ASTORE("astore"), LENGTH("length"), GET("get"), GETINTERVAL("getinterval"), PUTINTERVAL("putinterval"), PUT("put"), SAVE("save"), RESTORE("restore"), GSAVE("gsave"), GRESTORE("grestore"), NEWPATH("newpath"), MOVETO("moveto"), RMOVETO("rmoveto"), RLINETO("rlineto"), RCURVETO("rcurveto"), CURRENTPOINT("currentpoint"), PATHBBOX("pathbbox"), LINETO("lineto"), CURVETO("curveto"), ARC("arc"), ARCN("arcn"), CLOSEPATH("closepath"), STROKE("stroke"), SHOWPAGE("showpage"), FILL("fill"), EOFILL("eofill"), CLIP("clip"), RECTCLIP("rectclip"), RECTFILL("rectfill"), RECTSTROKE("rectstroke"), EOCLIP("eoclip"), SETLINEWIDTH("setlinewidth"), CURRENTLINEWIDTH("currentlinewidth"), SETMITERLIMIT("setmiterlimit"), CURRENTMITERLIMIT("currentmiterlimit"), SETLINECAP("setlinecap"), CURRENTLINECAP("currentlinecap"), SETLINEJOIN("setlinejoin"), CURRENTLINEJOIN("currentlinejoin"), SETDASH("setdash"), CURRENTDASH("currentdash"), SETGRAY("setgray"), CURRENTGRAY("currentgray"), SETRGBCOLOR("setrgbcolor"), SETHSBCOLOR("sethsbcolor"), CURRENTHSBCOLOR("currenthsbcolor"), CURRENTRGBCOLOR("currentrgbcolor"), MATRIX("matrix"), MAKEPATTERN("makepattern"), CURRENTMATRIX("currentmatrix"), DEFAULTMATRIX("defaultmatrix"), SETMATRIX("setmatrix"), CONCAT("concat"), CONCATMATRIX("concatmatrix"), INVERTMATRIX("invertmatrix"), TRANSFORM("transform"), DTRANSFORM("dtransform"), ITRANSFORM("itransform"), IDTRANSFORM("idtransform"), TRANSLATE("translate"), SCALE("scale"), ROTATE("rotate"), READONLY("readonly"), RCHECK("rcheck"), WCHECK("wcheck"), BIND("bind"), EXEC("exec"), IF("if"), IFELSE("ifelse"), REPEAT("repeat"), FOR("for"), FORALL("forall"), LOOP("loop"), EXIT("exit"), UNKNOWN("");
+        ADD("add"), SUB("sub"), MUL("mul"), DIV("div"), NEG("neg"), ABS("abs"), SQRT("sqrt"), EXP("exp"), LN("ln"), LOG("log"), SIN("sin"), COS("cos"), ATAN("atan"), FLOOR("floor"), CEILING("ceiling"), ROUND("round"), TRUNCATE("truncate"), IDIV("idiv"), MOD("mod"), DUP("dup"), COUNT("count"), INDEX("index"), COPY("copy"), ROLL("roll"), EXCH("exch"), POP("pop"), CLEAR("clear"), MARK("mark"), CLEARTOMARK("cleartomark"), COUNTTOMARK("counttomark"), NULL("null"), TRUE("true"), FALSE("false"), TYPE("type"), CVN("cvn"), CVI("cvi"), CVR("cvr"), EQ("eq"), NE("ne"), LE("le"), GE("ge"), AND("and"), OR("or"), XOR("xor"), NOT("not"), BITSHIFT("bitshift"), LT("lt"), GT("gt"), DEF("def"), DICT("dict"), BEGIN("begin"), END("end"), CURRENTDICT("currentdict"), COUNTDICTSTACK("countdictstack"), DICTSTACK("dictstack"), CLEARDICTSTACK("cleardictstack"), DEFINEFONT("definefont"), FINDFONT("findfont"), SCALEFONT("scalefont"), MAKEFONT("makefont"), SETFONT("setfont"), SELECTFONT("selectfont"), CURRENTFONT("currentfont"), GLYPHSHOW("glyphshow"), STRINGWIDTH("stringwidth"), SHOW("show"), ASHOW("ashow"), SETCHARWIDTH("setcharwidth"), SETCACHEDEVICE("setcachedevice"), UNDEFINEFONT("undefinefont"), FONTDIRECTORY("FontDirectory"), SYSTEMDICT("systemdict"), ISOLATIN1ENCODING("ISOLatin1Encoding"), USERDICT("userdict"), GLOBALDICT("globaldict"), KNOWN("known"), WHERE("where"), UNDEF("undef"), STORE("store"), LOAD("load"), ARRAY_OPEN("["), ARRAY_CLOSE("]"), DICT_OPEN("<<"), DICT_CLOSE(">>"), ARRAY("array"), STRING("string"), ALOAD("aload"), ASTORE("astore"), LENGTH("length"), GET("get"), GETINTERVAL("getinterval"), PUTINTERVAL("putinterval"), PUT("put"), SAVE("save"), RESTORE("restore"), GSAVE("gsave"), GRESTORE("grestore"), NEWPATH("newpath"), MOVETO("moveto"), RMOVETO("rmoveto"), RLINETO("rlineto"), RCURVETO("rcurveto"), CURRENTPOINT("currentpoint"), PATHBBOX("pathbbox"), LINETO("lineto"), CURVETO("curveto"), ARC("arc"), ARCN("arcn"), CLOSEPATH("closepath"), STROKE("stroke"), SHOWPAGE("showpage"), FILL("fill"), EOFILL("eofill"), CLIP("clip"), RECTCLIP("rectclip"), RECTFILL("rectfill"), RECTSTROKE("rectstroke"), EOCLIP("eoclip"), SETLINEWIDTH("setlinewidth"), CURRENTLINEWIDTH("currentlinewidth"), SETMITERLIMIT("setmiterlimit"), CURRENTMITERLIMIT("currentmiterlimit"), SETLINECAP("setlinecap"), CURRENTLINECAP("currentlinecap"), SETLINEJOIN("setlinejoin"), CURRENTLINEJOIN("currentlinejoin"), SETDASH("setdash"), CURRENTDASH("currentdash"), SETGRAY("setgray"), CURRENTGRAY("currentgray"), SETRGBCOLOR("setrgbcolor"), SETHSBCOLOR("sethsbcolor"), CURRENTHSBCOLOR("currenthsbcolor"), CURRENTRGBCOLOR("currentrgbcolor"), MATRIX("matrix"), MAKEPATTERN("makepattern"), CURRENTMATRIX("currentmatrix"), DEFAULTMATRIX("defaultmatrix"), SETMATRIX("setmatrix"), CONCAT("concat"), CONCATMATRIX("concatmatrix"), INVERTMATRIX("invertmatrix"), TRANSFORM("transform"), DTRANSFORM("dtransform"), ITRANSFORM("itransform"), IDTRANSFORM("idtransform"), TRANSLATE("translate"), SCALE("scale"), ROTATE("rotate"), READONLY("readonly"), RCHECK("rcheck"), WCHECK("wcheck"), BIND("bind"), EXEC("exec"), IF("if"), IFELSE("ifelse"), REPEAT("repeat"), FOR("for"), FORALL("forall"), LOOP("loop"), EXIT("exit"), UNKNOWN("");
         final String text;
         Opcode(String text) { this.text=text; }
         static final Map<String,Opcode> BY_NAME;
@@ -419,6 +419,36 @@ public final class Interpreter {
             double h=number(top),w=stack.popNumber(),y=stack.popNumber(),x=stack.popNumber();
             return new double[]{x,y,w,h};
         }
+        String textOperand(Object value) {
+            if(value instanceof String s) return s;
+            if(value instanceof PsString s) return s.toString();
+            throw error("typecheck");
+        }
+        void showText(String text) {
+                    if(currentFont==null||!(currentFont.get("FontName") instanceof Name name)) throw error("invalidfont");
+                    for(int i=0;i<text.length();i++) tick();
+                    var origin=graphics.currentPoint();
+                    var m=matrix(currentFont.get("FontMatrix"));
+                    var advance=fontMetrics.advance(name.text(),text);
+                    var outline=fontMetrics.outline(name.text(),text);
+                    graphics.save();
+                    try {
+                        graphics.concat(new GraphicsModel.Matrix(1,0,0,1,origin.x(),origin.y()));
+                        graphics.concat(m);graphics.clear();
+                        for(var segment:outline) {
+                            tick();
+                            switch(segment) {
+                                case GraphicsModel.Move(var p) -> graphics.move(p.x(),p.y());
+                                case GraphicsModel.Line(var p) -> graphics.line(p.x(),p.y());
+                                case GraphicsModel.Curve(var a,var b,var p) -> graphics.curve(a.x(),a.y(),b.x(),b.y(),p.x(),p.y());
+                                case GraphicsModel.Close ignored -> graphics.close();
+                            }
+                        }
+                        graphics.paint(GraphicsModel.Paint.FILL);
+                    } finally {graphics.restore();}
+                    graphics.move(origin.x()+m.a()*advance.x()+m.c()*advance.y(),origin.y()+m.b()*advance.x()+m.d()*advance.y());
+                }
+
         void operator(Opcode opcode,int depth) {
             switch(opcode) {
                 case ADD -> binary((a,b)->a+b);
@@ -588,33 +618,15 @@ public final class Interpreter {
                     push(transformedFont(font(pop()),transform));
                 }
                 case SETFONT -> currentFont=font(pop());
-                case SHOW -> {
-                    if(!(pop() instanceof String text)) throw error("typecheck");
-                    if(currentFont==null||!(currentFont.get("FontName") instanceof Name name)) throw error("invalidfont");
-                    for(int i=0;i<text.length();i++) tick();
-                    var origin=graphics.currentPoint();
-                    var m=matrix(currentFont.get("FontMatrix"));
-                    var advance=fontMetrics.advance(name.text(),text);
-                    var outline=fontMetrics.outline(name.text(),text);
-                    graphics.save();
-                    try {
-                        graphics.concat(new GraphicsModel.Matrix(1,0,0,1,origin.x(),origin.y()));
-                        graphics.concat(m);graphics.clear();
-                        for(var segment:outline) {
-                            tick();
-                            switch(segment) {
-                                case GraphicsModel.Move(var p) -> graphics.move(p.x(),p.y());
-                                case GraphicsModel.Line(var p) -> graphics.line(p.x(),p.y());
-                                case GraphicsModel.Curve(var a,var b,var p) -> graphics.curve(a.x(),a.y(),b.x(),b.y(),p.x(),p.y());
-                                case GraphicsModel.Close ignored -> graphics.close();
-                            }
-                        }
-                        graphics.paint(GraphicsModel.Paint.FILL);
-                    } finally {graphics.restore();}
-                    graphics.move(origin.x()+m.a()*advance.x()+m.c()*advance.y(),origin.y()+m.b()*advance.x()+m.d()*advance.y());
+                case SHOW -> showText(textOperand(pop()));
+                case ASHOW -> {
+                    String text=textOperand(pop());double ay=stack.popNumber(),ax=stack.popNumber();
+                    for(int i=0;i<text.length();i++) {
+                        tick();showText(text.substring(i,i+1));graphics.relativeMove(ax,ay);
+                    }
                 }
                 case STRINGWIDTH -> {
-                    if(!(pop() instanceof String text)) throw error("typecheck");
+                    String text=textOperand(pop());
                     if(currentFont==null||!(currentFont.get("FontName") instanceof Name name)) throw error("invalidfont");
                     for(int i=0;i<text.length();i++) tick();
                     var advance=fontMetrics.advance(name.text(),text);
