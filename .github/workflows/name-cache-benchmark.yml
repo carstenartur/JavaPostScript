@@ -1,0 +1,39 @@
+name: Name cache ABBA benchmark
+on:
+  push:
+    branches: [feature/name-cache-study]
+    paths: ['.github/workflows/name-cache-benchmark.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - run: sudo apt-get update && sudo apt-get install -y gnuplot-nox python3-matplotlib graphviz inkscape texlive-latex-base ghostscript
+      - run: mvn -B -Pcorpus,inkscape-corpus,dvips-corpus,ghostscript,benchmarks clean verify
+      - run: |
+          mkdir -p results
+          git rev-parse HEAD > results/revision.txt
+          sha256sum target/corpus/*.eps > results/fixtures.txt
+          java -version > results/java.txt 2>&1
+          lscpu > results/cpu.txt
+          for entry in false:1 true:1 true:2 false:2; do
+            enabled=${entry%:*}
+            round=${entry#*:}
+            JAVA_TOOL_OPTIONS="-Dpostscript.nameCache=$enabled -Dpostscript.nameCacheStats=false" mvn -B -Pbenchmarks exec:exec@jmh '-Djmh.include=.*WarmPngBenchmark\.convert' '-Djmh.parameter=-p=document=gnuplot-lines.eps,matplotlib-lines.eps,graphviz-graph.eps,inkscape-shapes.eps,dvips-typesetting.eps' -Djmh.forks=2 -Djmh.warmup=5 -Djmh.measurements=5 -Djmh.warmupTime=1s -Djmh.measurementTime=1s
+            cp target/jmh-results.json "results/$enabled-$round.json"
+          done
+          python3 benchmarks/plot_jmh.py --output results/charts off-1=results/false-1.json on-1=results/true-1.json on-2=results/true-2.json off-2=results/false-2.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: name-cache-abba
+          path: results/
