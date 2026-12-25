@@ -14,6 +14,7 @@ class GhostscriptIT {
         var rows=new ArrayList<String>();
         rows.add("file\tstatus\tmean_absolute_rgb_error\tdifferent_pixels");
         int count=0;
+        boolean matplotlibCompared=false;
         try(var stream=Files.list(dir)) {
             for(Path eps:stream.filter(p->p.toString().endsWith(".eps")).sorted().toList()) {
                 count++;
@@ -44,12 +45,17 @@ class GhostscriptIT {
                     for(int shift=0;shift<=16;shift+=8) error+=Math.abs(((av>>shift)&255)-((bv>>shift)&255));
                 }
                 long pixels=(long)a.getWidth()*a.getHeight();
+                if(eps.getFileName().toString().equals("matplotlib-lines.eps")) {
+                    matplotlibCompared=true;
+                    assertTrue(error/(3.0*pixels*255)<=0.01,"Matplotlib RGB error regression");
+                }
                 rows.add(String.format(Locale.ROOT,"%s\tCOMPARED\t%.6f\t%d",eps.getFileName(),error/(3.0*pixels*255),different));
             }
         }
         Files.write(dir.resolve("ghostscript-results.tsv"),rows);
         rows.forEach(System.out::println);
         assertTrue(count>=2);
+        assertTrue(matplotlibCompared,"Matplotlib reference comparison required");
     }
     private static int white(int argb) {
         int alpha=argb>>>24,result=0;
