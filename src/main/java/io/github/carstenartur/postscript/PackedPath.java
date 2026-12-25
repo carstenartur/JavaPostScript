@@ -36,6 +36,8 @@ final class PackedPath extends AbstractList<Segment> implements RandomAccess {
             coordinates[used++]=x1;coordinates[used++]=y1;coordinates[used++]=x2;coordinates[used++]=y2;coordinates[used++]=x3;coordinates[used++]=y3;
         }
         public void close(){append((byte)3,0);}
+        int size(){return size;}
+        void clear(){size=0;used=0;}
         PackedPath snapshot(){
             return new PackedPath(java.util.Arrays.copyOf(kinds,size),java.util.Arrays.copyOf(offsets,size),java.util.Arrays.copyOf(coordinates,used));
         }
