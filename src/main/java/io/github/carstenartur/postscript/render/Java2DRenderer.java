@@ -29,6 +29,7 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
             g.translate(-v.x(),-v.y()-v.height());
             var originalClip=g.getClip();
             Clip previousClip=null;
+            io.github.carstenartur.postscript.GraphicsModel.Color previousColor=null;
             for(var d:page.drawings()) {
                 if(d.clip()!=previousClip){
                     g.setClip(originalClip);
@@ -37,7 +38,10 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
                 }
                 var path=path(d.path(),d.paint()==Paint.EVEN_ODD_FILL);
                 var c=d.color();
-                g.setColor(new Color((float)c.red(),(float)c.green(),(float)c.blue()));
+                if(!c.equals(previousColor)){
+                    g.setColor(new Color((float)c.red(),(float)c.green(),(float)c.blue()));
+                    previousColor=c;
+                }
                 if(d.paint()==Paint.STROKE) {
                     var m=d.strokeMatrix();
                     var t=new AffineTransform(m.a(),m.b(),m.c(),m.d(),m.e(),m.f());
