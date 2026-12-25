@@ -61,6 +61,23 @@ public final class Lexer {
             } else if (c == '/') {
                 while (i < source.length() && !space(source.charAt(i)) && !delimiter(source.charAt(i))) i++;
                 result.add(new Token(Kind.LITERAL_NAME, source.substring(start+1,i), start));
+            } else if (c == '<' && (i == source.length() || (source.charAt(i) != '<' && source.charAt(i) != '~'))) {
+                StringBuilder value = new StringBuilder();
+                int high = -1;
+                while (i < source.length() && source.charAt(i) != '>') {
+                    char ch = source.charAt(i++);
+                    if (space(ch)) continue;
+                    int digit = ch >= '0' && ch <= '9' ? ch-'0' :
+                        ch >= 'a' && ch <= 'f' ? ch-'a'+10 :
+                        ch >= 'A' && ch <= 'F' ? ch-'A'+10 : -1;
+                    if (digit < 0) throw new IllegalArgumentException("invalid hex string at " + start);
+                    if (high < 0) high = digit;
+                    else { value.append((char)((high << 4) | digit)); high = -1; }
+                }
+                if (i == source.length()) throw new IllegalArgumentException("unterminated hex string at " + start);
+                i++;
+                if (high >= 0) value.append((char)(high << 4));
+                result.add(new Token(Kind.STRING,value.toString(),start));
             } else if (delimiter(c)) {
                 if ((c == '<' || c == '>') && i < source.length() && source.charAt(i) == c) i++;
                 result.add(new Token(Kind.DELIMITER, source.substring(start,i), start));
