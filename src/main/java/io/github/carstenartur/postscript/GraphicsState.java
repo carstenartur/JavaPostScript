@@ -65,6 +65,29 @@ final class GraphicsState {
         requireCurrent();var a=point(x1,y1);var b=point(x2,y2);current=point(x3,y3);
         path.add(new Curve(a,b,current));
     }
+    double[] pathBounds() {
+        if(path.isEmpty()) throw new IllegalArgumentException("nocurrentpoint");
+        double det=matrix.a()*matrix.d()-matrix.b()*matrix.c();
+        if(det==0||!Double.isFinite(det)) throw new IllegalArgumentException("undefinedresult");
+        double[] bounds={Double.POSITIVE_INFINITY,Double.POSITIVE_INFINITY,Double.NEGATIVE_INFINITY,Double.NEGATIVE_INFINITY};
+        for(var segment:path) {
+            tick.run();
+            switch(segment) {
+                case Move m -> include(bounds,m.point(),det);
+                case Line l -> include(bounds,l.point(),det);
+                case Curve c -> {include(bounds,c.first(),det);include(bounds,c.second(),det);include(bounds,c.end(),det);}
+                case Close ignored -> { }
+            }
+        }
+        return bounds;
+    }
+    private void include(double[] bounds,Point p,double det) {
+        double x=p.x()-matrix.e(),y=p.y()-matrix.f();
+        double u=(matrix.d()*x-matrix.c()*y)/det,v=(matrix.a()*y-matrix.b()*x)/det;
+        if(!Double.isFinite(u)||!Double.isFinite(v)) throw new IllegalArgumentException("undefinedresult");
+        bounds[0]=Math.min(bounds[0],u);bounds[1]=Math.min(bounds[1],v);
+        bounds[2]=Math.max(bounds[2],u);bounds[3]=Math.max(bounds[3],v);
+    }
     Point currentPoint() {
         requireCurrent();
         double det=matrix.a()*matrix.d()-matrix.b()*matrix.c();
