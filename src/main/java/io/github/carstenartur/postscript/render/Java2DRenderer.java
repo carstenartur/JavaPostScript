@@ -27,14 +27,11 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
             g.scale(pixelsPerPoint,-pixelsPerPoint);
             g.translate(-v.x(),-v.y()-v.height());
+            var originalClip=g.getClip();
             for(var d:page.drawings()) {
-                var path=new Path2D.Double(d.paint()==Paint.EVEN_ODD_FILL?Path2D.WIND_EVEN_ODD:Path2D.WIND_NON_ZERO);
-                for(var s:d.path()) switch(s) {
-                    case Move a -> path.moveTo(a.point().x(),a.point().y());
-                    case Line a -> path.lineTo(a.point().x(),a.point().y());
-                    case Curve a -> path.curveTo(a.first().x(),a.first().y(),a.second().x(),a.second().y(),a.end().x(),a.end().y());
-                    case Close ignored -> path.closePath();
-                }
+                g.setClip(originalClip);
+                for(var c=d.clip();c!=null;c=c.parent()) g.clip(path(c.path(),c.evenOdd()));
+                var path=path(d.path(),d.paint()==Paint.EVEN_ODD_FILL);
                 var c=d.color();
                 g.setColor(new Color((float)c.red(),(float)c.green(),(float)c.blue()));
                 if(d.paint()==Paint.STROKE) {
@@ -57,5 +54,15 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
             }
         } finally {g.dispose();}
         return image;
+    }
+    private static Path2D path(java.util.List<Segment> segments,boolean evenOdd) {
+        var path=new Path2D.Double(evenOdd?Path2D.WIND_EVEN_ODD:Path2D.WIND_NON_ZERO);
+        for(var s:segments) switch(s) {
+            case Move a -> path.moveTo(a.point().x(),a.point().y());
+            case Line a -> path.lineTo(a.point().x(),a.point().y());
+            case Curve a -> path.curveTo(a.first().x(),a.first().y(),a.second().x(),a.second().y(),a.end().x(),a.end().y());
+            case Close ignored -> path.closePath();
+        }
+        return path;
     }
 }
