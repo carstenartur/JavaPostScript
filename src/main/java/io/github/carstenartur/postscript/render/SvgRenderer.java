@@ -31,7 +31,7 @@ public final class SvgRenderer implements PageRenderer<String> {
             String rgb="rgb("+(color.red()*100)+"%,"+(color.green()*100)+"%,"+(color.blue()*100)+"%)";
             if(stroke) {
                 out.append(" fill=\"none\" stroke=\"").append(rgb).append("\" stroke-width=\"").append(d.lineWidth())
-                    .append("\" stroke-miterlimit=\"10\" transform=\"matrix(").append(m.a()).append(' ').append(m.b()).append(' ')
+                    .append("\" stroke-miterlimit=\"").append(d.miterLimit()).append("\" transform=\"matrix(").append(m.a()).append(' ').append(m.b()).append(' ')
                     .append(m.c()).append(' ').append(m.d()).append(' ').append(m.e()).append(' ').append(m.f()).append(")\"");
             } else {
                 out.append(" fill=\"").append(rgb).append("\" fill-rule=\"")
