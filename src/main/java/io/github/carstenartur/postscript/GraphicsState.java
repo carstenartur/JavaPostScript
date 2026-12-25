@@ -18,7 +18,22 @@ final class GraphicsState {
     private Point current,start;
     private final Runnable tick;
     GraphicsState(Runnable tick) { this.tick=tick; }
-    Page page() { return new Page(drawings); }
+    private final List<Page> pages=new ArrayList<>();
+    Page page() {
+        if(pages.size()>1||(!pages.isEmpty()&&!drawings.isEmpty())) throw new IllegalArgumentException("multiple pages: use renderPages");
+        return pages.isEmpty()?new Page(drawings):pages.getFirst();
+    }
+    List<Page> pages() {
+        var result=new ArrayList<>(pages);
+        if(!drawings.isEmpty()||result.isEmpty()) result.add(new Page(drawings));
+        return List.copyOf(result);
+    }
+    void showPage() {
+        for(var drawing:drawings) tick.run();
+        pages.add(new Page(drawings));drawings.clear();clear();
+        matrix=Matrix.identity();color=new Color(0,0,0);width=1;miterLimit=10;
+        lineCap=0;lineJoin=0;dash=List.of();dashOffset=0;clip=null;
+    }
     void save() {
         if(saved.size()>=128) throw new IllegalArgumentException("limitcheck");
         for(var segment:path) tick.run();
