@@ -9,7 +9,28 @@ public final class Interpreter {
     public record Procedure(List<Object> body) {
         public Procedure { body = List.copyOf(body); }
     }
-    private record Command(String text) {}
+    private enum Opcode {
+        ADD("add"), SUB("sub"), MUL("mul"), DIV("div"), NEG("neg"), DUP("dup"), EXCH("exch"), POP("pop"), CLEAR("clear"), NULL("null"), TRUE("true"), FALSE("false"), EQ("eq"), LT("lt"), GT("gt"), DEF("def"), DICT("dict"), BEGIN("begin"), END("end"), CURRENTDICT("currentdict"), LOAD("load"), ARRAY_OPEN("["), ARRAY_CLOSE("]"), ARRAY("array"), LENGTH("length"), GET("get"), PUT("put"), GSAVE("gsave"), GRESTORE("grestore"), NEWPATH("newpath"), MOVETO("moveto"), LINETO("lineto"), CURVETO("curveto"), CLOSEPATH("closepath"), STROKE("stroke"), FILL("fill"), EOFILL("eofill"), SETLINEWIDTH("setlinewidth"), SETGRAY("setgray"), SETRGBCOLOR("setrgbcolor"), TRANSLATE("translate"), SCALE("scale"), ROTATE("rotate"), EXEC("exec"), IF("if"), IFELSE("ifelse"), REPEAT("repeat"), UNKNOWN("");
+        final String text;
+        Opcode(String text) { this.text=text; }
+        static final Map<String,Opcode> BY_NAME;
+        static {
+            var map=new HashMap<String,Opcode>();
+            for(var op:values()) if(op!=UNKNOWN) map.put(op.text,op);
+            BY_NAME=Map.copyOf(map);
+        }
+    }
+    private record Command(String text,Opcode opcode) {
+        Command(String text) { this(text,Opcode.BY_NAME.getOrDefault(text,Opcode.UNKNOWN)); }
+    }
+    /** Immutable parsed program, reusable across independent executions. */
+    public static final class Program {
+        private final List<Object> body;
+        private final int tokenCount;
+        private Program(List<Object> body,int tokenCount) {
+            this.body=List.copyOf(body);this.tokenCount=tokenCount;
+        }
+    }
     private enum Mark { ARRAY }
     public enum NullValue { INSTANCE }
     private static final class Dictionary extends HashMap<String,Object> {
@@ -24,10 +45,17 @@ public final class Interpreter {
         return executeObjects(source).stream().map(Interpreter::number).toList();
     }
     public List<Object> executeObjects(String source) {
-        return List.copyOf(evaluate(source).stack.reversed());
+        return executeObjects(compile(source));
     }
-    public GraphicsModel.Page render(String source) { return evaluate(source).graphics.page(); }
-    private State evaluate(String source) {
+    public List<Object> executeObjects(Program program) {
+        return List.copyOf(evaluate(program).stack.reversed());
+    }
+    public List<Double> execute(Program program) {
+        return executeObjects(program).stream().map(Interpreter::number).toList();
+    }
+    public GraphicsModel.Page render(String source) { return render(compile(source)); }
+    public GraphicsModel.Page render(Program program) { return evaluate(program).graphics.page(); }
+    public Program compile(String source) {
         var tokens = Lexer.scan(source, limit);
         var frames = new ArrayDeque<List<Object>>();
         frames.push(new ArrayList<>());
@@ -51,8 +79,13 @@ public final class Interpreter {
             }
         }
         if (frames.size() != 1) throw error("unclosed procedure");
+        return new Program(frames.pop(),tokens.size());
+    }
+    private State evaluate(Program program) {
+        Objects.requireNonNull(program);
+        if(program.tokenCount>limit) throw error("token limit");
         var state = new State();
-        state.run(frames.pop(), 0);
+        state.run(program.body, 0);
         return state;
     }
     private static IllegalArgumentException error(String message) { return new IllegalArgumentException(message); }
@@ -77,7 +110,7 @@ public final class Interpreter {
         final Deque<Dictionary> dictionaries = new ArrayDeque<>();
         State() { dictionaries.push(new Dictionary()); }
         Object lookup(String name) {
-            for (var dictionary : dictionaries) if (dictionary.containsKey(name)) return dictionary.get(name);
+            for (var dictionary : dictionaries) { Object value=dictionary.get(name); if(value!=null) return value; }
             return null;
         }
         int remaining = limit;
@@ -99,7 +132,7 @@ public final class Interpreter {
             if (depth >= 128) throw error("execution nesting limit");
             for (Object item : body) {
                 tick();
-                if (item instanceof Command c) command(c.text(),depth);
+                if (item instanceof Command c) command(c,depth);
                 else push(item);
             }
         }
@@ -110,56 +143,57 @@ public final class Interpreter {
         }
         @SuppressWarnings("unchecked")
         void setArray(List<?> a,int i,Object value) { ((List<Object>)a).set(i,value); }
-        void command(String name,int depth) {
+        void command(Command command,int depth) {
+            String name=command.text();
             Object value=lookup(name);
             if (value != null) {
                 if (value instanceof Procedure p) run(p.body(),depth+1);
                 else push(value);
                 return;
             }
-            switch(name) {
-                case "add" -> binary((a,b)->a+b);
-                case "sub" -> binary((a,b)->a-b);
-                case "mul" -> binary((a,b)->a*b);
-                case "div" -> binary((a,b)->a/b);
-                case "neg" -> push(finite(-number(pop())));
-                case "dup" -> { Object o=pop(); push(o); push(o); }
-                case "exch" -> { Object b=pop(),a=pop(); push(b); push(a); }
-                case "pop" -> pop();
-                case "clear" -> stack.clear();
-                case "null" -> push(NullValue.INSTANCE);
-                case "true" -> push(true);
-                case "false" -> push(false);
-                case "eq" -> { Object b=pop(),a=pop(); push(a.equals(b)); }
-                case "lt" -> { double b=number(pop()),a=number(pop()); push(a<b); }
-                case "gt" -> { double b=number(pop()),a=number(pop()); push(a>b); }
-                case "def" -> {
+            switch(command.opcode()) {
+                case ADD -> binary((a,b)->a+b);
+                case SUB -> binary((a,b)->a-b);
+                case MUL -> binary((a,b)->a*b);
+                case DIV -> binary((a,b)->a/b);
+                case NEG -> push(finite(-number(pop())));
+                case DUP -> { Object o=pop(); push(o); push(o); }
+                case EXCH -> { Object b=pop(),a=pop(); push(b); push(a); }
+                case POP -> pop();
+                case CLEAR -> stack.clear();
+                case NULL -> push(NullValue.INSTANCE);
+                case TRUE -> push(true);
+                case FALSE -> push(false);
+                case EQ -> { Object b=pop(),a=pop(); push(a.equals(b)); }
+                case LT -> { double b=number(pop()),a=number(pop()); push(a<b); }
+                case GT -> { double b=number(pop()),a=number(pop()); push(a>b); }
+                case DEF -> {
                     Object operand=pop();
                     if (!(pop() instanceof Name n)) throw error("typecheck");
                     dictionaries.peek().put(n.text(),operand);
                 }
-                case "dict" -> {
+                case DICT -> {
                     size(pop());
                     push(new Dictionary());
                 }
-                case "begin" -> {
+                case BEGIN -> {
                     if (!(pop() instanceof Dictionary d)) throw error("typecheck");
                     if (dictionaries.size() >= 128) throw error("dictstackoverflow");
                     dictionaries.push(d);
                 }
-                case "end" -> {
+                case END -> {
                     if (dictionaries.size() == 1) throw error("dictstackunderflow");
                     dictionaries.pop();
                 }
-                case "currentdict" -> push(dictionaries.peek());
-                case "load" -> {
+                case CURRENTDICT -> push(dictionaries.peek());
+                case LOAD -> {
                     if (!(pop() instanceof Name n)) throw error("typecheck");
                     Object found=lookup(n.text());
                     if (found==null) throw error("undefined: "+n.text());
                     push(found);
                 }
-                case "[" -> push(Mark.ARRAY);
-                case "]" -> {
+                case ARRAY_OPEN -> push(Mark.ARRAY);
+                case ARRAY_CLOSE -> {
                     var items=new ArrayList<Object>();
                     while (!stack.isEmpty() && stack.peek()!=Mark.ARRAY) { tick(); items.add(pop()); }
                     if (stack.isEmpty()) throw error("unmatchedmark");
@@ -167,19 +201,19 @@ public final class Interpreter {
                     Collections.reverse(items);
                     push(items);
                 }
-                case "array" -> {
+                case ARRAY -> {
                     int n=size(pop());
                     for (int i=0;i<n;i++) tick();
                     push(new ArrayList<>(Collections.nCopies(n, NullValue.INSTANCE)));
                 }
-                case "length" -> {
+                case LENGTH -> {
                     Object o=pop();
                     if (o instanceof List<?> a) push((double)a.size());
                     else if (o instanceof Dictionary d) push((double)d.size());
                     else if (o instanceof String s) push((double)s.length());
                     else throw error("typecheck");
                 }
-                case "get" -> {
+                case GET -> {
                     Object key=pop(), target=pop();
                     if (target instanceof List<?> a) {
                         int i=size(key);
@@ -190,7 +224,7 @@ public final class Interpreter {
                         push(d.get(n.text()));
                     } else throw error("typecheck");
                 }
-                case "put" -> {
+                case PUT -> {
                     Object item=pop(),key=pop(),target=pop();
                     if (target instanceof Dictionary d && key instanceof Name n) d.put(n.text(),item);
                     else if (target instanceof List<?> a) {
@@ -199,35 +233,35 @@ public final class Interpreter {
                         setArray(a,i,item);
                     } else throw error("typecheck");
                 }
-                case "gsave" -> graphics.save();
-                case "grestore" -> graphics.restore();
-                case "newpath" -> graphics.clear();
-                case "moveto" -> { double y=number(pop()),x=number(pop()); graphics.move(x,y); }
-                case "lineto" -> { double y=number(pop()),x=number(pop()); graphics.line(x,y); }
-                case "curveto" -> {
+                case GSAVE -> graphics.save();
+                case GRESTORE -> graphics.restore();
+                case NEWPATH -> graphics.clear();
+                case MOVETO -> { double y=number(pop()),x=number(pop()); graphics.move(x,y); }
+                case LINETO -> { double y=number(pop()),x=number(pop()); graphics.line(x,y); }
+                case CURVETO -> {
                     double y3=number(pop()),x3=number(pop()),y2=number(pop()),x2=number(pop()),y1=number(pop()),x1=number(pop());
                     graphics.curve(x1,y1,x2,y2,x3,y3);
                 }
-                case "closepath" -> graphics.close();
-                case "stroke" -> graphics.paint(GraphicsModel.Paint.STROKE);
-                case "fill" -> graphics.paint(GraphicsModel.Paint.FILL);
-                case "eofill" -> graphics.paint(GraphicsModel.Paint.EVEN_ODD_FILL);
-                case "setlinewidth" -> graphics.width(number(pop()));
-                case "setgray" -> { double g=number(pop());graphics.rgb(g,g,g); }
-                case "setrgbcolor" -> { double b=number(pop()),g=number(pop()),r=number(pop());graphics.rgb(r,g,b); }
-                case "translate" -> { double y=number(pop()),x=number(pop());graphics.concat(new GraphicsModel.Matrix(1,0,0,1,x,y)); }
-                case "scale" -> { double y=number(pop()),x=number(pop());graphics.concat(new GraphicsModel.Matrix(x,0,0,y,0,0)); }
-                case "rotate" -> { double a=Math.toRadians(number(pop())),s=Math.sin(a),c=Math.cos(a);graphics.concat(new GraphicsModel.Matrix(c,s,-s,c,0,0)); }
-                case "exec" -> run(procedure(pop()).body(),depth+1);
-                case "if" -> {
+                case CLOSEPATH -> graphics.close();
+                case STROKE -> graphics.paint(GraphicsModel.Paint.STROKE);
+                case FILL -> graphics.paint(GraphicsModel.Paint.FILL);
+                case EOFILL -> graphics.paint(GraphicsModel.Paint.EVEN_ODD_FILL);
+                case SETLINEWIDTH -> graphics.width(number(pop()));
+                case SETGRAY -> { double g=number(pop());graphics.rgb(g,g,g); }
+                case SETRGBCOLOR -> { double b=number(pop()),g=number(pop()),r=number(pop());graphics.rgb(r,g,b); }
+                case TRANSLATE -> { double y=number(pop()),x=number(pop());graphics.concat(new GraphicsModel.Matrix(1,0,0,1,x,y)); }
+                case SCALE -> { double y=number(pop()),x=number(pop());graphics.concat(new GraphicsModel.Matrix(x,0,0,y,0,0)); }
+                case ROTATE -> { double a=Math.toRadians(number(pop())),s=Math.sin(a),c=Math.cos(a);graphics.concat(new GraphicsModel.Matrix(c,s,-s,c,0,0)); }
+                case EXEC -> run(procedure(pop()).body(),depth+1);
+                case IF -> {
                     Procedure p=procedure(pop());
                     if (bool(pop())) run(p.body(),depth+1);
                 }
-                case "ifelse" -> {
+                case IFELSE -> {
                     Procedure no=procedure(pop()),yes=procedure(pop());
                     run((bool(pop())?yes:no).body(),depth+1);
                 }
-                case "repeat" -> {
+                case REPEAT -> {
                     Procedure p=procedure(pop());
                     double count=number(pop());
                     if (count<0 || count!=Math.rint(count) || count>Integer.MAX_VALUE) throw error("rangecheck");
