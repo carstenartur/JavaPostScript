@@ -16,7 +16,11 @@ public final class Interpreter {
         public List<Object> body() {return body;}
         private void replaceBody(List<Object> replacement) {
             body=List.copyOf(replacement);
-            instructions=new Instructions(body);
+            instructions=null;
+        }
+        private Instructions executable(){
+            if(instructions==null)instructions=new Instructions(body);
+            return instructions;
         }
         @Override public boolean equals(Object other) {
             return other instanceof Procedure p && body.equals(p.body);
@@ -217,7 +221,7 @@ public final class Interpreter {
                 graphics.concat(fontMatrix);
                 graphics.clear();
                 push(currentFont);push(name);
-                run(builder.instructions,depth+1);
+                run(builder.executable(),depth+1);
                 if(!metrics.defined) throw error("invalidfont");
             } finally {
                 glyphMetrics=null;currentFont=previousFont;graphics.restore();
@@ -411,7 +415,7 @@ public final class Interpreter {
             String name=command.text();
             Object value=lookup(name);
             if (value != null) {
-                if (value instanceof Procedure p) {if(noAccessObjects.contains(p))throw error("invalidaccess");run(p.instructions,depth+1);}
+                if (value instanceof Procedure p) {if(noAccessObjects.contains(p))throw error("invalidaccess");run(p.executable(),depth+1);}
                 else if(value instanceof Opcode op) operator(op,depth);
                 else push(value);
                 return;
@@ -1067,32 +1071,32 @@ public final class Interpreter {
                 case RCHECK -> {Object value=pop();if(!composite(value)) throw error("typecheck");push(!noAccessObjects.contains(value)&&!executeOnlyObjects.contains(value));}
                 case WCHECK -> {Object value=pop();if(!composite(value)) throw error("typecheck");push(isWritable(value));}
                 case BIND -> push(bind(procedure(pop()),depth+1));
-                case EXEC -> {Object value=pop();if(noAccessObjects.contains(value))throw error("invalidaccess");if(value instanceof Opcode op) operator(op,depth);else run(procedure(value).instructions,depth+1);}
+                case EXEC -> {Object value=pop();if(noAccessObjects.contains(value))throw error("invalidaccess");if(value instanceof Opcode op) operator(op,depth);else run(procedure(value).executable(),depth+1);}
                 case IF -> {
                     Procedure p=procedure(pop());
-                    if (bool(pop())) run(p.instructions,depth+1);
+                    if (bool(pop())) run(p.executable(),depth+1);
                 }
                 case IFELSE -> {
                     Procedure no=procedure(pop()),yes=procedure(pop());
-                    run((bool(pop())?yes:no).instructions,depth+1);
+                    run((bool(pop())?yes:no).executable(),depth+1);
                 }
                 case REPEAT -> {
                     Procedure p=procedure(pop());
                     double count=stack.popNumber();
                     if (count<0 || count!=Math.rint(count) || count>Integer.MAX_VALUE) throw error("rangecheck");
-                    looping(()->{for (int i=0;i<(int)count;i++) { tick(); run(p.instructions,depth+1); }});
+                    looping(()->{for (int i=0;i<(int)count;i++) { tick(); run(p.executable(),depth+1); }});
                 }
                 case EXIT -> {if(loopDepth==0) throw error("invalidexit");throw new LoopExit();}
                 case LOOP -> {
                     Procedure p=procedure(pop());
-                    looping(()->{while(true) {tick();run(p.instructions,depth+1);}});
+                    looping(()->{while(true) {tick();run(p.executable(),depth+1);}});
                 }
                 case FOR -> {
                     Procedure p=procedure(pop());
                     double end=stack.popNumber(),step=stack.popNumber(),start=stack.popNumber();
                     looping(()->{
                         for(double n=start;step>=0?n<=end:n>=end;n=finite(n+step)) {
-                            tick();push(n);run(p.instructions,depth+1);
+                            tick();push(n);run(p.executable(),depth+1);
                         }
                     });
                 }
@@ -1100,15 +1104,15 @@ public final class Interpreter {
                     Procedure p=procedure(pop());Object target=pop();readable(target);
                     looping(()->{
                         if(target instanceof List<?> a) {
-                            for(int i=0;i<a.size();i++) {tick();push(a.get(i));run(p.instructions,depth+1);}
+                            for(int i=0;i<a.size();i++) {tick();push(a.get(i));run(p.executable(),depth+1);}
                         } else if(target instanceof String s) {
-                            for(int i=0;i<s.length();i++) {tick();push((double)s.charAt(i));run(p.instructions,depth+1);}
+                            for(int i=0;i<s.length();i++) {tick();push((double)s.charAt(i));run(p.executable(),depth+1);}
                         } else if(target instanceof Dictionary d) {
                             var keys=new ArrayList<String>();
                             for(String key:d.keySet()) {tick();keys.add(key);}
                             for(String key:keys) {
                                 tick();Object value=d.get(key);
-                                if(value!=null) {push(new Name(key));push(value);run(p.instructions,depth+1);}
+                                if(value!=null) {push(new Name(key));push(value);run(p.executable(),depth+1);}
                             }
                         } else throw error("typecheck");
                     });
