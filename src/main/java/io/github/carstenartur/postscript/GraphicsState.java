@@ -27,6 +27,8 @@ final class GraphicsState {
         matrix=s.matrix();color=s.color();width=s.width();miterLimit=s.miterLimit();lineCap=s.lineCap();lineJoin=s.lineJoin();
         path.clear();path.addAll(s.path());current=s.current();start=s.start();
     }
+    Matrix matrix() {return matrix;}
+    void setMatrix(Matrix value) {matrix=value;}
     void concat(Matrix m) {
         var n=matrix.concat(m);
         if(!Double.isFinite(n.a())||!Double.isFinite(n.b())||!Double.isFinite(n.c())||
