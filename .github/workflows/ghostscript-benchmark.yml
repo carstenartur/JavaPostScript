@@ -29,10 +29,13 @@ jobs:
       - if: github.event_name != 'workflow_dispatch' || inputs.full
         run: mvn -B -Pbenchmarks exec:exec@jmh '-Djmh.include=.*(GhostscriptProcessBenchmark.rasterProcess|GhostscriptProcessBenchmark.javaRasterProcess)' '-Djmh.parameter=-p=document=gnuplot-lines.eps,matplotlib-lines.eps,graphviz-graph.eps,inkscape-shapes.eps,dvips-typesetting.eps'
       - run: |
-          java -version > target/process-environment.txt 2>&1
+          git rev-parse HEAD > target/process-environment.txt
+          java -version >> target/process-environment.txt 2>&1
           gs --version >> target/process-environment.txt
           lscpu >> target/process-environment.txt
           sha256sum target/corpus/*.eps >> target/process-environment.txt
+      - name: Measure warm JVM full PNG conversion
+        run: mvn -B -Pbenchmarks exec:exec@jmh '-Djmh.include=.*WarmPngBenchmark.convert' '-Djmh.parameter=-p=document=gnuplot-lines.eps,matplotlib-lines.eps,graphviz-graph.eps,inkscape-shapes.eps,dvips-typesetting.eps' -Djmh.output=target/jmh-warm-png.json
       - name: Measure peak resident memory of child processes
         run: |
           printf 'document\tengine\ttrial\tpeak_rss_kib\n' > target/process-rss.tsv
@@ -56,5 +59,6 @@ jobs:
           name: ghostscript-process-jmh
           path: |
             target/jmh-results.json
+            target/jmh-warm-png.json
             target/process-environment.txt
             target/process-rss.tsv
