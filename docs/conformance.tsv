@@ -7,8 +7,8 @@ abs	implemented-unverified
 add	implemented-unverified
 aload	implemented-unverified
 and	implemented-unverified
-arc	missing
-arcn	missing
+arc	partial
+arcn	partial
 arct	missing
 arcto	missing
 array	implemented-unverified
