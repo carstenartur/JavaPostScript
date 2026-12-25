@@ -43,7 +43,14 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
                     if(d.lineWidth()==0||d.lineWidth()>Float.MAX_VALUE) throw new IllegalArgumentException("Unsupported stroke width");
                     try {
                         var local=t.createInverse().createTransformedShape(path);
-                        var outline=new BasicStroke((float)d.lineWidth(),d.lineCap(),d.lineJoin(),(float)Math.min(Float.MAX_VALUE,d.miterLimit())).createStrokedShape(local);
+                        float[] dash=null;float phase=0;
+                        if(!d.dash().isEmpty()) {
+                            dash=new float[d.dash().size()];double period=0;
+                            for(int i=0;i<dash.length;i++) {dash[i]=d.dash().get(i).floatValue();period+=dash[i];}
+                            if(dash.length%2!=0) period*=2;
+                            phase=(float)(((d.dashOffset()%period)+period)%period);
+                        }
+                        var outline=new BasicStroke((float)d.lineWidth(),d.lineCap(),d.lineJoin(),(float)Math.min(Float.MAX_VALUE,d.miterLimit()),dash,phase).createStrokedShape(local);
                         g.fill(t.createTransformedShape(outline));
                     } catch(NoninvertibleTransformException e) {throw new IllegalArgumentException("Singular stroke",e);}
                 } else g.fill(path);

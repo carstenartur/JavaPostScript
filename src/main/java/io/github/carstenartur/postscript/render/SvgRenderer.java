@@ -35,6 +35,11 @@ public final class SvgRenderer implements PageRenderer<String> {
                     .append("\" stroke-linejoin=\"").append(switch(d.lineJoin()){case 1->"round";case 2->"bevel";default->"miter";})
                     .append("\" stroke-miterlimit=\"").append(d.miterLimit()).append("\" transform=\"matrix(").append(m.a()).append(' ').append(m.b()).append(' ')
                     .append(m.c()).append(' ').append(m.d()).append(' ').append(m.e()).append(' ').append(m.f()).append(")\"");
+                if(!d.dash().isEmpty()) {
+                    out.append(" stroke-dasharray=\"");
+                    for(double value:d.dash()) out.append(value).append(' ');
+                    out.append("\" stroke-dashoffset=\"").append(d.dashOffset()).append('"');
+                }
             } else {
                 out.append(" fill=\"").append(rgb).append("\" fill-rule=\"")
                     .append(d.paint()==Paint.EVEN_ODD_FILL?"evenodd":"nonzero").append('"');

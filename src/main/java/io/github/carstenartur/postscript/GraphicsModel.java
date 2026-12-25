@@ -21,14 +21,17 @@ public final class GraphicsModel {
     public record Curve(Point first,Point second,Point end) implements Segment {}
     public record Close() implements Segment {}
     public enum Paint { STROKE,FILL,EVEN_ODD_FILL }
-    public record Drawing(List<Segment> path,Paint paint,Color color,double lineWidth,Matrix strokeMatrix,double miterLimit,int lineCap,int lineJoin) {
+    public record Drawing(List<Segment> path,Paint paint,Color color,double lineWidth,Matrix strokeMatrix,double miterLimit,int lineCap,int lineJoin,List<Double> dash,double dashOffset) {
+        public Drawing(List<Segment> path,Paint paint,Color color,double lineWidth,Matrix strokeMatrix,double miterLimit,int lineCap,int lineJoin) {
+            this(path,paint,color,lineWidth,strokeMatrix,miterLimit,lineCap,lineJoin,List.of(),0);
+        }
         public Drawing(List<Segment> path,Paint paint,Color color,double lineWidth,Matrix strokeMatrix,double miterLimit) {
             this(path,paint,color,lineWidth,strokeMatrix,miterLimit,0,0);
         }
         public Drawing(List<Segment> path,Paint paint,Color color,double lineWidth,Matrix strokeMatrix) {
             this(path,paint,color,lineWidth,strokeMatrix,10);
         }
-        public Drawing { path=List.copyOf(path); }
+        public Drawing { path=List.copyOf(path);dash=List.copyOf(dash); }
     }
     public record Page(List<Drawing> drawings) {
         public Page { drawings=List.copyOf(drawings); }
