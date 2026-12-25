@@ -4,13 +4,13 @@ import java.util.*;
 import static io.github.carstenartur.postscript.GraphicsModel.*;
 
 final class GraphicsState {
-    private record Saved(Matrix matrix,Color color,double width,List<Segment> path,Point current,Point start) {}
+    private record Saved(Matrix matrix,Color color,double width,double miterLimit,List<Segment> path,Point current,Point start) {}
     private final Deque<Saved> saved=new ArrayDeque<>();
     private final List<Drawing> drawings=new ArrayList<>();
     private final List<Segment> path=new ArrayList<>();
     private Matrix matrix=Matrix.identity();
     private Color color=new Color(0,0,0);
-    private double width=1;
+    private double width=1,miterLimit=10;
     private Point current,start;
     private final Runnable tick;
     GraphicsState(Runnable tick) { this.tick=tick; }
@@ -18,12 +18,12 @@ final class GraphicsState {
     void save() {
         if(saved.size()>=128) throw new IllegalArgumentException("limitcheck");
         for(var segment:path) tick.run();
-        saved.push(new Saved(matrix,color,width,List.copyOf(path),current,start));
+        saved.push(new Saved(matrix,color,width,miterLimit,List.copyOf(path),current,start));
     }
     void restore() {
         if(saved.isEmpty()) throw new IllegalArgumentException("invalidrestore");
         var s=saved.pop();
-        matrix=s.matrix();color=s.color();width=s.width();
+        matrix=s.matrix();color=s.color();width=s.width();miterLimit=s.miterLimit();
         path.clear();path.addAll(s.path());current=s.current();start=s.start();
     }
     void concat(Matrix m) {
@@ -48,9 +48,10 @@ final class GraphicsState {
     void clear() {path.clear();current=null;start=null;}
     void paint(Paint paint) {
         for(var segment:path) tick.run();
-        if(!path.isEmpty()) drawings.add(new Drawing(path,paint,color,width,matrix));
+        if(!path.isEmpty()) drawings.add(new Drawing(path,paint,color,width,matrix,miterLimit));
         clear();
     }
+    void miterLimit(double value) {if(value<1) throw new IllegalArgumentException("rangecheck");miterLimit=value;}
     void width(double w) { if(w<0) throw new IllegalArgumentException("rangecheck");width=w; }
     void rgb(double r,double g,double b) {color=new Color(clamp(r),clamp(g),clamp(b));}
     private static double clamp(double x) {return Math.max(0,Math.min(1,x));}
