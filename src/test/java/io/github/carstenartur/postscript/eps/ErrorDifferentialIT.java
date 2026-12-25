@@ -11,7 +11,7 @@ class ErrorDifferentialIT {
         var cases=new LinkedHashMap<String,String>();
         for(int i=1;i<=100;i++) {
             cases.put(i+" 0 div","undefinedresult");
-            cases.put("-"+i+" sqrt","undefinedresult");
+            cases.put("-"+i+" sqrt","rangecheck");
             cases.put("[0] "+i+" get","rangecheck");
             cases.put(i+" (x) add","typecheck");
             cases.put(i+" cleartomark","unmatchedmark");
