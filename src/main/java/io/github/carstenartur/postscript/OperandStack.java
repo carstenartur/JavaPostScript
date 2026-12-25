@@ -91,6 +91,14 @@ final class OperandStack {
         throw new IllegalArgumentException("unmatchedmark");
     }
     void clear() {Arrays.fill(references,0,size,null);size=0;}
+    void validateLifetime(VmObjectLifetime lifetime,long checkpoint,Runnable tick){
+        for(int i=0;i<size;i++){
+            tick.run();
+            Object reference=references[i];
+            if(reference!=null&&lifetime.newerThan(checkpoint,reference))
+                throw new IllegalArgumentException("invalidrestore");
+        }
+    }
     List<Object> snapshot() {
         var result=new ArrayList<Object>(size);
         for(int i=0;i<size;i++) result.add(valueAt(i));
