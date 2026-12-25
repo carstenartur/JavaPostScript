@@ -4,13 +4,14 @@ import java.util.*;
 import static io.github.carstenartur.postscript.GraphicsModel.*;
 
 final class GraphicsState {
-    private record Saved(Matrix matrix,Color color,double width,double miterLimit,List<Segment> path,Point current,Point start) {}
+    private record Saved(Matrix matrix,Color color,double width,double miterLimit,int lineCap,int lineJoin,List<Segment> path,Point current,Point start) {}
     private final Deque<Saved> saved=new ArrayDeque<>();
     private final List<Drawing> drawings=new ArrayList<>();
     private final List<Segment> path=new ArrayList<>();
     private Matrix matrix=Matrix.identity();
     private Color color=new Color(0,0,0);
     private double width=1,miterLimit=10;
+    private int lineCap,lineJoin;
     private Point current,start;
     private final Runnable tick;
     GraphicsState(Runnable tick) { this.tick=tick; }
@@ -18,12 +19,12 @@ final class GraphicsState {
     void save() {
         if(saved.size()>=128) throw new IllegalArgumentException("limitcheck");
         for(var segment:path) tick.run();
-        saved.push(new Saved(matrix,color,width,miterLimit,List.copyOf(path),current,start));
+        saved.push(new Saved(matrix,color,width,miterLimit,lineCap,lineJoin,List.copyOf(path),current,start));
     }
     void restore() {
         if(saved.isEmpty()) throw new IllegalArgumentException("invalidrestore");
         var s=saved.pop();
-        matrix=s.matrix();color=s.color();width=s.width();miterLimit=s.miterLimit();
+        matrix=s.matrix();color=s.color();width=s.width();miterLimit=s.miterLimit();lineCap=s.lineCap();lineJoin=s.lineJoin();
         path.clear();path.addAll(s.path());current=s.current();start=s.start();
     }
     void concat(Matrix m) {
@@ -48,9 +49,15 @@ final class GraphicsState {
     void clear() {path.clear();current=null;start=null;}
     void paint(Paint paint) {
         for(var segment:path) tick.run();
-        if(!path.isEmpty()) drawings.add(new Drawing(path,paint,color,width,matrix,miterLimit));
+        if(!path.isEmpty()) drawings.add(new Drawing(path,paint,color,width,matrix,miterLimit,lineCap,lineJoin));
         clear();
     }
+    private static int lineStyle(double value) {
+        if(value!=0&&value!=1&&value!=2) throw new IllegalArgumentException("rangecheck");
+        return (int)value;
+    }
+    void lineCap(double value) {lineCap=lineStyle(value);}
+    void lineJoin(double value) {lineJoin=lineStyle(value);}
     void miterLimit(double value) {if(value<1) throw new IllegalArgumentException("rangecheck");miterLimit=value;}
     void width(double w) { if(w<0) throw new IllegalArgumentException("rangecheck");width=w; }
     void rgb(double r,double g,double b) {color=new Color(clamp(r),clamp(g),clamp(b));}
