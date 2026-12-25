@@ -107,7 +107,7 @@ idiv	partial
 idtransform	implemented-unverified
 if	implemented-unverified
 ifelse	implemented-unverified
-image	missing
+image	partial	8-bit grayscale string source only
 imagemask	missing
 index	implemented-unverified
 initclip	missing
