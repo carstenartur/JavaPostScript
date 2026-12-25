@@ -13,11 +13,12 @@ class CorpusIT {
         var report=new ArrayList<String>();
         report.add("file\tstatus\tdetail");
         int count=0;
-        var interpreter=new Interpreter(1_000_000);
+        var interpreter=new Interpreter(1_000_000,new io.github.carstenartur.postscript.render.Java2DFontMetrics());
         var reader=new EpsReader(interpreter,1_000_000);
         try(var files=Files.list(directory)) {
             for(var file:files.filter(p->p.toString().endsWith(".eps")).sorted().toList()) {
                 count++;
+                Files.deleteIfExists(directory.resolve(file.getFileName()+".png"));
                 try {
                     if(Files.size(file)>1_000_000) throw new IllegalArgumentException("EPS input limit");
                     var doc=reader.read(Files.readAllBytes(file));
@@ -33,6 +34,7 @@ class CorpusIT {
         Files.write(directory.resolve("results.tsv"),report);
         report.forEach(System.out::println);
         assertTrue(count>=2,"Expected both generated EPS fixtures");
+        assertTrue(report.stream().anyMatch(s->s.startsWith("matplotlib-lines.eps\tRENDERED\t")),"Matplotlib regression");
         if(Boolean.getBoolean("corpus.strict"))
             assertTrue(report.stream().noneMatch(s->s.contains("\tUNSUPPORTED\t")), "Unsupported corpus documents");
     }
