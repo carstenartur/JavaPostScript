@@ -1,0 +1,37 @@
+name: Raster operator reference
+on:
+  pull_request:
+    paths: ['corpus/raster-operators.eps', '.github/workflows/raster-reference.yml', 'src/main/java/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - run: sudo apt-get update && sudo apt-get install -y ghostscript python3-pil
+      - run: mvn -B clean verify
+      - run: |
+          java -Djava.awt.headless=true -cp target/classes io.github.carstenartur.postscript.render.EpsRasterCli corpus/raster-operators.eps target/raster-java.png
+          gs -q -dSAFER -dBATCH -dNOPAUSE -dEPSCrop -sDEVICE=png16m -r72 -sOutputFile=target/raster-gs.png corpus/raster-operators.eps
+          python3 - <<'PY'
+          from PIL import Image,ImageChops
+          def load(path):
+              im=Image.open(path).convert('RGBA')
+              return Image.alpha_composite(Image.new('RGBA',im.size,'white'),im).convert('RGB')
+          a,b=load('target/raster-java.png'),load('target/raster-gs.png')
+          assert a.size==b.size==(120,40)
+          assert ImageChops.difference(a,b).getbbox() is None, 'Raster pixels differ'
+          print('All 4800 pixels match Ghostscript exactly')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: raster-reference
+          path: target/raster-*.png
