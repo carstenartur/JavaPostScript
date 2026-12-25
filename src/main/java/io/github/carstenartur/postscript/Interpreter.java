@@ -398,6 +398,7 @@ public final class Interpreter {
             lifetime.validate(save.epoch(),stack.snapshot(),this::tick);
             lifetime.validate(save.epoch(),dictionaries,this::tick);
             undoLog.restore(save.token());
+            nativeFonts.clear();
             graphics.restoreCheckpoint(save.graphics());
             currentFont=save.font();
             savedFonts.clear();savedFonts.addAll(save.fontStack());
@@ -745,6 +746,7 @@ public final class Interpreter {
                     Object value=pop(),key=pop();
                     if(!(value instanceof Dictionary font)||!(key instanceof Name name)) throw error("typecheck");
                     if(!font.containsKey("FontType")||!font.containsKey("FontMatrix")) throw error("invalidfont");
+                    nativeFonts.clear();
                     mutations.put(fonts,name.text(),font);makeReadonly(font);push(font);
                 }
                 case SCALEFONT -> {
@@ -788,6 +790,7 @@ public final class Interpreter {
                 }
                 case UNDEFINEFONT -> {
                     if(!(pop() instanceof Name name)) throw error("typecheck");
+                    nativeFonts.clear();
                     mutations.remove(fonts,name.text());
                 }
                 case SETGLOBAL -> globalAllocation=bool(pop());
