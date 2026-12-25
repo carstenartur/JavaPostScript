@@ -58,7 +58,7 @@ cvi	partial
 cvlit	partial
 cvn	partial
 cvr	partial
-cvrs	missing
+cvrs	partial
 cvs	missing
 cvx	partial
 def	implemented-unverified
