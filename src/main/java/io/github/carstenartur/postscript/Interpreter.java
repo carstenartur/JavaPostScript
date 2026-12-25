@@ -543,15 +543,19 @@ public final class Interpreter {
             var placement=graphics.matrix().concat(inverse);
             var encoded=new ImageInput(source,depth);
             byte[] samples=new byte[(int)count];
-            int max=(1<<bits)-1;
-            for(int y=0;y<height;y++){
-                int buffer=0,available=0;
-                for(int x=0;x<width*components;x++){
-                    tick();
-                    while(available<bits){buffer=(buffer<<8)|encoded.next();available+=8;}
-                    available-=bits;
-                    int value=(buffer>>>available)&max;
-                    samples[y*width*components+x]=(byte)(((polarity?value:max-value)*255+max/2)/max);
+            if(bits==8){
+                for(int i=0;i<samples.length;i++){tick();samples[i]=(byte)encoded.next();}
+            }else{
+                int max=(1<<bits)-1;
+                for(int y=0;y<height;y++){
+                    int buffer=0,available=0;
+                    for(int x=0;x<width*components;x++){
+                        tick();
+                        while(available<bits){buffer=(buffer<<8)|encoded.next();available+=8;}
+                        available-=bits;
+                        int value=(buffer>>>available)&max;
+                        samples[y*width*components+x]=(byte)(((polarity?value:max-value)*255+max/2)/max);
+                    }
                 }
             }
             graphics.image(new RasterImage(width,height,format,samples,placement,maxImagePixels));
