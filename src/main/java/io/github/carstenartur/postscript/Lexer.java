@@ -42,14 +42,20 @@ public final class Lexer {
         return List.copyOf(result);
     }
     private static final class KnownSpellings {
-        static final java.util.Map<Integer,List<String>> BY_HASH=build();
-        private static java.util.Map<Integer,List<String>> build(){
-            var result=new java.util.HashMap<Integer,List<String>>();
-            for(String name:Interpreter.registeredNames())
-                result.computeIfAbsent(name.hashCode(),ignored->new ArrayList<>()).add(name);
-            result.replaceAll((key,value)->List.copyOf(value));
-            return java.util.Map.copyOf(result);
+        static final String[] TABLE=build();
+        private static String[] build(){
+            var names=Interpreter.registeredNames();
+            int capacity=1;
+            while(capacity<names.size()*2)capacity<<=1;
+            var result=new String[capacity];
+            for(String name:names){
+                int slot=slot(name.hashCode(),capacity);
+                while(result[slot]!=null)slot=(slot+1)&(capacity-1);
+                result[slot]=name;
+            }
+            return result;
         }
+        static int slot(int hash,int capacity){return (hash^(hash>>>16))&(capacity-1);}
     }
     /** Incremental scanner with a shared raw input position. */
     public static final class Cursor {
@@ -73,9 +79,10 @@ public final class Lexer {
         private char at(int index){return source!=null?source.charAt(index):buffer.charAt(index);}
         private String slice(int start,int end){return source!=null?source.substring(start,end):buffer.substring(start,end);}
         private String knownWord(int start,int end,int hash){
-            var candidates=KnownSpellings.BY_HASH.get(hash);
-            if(candidates!=null)for(String candidate:candidates){
-                if(candidate.length()!=end-start)continue;
+            var table=KnownSpellings.TABLE;
+            int slot=KnownSpellings.slot(hash,table.length);
+            for(String candidate;(candidate=table[slot])!=null;slot=(slot+1)&(table.length-1)){
+                if(candidate.hashCode()!=hash||candidate.length()!=end-start)continue;
                 int p=0;
                 while(p<candidate.length()&&candidate.charAt(p)==at(start+p))p++;
                 if(p==candidate.length())return candidate;
