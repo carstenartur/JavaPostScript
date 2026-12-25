@@ -20,8 +20,8 @@ class ErrorDifferentialIT {
         Path source=dir.resolve("error-differential.ps"),out=dir.resolve("error-differential.txt");
         var script=new StringBuilder();
         for(String program:cases.keySet()) {
-            script.append("mark { ").append(program)
-                .append(" } stopped { $error /errorname get == $error /newerror false put } { (NOERROR) == } ifelse cleartomark\n");
+            script.append("clear { ").append(program)
+                .append(" } stopped { $error /errorname get == $error /newerror false put } { (NOERROR) == } ifelse clear\n");
         }
         Files.writeString(source,script);
         var process=new ProcessBuilder(System.getProperty("ghostscript.executable","gs"),
