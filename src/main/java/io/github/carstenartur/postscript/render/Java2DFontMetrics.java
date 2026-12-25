@@ -7,6 +7,9 @@ import java.awt.geom.AffineTransform;
 /** Optional approximate metrics using installed Java logical fonts, not Adobe AFM. */
 public final class Java2DFontMetrics implements FontMetricsProvider {
     private static final FontRenderContext CONTEXT=new FontRenderContext(new AffineTransform(),true,true);
+    private record Key(String name,String text){}
+    private final java.util.Map<Key,java.util.List<io.github.carstenartur.postscript.GraphicsModel.Segment>> outlines=new java.util.LinkedHashMap<>();
+    private int cachedSegments;
     private static Font font(String name) {
         String family=name.startsWith("Courier")?Font.MONOSPACED:name.startsWith("Helvetica")?Font.SANS_SERIF:
             name.startsWith("Times")||name.startsWith("Palatino")||name.startsWith("Bookman")||name.startsWith("NewCentury")?Font.SERIF:null;
@@ -17,7 +20,24 @@ public final class Java2DFontMetrics implements FontMetricsProvider {
     @Override public Point advance(String name,String text) {
         return new Point(font(name).getStringBounds(text,CONTEXT).getWidth(),0);
     }
-    @Override public java.util.List<io.github.carstenartur.postscript.GraphicsModel.Segment> outline(String name,String text) {
+    @Override public synchronized java.util.List<io.github.carstenartur.postscript.GraphicsModel.Segment> outline(String name,String text) {
+        if(name.length()>128||text.length()>256)return computeOutline(name,text);
+        var key=new Key(name,text);
+        var cached=outlines.get(key);
+        if(cached!=null)return cached;
+        var result=computeOutline(name,text);
+        if(result.size()<=16384){
+            while(!outlines.isEmpty()&&(outlines.size()>=256||cachedSegments+result.size()>16384)){
+                var iterator=outlines.values().iterator();
+                cachedSegments-=iterator.next().size();
+                iterator.remove();
+            }
+            outlines.put(key,result);
+            cachedSegments+=result.size();
+        }
+        return result;
+    }
+    private static java.util.List<io.github.carstenartur.postscript.GraphicsModel.Segment> computeOutline(String name,String text) {
         var result=new java.util.ArrayList<io.github.carstenartur.postscript.GraphicsModel.Segment>();
         var it=font(name).createGlyphVector(CONTEXT,text).getOutline().getPathIterator(null);
         double[] p=new double[6];double x=0,y=0;
