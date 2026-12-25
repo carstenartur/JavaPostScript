@@ -28,9 +28,13 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
             g.scale(pixelsPerPoint,-pixelsPerPoint);
             g.translate(-v.x(),-v.y()-v.height());
             var originalClip=g.getClip();
+            Clip previousClip=null;
             for(var d:page.drawings()) {
-                g.setClip(originalClip);
-                for(var c=d.clip();c!=null;c=c.parent()) g.clip(path(c.path(),c.evenOdd()));
+                if(d.clip()!=previousClip){
+                    g.setClip(originalClip);
+                    for(var c=d.clip();c!=null;c=c.parent()) g.clip(path(c.path(),c.evenOdd()));
+                    previousClip=d.clip();
+                }
                 var path=path(d.path(),d.paint()==Paint.EVEN_ODD_FILL);
                 var c=d.color();
                 g.setColor(new Color((float)c.red(),(float)c.green(),(float)c.blue()));
