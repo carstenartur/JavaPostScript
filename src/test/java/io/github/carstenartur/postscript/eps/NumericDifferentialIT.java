@@ -95,6 +95,29 @@ class NumericDifferentialIT {
         }
         compare(programs,"control-differential");
     }
+    @Test void compareCombinedPrograms() throws Exception {
+        var random=new Random(20261230L);
+        var programs=new ArrayList<String>();
+        for(int i=0;i<10000;i++) {
+            var program=new StringBuilder(Integer.toString(random.nextInt(101)-50));
+            for(int j=0;j<8;j++) {
+                int n=random.nextInt(21)-10;
+                switch(random.nextInt(8)) {
+                    case 0 -> program.append(" ").append(n).append(" add");
+                    case 1 -> program.append(" ").append(n).append(" sub");
+                    case 2 -> program.append(" ").append(random.nextInt(3)-1).append(" mul");
+                    case 3 -> program.append(" dup add");
+                    case 4 -> program.append(" ").append(n).append(" exch sub");
+                    case 5 -> program.append(" dup 0 lt {neg} if");
+                    case 6 -> program.append(" ").append(random.nextInt(4)).append(" {1 add} repeat");
+                    case 7 -> program.append(" ").append(n).append(" 2 array astore aload pop add");
+                    default -> throw new AssertionError();
+                }
+            }
+            programs.add(program.toString());
+        }
+        compare(programs,"combined-differential");
+    }
     private static void compare(List<String> programs,String name) throws Exception {
         Path dir=Files.createDirectories(Path.of("target/corpus"));
         Path source=dir.resolve(name+".ps"), output=dir.resolve(name+".txt");
@@ -117,7 +140,7 @@ class NumericDifferentialIT {
             assertEquals(1,result.size(),program);
             double actual=result.getFirst(),error=Math.abs(expected-actual);
             // Ghostscript == prints limited precision and its reals need not be doubles.
-            boolean exact=name.equals("control-differential")||name.equals("composite-differential")||name.equals("stack-differential")||program.endsWith(" add")||program.endsWith(" sub")||program.endsWith(" mul")||program.endsWith(" idiv")||program.endsWith(" mod");
+            boolean exact=name.equals("combined-differential")||name.equals("control-differential")||name.equals("composite-differential")||name.equals("stack-differential")||program.endsWith(" add")||program.endsWith(" sub")||program.endsWith(" mul")||program.endsWith(" idiv")||program.endsWith(" mod");
             double tolerance=exact?0:Math.max(1e-6,Math.abs(expected)*1e-5);
             boolean ok=Double.isFinite(actual)&&error<=tolerance;
             if(!ok) failures++;
