@@ -387,7 +387,9 @@ public final class Interpreter {
             }
         }
         int size(Object o) {
-            double n=number(o);
+            return checkedSize(number(o));
+        }
+        int checkedSize(double n) {
             if (n<0 || n!=Math.rint(n) || n>limit) throw error("rangecheck");
             return (int)n;
         }
@@ -623,7 +625,7 @@ public final class Interpreter {
                 }
                 case DUP -> stack.duplicate();
                 case COUNT -> push((double)stack.size());
-                case INDEX -> {int n=size(pop());if(n>=stack.size()) throw error("stackunderflow");stack.index(n);}
+                case INDEX -> {int n=checkedSize(stack.popNumber());if(n>=stack.size()) throw error("stackunderflow");stack.index(n);}
                 case COPY -> {int n=size(pop());for(int i=0;i<n;i++) tick();stack.copy(n);}
                 case ROLL -> {
                     double shift=stack.popNumber();
