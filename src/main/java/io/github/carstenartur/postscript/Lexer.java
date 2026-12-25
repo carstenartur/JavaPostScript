@@ -65,9 +65,10 @@ public final class Lexer {
         private boolean eof;
         private final int maxTokens;
         private int i,count;
-        public Cursor(String source,int maxTokens) {
+        public Cursor(String source,int maxTokens) {this(source,maxTokens,1_000_000);}
+        Cursor(String source,int maxTokens,int maxSourceChars) {
             this.source=Objects.requireNonNull(source);this.filtered=null;
-            if(maxTokens<=0||source.length()>1_000_000) throw new IllegalArgumentException("lexical limit");
+            if(maxTokens<=0||maxSourceChars<=0||source.length()>maxSourceChars) throw new IllegalArgumentException("lexical limit");
             this.maxTokens=maxTokens;
         }
         Cursor(java.util.function.IntSupplier filtered,int maxTokens){this.source=null;this.filtered=Objects.requireNonNull(filtered);if(maxTokens<=0)throw new IllegalArgumentException("lexical limit");this.maxTokens=maxTokens;}
