@@ -13,7 +13,12 @@ final class Type1FontProgram {
     private final Map<String,Type1Outline.Glyph> cache=new HashMap<>();
     private int cachedSegments;
     private static final int MAX_CACHED_GLYPHS=256;
+    private final boolean cacheEnabled;
     Type1FontProgram(Map<String,byte[]> glyphs,List<byte[]> subrs,int lenIV,int limit){
+        this(glyphs,subrs,lenIV,limit,true);
+    }
+    Type1FontProgram(Map<String,byte[]> glyphs,List<byte[]> subrs,int lenIV,int limit,boolean cacheEnabled){
+        this.cacheEnabled=cacheEnabled;
         if(lenIV < -1 || limit<0)throw new IllegalArgumentException("font program limit");
         this.limit=limit;
         int remaining=limit;
@@ -40,7 +45,7 @@ final class Type1FontProgram {
         var cached=cache.get(name);
         if(cached!=null)return cached;
         var glyph=Type1Outline.decode(data,subrs,limit);
-        if(cache.size()<MAX_CACHED_GLYPHS&&glyph.path().size()<=limit-cachedSegments){cache.put(name,glyph);cachedSegments+=glyph.path().size();}
+        if(cacheEnabled&&cache.size()<MAX_CACHED_GLYPHS&&glyph.path().size()<=limit-cachedSegments){cache.put(name,glyph);cachedSegments+=glyph.path().size();}
         return glyph;
     }
 }
