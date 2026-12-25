@@ -20,7 +20,7 @@ public final class EpsRasterCli {
         int steps=positiveLimit("postscript.maxSteps",1_000_000);
         int samples=positiveLimit("postscript.maxImageSamples",1_000_000);
         int pixels=positiveLimit("postscript.maxImagePixels",1_000_000);
-        var interpreter=new Interpreter(steps,new Java2DFontMetrics(),inputLimit,samples,pixels);
+        var interpreter=new Interpreter(steps,new Java2DFontMetrics(),inputLimit,samples,pixels,new Java2DDctDecoder(),Java2DCmykColorTransform.configured());
         var reader=new EpsReader(interpreter,inputLimit);
         long initialized=System.nanoTime();
         Path source=Path.of(args[0]);

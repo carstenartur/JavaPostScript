@@ -30,7 +30,7 @@ public final class Interpreter {
         @Override public int hashCode() {return body.hashCode();}
     }
     private enum Opcode {
-        ADD("add"), SUB("sub"), MUL("mul"), DIV("div"), NEG("neg"), ABS("abs"), SQRT("sqrt"), EXP("exp"), LN("ln"), LOG("log"), SIN("sin"), COS("cos"), ATAN("atan"), FLOOR("floor"), CEILING("ceiling"), ROUND("round"), TRUNCATE("truncate"), IDIV("idiv"), MOD("mod"), DUP("dup"), COUNT("count"), INDEX("index"), COPY("copy"), ROLL("roll"), EXCH("exch"), POP("pop"), CLEAR("clear"), MARK("mark"), CLEARTOMARK("cleartomark"), COUNTTOMARK("counttomark"), NULL("null"), TRUE("true"), FALSE("false"), TYPE("type"), CVN("cvn"), CVX("cvx"), CVLIT("cvlit"), XCHECK("xcheck"), CVI("cvi"), CVR("cvr"), CVRS("cvrs"), EQ("eq"), NE("ne"), LE("le"), GE("ge"), AND("and"), OR("or"), XOR("xor"), NOT("not"), BITSHIFT("bitshift"), LT("lt"), GT("gt"), DEF("def"), DICT("dict"), BEGIN("begin"), END("end"), CURRENTDICT("currentdict"), COUNTDICTSTACK("countdictstack"), DICTSTACK("dictstack"), CLEARDICTSTACK("cleardictstack"), DEFINEFONT("definefont"), FINDFONT("findfont"), SCALEFONT("scalefont"), MAKEFONT("makefont"), SETFONT("setfont"), SELECTFONT("selectfont"), CURRENTFONT("currentfont"), GLYPHSHOW("glyphshow"), STRINGWIDTH("stringwidth"), SHOW("show"), ASHOW("ashow"), IMAGE("image"), COLORIMAGE("colorimage"), IMAGEMASK("imagemask"), SETCHARWIDTH("setcharwidth"), SETCACHEDEVICE("setcachedevice"), UNDEFINEFONT("undefinefont"), FONTDIRECTORY("FontDirectory"), SYSTEMDICT("systemdict"), STATUSDICT("statusdict"), ISOLATIN1ENCODING("ISOLatin1Encoding"), USERDICT("userdict"), GLOBALDICT("globaldict"), SETGLOBAL("setglobal"), CURRENTGLOBAL("currentglobal"), FILTER("filter"), CURRENTFILE("currentfile"), READ("read"), READSTRING("readstring"), READHEXSTRING("readhexstring"), EEXEC("eexec"), CLOSEFILE("closefile"), KNOWN("known"), WHERE("where"), UNDEF("undef"), STORE("store"), LOAD("load"), ARRAY_OPEN("["), ARRAY_CLOSE("]"), DICT_OPEN("<<"), DICT_CLOSE(">>"), ARRAY("array"), STRING("string"), ALOAD("aload"), ASTORE("astore"), LENGTH("length"), GET("get"), GETINTERVAL("getinterval"), PUTINTERVAL("putinterval"), PUT("put"), SAVE("save"), RESTORE("restore"), GSAVE("gsave"), GRESTORE("grestore"), NEWPATH("newpath"), MOVETO("moveto"), RMOVETO("rmoveto"), RLINETO("rlineto"), RCURVETO("rcurveto"), CURRENTPOINT("currentpoint"), PATHBBOX("pathbbox"), LINETO("lineto"), CURVETO("curveto"), ARC("arc"), ARCN("arcn"), CLOSEPATH("closepath"), STROKE("stroke"), SHOWPAGE("showpage"), ERASEPAGE("erasepage"), INITCLIP("initclip"), INITGRAPHICS("initgraphics"), FILL("fill"), EOFILL("eofill"), CLIP("clip"), RECTCLIP("rectclip"), RECTFILL("rectfill"), RECTSTROKE("rectstroke"), EOCLIP("eoclip"), SETLINEWIDTH("setlinewidth"), CURRENTLINEWIDTH("currentlinewidth"), SETMITERLIMIT("setmiterlimit"), CURRENTMITERLIMIT("currentmiterlimit"), SETLINECAP("setlinecap"), CURRENTLINECAP("currentlinecap"), SETLINEJOIN("setlinejoin"), CURRENTLINEJOIN("currentlinejoin"), SETDASH("setdash"), CURRENTDASH("currentdash"), SETCOLORSPACE("setcolorspace"), CURRENTCOLORSPACE("currentcolorspace"), SETCOLOR("setcolor"), CURRENTCOLOR("currentcolor"), SETCMYKCOLOR("setcmykcolor"), CURRENTCMYKCOLOR("currentcmykcolor"), SETGRAY("setgray"), CURRENTGRAY("currentgray"), SETRGBCOLOR("setrgbcolor"), SETHSBCOLOR("sethsbcolor"), CURRENTHSBCOLOR("currenthsbcolor"), CURRENTRGBCOLOR("currentrgbcolor"), MATRIX("matrix"), MAKEPATTERN("makepattern"), CURRENTMATRIX("currentmatrix"), DEFAULTMATRIX("defaultmatrix"), SETMATRIX("setmatrix"), CONCAT("concat"), CONCATMATRIX("concatmatrix"), INVERTMATRIX("invertmatrix"), TRANSFORM("transform"), DTRANSFORM("dtransform"), ITRANSFORM("itransform"), IDTRANSFORM("idtransform"), TRANSLATE("translate"), SCALE("scale"), ROTATE("rotate"), READONLY("readonly"), EXECUTEONLY("executeonly"), NOACCESS("noaccess"), RCHECK("rcheck"), WCHECK("wcheck"), BIND("bind"), EXEC("exec"), IF("if"), IFELSE("ifelse"), REPEAT("repeat"), FOR("for"), FORALL("forall"), LOOP("loop"), EXIT("exit"), UNKNOWN("");
+        ADD("add"), SUB("sub"), MUL("mul"), DIV("div"), NEG("neg"), ABS("abs"), SQRT("sqrt"), EXP("exp"), LN("ln"), LOG("log"), SIN("sin"), COS("cos"), ATAN("atan"), FLOOR("floor"), CEILING("ceiling"), ROUND("round"), TRUNCATE("truncate"), IDIV("idiv"), MOD("mod"), DUP("dup"), COUNT("count"), INDEX("index"), COPY("copy"), ROLL("roll"), EXCH("exch"), POP("pop"), CLEAR("clear"), MARK("mark"), CLEARTOMARK("cleartomark"), COUNTTOMARK("counttomark"), NULL("null"), TRUE("true"), FALSE("false"), TYPE("type"), CVN("cvn"), CVX("cvx"), CVLIT("cvlit"), XCHECK("xcheck"), CVI("cvi"), CVR("cvr"), CVRS("cvrs"), EQ("eq"), NE("ne"), LE("le"), GE("ge"), AND("and"), OR("or"), XOR("xor"), NOT("not"), BITSHIFT("bitshift"), LT("lt"), GT("gt"), DEF("def"), DICT("dict"), BEGIN("begin"), END("end"), CURRENTDICT("currentdict"), COUNTDICTSTACK("countdictstack"), DICTSTACK("dictstack"), CLEARDICTSTACK("cleardictstack"), DEFINEFONT("definefont"), FINDFONT("findfont"), SCALEFONT("scalefont"), MAKEFONT("makefont"), SETFONT("setfont"), SELECTFONT("selectfont"), CURRENTFONT("currentfont"), GLYPHSHOW("glyphshow"), STRINGWIDTH("stringwidth"), SHOW("show"), ASHOW("ashow"), WIDTHSHOW("widthshow"), AWIDTHSHOW("awidthshow"), XSHOW("xshow"), YSHOW("yshow"), XYSHOW("xyshow"), KSHOW("kshow"), CSHOW("cshow"), CHARPATH("charpath"), IMAGE("image"), COLORIMAGE("colorimage"), IMAGEMASK("imagemask"), SETCHARWIDTH("setcharwidth"), SETCACHEDEVICE("setcachedevice"), SETCACHEDEVICE2("setcachedevice2"), UNDEFINEFONT("undefinefont"), FONTDIRECTORY("FontDirectory"), SYSTEMDICT("systemdict"), STATUSDICT("statusdict"), ISOLATIN1ENCODING("ISOLatin1Encoding"), USERDICT("userdict"), GLOBALDICT("globaldict"), SETGLOBAL("setglobal"), CURRENTGLOBAL("currentglobal"), FILTER("filter"), CURRENTFILE("currentfile"), READ("read"), READSTRING("readstring"), READHEXSTRING("readhexstring"), EEXEC("eexec"), CLOSEFILE("closefile"), KNOWN("known"), WHERE("where"), UNDEF("undef"), STORE("store"), LOAD("load"), ARRAY_OPEN("["), ARRAY_CLOSE("]"), DICT_OPEN("<<"), DICT_CLOSE(">>"), ARRAY("array"), STRING("string"), ALOAD("aload"), ASTORE("astore"), LENGTH("length"), GET("get"), GETINTERVAL("getinterval"), PUTINTERVAL("putinterval"), PUT("put"), SAVE("save"), RESTORE("restore"), GSAVE("gsave"), GRESTORE("grestore"), GRESTOREALL("grestoreall"), NEWPATH("newpath"), MOVETO("moveto"), RMOVETO("rmoveto"), RLINETO("rlineto"), RCURVETO("rcurveto"), CURRENTPOINT("currentpoint"), PATHBBOX("pathbbox"), PATHFORALL("pathforall"), FLATTENPATH("flattenpath"), REVERSEPATH("reversepath"), SETFLAT("setflat"), CURRENTFLAT("currentflat"), LINETO("lineto"), CURVETO("curveto"), ARC("arc"), ARCN("arcn"), ARCT("arct"), ARCTO("arcto"), CLOSEPATH("closepath"), STROKE("stroke"), SHOWPAGE("showpage"), COPYPAGE("copypage"), ERASEPAGE("erasepage"), INITCLIP("initclip"), INITGRAPHICS("initgraphics"), FILL("fill"), EOFILL("eofill"), CLIP("clip"), RECTCLIP("rectclip"), RECTFILL("rectfill"), RECTSTROKE("rectstroke"), EOCLIP("eoclip"), SETLINEWIDTH("setlinewidth"), CURRENTLINEWIDTH("currentlinewidth"), SETMITERLIMIT("setmiterlimit"), CURRENTMITERLIMIT("currentmiterlimit"), SETLINECAP("setlinecap"), CURRENTLINECAP("currentlinecap"), SETLINEJOIN("setlinejoin"), CURRENTLINEJOIN("currentlinejoin"), SETDASH("setdash"), CURRENTDASH("currentdash"), SETCOLORSPACE("setcolorspace"), CURRENTCOLORSPACE("currentcolorspace"), SETCOLOR("setcolor"), CURRENTCOLOR("currentcolor"), SETCMYKCOLOR("setcmykcolor"), CURRENTCMYKCOLOR("currentcmykcolor"), SETGRAY("setgray"), CURRENTGRAY("currentgray"), SETRGBCOLOR("setrgbcolor"), SETHSBCOLOR("sethsbcolor"), CURRENTHSBCOLOR("currenthsbcolor"), CURRENTRGBCOLOR("currentrgbcolor"), MATRIX("matrix"), MAKEPATTERN("makepattern"), CURRENTMATRIX("currentmatrix"), DEFAULTMATRIX("defaultmatrix"), SETMATRIX("setmatrix"), CONCAT("concat"), CONCATMATRIX("concatmatrix"), INVERTMATRIX("invertmatrix"), TRANSFORM("transform"), DTRANSFORM("dtransform"), ITRANSFORM("itransform"), IDTRANSFORM("idtransform"), TRANSLATE("translate"), SCALE("scale"), ROTATE("rotate"), READONLY("readonly"), EXECUTEONLY("executeonly"), NOACCESS("noaccess"), RCHECK("rcheck"), WCHECK("wcheck"), BIND("bind"), EXEC("exec"), IF("if"), IFELSE("ifelse"), REPEAT("repeat"), FOR("for"), FORALL("forall"), LOOP("loop"), EXIT("exit"), UNKNOWN("");
         final String text;
         Opcode(String text) { this.text=text; }
         static final Map<String,Opcode> BY_NAME;
@@ -93,10 +93,18 @@ public final class Interpreter {
     private final int limit;
     private final int maxSourceChars,maxImageSamples,maxImagePixels;
     private final FontMetricsProvider fontMetrics;
+    private final DctDecoder dctDecoder;
+    private final CmykColorTransform cmykTransform;
     public Interpreter(int limit) {this(limit,(name,text)->{throw error("unsupported font metrics: "+name);});}
     public Interpreter(int limit,FontMetricsProvider fontMetrics) {this(limit,fontMetrics,1_000_000,limit,limit);}
     public Interpreter(int limit,FontMetricsProvider fontMetrics,int maxSourceChars,int maxImageSamples,int maxImagePixels) {
-        this.fontMetrics=Objects.requireNonNull(fontMetrics);
+        this(limit,fontMetrics,maxSourceChars,maxImageSamples,maxImagePixels,null);
+    }
+    public Interpreter(int limit,FontMetricsProvider fontMetrics,int maxSourceChars,int maxImageSamples,int maxImagePixels,DctDecoder dctDecoder){
+        this(limit,fontMetrics,maxSourceChars,maxImageSamples,maxImagePixels,dctDecoder,null);
+    }
+    public Interpreter(int limit,FontMetricsProvider fontMetrics,int maxSourceChars,int maxImageSamples,int maxImagePixels,DctDecoder dctDecoder,CmykColorTransform cmykTransform){
+        this.fontMetrics=Objects.requireNonNull(fontMetrics);this.dctDecoder=dctDecoder;this.cmykTransform=cmykTransform;
         if (limit <= 0||maxSourceChars<=0||maxImageSamples<=0||maxImagePixels<=0) throw new IllegalArgumentException("limit");
         this.limit = limit;
         this.maxSourceChars=maxSourceChars;this.maxImageSamples=maxImageSamples;this.maxImagePixels=maxImagePixels;
@@ -254,16 +262,26 @@ public final class Interpreter {
         }
         void filter(){
             if(!(pop() instanceof Name name))throw error("typecheck");
-            Object source=pop();int earlyChange=1;
+            Object source=pop();int earlyChange=1,predictor=1,colors=1,bits=8,columns=1,transform=-1;
             if(source instanceof Dictionary params){
-                readable(params);
-                for(String key:params.keySet())if(!key.equals("EarlyChange")||!name.text().equals("LZWDecode"))throw error("unsupported filter parameter: "+key);
-                if(params.containsKey("EarlyChange"))earlyChange=integer(params.get("EarlyChange"));
-                if(earlyChange!=0&&earlyChange!=1)throw error("rangecheck");
+                readable(params);boolean compression=name.text().equals("LZWDecode")||name.text().equals("FlateDecode");
+                for(String key:params.keySet()){
+                    tick();int value=integer(params.get(key));
+                    switch(key){
+                        case "EarlyChange" -> {if(!name.text().equals("LZWDecode"))throw error("unsupported filter parameter: "+key);earlyChange=value;}
+                        case "Predictor" -> {if(!compression)throw error("unsupported filter parameter: "+key);predictor=value;}
+                        case "Colors" -> {if(!compression)throw error("unsupported filter parameter: "+key);colors=value;}
+                        case "BitsPerComponent" -> {if(!compression)throw error("unsupported filter parameter: "+key);bits=value;}
+                        case "Columns" -> {if(!compression)throw error("unsupported filter parameter: "+key);columns=value;}
+                        case "ColorTransform" -> {if(!name.text().equals("DCTDecode"))throw error("unsupported filter parameter: "+key);transform=value;if(value<0)throw error("rangecheck");}
+                        default -> throw error("unsupported filter parameter: "+key);
+                    }
+                }
                 source=pop();
             }
             if(filters.size()>=128)throw error("limitcheck");
-            var filter=new DecodeFilter(name.text(),filterSource(source),this::tick,earlyChange);
+            var options=new DecodeFilter.Options(earlyChange,predictor,colors,bits,columns,transform);
+            var filter=new DecodeFilter(name.text(),filterSource(source),this::tick,options,dctDecoder,maxSourceChars,maxImageSamples,maxImagePixels);
             filters.add(filter);push(filter);
         }
         int loopDepth;
@@ -291,7 +309,10 @@ public final class Interpreter {
             }
             if(number(currentFont.get("FontType"))!=3) throw error("invalidfont");
             if(glyphMetrics!=null) throw error("limitcheck");
-            Procedure builder=procedure(currentFont.get("BuildGlyph"));
+            type3Glyph(procedure(currentFont.get("BuildGlyph")),name,depth);
+        }
+        void type3Glyph(Procedure builder,Object argument,int depth){
+            if(glyphMetrics!=null)throw error("limitcheck");
             var origin=graphics.currentPoint();
             var fontMatrix=matrix(currentFont.get("FontMatrix"));
             var metrics=new GlyphMetrics();
@@ -302,7 +323,7 @@ public final class Interpreter {
                 graphics.concat(new GraphicsModel.Matrix(1,0,0,1,origin.x(),origin.y()));
                 graphics.concat(fontMatrix);
                 graphics.clear();
-                push(currentFont);push(name);
+                push(currentFont);push(argument);
                 run(builder.executable(),depth+1);
                 if(!metrics.defined) throw error("invalidfont");
             } finally {
@@ -361,7 +382,7 @@ public final class Interpreter {
         }
         State(){this(null);}
         State(java.util.function.Consumer<GraphicsModel.Page> sink) {
-            graphics=new GraphicsState(this::tick,sink);
+            graphics=new GraphicsState(this::tick,sink,cmykTransform);
             for(var entry:Opcode.BY_NAME.entrySet()) system.put(entry.getKey(),entry.getValue());
             system.put("true",Boolean.TRUE);system.put("false",Boolean.FALSE);system.put("null",NullValue.INSTANCE);
             system.put("FontDirectory",fonts);
@@ -663,6 +684,16 @@ public final class Interpreter {
                     }
                 }
             }
+            if(format==RasterImage.Format.CMYK8&&cmykTransform!=null){
+                byte[] rgb=new byte[(int)pixels*3];
+                for(int at=0,to=0;at<samples.length;at+=4,to+=3){
+                    tick();
+                    var color=CmykColorTransform.convert(cmykTransform,Byte.toUnsignedInt(samples[at])/255.0,
+                            Byte.toUnsignedInt(samples[at+1])/255.0,Byte.toUnsignedInt(samples[at+2])/255.0,Byte.toUnsignedInt(samples[at+3])/255.0);
+                    rgb[to]=(byte)Math.round(color.red()*255);rgb[to+1]=(byte)Math.round(color.green()*255);rgb[to+2]=(byte)Math.round(color.blue()*255);
+                }
+                samples=rgb;format=RasterImage.Format.RGB8;
+            }
             graphics.image(RasterImage.takeOwnership(width,height,format,samples,placement,maxImagePixels));
         }
         final class ImageInput {
@@ -766,8 +797,20 @@ public final class Interpreter {
             }
             return new Type1Outline.Glyph(new GraphicsModel.Point(x,y),path);
         }
-        void showText(String text) {
-                    if(currentFont==null||!(currentFont.get("FontName") instanceof Name name)) throw error("invalidfont");
+        void pushPoint(GraphicsModel.Matrix transform,GraphicsModel.Point p){var point=transform.apply(p.x(),p.y());push(finite(point.x()));push(finite(point.y()));}
+        void showText(String text,int depth) {
+                    if(currentFont==null)throw error("invalidfont");
+                    if(number(currentFont.get("FontType"))==3){
+                        if(!(currentFont.get("Encoding") instanceof List<?> encoding))throw error("invalidfont");
+                        for(int i=0;i<text.length();i++){
+                            tick();int code=text.charAt(i);
+                            if(code>=encoding.size()||!(encoding.get(code) instanceof Name glyph))throw error("invalidfont");
+                            if(currentFont.get("BuildGlyph") instanceof Procedure builder)type3Glyph(builder,glyph,depth);
+                            else type3Glyph(procedure(currentFont.get("BuildChar")),(double)code,depth);
+                        }
+                        return;
+                    }
+                    if(!(currentFont.get("FontName") instanceof Name name))throw error("invalidfont");
                     for(int i=0;i<text.length();i++) tick();
                     var program=nativeFont();
                     var glyph=program==null?null:nativeText(program,text,true);
@@ -775,6 +818,32 @@ public final class Interpreter {
                     var outline=glyph==null?fontMetrics.outline(name.text(),text):glyph.path();
                     paintTextOutline(advance,outline);
                 }
+        GraphicsModel.Point textWidth(String text,int depth){
+            if(currentFont==null)throw error("invalidfont");
+            if(number(currentFont.get("FontType"))==3){
+                graphics.save();graphics.beginMeasure();var previous=currentFont;
+                try{graphics.move(0,0);showText(text,depth);return graphics.currentPoint();}
+                finally{currentFont=previous;graphics.endMeasure();graphics.restore();}
+            }
+            if(!(currentFont.get("FontName") instanceof Name name))throw error("invalidfont");
+            for(int i=0;i<text.length();i++)tick();
+            var program=nativeFont();var advance=program==null?fontMetrics.advance(name.text(),text):nativeText(program,text,false).advance();
+            var m=matrix(currentFont.get("FontMatrix"));return new GraphicsModel.Point(finite(m.a()*advance.x()+m.c()*advance.y()),finite(m.b()*advance.x()+m.d()*advance.y()));
+        }
+        void charPath(String text){
+            if(currentFont==null||number(currentFont.get("FontType"))!=1||!(currentFont.get("FontName") instanceof Name name))throw error("invalidfont");
+            var origin=graphics.currentPoint();var m=matrix(currentFont.get("FontMatrix"));var program=nativeFont();
+            var glyph=program==null?null:nativeText(program,text,true);
+            var advance=glyph==null?fontMetrics.advance(name.text(),text):glyph.advance();var outline=glyph==null?fontMetrics.outline(name.text(),text):glyph.path();
+            graphics.appendOutline(outline,new GraphicsModel.Matrix(1,0,0,1,origin.x(),origin.y()).concat(m));
+            graphics.move(origin.x()+m.a()*advance.x()+m.c()*advance.y(),origin.y()+m.b()*advance.x()+m.d()*advance.y());
+        }
+        void spacedText(String text,double ax,double ay,int character,double cx,double cy,int depth){
+            for(int i=0;i<text.length();i++){
+                tick();showText(text.substring(i,i+1),depth);
+                graphics.relativeMove(ax+(text.charAt(i)==character?cx:0),ay+(text.charAt(i)==character?cy:0));
+            }
+        }
         void paintTextOutline(GraphicsModel.Point advance,List<GraphicsModel.Segment> outline){
                     var origin=graphics.currentPoint();
                     var m=matrix(currentFont.get("FontMatrix"));
@@ -1003,26 +1072,42 @@ public final class Interpreter {
                     push(transformedFont(font(pop()),transform));
                 }
                 case SETFONT -> currentFont=font(pop());
-                case SHOW -> showText(textOperand(pop()));
-                case ASHOW -> {
-                    String text=textOperand(pop());double ay=stack.popNumber(),ax=stack.popNumber();
-                    for(int i=0;i<text.length();i++) {
-                        tick();showText(text.substring(i,i+1));graphics.relativeMove(ax,ay);
+                case SHOW -> showText(textOperand(pop()),depth);
+                case ASHOW -> {String text=textOperand(pop());double ay=stack.popNumber(),ax=stack.popNumber();spacedText(text,ax,ay,-1,0,0,depth);}
+                case WIDTHSHOW, AWIDTHSHOW -> {
+                    String text=textOperand(pop());double ax=0,ay=0;
+                    if(opcode==Opcode.AWIDTHSHOW){ay=stack.popNumber();ax=stack.popNumber();}
+                    int code=integer(pop());double cy=stack.popNumber(),cx=stack.popNumber();
+                    if(code<0||code>255)throw error("rangecheck");spacedText(text,ax,ay,code,cx,cy,depth);
+                }
+                case XSHOW,YSHOW,XYSHOW -> {
+                    Object target=pop();String text=textOperand(pop());
+                    if(!(target instanceof List<?> array))throw error("typecheck");readable(array);int stride=opcode==Opcode.XYSHOW?2:1;
+                    if((long)text.length()*stride>array.size())throw error("rangecheck");
+                    for(int i=0;i<text.length();i++){
+                        tick();double dx=opcode==Opcode.YSHOW?0:number(array.get(i*stride));double dy=opcode==Opcode.XSHOW?0:number(array.get(i*stride+stride-1));
+                        var origin=graphics.currentPoint();showText(text.substring(i,i+1),depth);graphics.move(origin.x()+dx,origin.y()+dy);
                     }
                 }
-                case STRINGWIDTH -> {
-                    String text=textOperand(pop());
-                    if(currentFont==null||!(currentFont.get("FontName") instanceof Name name)) throw error("invalidfont");
-                    for(int i=0;i<text.length();i++) tick();
-                    var program=nativeFont();
-                    var advance=program==null?fontMetrics.advance(name.text(),text):nativeText(program,text,false).advance();
-                    var m=matrix(currentFont.get("FontMatrix"));
-                    push(finite(m.a()*advance.x()+m.c()*advance.y()));
-                    push(finite(m.b()*advance.x()+m.d()*advance.y()));
+                case KSHOW -> {
+                    String text=textOperand(pop());var proc=procedure(pop());
+                    for(int i=0;i<text.length();i++){
+                        tick();showText(text.substring(i,i+1),depth);
+                        if(i+1<text.length()){push((double)text.charAt(i));push((double)text.charAt(i+1));run(proc.executable(),depth+1);}
+                    }
                 }
+                case CSHOW -> {
+                    String text=textOperand(pop());var proc=procedure(pop());
+                    for(int i=0;i<text.length();i++){
+                        tick();var width=textWidth(text.substring(i,i+1),depth);
+                        push((double)text.charAt(i));push(width.x());push(width.y());run(proc.executable(),depth+1);
+                    }
+                }
+                case CHARPATH -> {bool(pop());charPath(textOperand(pop()));}
+                case STRINGWIDTH -> {var width=textWidth(textOperand(pop()),depth);push(width.x());push(width.y());}
                 case GLYPHSHOW -> {if(!(pop() instanceof Name n)) throw error("typecheck");glyphShow(n,depth);}
                 case SETCHARWIDTH -> {double y=stack.popNumber(),x=stack.popNumber();glyphWidth(x,y);}
-                case SETCACHEDEVICE -> {for(int i=0;i<4;i++) stack.popNumber();double y=stack.popNumber(),x=stack.popNumber();glyphWidth(x,y);}
+                case SETCACHEDEVICE, SETCACHEDEVICE2 -> {for(int i=0;i<(opcode==Opcode.SETCACHEDEVICE2?8:4);i++) stack.popNumber();double y=stack.popNumber(),x=stack.popNumber();glyphWidth(x,y);}
                 case CURRENTFONT -> {if(currentFont==null) throw error("invalidfont");push(currentFont);}
                 case FINDFONT -> push(findFont(pop()));
                 case SELECTFONT -> {
@@ -1251,7 +1336,29 @@ public final class Interpreter {
                 case RESTORE -> restoreVm(pop());
                 case GSAVE -> {graphics.save();savedFonts.add(currentFont);}
                 case GRESTORE -> {graphics.restore();currentFont=savedFonts.removeLast();}
+                case GRESTOREALL -> {
+                    if(!vmSaves.isEmpty()){
+                        var save=vmSaves.getLast();graphics.restoreCheckpoint(save.graphics());currentFont=save.font();savedFonts.clear();savedFonts.addAll(save.fontStack());
+                    }else while(!savedFonts.isEmpty()){tick();graphics.restore();currentFont=savedFonts.removeLast();}
+                }
                 case NEWPATH -> graphics.clear();
+                case PATHFORALL -> {
+                    var close=procedure(pop());var curve=procedure(pop());var line=procedure(pop());var move=procedure(pop());
+                    var path=graphics.normalizedPath();var inverse=graphics.inverseMatrix();
+                    looping(()->{for(var segment:path){
+                        tick();
+                        switch(segment){
+                            case GraphicsModel.Move m->{pushPoint(inverse,m.point());run(move.executable(),depth+1);}
+                            case GraphicsModel.Line l->{pushPoint(inverse,l.point());run(line.executable(),depth+1);}
+                            case GraphicsModel.Curve c->{pushPoint(inverse,c.first());pushPoint(inverse,c.second());pushPoint(inverse,c.end());run(curve.executable(),depth+1);}
+                            case GraphicsModel.Close ignored->run(close.executable(),depth+1);
+                        }
+                    }});
+                }
+                case FLATTENPATH -> graphics.flattenPath();
+                case REVERSEPATH -> graphics.reversePath();
+                case SETFLAT -> graphics.flatness(stack.popNumber());
+                case CURRENTFLAT -> push(graphics.flatness());
                 case PATHBBOX -> {for(double coordinate:graphics.pathBounds()) push(coordinate);}
                 case CURRENTPOINT -> {var p=graphics.currentPoint();push(p.x());push(p.y());}
                 case RMOVETO -> {double y=stack.popNumber(),x=stack.popNumber();graphics.relativeMove(x,y);}
@@ -1270,9 +1377,14 @@ public final class Interpreter {
                     double to=stack.popNumber(),from=stack.popNumber(),radius=stack.popNumber(),y=stack.popNumber(),x=stack.popNumber();
                     graphics.arc(x,y,radius,from,to,opcode==Opcode.ARCN);
                 }
+                case ARCT, ARCTO -> {
+                    double radius=stack.popNumber(),y2=stack.popNumber(),x2=stack.popNumber(),y1=stack.popNumber(),x1=stack.popNumber();
+                    var tangents=graphics.tangentArc(x1,y1,x2,y2,radius);if(opcode==Opcode.ARCTO)for(double value:tangents)push(value);
+                }
                 case CLOSEPATH -> graphics.close();
-                case SHOWPAGE -> graphics.showPage();
-                case ERASEPAGE -> graphics.erasePage();
+                case SHOWPAGE -> {if(glyphMetrics!=null)throw error("invalidaccess");graphics.showPage();}
+                case COPYPAGE -> {if(glyphMetrics!=null)throw error("invalidaccess");graphics.copyPage();}
+                case ERASEPAGE -> {if(glyphMetrics!=null)throw error("invalidaccess");graphics.erasePage();}
                 case INITCLIP -> graphics.initClip();
                 case INITGRAPHICS -> graphics.initGraphics();
                 case STROKE -> graphics.paint(GraphicsModel.Paint.STROKE);

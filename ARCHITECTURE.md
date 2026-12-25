@@ -33,6 +33,16 @@ into the immutable model; public constructors and sample-array getters remain
 defensive. The page sink allows callers to process and release completed pages.
 The model retains a single page until showpage; caller-owned output, large
 individual literals, complex paths, and large pages still need independent
-resource and geometry limits. DeviceCMYK is represented as samples and converted
-by an explicit unprofiled fallback in renderers; ICC and calibrated spaces remain
-future work.
+resource and geometry limits. DeviceCMYK is represented as samples by default and converted by an unprofiled
+fallback in renderers. Optional host-provided `CmykColorTransform` converts
+paths and image samples into the same RGB model, preserving original vector
+components for PostScript queries. The Java2D adapter supplies an ICC-backed
+implementation. Calibrated PostScript color spaces remain future work.
+
+DCT parsing and allocation limits are in the core; the optional `DctDecoder`
+port leaves the JPEG codec in the adapter. TIFF and PNG prediction stages
+compose with Flate/LZW without exposing filesystem access. The PDF adapter
+consumes the same page model and has independent byte and object limits. Its
+streaming document writer retains cross-reference offsets, page ids and the
+current page content rather than holding all pages. The PDF and ICC adapters
+are not intended to provide a security sandbox for hostile files.
