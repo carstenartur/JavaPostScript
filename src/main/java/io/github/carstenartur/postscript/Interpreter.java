@@ -524,18 +524,30 @@ public final class Interpreter {
             Object source=pop();
             var m=matrix(pop());
             int bits=integer(pop()),height=size(pop()),width=size(pop());
-            if(bits!=8)throw error("rangecheck");
+            if(bits!=1&&bits!=2&&bits!=4&&bits!=8&&bits!=12)throw error("rangecheck");
             long count=(long)width*height;
             if(width==0||height==0||count>limit)throw error("limitcheck");
             readable(source);
             String data=textOperand(source);
-            if(data.length()<count)throw error("rangecheck");
+            long rowBytes=((long)width*bits+7)/8;
+            if(data.length()<rowBytes*height)throw error("rangecheck");
             double det=m.a()*m.d()-m.b()*m.c();
             if(det==0||!Double.isFinite(det))throw error("undefinedresult");
             var inverse=new GraphicsModel.Matrix(m.d()/det,-m.b()/det,-m.c()/det,m.a()/det,
                 (m.c()*m.f()-m.d()*m.e())/det,(m.b()*m.e()-m.a()*m.f())/det);
             byte[] samples=new byte[(int)count];
-            for(int i=0;i<samples.length;i++){tick();samples[i]=(byte)data.charAt(i);}
+            int max=(1<<bits)-1;
+            for(int y=0;y<height;y++)for(int x=0;x<width;x++){
+                tick();
+                long bit=(long)x*bits;
+                int value=0;
+                for(int k=0;k<bits;k++){
+                    long offset=bit+k;
+                    int octet=data.charAt((int)(y*rowBytes+offset/8));
+                    value=(value<<1)|((octet>>(7-(int)(offset%8)))&1);
+                }
+                samples[y*width+x]=(byte)((value*255+max/2)/max);
+            }
             graphics.image(new RasterImage(width,height,RasterImage.Format.GRAY8,samples,graphics.matrix().concat(inverse),limit));
         }
         double[] rectangleOperands() {
