@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - '.github/workflows/eps-jfr.yml'
+      - 'benchmarks/JfrHotspots.java'
+      - 'src/main/java/io/github/carstenartur/postscript/Lexer.java'
   workflow_dispatch:
 permissions:
   contents: read
@@ -20,6 +22,10 @@ jobs:
       - run: mvn -B -Pcorpus,inkscape-corpus,dvips-corpus,ghostscript,benchmarks clean verify
       - run: |
           mkdir -p target/profiles
+          git rev-parse HEAD > target/profiles/revision.txt
+          java -version > target/profiles/environment.txt 2>&1
+          lscpu >> target/profiles/environment.txt
+          sha256sum target/corpus/*.eps > target/profiles/fixtures.txt
           for doc in gnuplot-lines.eps graphviz-graph.eps matplotlib-lines.eps inkscape-shapes.eps dvips-typesetting.eps; do
             if [ "$doc" = dvips-typesetting.eps ]; then
               benchmark=StreamingDvipsBenchmark
