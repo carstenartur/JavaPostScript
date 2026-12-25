@@ -304,6 +304,12 @@ public final class Interpreter {
             return null;
         }
         Object lookup(String name) {
+            if(dictionaries.size()==3){
+                Object value=user.get(name);
+                if(value!=null)return value;
+                value=global.get(name);
+                return value!=null?value:system.get(name);
+            }
             for(int i=dictionaries.size()-1;i>=0;i--) {
                 Object value=dictionaries.get(i).get(name);
                 if(value!=null) return value;
