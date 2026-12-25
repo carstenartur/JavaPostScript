@@ -24,6 +24,10 @@ public final class Interpreter {
         return executeObjects(source).stream().map(Interpreter::number).toList();
     }
     public List<Object> executeObjects(String source) {
+        return List.copyOf(evaluate(source).stack.reversed());
+    }
+    public GraphicsModel.Page render(String source) { return evaluate(source).graphics.page(); }
+    private State evaluate(String source) {
         var tokens = Lexer.scan(source, limit);
         var frames = new ArrayDeque<List<Object>>();
         frames.push(new ArrayList<>());
@@ -49,7 +53,7 @@ public final class Interpreter {
         if (frames.size() != 1) throw error("unclosed procedure");
         var state = new State();
         state.run(frames.pop(), 0);
-        return List.copyOf(state.stack.reversed());
+        return state;
     }
     private static IllegalArgumentException error(String message) { return new IllegalArgumentException(message); }
     private static double finite(double n) {
@@ -77,6 +81,7 @@ public final class Interpreter {
             return null;
         }
         int remaining = limit;
+        final GraphicsState graphics = new GraphicsState(this::tick);
         void tick() { if (remaining-- <= 0) throw error("execution limit"); }
         void push(Object o) {
             if (stack.size() >= limit) throw error("stackoverflow");
@@ -194,6 +199,25 @@ public final class Interpreter {
                         setArray(a,i,item);
                     } else throw error("typecheck");
                 }
+                case "gsave" -> graphics.save();
+                case "grestore" -> graphics.restore();
+                case "newpath" -> graphics.clear();
+                case "moveto" -> { double y=number(pop()),x=number(pop()); graphics.move(x,y); }
+                case "lineto" -> { double y=number(pop()),x=number(pop()); graphics.line(x,y); }
+                case "curveto" -> {
+                    double y3=number(pop()),x3=number(pop()),y2=number(pop()),x2=number(pop()),y1=number(pop()),x1=number(pop());
+                    graphics.curve(x1,y1,x2,y2,x3,y3);
+                }
+                case "closepath" -> graphics.close();
+                case "stroke" -> graphics.paint(GraphicsModel.Paint.STROKE);
+                case "fill" -> graphics.paint(GraphicsModel.Paint.FILL);
+                case "eofill" -> graphics.paint(GraphicsModel.Paint.EVEN_ODD_FILL);
+                case "setlinewidth" -> graphics.width(number(pop()));
+                case "setgray" -> { double g=number(pop());graphics.rgb(g,g,g); }
+                case "setrgbcolor" -> { double b=number(pop()),g=number(pop()),r=number(pop());graphics.rgb(r,g,b); }
+                case "translate" -> { double y=number(pop()),x=number(pop());graphics.concat(new GraphicsModel.Matrix(1,0,0,1,x,y)); }
+                case "scale" -> { double y=number(pop()),x=number(pop());graphics.concat(new GraphicsModel.Matrix(x,0,0,y,0,0)); }
+                case "rotate" -> { double a=Math.toRadians(number(pop())),s=Math.sin(a),c=Math.cos(a);graphics.concat(new GraphicsModel.Matrix(c,s,-s,c,0,0)); }
                 case "exec" -> run(procedure(pop()).body(),depth+1);
                 case "if" -> {
                     Procedure p=procedure(pop());
