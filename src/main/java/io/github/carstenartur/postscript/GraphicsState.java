@@ -1,0 +1,58 @@
+package io.github.carstenartur.postscript;
+
+import java.util.*;
+import static io.github.carstenartur.postscript.GraphicsModel.*;
+
+final class GraphicsState {
+    private record Saved(Matrix matrix,Color color,double width,List<Segment> path,Point current,Point start) {}
+    private final Deque<Saved> saved=new ArrayDeque<>();
+    private final List<Drawing> drawings=new ArrayList<>();
+    private final List<Segment> path=new ArrayList<>();
+    private Matrix matrix=Matrix.identity();
+    private Color color=new Color(0,0,0);
+    private double width=1;
+    private Point current,start;
+    private final Runnable tick;
+    GraphicsState(Runnable tick) { this.tick=tick; }
+    Page page() { return new Page(drawings); }
+    void save() {
+        if(saved.size()>=128) throw new IllegalArgumentException("limitcheck");
+        for(var segment:path) tick.run();
+        saved.push(new Saved(matrix,color,width,List.copyOf(path),current,start));
+    }
+    void restore() {
+        if(saved.isEmpty()) throw new IllegalArgumentException("invalidrestore");
+        var s=saved.pop();
+        matrix=s.matrix();color=s.color();width=s.width();
+        path.clear();path.addAll(s.path());current=s.current();start=s.start();
+    }
+    void concat(Matrix m) {
+        var n=matrix.concat(m);
+        if(!Double.isFinite(n.a())||!Double.isFinite(n.b())||!Double.isFinite(n.c())||
+           !Double.isFinite(n.d())||!Double.isFinite(n.e())||!Double.isFinite(n.f()))
+            throw new IllegalArgumentException("undefinedresult");
+        matrix=n;
+    }
+    private Point point(double x,double y) {
+        var p=matrix.apply(x,y);
+        if(!Double.isFinite(p.x())||!Double.isFinite(p.y())) throw new IllegalArgumentException("undefinedresult");
+        return p;
+    }
+    void move(double x,double y) { current=point(x,y);start=current;path.add(new Move(current)); }
+    void line(double x,double y) { requireCurrent();current=point(x,y);path.add(new Line(current)); }
+    void curve(double x1,double y1,double x2,double y2,double x3,double y3) {
+        requireCurrent();var a=point(x1,y1);var b=point(x2,y2);current=point(x3,y3);
+        path.add(new Curve(a,b,current));
+    }
+    void close() { if(current!=null) {path.add(new Close());current=start;} }
+    void clear() {path.clear();current=null;start=null;}
+    void paint(Paint paint) {
+        for(var segment:path) tick.run();
+        if(!path.isEmpty()) drawings.add(new Drawing(path,paint,color,width,matrix));
+        clear();
+    }
+    void width(double w) { if(w<0) throw new IllegalArgumentException("rangecheck");width=w; }
+    void rgb(double r,double g,double b) {color=new Color(clamp(r),clamp(g),clamp(b));}
+    private static double clamp(double x) {return Math.max(0,Math.min(1,x));}
+    private void requireCurrent() {if(current==null) throw new IllegalArgumentException("nocurrentpoint");}
+}

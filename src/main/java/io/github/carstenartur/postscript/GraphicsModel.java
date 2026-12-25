@@ -1,0 +1,30 @@
+package io.github.carstenartur.postscript;
+
+import java.util.List;
+
+/** Device-independent drawing operations in PostScript page coordinates. */
+public final class GraphicsModel {
+    private GraphicsModel() {}
+    public record Point(double x,double y) {}
+    public record Color(double red,double green,double blue) {}
+    public record Matrix(double a,double b,double c,double d,double e,double f) {
+        public static Matrix identity() { return new Matrix(1,0,0,1,0,0); }
+        public Point apply(double x,double y) { return new Point(a*x+c*y+e,b*x+d*y+f); }
+        public Matrix concat(Matrix m) {
+            return new Matrix(a*m.a+c*m.b,b*m.a+d*m.b,a*m.c+c*m.d,b*m.c+d*m.d,
+                a*m.e+c*m.f+e,b*m.e+d*m.f+f);
+        }
+    }
+    public sealed interface Segment permits Move,Line,Curve,Close {}
+    public record Move(Point point) implements Segment {}
+    public record Line(Point point) implements Segment {}
+    public record Curve(Point first,Point second,Point end) implements Segment {}
+    public record Close() implements Segment {}
+    public enum Paint { STROKE,FILL,EVEN_ODD_FILL }
+    public record Drawing(List<Segment> path,Paint paint,Color color,double lineWidth,Matrix strokeMatrix) {
+        public Drawing { path=List.copyOf(path); }
+    }
+    public record Page(List<Drawing> drawings) {
+        public Page { drawings=List.copyOf(drawings); }
+    }
+}
