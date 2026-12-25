@@ -136,7 +136,17 @@ public final class Lexer {
                 return new Token(Kind.STRING,value.toString(),start);
             } else if (delimiter(c)) {
                 if ((c == '<' || c == '>') && available(i) && at(i) == c) i++;
-                return new Token(Kind.DELIMITER, slice(start,i), start);
+                String spelling=switch(c){
+                    case '[' -> "[";
+                    case ']' -> "]";
+                    case '{' -> "{";
+                    case '}' -> "}";
+                    case '<' -> i-start==2?"<<":"<";
+                    case '>' -> i-start==2?">>":">";
+                    case ')' -> ")";
+                    default -> slice(start,i);
+                };
+                return new Token(Kind.DELIMITER, spelling, start);
             } else {
                 while (available(i) && !space(at(i)) && !delimiter(at(i))) i++;
                 String word = slice(start,i);
