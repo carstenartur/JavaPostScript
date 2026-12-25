@@ -1,5 +1,7 @@
 name: EPS operator pairs
 on:
+  push:
+    branches: [feature/operator-pair-profile]
   pull_request:
     paths:
       - '.github/workflows/operator-pairs.yml'
