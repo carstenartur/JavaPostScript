@@ -27,7 +27,7 @@ cleardictstack	implemented-unverified
 cleartomark	implemented-unverified
 clip	implemented-unverified
 clippath	missing
-closefile	missing
+closefile	partial
 closepath	implemented-unverified
 colorimage	missing
 concat	implemented-unverified
@@ -236,3 +236,4 @@ sethsbcolor	partial
 currenthsbcolor	partial
 statusdict	partial
 readhexstring	partial
+eexec	partial
