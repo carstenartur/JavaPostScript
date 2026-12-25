@@ -29,6 +29,8 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
             g.translate(-v.x(),-v.y()-v.height());
             var originalClip=g.getClip();
             Clip previousClip=null;
+            Drawing previousStroke=null;
+            BasicStroke stroke=null;
             for(var d:page.drawings()) {
                 if(d.clip()!=previousClip){
                     g.setClip(originalClip);
@@ -45,6 +47,7 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
                     try {
                         boolean identity=t.isIdentity();
                         var local=identity?path:t.createInverse().createTransformedShape(path);
+                        if(previousStroke==null||!sameStroke(previousStroke,d)) {
                         float[] dash=null;float phase=0;
                         if(!d.dash().isEmpty()) {
                             dash=new float[d.dash().size()];double period=0;
@@ -52,13 +55,20 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
                             if(dash.length%2!=0) period*=2;
                             phase=(float)(((d.dashOffset()%period)+period)%period);
                         }
-                        var outline=new BasicStroke((float)d.lineWidth(),d.lineCap(),d.lineJoin(),(float)Math.min(Float.MAX_VALUE,d.miterLimit()),dash,phase).createStrokedShape(local);
+                        stroke=new BasicStroke((float)d.lineWidth(),d.lineCap(),d.lineJoin(),(float)Math.min(Float.MAX_VALUE,d.miterLimit()),dash,phase);
+                        previousStroke=d;
+                        }
+                        var outline=stroke.createStrokedShape(local);
                         g.fill(identity?outline:t.createTransformedShape(outline));
                     } catch(NoninvertibleTransformException e) {throw new IllegalArgumentException("Singular stroke",e);}
                 } else g.fill(path);
             }
         } finally {g.dispose();}
         return image;
+    }
+    private static boolean sameStroke(Drawing a,Drawing b){
+        return a.lineWidth()==b.lineWidth()&&a.lineCap()==b.lineCap()&&a.lineJoin()==b.lineJoin()
+            &&a.miterLimit()==b.miterLimit()&&a.dashOffset()==b.dashOffset()&&a.dash().equals(b.dash());
     }
     private static Path2D path(java.util.List<Segment> segments,boolean evenOdd) {
         var path=new Path2D.Double(evenOdd?Path2D.WIND_EVEN_ODD:Path2D.WIND_NON_ZERO,segments.size());
