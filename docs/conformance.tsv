@@ -139,7 +139,7 @@ not	implemented-unverified
 null	implemented-unverified
 or	implemented-unverified
 packedarray	missing
-pathbbox	missing
+pathbbox	partial
 pathforall	missing
 pop	implemented-unverified
 print	missing
