@@ -18,7 +18,7 @@ public final class EpsReader {
     private final int maxBytes;
     public EpsReader(Interpreter interpreter,int maxBytes) {
         this.interpreter=Objects.requireNonNull(interpreter);
-        if(maxBytes<=0||maxBytes>1_000_000) throw new IllegalArgumentException("Invalid input limit");
+        if(maxBytes<=0) throw new IllegalArgumentException("Invalid input limit");
         this.maxBytes=maxBytes;
     }
     public Document read(byte[] bytes) {
