@@ -33,6 +33,7 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
             BasicStroke stroke=null;
             io.github.carstenartur.postscript.GraphicsModel.Color previousColor=null;
             for(var d:page.drawings()) {
+                if(d.raster()!=null)throw new UnsupportedOperationException("Raster rendering not implemented");
                 if(d.clip()!=previousClip){
                     g.setClip(originalClip);
                     for(var c=d.clip();c!=null;c=c.parent()) g.clip(path(c.path(),c.evenOdd()));
