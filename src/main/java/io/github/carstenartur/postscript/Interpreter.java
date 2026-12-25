@@ -149,6 +149,13 @@ public final class Interpreter {
         var state=new State();
         state.input=cursor;
         executeCursor(state,cursor,0);
+        if(state.operatorPairs!=null){
+            var ops=Opcode.values();
+            for(int a=0;a<ops.length;a++)for(int b=0;b<ops.length;b++){
+                long count=state.operatorPairs[a*ops.length+b];
+                if(count!=0)System.err.println("postscript.pair\t"+ops[a].name()+"\t"+ops[b].name()+"\t"+count);
+            }
+        }
         return state;
     }
     private void executeCursor(State state,Lexer.Cursor cursor,int depth) {
@@ -588,7 +595,15 @@ public final class Interpreter {
                     graphics.move(origin.x()+m.a()*advance.x()+m.c()*advance.y(),origin.y()+m.b()*advance.x()+m.d()*advance.y());
                 }
 
+        final int opcodeCount=Opcode.values().length;
+        final long[] operatorPairs=Boolean.getBoolean("postscript.operatorPairs")?new long[opcodeCount*opcodeCount]:null;
+        int previousOpcode=-1;
         void operator(Opcode opcode,int depth) {
+            if(operatorPairs!=null){
+                int current=opcode.ordinal();
+                if(previousOpcode>=0)operatorPairs[previousOpcode*opcodeCount+current]++;
+                previousOpcode=current;
+            }
             switch(opcode) {
                 case ADD -> binary((a,b)->a+b);
                 case SUB -> binary((a,b)->a-b);
