@@ -1,0 +1,38 @@
+name: Benchmarks
+on:
+  pull_request:
+    paths:
+      - 'pom.xml'
+      - 'src/**'
+      - '.github/workflows/benchmarks.yml'
+  workflow_dispatch:
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - run: mvn -B -Pbenchmarks verify
+      - name: Record environment
+        run: |
+          java -version > environment.txt 2>&1
+          lscpu >> environment.txt
+          uname -a >> environment.txt
+          git rev-parse HEAD >> environment.txt
+      - name: Smoke test
+        if: github.event_name == 'pull_request'
+        run: java -jar target/*-benchmarks.jar -p iterations=100 -f 1 -wi 0 -i 1 -r 100ms -rf json -rff results.json
+      - name: Measure
+        if: github.event_name == 'workflow_dispatch'
+        run: java -jar target/*-benchmarks.jar -prof gc -rf json -rff results.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-results
+          path: |
+            results.json
+            environment.txt
