@@ -201,7 +201,7 @@ status	missing
 stop	missing
 stopped	missing
 store	implemented-unverified
-string	missing
+string	partial
 stringwidth	partial
 stroke	implemented-unverified
 sub	implemented-unverified
