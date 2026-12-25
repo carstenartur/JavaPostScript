@@ -66,11 +66,27 @@ final class GraphicsState {
     }
     void close() { if(current!=null) {path.add(new Close());current=start;} }
     void clear() {path.clear();current=null;start=null;}
-    void clip(boolean evenOdd) {
+    List<Segment> rectangles(double[] values) {
+        var result=new ArrayList<Segment>();
+        for(int i=0;i<values.length;i+=4) {
+            double x=values[i],y=values[i+1],w=values[i+2],h=values[i+3];
+            for(int j=0;j<5;j++) tick.run();
+            result.add(new Move(point(x,y)));result.add(new Line(point(x+w,y)));
+            result.add(new Line(point(x+w,y+h)));result.add(new Line(point(x,y+h)));result.add(new Close());
+        }
+        return result;
+    }
+    void rectClip(double[] values) {clipPath(rectangles(values),false);clear();}
+    void rectPaint(double[] values,Paint paint) {
+        var segments=rectangles(values);
+        if(!segments.isEmpty()) drawings.add(new Drawing(segments,paint,color,width,matrix,miterLimit,lineCap,lineJoin,dash,dashOffset,clip));
+    }
+    void clip(boolean evenOdd) {clipPath(path,evenOdd);}
+    private void clipPath(List<Segment> segments,boolean evenOdd) {
         int depth=0;
         for(var c=clip;c!=null;c=c.parent()) {tick.run();if(++depth>=128) throw new IllegalArgumentException("limitcheck");}
-        for(var segment:path) tick.run();
-        clip=new Clip(path,evenOdd,clip);
+        for(var segment:segments) tick.run();
+        clip=new Clip(segments,evenOdd,clip);
     }
     void paint(Paint paint) {
         for(var segment:path) tick.run();
