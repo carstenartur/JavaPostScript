@@ -705,8 +705,8 @@ public final class Interpreter {
                     if(last instanceof List<?>) {m=matrix(last);y=stack.popNumber();}
                     else {m=graphics.matrix();y=number(last);}
                     double x=stack.popNumber();
-                    boolean delta=op==Opcode.DTRANSFORM||op==Opcode.IDTRANSFORM;
-                    boolean inverse=op==Opcode.ITRANSFORM||op==Opcode.IDTRANSFORM;
+                    boolean delta=opcode==Opcode.DTRANSFORM||opcode==Opcode.IDTRANSFORM;
+                    boolean inverse=opcode==Opcode.ITRANSFORM||opcode==Opcode.IDTRANSFORM;
                     double u,v;
                     if(inverse) {
                         if(!delta) {x-=m.e();y-=m.f();}
