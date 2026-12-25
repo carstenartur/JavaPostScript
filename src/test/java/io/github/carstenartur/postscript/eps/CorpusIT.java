@@ -33,7 +33,7 @@ class CorpusIT {
         }
         Files.write(directory.resolve("results.tsv"),report);
         report.forEach(System.out::println);
-        assertTrue(count>=2,"Expected both generated EPS fixtures");
+        assertTrue(count>=3,"Expected Matplotlib, Gnuplot and Graphviz fixtures");
         assertTrue(report.stream().anyMatch(s->s.startsWith("matplotlib-lines.eps\tRENDERED\t")),"Matplotlib regression");
         if(Boolean.getBoolean("corpus.strict"))
             assertTrue(report.stream().noneMatch(s->s.contains("\tUNSUPPORTED\t")), "Unsupported corpus documents");
