@@ -29,14 +29,23 @@ public final class EpsReader {
         Objects.requireNonNull(bytes);
         if(bytes.length>maxBytes) throw new IllegalArgumentException("EPS input limit");
         String source=new String(bytes,StandardCharsets.ISO_8859_1);
-        String[] lines=source.split("\\r\\n|\\r|\\n",-1);
-        if(!lines[0].startsWith("%!PS-Adobe-")||!lines[0].contains(" EPSF-"))
+        int firstEnd=lineEnd(source,0);
+        int epsf=source.indexOf(" EPSF-");
+        if(!source.startsWith("%!PS-Adobe-")||epsf<0||epsf+6>firstEnd)
             throw new IllegalArgumentException("Expected textual EPS header");
         Viewport box=null,hires=null;
         int depth=0;
         boolean header=true,trailer=false,boxAtEnd=false,hiresAtEnd=false;
-        for(int i=1;i<lines.length;i++) {
-            String line=lines[i];
+        for(int start=nextLine(source,firstEnd);start<=source.length();){
+            int end=lineEnd(source,start);
+            int offset=start;
+            start=nextLine(source,end);
+            if(offset==end||source.charAt(offset)!='%'){
+                if(depth==0)header=false;
+                continue;
+            }
+            if(!source.startsWith("%%",offset))continue;
+            String line=source.substring(offset,end);
             if(line.startsWith("%%BeginBinary:")||line.startsWith("%%BeginData:"))
                 throw new IllegalArgumentException("Binary/data sections unsupported");
             if(line.startsWith("%%BeginDocument:")) {depth++;continue;}
@@ -60,6 +69,15 @@ public final class EpsReader {
         }
         if(depth!=0||box==null||hiresAtEnd&&hires==null) throw new IllegalArgumentException("Missing EPS bounds or malformed DSC");
         return new StreamingDocument(source,hires!=null?hires:box);
+    }
+    private static int lineEnd(String source,int start){
+        int end=start;
+        while(end<source.length()&&source.charAt(end)!='\r'&&source.charAt(end)!='\n')end++;
+        return end;
+    }
+    private static int nextLine(String source,int end){
+        if(end==source.length())return end+1;
+        return source.charAt(end)=='\r'&&end+1<source.length()&&source.charAt(end+1)=='\n'?end+2:end+1;
     }
     private static Viewport parseBox(String value) {
         String[] parts=value.split("\\s+");
