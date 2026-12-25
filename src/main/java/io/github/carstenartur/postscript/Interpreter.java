@@ -142,7 +142,8 @@ public final class Interpreter {
             parseToken(frames,token);
             if(frames.size()==1&&!frames.peek().isEmpty()) {
                 cursor.consumeTokenSeparator();
-                state.run(new Instructions(frames.peek()),depth);
+                try {state.run(new Instructions(frames.peek()),depth);}
+                catch(IllegalArgumentException e){throw new IllegalArgumentException(e.getMessage()+" [source offset "+token.offset()+", token "+token.kind()+"]",e); }
                 frames.peek().clear();
             }
         }
@@ -336,8 +337,14 @@ public final class Interpreter {
                         Object item=body.operands[i];
                         push(item instanceof Procedure p?materialize(p,depth+1):item);
                     }
-                    case Instructions.COMMAND -> command((Command)body.operands[i],depth);
-                    case Instructions.BOUND -> operator((Opcode)body.operands[i],depth);
+                    case Instructions.COMMAND -> {
+                        Command cmd=(Command)body.operands[i];
+                        try {command(cmd,depth);} catch(IllegalArgumentException e){if(input==null)throw e;throw new IllegalArgumentException(e.getMessage()+" [operator "+cmd.text()+"]",e);}
+                    }
+                    case Instructions.BOUND -> {
+                        Opcode op=(Opcode)body.operands[i];
+                        try {operator(op,depth);} catch(IllegalArgumentException e){if(input==null)throw e;throw new IllegalArgumentException(e.getMessage()+" [operator "+op.text+"]",e);}
+                    }
                     default -> throw new AssertionError("Invalid instruction");
                 }
             }
