@@ -43,7 +43,8 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
                     var t=new AffineTransform(m.a(),m.b(),m.c(),m.d(),m.e(),m.f());
                     if(d.lineWidth()==0||d.lineWidth()>Float.MAX_VALUE) throw new IllegalArgumentException("Unsupported stroke width");
                     try {
-                        var local=t.createInverse().createTransformedShape(path);
+                        boolean identity=t.isIdentity();
+                        var local=identity?path:t.createInverse().createTransformedShape(path);
                         float[] dash=null;float phase=0;
                         if(!d.dash().isEmpty()) {
                             dash=new float[d.dash().size()];double period=0;
@@ -52,7 +53,7 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
                             phase=(float)(((d.dashOffset()%period)+period)%period);
                         }
                         var outline=new BasicStroke((float)d.lineWidth(),d.lineCap(),d.lineJoin(),(float)Math.min(Float.MAX_VALUE,d.miterLimit()),dash,phase).createStrokedShape(local);
-                        g.fill(t.createTransformedShape(outline));
+                        g.fill(identity?outline:t.createTransformedShape(outline));
                     } catch(NoninvertibleTransformException e) {throw new IllegalArgumentException("Singular stroke",e);}
                 } else g.fill(path);
             }
