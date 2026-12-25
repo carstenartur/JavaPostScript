@@ -64,7 +64,16 @@ public final class Lexer {
         private String slice(int start,int end){return source!=null?source.substring(start,end):buffer.substring(start,end);}
         public int position(){return i;}
         void consumeTokenSeparator(){if(available(i)&&space(at(i))){char c=at(i++);if(c==13&&available(i)&&at(i)==10)i++;}}
-        public int readByte(){if(!available(i)) return -1;int value=at(i);if(value>255) throw new IllegalArgumentException("non-byte input");i++;return value;}
+        public int readByte(){
+            if(source!=null){
+                if(i>=source.length())return -1;
+                int value=source.charAt(i);
+                if(value>255)throw new IllegalArgumentException("non-byte input");
+                i++;return value;
+            }
+            if(!available(i))return -1;
+            return buffer.charAt(i++);
+        }
         public Token next(){
         while (available(i)) {
             char c = at(i);
