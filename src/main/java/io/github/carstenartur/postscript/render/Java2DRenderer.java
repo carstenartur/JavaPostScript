@@ -56,7 +56,7 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
         return image;
     }
     private static Path2D path(java.util.List<Segment> segments,boolean evenOdd) {
-        var path=new Path2D.Double(evenOdd?Path2D.WIND_EVEN_ODD:Path2D.WIND_NON_ZERO);
+        var path=new Path2D.Double(evenOdd?Path2D.WIND_EVEN_ODD:Path2D.WIND_NON_ZERO,segments.size());
         for(var s:segments) switch(s) {
             case Move a -> path.moveTo(a.point().x(),a.point().y());
             case Line a -> path.lineTo(a.point().x(),a.point().y());
