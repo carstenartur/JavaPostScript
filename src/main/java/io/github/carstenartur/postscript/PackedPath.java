@@ -1,0 +1,44 @@
+package io.github.carstenartur.postscript;
+
+import java.util.AbstractList;
+import java.util.List;
+import java.util.RandomAccess;
+import static io.github.carstenartur.postscript.GraphicsModel.*;
+
+/** Immutable experimental primitive representation of a path. */
+final class PackedPath extends AbstractList<Segment> implements RandomAccess {
+    private final byte[] kinds;
+    private final int[] offsets;
+    private final double[] coordinates;
+    PackedPath(List<Segment> source){
+        kinds=new byte[source.size()];
+        offsets=new int[source.size()];
+        int count=0;
+        for(Segment segment:source)count=Math.addExact(count,segment instanceof Curve?6:segment instanceof Close?0:2);
+        coordinates=new double[count];
+        int i=0,p=0;
+        for(Segment segment:source){
+            offsets[i]=p;
+            switch(segment){
+                case Move m -> {kinds[i]=0;put(p,m.point());p+=2;}
+                case Line l -> {kinds[i]=1;put(p,l.point());p+=2;}
+                case Curve c -> {kinds[i]=2;put(p,c.first());put(p+2,c.second());put(p+4,c.end());p+=6;}
+                case Close ignored -> kinds[i]=3;
+            }
+            i++;
+        }
+    }
+    private void put(int p,Point point){coordinates[p]=point.x();coordinates[p+1]=point.y();}
+    private Point point(int p){return new Point(coordinates[p],coordinates[p+1]);}
+    @Override public int size(){return kinds.length;}
+    @Override public Segment get(int index){
+        int p=offsets[index];
+        return switch(kinds[index]){
+            case 0 -> new Move(point(p));
+            case 1 -> new Line(point(p));
+            case 2 -> new Curve(point(p),point(p+2),point(p+4));
+            case 3 -> new Close();
+            default -> throw new AssertionError("invalid path kind");
+        };
+    }
+}
