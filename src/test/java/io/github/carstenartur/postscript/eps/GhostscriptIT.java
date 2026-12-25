@@ -14,7 +14,7 @@ class GhostscriptIT {
         var rows=new ArrayList<String>();
         rows.add("file\tstatus\tmean_absolute_rgb_error\tdifferent_pixels");
         int count=0;
-        boolean matplotlibCompared=false,gnuplotCompared=false;
+        boolean matplotlibCompared=false,gnuplotCompared=false,graphvizCompared=false;
         try(var stream=Files.list(dir)) {
             for(Path eps:stream.filter(p->p.toString().endsWith(".eps")).sorted().toList()) {
                 count++;
@@ -49,6 +49,10 @@ class GhostscriptIT {
                     matplotlibCompared=true;
                     assertTrue(error/(3.0*pixels*255)<=0.01,"Matplotlib RGB error regression");
                 }
+                if(eps.getFileName().toString().equals("graphviz-graph.eps")) {
+                    graphvizCompared=true;
+                    assertTrue(error/(3.0*pixels*255)<=0.025,"Graphviz RGB error regression");
+                }
                 if(eps.getFileName().toString().equals("gnuplot-lines.eps")) {
                     gnuplotCompared=true;
                     assertTrue(error/(3.0*pixels*255)<=0.015,"Gnuplot RGB error regression");
@@ -60,6 +64,7 @@ class GhostscriptIT {
         rows.forEach(System.out::println);
         assertTrue(count>=3);
         assertTrue(matplotlibCompared,"Matplotlib reference comparison required");
+        assertTrue(graphvizCompared,"Graphviz reference comparison required");
         assertTrue(gnuplotCompared,"Gnuplot reference comparison required");
     }
     private static int white(int argb) {
