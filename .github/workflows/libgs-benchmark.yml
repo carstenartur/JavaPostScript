@@ -1,0 +1,46 @@
+name: Native libgs benchmark
+on:
+  pull_request:
+    paths:
+      - 'benchmarks/libgs_batch.c'
+      - '.github/workflows/libgs-benchmark.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - run: sudo apt-get update && sudo apt-get install -y libgs-dev ghostscript gnuplot-nox python3-matplotlib python3-pil graphviz inkscape texlive-latex-base
+      - run: mvn -B -Pcorpus,inkscape-corpus,dvips-corpus,ghostscript,benchmarks clean verify
+      - run: |
+          cc -std=c17 -O2 -Wall -Wextra -Werror benchmarks/libgs_batch.c -lgs -o target/libgs-batch
+          mkdir -p target/libgs-results
+          for input in target/corpus/*.eps; do
+            name=$(basename "$input" .eps)
+            target/libgs-batch "$input" "target/libgs-results/$name.png" > "target/libgs-results/$name.tsv"
+            gs -q -dSAFER -dBATCH -dNOPAUSE -dEPSCrop -sDEVICE=png16m -r72 -dGraphicsAlphaBits=4 -dTextAlphaBits=4 -sOutputFile="target/libgs-results/$name-reference.png" "$input"
+          done
+          python3 - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+          import statistics
+          for p in sorted(Path("target/libgs-results").glob("*.tsv")):
+              a=Image.open(p.with_suffix(".png")).convert("RGB")
+              b=Image.open(p.with_name(p.stem+"-reference.png")).convert("RGB")
+              assert a.size==b.size and a.tobytes()==b.tobytes(), p
+              times=[float(line.split()[1]) for line in p.read_text().splitlines()]
+              assert len(times)==50
+              print(p.stem, "median ms", statistics.median(times), "mean ms", statistics.mean(times))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: libgs-results
+          path: target/libgs-results/
