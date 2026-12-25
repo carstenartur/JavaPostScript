@@ -136,6 +136,24 @@ class NumericDifferentialIT {
         }
         compare(programs,"graphics-coordinate-differential");
     }
+    @Test void compareVmPrograms() throws Exception {
+        var random=new Random(20270101L);
+        var programs=new ArrayList<String>();
+        for(int i=0;i<100;i++) {
+            int a=random.nextInt(201)-100,b=random.nextInt(201)-100;
+            programs.add("/x "+a+" def save /x "+b+" def restore x");
+            programs.add("/a ["+a+" 0] def save a 0 "+b+" put restore a 0 get");
+            programs.add("/d << /k "+a+" >> def save d /k "+b+" put restore d /k get");
+            programs.add("/d << /k "+a+" >> def save d /k undef restore d /k get");
+            programs.add("/d 1 dict def save d /k "+b+" put restore d length");
+            programs.add("/x "+a+" def save /x "+b+" def save /x 0 def restore restore x");
+            programs.add("/a ["+a+" 0] def save a 0 1 getinterval 0 "+b+" put restore a 0 get");
+            programs.add("/a ["+a+" 0] def save a 0 ["+b+"] putinterval restore a 0 get");
+            programs.add("2 setlinewidth save 5 setlinewidth restore currentlinewidth");
+            programs.add("matrix setmatrix save 2 3 translate restore 0 0 transform pop");
+        }
+        compare(programs,"vm-differential");
+    }
     private static void compare(List<String> programs,String name) throws Exception {
         Path dir=Files.createDirectories(Path.of("target/corpus"));
         Path source=dir.resolve(name+".ps"), output=dir.resolve(name+".txt");
@@ -158,7 +176,7 @@ class NumericDifferentialIT {
             assertEquals(1,result.size(),program);
             double actual=result.getFirst(),error=Math.abs(expected-actual);
             // Ghostscript == prints limited precision and its reals need not be doubles.
-            boolean exact=name.equals("combined-differential")||name.equals("control-differential")||name.equals("composite-differential")||name.equals("stack-differential")||program.endsWith(" add")||program.endsWith(" sub")||program.endsWith(" mul")||program.endsWith(" idiv")||program.endsWith(" mod");
+            boolean exact=name.equals("vm-differential")||name.equals("combined-differential")||name.equals("control-differential")||name.equals("composite-differential")||name.equals("stack-differential")||program.endsWith(" add")||program.endsWith(" sub")||program.endsWith(" mul")||program.endsWith(" idiv")||program.endsWith(" mod");
             double tolerance=exact?0:Math.max(1e-6,Math.abs(expected)*1e-5);
             boolean ok=Double.isFinite(actual)&&error<=tolerance;
             if(!ok) failures++;
