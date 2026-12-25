@@ -42,15 +42,16 @@ public class PngDocumentBenchmark {
     }
     @Benchmark public long convert() throws java.io.IOException {
         var image=render();
-        if(quality.equals("default")){
-            if(!ImageIO.write(image,"PNG",output.toFile()))throw new java.io.IOException("PNG writer unavailable");
-        }else{
+        Files.deleteIfExists(output);
+        {
             var writer=ImageIO.getImageWritersByFormatName("png").next();
             try(var stream=new javax.imageio.stream.FileImageOutputStream(output.toFile())){
                 writer.setOutput(stream);
                 var param=writer.getDefaultWriteParam();
-                param.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
-                param.setCompressionQuality(Float.parseFloat(quality));
+                if(!quality.equals("default")){
+                    param.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
+                    param.setCompressionQuality(Float.parseFloat(quality));
+                }
                 writer.write(null,new IIOImage(image,null,null),param);
             }finally{writer.dispose();}
         }
