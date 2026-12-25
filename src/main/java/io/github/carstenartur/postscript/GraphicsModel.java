@@ -56,7 +56,7 @@ public final class GraphicsModel {
         public Drawing(List<Segment> path,Paint paint,Color color,double lineWidth,Matrix strokeMatrix) {
             this(path,paint,color,lineWidth,strokeMatrix,10);
         }
-        public Drawing { path=List.copyOf(path);dash=List.copyOf(dash); }
+        public Drawing { path=immutablePath(path);dash=List.copyOf(dash); }
     }
     public record Page(List<Drawing> drawings) {
         public Page { drawings=List.copyOf(drawings); }
