@@ -1,7 +1,9 @@
 # Original deterministic vector-heavy EPS fixture.
 set terminal postscript eps color enhanced size 6,4
-set output 'target/corpus/gnuplot-vector-stress.eps'
-set samples 2000
+if (!exists('output_file')) output_file = 'target/corpus/gnuplot-vector-stress.eps'
+set output output_file
+if (!exists('sample_count')) sample_count = 2000
+set samples sample_count
 set xrange [0:40]
 set yrange [-2:2]
 set grid
