@@ -72,9 +72,7 @@ public final class Lexer {
         }
         private char at(int index){return source!=null?source.charAt(index):buffer.charAt(index);}
         private String slice(int start,int end){return source!=null?source.substring(start,end):buffer.substring(start,end);}
-        private String knownWord(int start,int end){
-            int hash=0;
-            for(int p=start;p<end;p++)hash=31*hash+at(p);
+        private String knownWord(int start,int end,int hash){
             var candidates=KnownSpellings.BY_HASH.get(hash);
             if(candidates!=null)for(String candidate:candidates){
                 if(candidate.length()!=end-start)continue;
@@ -170,8 +168,14 @@ public final class Lexer {
                 };
                 return new Token(Kind.DELIMITER, spelling, start);
             } else {
-                while (available(i) && !space(at(i)) && !delimiter(at(i))) i++;
-                String word = knownWord(start,i);
+                int hash=c;
+                while(available(i)){
+                    char next=at(i);
+                    if(space(next)||delimiter(next))break;
+                    hash=31*hash+next;
+                    i++;
+                }
+                String word = knownWord(start,i,hash);
                 Kind kind = numberWord(word) ? Kind.NUMBER : Kind.NAME;
                 return new Token(kind,word,start);
             }
