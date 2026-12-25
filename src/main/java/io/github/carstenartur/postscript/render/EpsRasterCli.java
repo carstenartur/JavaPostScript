@@ -4,7 +4,6 @@ import io.github.carstenartur.postscript.Interpreter;
 import io.github.carstenartur.postscript.eps.EpsReader;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import javax.imageio.ImageIO;
 
 /** Standalone streaming EPS to PNG conversion. */
 public final class EpsRasterCli {
@@ -37,7 +36,8 @@ public final class EpsRasterCli {
         long interpreted=System.nanoTime();
         var image=new Java2DRenderer(1,10_000_000).render(page,doc.viewport());
         long rendered=System.nanoTime();
-        if(!ImageIO.write(image,"PNG",Path.of(args[1]).toFile()))throw new java.io.IOException("PNG writer unavailable");
+        var profile=PngOutput.Profile.valueOf(System.getProperty("postscript.pngProfile","DEFAULT").toUpperCase(java.util.Locale.ROOT));
+        PngOutput.write(image,Path.of(args[1]),profile);
         long written=System.nanoTime();
         if(timing)System.err.printf(java.util.Locale.ROOT,"%d\t%d\t%d\t%d\t%d\t%d%n",initialized-start,read-initialized,parsed-read,interpreted-parsed,rendered-interpreted,written-rendered);
     }

@@ -1,0 +1,33 @@
+name: PNG document compression study
+on:
+  pull_request:
+    paths: ['.github/workflows/png-document-study.yml','src/jmh/java/io/github/carstenartur/postscript/PngDocumentBenchmark.java']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - run: sudo apt-get update && sudo apt-get install -y gnuplot-nox
+      - run: mvn -B -Pbenchmarks clean verify
+      - run: |
+          mkdir -p target/png-documents target/corpus
+          python3 corpus/generate-raster.py 1280 720 target/png-documents/1280x720.eps
+          python3 corpus/generate-raster.py 3840 2160 target/png-documents/3840x2160.eps
+          gnuplot corpus/generate.gp
+          cp target/corpus/gnuplot-lines.eps target/png-documents/gnuplot.eps
+          java -jar target/*-benchmarks.jar '.*PngDocumentBenchmark.convert' -p fixture=1280x720,3840x2160,gnuplot -foe true -f 2 -wi 3 -i 3 -w 1s -r 1s -prof gc -jvmArgsAppend '-Xmx1g' -rf json -rff target/png-document-study.json
+      - run: python3 -c 'import json; rows=json.load(open("target/png-document-study.json")); assert len(rows)==9; assert all(r["primaryMetric"]["score"]>0 for r in rows)'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: png-document-study
+          path: target/png-document-study.json

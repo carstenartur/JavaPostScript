@@ -35,7 +35,8 @@ public class RasterDocumentBenchmark {
     @TearDown public void cleanup() throws java.io.IOException {Files.deleteIfExists(output);}
     @Benchmark public long warmPng() throws java.io.IOException {
         var doc=new EpsReader(interpreter,60_000_000).readStreaming(Files.readAllBytes(input));
-        if(!javax.imageio.ImageIO.write(renderer.render(doc.interpret(interpreter),doc.viewport()),"PNG",output.toFile()))throw new java.io.IOException("PNG writer unavailable");
+        var profile=io.github.carstenartur.postscript.render.PngOutput.Profile.valueOf(System.getProperty("postscript.pngProfile","DEFAULT"));
+        io.github.carstenartur.postscript.render.PngOutput.write(renderer.render(doc.interpret(interpreter),doc.viewport()),output,profile);
         return Files.size(output);
     }
     @Benchmark public GraphicsModel.Page interpret(){return document.interpret(interpreter);}
