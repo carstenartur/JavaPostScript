@@ -222,7 +222,7 @@ public final class Interpreter {
             readOnlyObjects.add(matrix);
             result.put("FontMatrix",matrix);
             result.readOnly=true;
-            fonts.put(name,result);
+            mutations.put(fonts,name,result);
             return result;
         }
         Dictionary findFont(Object key) {
@@ -337,6 +337,15 @@ public final class Interpreter {
             if(!isWritable(source)) readOnlyObjects.add(view);
             return view;
         }
+        void makeReadonly(Object value) {
+            if(value instanceof Dictionary d) {
+                if(!d.readOnly&&undoLog.active()) undoLog.record(()->d.readOnly=false);
+                d.readOnly=true;
+            } else {
+                if(!readOnlyObjects.contains(value)&&undoLog.active()) undoLog.record(()->readOnlyObjects.remove(value));
+                readOnlyObjects.add(value);
+            }
+        }
         boolean isWritable(Object o) {return composite(o)&&!readOnlyObjects.contains(o)&&(!(o instanceof Dictionary d)||!d.readOnly);}
         void writable(Object o) {if(!isWritable(o)) throw error("invalidaccess");}
         Procedure bind(Procedure p,int depth) {
@@ -348,6 +357,11 @@ public final class Interpreter {
                 if(item instanceof Command c && lookup(c.text()) instanceof Opcode op) body.add(op);
                 else if(item instanceof Procedure nested) body.add(bind(nested,depth+1));
                 else body.add(item);
+            }
+            if(undoLog.active()) {
+                var oldBody=p.body;
+                var oldInstructions=p.instructions;
+                undoLog.record(()->{p.body=oldBody;p.instructions=oldInstructions;});
             }
             p.replaceBody(body);
             return p;
@@ -508,7 +522,7 @@ public final class Interpreter {
                     Object value=pop(),key=pop();
                     if(!(value instanceof Dictionary font)||!(key instanceof Name name)) throw error("typecheck");
                     if(!font.containsKey("FontType")||!font.containsKey("FontMatrix")) throw error("invalidfont");
-                    fonts.put(name.text(),font);font.readOnly=true;push(font);
+                    mutations.put(fonts,name.text(),font);makeReadonly(font);push(font);
                 }
                 case SCALEFONT -> {
                     double scale=stack.popNumber();
@@ -568,7 +582,7 @@ public final class Interpreter {
                 }
                 case UNDEFINEFONT -> {
                     if(!(pop() instanceof Name name)) throw error("typecheck");
-                    fonts.remove(name.text());
+                    mutations.remove(fonts,name.text());
                 }
                 case SYSTEMDICT -> push(system);
                 case GLOBALDICT -> push(global);
@@ -807,7 +821,7 @@ public final class Interpreter {
                 case ROTATE -> {Object top=pop();boolean array=top instanceof List<?>;double a=Math.toRadians(array?stack.popNumber():number(top)),s=Math.sin(a),c=Math.cos(a);var m=new GraphicsModel.Matrix(c,s,-s,c,0,0);if(array) writeMatrix(top,m);else graphics.concat(m); }
                 case READONLY -> {
                     Object value=pop();if(!composite(value)) throw error("typecheck");
-                    if(value instanceof Dictionary d) d.readOnly=true;else readOnlyObjects.add(value);
+                    makeReadonly(value);
                     push(value);
                 }
                 case RCHECK -> {Object value=pop();if(!composite(value)) throw error("typecheck");push(true);}
