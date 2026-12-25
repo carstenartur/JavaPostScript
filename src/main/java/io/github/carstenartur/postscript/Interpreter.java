@@ -24,7 +24,7 @@ public final class Interpreter {
         @Override public int hashCode() {return body.hashCode();}
     }
     private enum Opcode {
-        ADD("add"), SUB("sub"), MUL("mul"), DIV("div"), NEG("neg"), ABS("abs"), SQRT("sqrt"), EXP("exp"), LN("ln"), LOG("log"), SIN("sin"), COS("cos"), ATAN("atan"), FLOOR("floor"), CEILING("ceiling"), ROUND("round"), TRUNCATE("truncate"), IDIV("idiv"), MOD("mod"), DUP("dup"), COUNT("count"), INDEX("index"), COPY("copy"), ROLL("roll"), EXCH("exch"), POP("pop"), CLEAR("clear"), NULL("null"), TRUE("true"), FALSE("false"), EQ("eq"), NE("ne"), LE("le"), GE("ge"), AND("and"), OR("or"), XOR("xor"), NOT("not"), BITSHIFT("bitshift"), LT("lt"), GT("gt"), DEF("def"), DICT("dict"), BEGIN("begin"), END("end"), CURRENTDICT("currentdict"), SYSTEMDICT("systemdict"), USERDICT("userdict"), GLOBALDICT("globaldict"), KNOWN("known"), WHERE("where"), UNDEF("undef"), STORE("store"), LOAD("load"), ARRAY_OPEN("["), ARRAY_CLOSE("]"), DICT_OPEN("<<"), DICT_CLOSE(">>"), ARRAY("array"), LENGTH("length"), GET("get"), PUT("put"), GSAVE("gsave"), GRESTORE("grestore"), NEWPATH("newpath"), MOVETO("moveto"), RMOVETO("rmoveto"), RLINETO("rlineto"), RCURVETO("rcurveto"), CURRENTPOINT("currentpoint"), LINETO("lineto"), CURVETO("curveto"), CLOSEPATH("closepath"), STROKE("stroke"), FILL("fill"), EOFILL("eofill"), CLIP("clip"), EOCLIP("eoclip"), SETLINEWIDTH("setlinewidth"), SETMITERLIMIT("setmiterlimit"), SETLINECAP("setlinecap"), SETLINEJOIN("setlinejoin"), SETDASH("setdash"), CURRENTDASH("currentdash"), SETGRAY("setgray"), SETRGBCOLOR("setrgbcolor"), MATRIX("matrix"), CURRENTMATRIX("currentmatrix"), DEFAULTMATRIX("defaultmatrix"), SETMATRIX("setmatrix"), CONCAT("concat"), TRANSLATE("translate"), SCALE("scale"), ROTATE("rotate"), READONLY("readonly"), RCHECK("rcheck"), WCHECK("wcheck"), BIND("bind"), EXEC("exec"), IF("if"), IFELSE("ifelse"), REPEAT("repeat"), FOR("for"), FORALL("forall"), LOOP("loop"), EXIT("exit"), UNKNOWN("");
+        ADD("add"), SUB("sub"), MUL("mul"), DIV("div"), NEG("neg"), ABS("abs"), SQRT("sqrt"), EXP("exp"), LN("ln"), LOG("log"), SIN("sin"), COS("cos"), ATAN("atan"), FLOOR("floor"), CEILING("ceiling"), ROUND("round"), TRUNCATE("truncate"), IDIV("idiv"), MOD("mod"), DUP("dup"), COUNT("count"), INDEX("index"), COPY("copy"), ROLL("roll"), EXCH("exch"), POP("pop"), CLEAR("clear"), NULL("null"), TRUE("true"), FALSE("false"), EQ("eq"), NE("ne"), LE("le"), GE("ge"), AND("and"), OR("or"), XOR("xor"), NOT("not"), BITSHIFT("bitshift"), LT("lt"), GT("gt"), DEF("def"), DICT("dict"), BEGIN("begin"), END("end"), CURRENTDICT("currentdict"), DEFINEFONT("definefont"), FINDFONT("findfont"), UNDEFINEFONT("undefinefont"), FONTDIRECTORY("FontDirectory"), SYSTEMDICT("systemdict"), USERDICT("userdict"), GLOBALDICT("globaldict"), KNOWN("known"), WHERE("where"), UNDEF("undef"), STORE("store"), LOAD("load"), ARRAY_OPEN("["), ARRAY_CLOSE("]"), DICT_OPEN("<<"), DICT_CLOSE(">>"), ARRAY("array"), LENGTH("length"), GET("get"), PUT("put"), GSAVE("gsave"), GRESTORE("grestore"), NEWPATH("newpath"), MOVETO("moveto"), RMOVETO("rmoveto"), RLINETO("rlineto"), RCURVETO("rcurveto"), CURRENTPOINT("currentpoint"), LINETO("lineto"), CURVETO("curveto"), CLOSEPATH("closepath"), STROKE("stroke"), FILL("fill"), EOFILL("eofill"), CLIP("clip"), EOCLIP("eoclip"), SETLINEWIDTH("setlinewidth"), SETMITERLIMIT("setmiterlimit"), SETLINECAP("setlinecap"), SETLINEJOIN("setlinejoin"), SETDASH("setdash"), CURRENTDASH("currentdash"), SETGRAY("setgray"), SETRGBCOLOR("setrgbcolor"), MATRIX("matrix"), CURRENTMATRIX("currentmatrix"), DEFAULTMATRIX("defaultmatrix"), SETMATRIX("setmatrix"), CONCAT("concat"), TRANSLATE("translate"), SCALE("scale"), ROTATE("rotate"), READONLY("readonly"), RCHECK("rcheck"), WCHECK("wcheck"), BIND("bind"), EXEC("exec"), IF("if"), IFELSE("ifelse"), REPEAT("repeat"), FOR("for"), FORALL("forall"), LOOP("loop"), EXIT("exit"), UNKNOWN("");
         final String text;
         Opcode(String text) { this.text=text; }
         static final Map<String,Opcode> BY_NAME;
@@ -159,9 +159,11 @@ public final class Interpreter {
         final OperandStack stack = new OperandStack(limit);
         final ArrayList<Dictionary> dictionaries = new ArrayList<>();
         final Dictionary system=new Dictionary(),global=new Dictionary(),user=new Dictionary();
+        final Dictionary fonts=new Dictionary();
         State() {
             for(var entry:Opcode.BY_NAME.entrySet()) system.put(entry.getKey(),entry.getValue());
             system.put("true",Boolean.TRUE);system.put("false",Boolean.FALSE);system.put("null",NullValue.INSTANCE);
+            system.put("FontDirectory",fonts);
             system.put("systemdict",system);system.put("globaldict",global);system.put("userdict",user);
             system.readOnly=true;
             dictionaries.add(system);dictionaries.add(global);dictionaries.add(user);
@@ -364,6 +366,23 @@ public final class Interpreter {
                     dictionaries.removeLast();
                 }
                 case CURRENTDICT -> push(dictionaries.getLast());
+                case FONTDIRECTORY -> push(fonts);
+                case DEFINEFONT -> {
+                    Object value=pop(),key=pop();
+                    if(!(value instanceof Dictionary font)||!(key instanceof Name name)) throw error("typecheck");
+                    if(!font.containsKey("FontType")||!font.containsKey("FontMatrix")) throw error("invalidfont");
+                    fonts.put(name.text(),font);font.readOnly=true;push(font);
+                }
+                case FINDFONT -> {
+                    if(!(pop() instanceof Name name)) throw error("typecheck");
+                    Object font=fonts.get(name.text());
+                    if(font==null) throw error("invalidfont: "+name.text());
+                    push(font);
+                }
+                case UNDEFINEFONT -> {
+                    if(!(pop() instanceof Name name)) throw error("typecheck");
+                    fonts.remove(name.text());
+                }
                 case SYSTEMDICT -> push(system);
                 case GLOBALDICT -> push(global);
                 case USERDICT -> push(user);
