@@ -20,4 +20,25 @@ class EpsReaderTest {
  @Test void missing() {assertThrows(IllegalArgumentException.class,()->read("%%EndComments"));}
  @Test void binary() {assertThrows(IllegalArgumentException.class,()->read("%%BoundingBox: 0 0 10 10\n%%BeginBinary: 10"));}
  @Test void limit() {assertThrows(IllegalArgumentException.class,()->new EpsReader(interpreter,1).read(new byte[2]));}
+ @Test void lineEndingsAndTrailingLines() {
+   var reader=new EpsReader(interpreter,10000);
+   for(String sep:new String[]{"\r","\n","\r\n"}) {
+     for(String suffix:new String[]{"",sep,sep+sep}) {
+       String source=String.join(sep,"%!PS-Adobe-3.0 EPSF-3.0","%%BoundingBox: (atend)","% comment","%%BeginDocument: nested","","%%BoundingBox: 0 0 1 1","%%EndDocument","0 0 moveto","%%Trailer","%%BoundingBox: 0 0 10 20")+suffix;
+       var doc=reader.readStreaming(source.getBytes(StandardCharsets.ISO_8859_1));
+       assertEquals(new Viewport(0,0,10,20),doc.viewport());
+       assertEquals(source,doc.source());
+     }
+   }
+ }
+ @Test void headerCannotSpanLines() {
+   var reader=new EpsReader(interpreter,10000);
+   assertThrows(IllegalArgumentException.class,()->reader.readStreaming("%!PS-Adobe-3.0\n% EPSF-3.0\n%%BoundingBox: 0 0 10 10".getBytes(StandardCharsets.ISO_8859_1)));
+ }
+ @Test void emptyLineEndsHeader() {
+   assertThrows(IllegalArgumentException.class,()->read("\n%%BoundingBox: 0 0 10 10"));
+ }
+ @Test void nestedBinaryStillRejected() {
+   assertThrows(IllegalArgumentException.class,()->read("%%BoundingBox: 0 0 10 10\n%%BeginDocument: nested\n%%BeginData: 10\n%%EndDocument"));
+ }
 }
