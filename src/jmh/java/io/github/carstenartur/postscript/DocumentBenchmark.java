@@ -11,7 +11,7 @@ import org.openjdk.jmh.annotations.*;
 @Measurement(iterations=5,time=1)
 @Fork(3)
 public class DocumentBenchmark {
-    @Param({"gnuplot-lines.eps","matplotlib-lines.eps"}) public String document;
+    @Param({"gnuplot-lines.eps","matplotlib-lines.eps","graphviz-graph.eps"}) public String document;
     private Interpreter interpreter;
     private EpsReader reader;
     private byte[] bytes;
