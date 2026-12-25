@@ -51,7 +51,7 @@ jobs:
                       assert im.size==(w,h) and im.convert("RGB").tobytes()==expected,file
               times=[float(l.split()[1]) for l in pathlib.Path(str(base)+".tsv").read_text().splitlines()]
               assert len(times)==100
-              print(p.name,"validated median ms",statistics.median(times),"mean ms",statistics.mean(times))
+              print(p.name,"validated median ms",statistics.median(times),"mean ms",statistics.mean(times),"sample stdev ms",statistics.stdev(times),"p95 ms",sorted(times)[94])
           PY
       - name: Warm Java comparison on identical runner
         run: |
