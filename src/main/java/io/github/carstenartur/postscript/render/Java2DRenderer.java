@@ -1,0 +1,54 @@
+package io.github.carstenartur.postscript.render;
+
+import io.github.carstenartur.postscript.GraphicsModel.*;
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.RenderingHints;
+import java.awt.geom.AffineTransform;
+import java.awt.geom.Path2D;
+import java.awt.geom.NoninvertibleTransformException;
+import java.awt.image.BufferedImage;
+
+/** Raster adapter with explicit pixel allocation limit. */
+public final class Java2DRenderer implements PageRenderer<BufferedImage> {
+    private final double pixelsPerPoint;
+    private final long maxPixels;
+    public Java2DRenderer(double pixelsPerPoint,long maxPixels) {
+        if(!Double.isFinite(pixelsPerPoint)||pixelsPerPoint<=0||maxPixels<=0) throw new IllegalArgumentException("Invalid raster limits");
+        this.pixelsPerPoint=pixelsPerPoint;this.maxPixels=maxPixels;
+    }
+    @Override public BufferedImage render(Page page,Viewport v) {
+        double w=Math.ceil(v.width()*pixelsPerPoint),h=Math.ceil(v.height()*pixelsPerPoint);
+        if(w>Integer.MAX_VALUE||h>Integer.MAX_VALUE||w*h>Math.min(maxPixels,Integer.MAX_VALUE/4)||w<1||h<1)
+            throw new IllegalArgumentException("Raster limit");
+        var image=new BufferedImage((int)w,(int)h,BufferedImage.TYPE_INT_ARGB);
+        var g=image.createGraphics();
+        try {
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
+            g.scale(pixelsPerPoint,-pixelsPerPoint);
+            g.translate(-v.x(),-v.y()-v.height());
+            for(var d:page.drawings()) {
+                var path=new Path2D.Double(d.paint()==Paint.EVEN_ODD_FILL?Path2D.WIND_EVEN_ODD:Path2D.WIND_NON_ZERO);
+                for(var s:d.path()) switch(s) {
+                    case Move a -> path.moveTo(a.point().x(),a.point().y());
+                    case Line a -> path.lineTo(a.point().x(),a.point().y());
+                    case Curve a -> path.curveTo(a.first().x(),a.first().y(),a.second().x(),a.second().y(),a.end().x(),a.end().y());
+                    case Close ignored -> path.closePath();
+                }
+                var c=d.color();
+                g.setColor(new Color((float)c.red(),(float)c.green(),(float)c.blue()));
+                if(d.paint()==Paint.STROKE) {
+                    var m=d.strokeMatrix();
+                    var t=new AffineTransform(m.a(),m.b(),m.c(),m.d(),m.e(),m.f());
+                    if(d.lineWidth()==0||d.lineWidth()>Float.MAX_VALUE) throw new IllegalArgumentException("Unsupported stroke width");
+                    try {
+                        var local=t.createInverse().createTransformedShape(path);
+                        var outline=new BasicStroke((float)d.lineWidth(),BasicStroke.CAP_BUTT,BasicStroke.JOIN_MITER,10).createStrokedShape(local);
+                        g.fill(t.createTransformedShape(outline));
+                    } catch(NoninvertibleTransformException e) {throw new IllegalArgumentException("Singular stroke",e);}
+                } else g.fill(path);
+            }
+        } finally {g.dispose();}
+        return image;
+    }
+}
