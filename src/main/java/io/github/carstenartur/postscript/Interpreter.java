@@ -491,13 +491,53 @@ public final class Interpreter {
             if(value instanceof PsString s) return s.toString();
             throw error("typecheck");
         }
+        final Map<Dictionary,Type1FontProgram> nativeFonts=new IdentityHashMap<>();
+        byte[] fontBytes(Object value){
+            String text=textOperand(value);byte[] bytes=new byte[text.length()];
+            for(int i=0;i<bytes.length;i++){tick();bytes[i]=(byte)text.charAt(i);}
+            return bytes;
+        }
+        Type1FontProgram nativeFont(){
+            if(!(currentFont.get("CharStrings") instanceof Dictionary chars))return null;
+            var cached=nativeFonts.get(chars);if(cached!=null)return cached;
+            var glyphs=new HashMap<String,byte[]>();
+            for(var entry:chars.entrySet()){tick();glyphs.put(entry.getKey(),fontBytes(entry.getValue()));}
+            var subrs=new ArrayList<byte[]>();int lenIV=4;
+            if(currentFont.get("Private") instanceof Dictionary priv){
+                if(priv.get("lenIV") instanceof Double n)lenIV=integer(n);
+                if(priv.get("Subrs") instanceof List<?> list)for(Object item:list){tick();subrs.add(item instanceof String||item instanceof PsString?fontBytes(item):new byte[0]);}
+            }
+            var program=new Type1FontProgram(glyphs,subrs,lenIV,limit);nativeFonts.put(chars,program);return program;
+        }
+        Type1Outline.Glyph nativeText(Type1FontProgram program,String text,boolean outlines){
+            if(!(currentFont.get("Encoding") instanceof List<?> encoding))throw error("invalidfont");
+            double x=0,y=0;var path=new ArrayList<GraphicsModel.Segment>();
+            for(int i=0;i<text.length();i++){
+                tick();int code=text.charAt(i);
+                if(code>=encoding.size()||!(encoding.get(code) instanceof Name name))throw error("invalidfont");
+                var glyph=program.glyph(name.text());
+                if(outlines)for(var segment:glyph.path()){
+                    tick();final double dx=x,dy=y;
+                    path.add(switch(segment){
+                        case GraphicsModel.Move(var p)->new GraphicsModel.Move(new GraphicsModel.Point(p.x()+dx,p.y()+dy));
+                        case GraphicsModel.Line(var p)->new GraphicsModel.Line(new GraphicsModel.Point(p.x()+dx,p.y()+dy));
+                        case GraphicsModel.Curve(var a,var b,var p)->new GraphicsModel.Curve(new GraphicsModel.Point(a.x()+dx,a.y()+dy),new GraphicsModel.Point(b.x()+dx,b.y()+dy),new GraphicsModel.Point(p.x()+dx,p.y()+dy));
+                        case GraphicsModel.Close ignored->segment;
+                    });
+                }
+                x+=glyph.advance().x();y+=glyph.advance().y();
+            }
+            return new Type1Outline.Glyph(new GraphicsModel.Point(x,y),path);
+        }
         void showText(String text) {
                     if(currentFont==null||!(currentFont.get("FontName") instanceof Name name)) throw error("invalidfont");
                     for(int i=0;i<text.length();i++) tick();
                     var origin=graphics.currentPoint();
                     var m=matrix(currentFont.get("FontMatrix"));
-                    var advance=fontMetrics.advance(name.text(),text);
-                    var outline=fontMetrics.outline(name.text(),text);
+                    var program=nativeFont();
+                    var glyph=program==null?null:nativeText(program,text,true);
+                    var advance=glyph==null?fontMetrics.advance(name.text(),text):glyph.advance();
+                    var outline=glyph==null?fontMetrics.outline(name.text(),text):glyph.path();
                     graphics.save();
                     try {
                         graphics.concat(new GraphicsModel.Matrix(1,0,0,1,origin.x(),origin.y()));
@@ -719,7 +759,8 @@ public final class Interpreter {
                     String text=textOperand(pop());
                     if(currentFont==null||!(currentFont.get("FontName") instanceof Name name)) throw error("invalidfont");
                     for(int i=0;i<text.length();i++) tick();
-                    var advance=fontMetrics.advance(name.text(),text);
+                    var program=nativeFont();
+                    var advance=program==null?fontMetrics.advance(name.text(),text):nativeText(program,text,false).advance();
                     var m=matrix(currentFont.get("FontMatrix"));
                     push(finite(m.a()*advance.x()+m.c()*advance.y()));
                     push(finite(m.b()*advance.x()+m.d()*advance.y()));
