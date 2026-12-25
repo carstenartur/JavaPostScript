@@ -136,10 +136,13 @@ public final class Interpreter {
     }
     private final class State {
         final OperandStack stack = new OperandStack(limit);
-        final Deque<Dictionary> dictionaries = new ArrayDeque<>();
-        State() { dictionaries.push(new Dictionary()); }
+        final ArrayList<Dictionary> dictionaries = new ArrayList<>();
+        State() { dictionaries.add(new Dictionary()); }
         Object lookup(String name) {
-            for (var dictionary : dictionaries) { Object value=dictionary.get(name); if(value!=null) return value; }
+            for(int i=dictionaries.size()-1;i>=0;i--) {
+                Object value=dictionaries.get(i).get(name);
+                if(value!=null) return value;
+            }
             return null;
         }
         int remaining = limit;
@@ -201,7 +204,7 @@ public final class Interpreter {
                 case DEF -> {
                     Object operand=pop();
                     if (!(pop() instanceof Name n)) throw error("typecheck");
-                    dictionaries.peek().put(n.text(),operand);
+                    dictionaries.getLast().put(n.text(),operand);
                 }
                 case DICT -> {
                     size(pop());
@@ -210,13 +213,13 @@ public final class Interpreter {
                 case BEGIN -> {
                     if (!(pop() instanceof Dictionary d)) throw error("typecheck");
                     if (dictionaries.size() >= 128) throw error("dictstackoverflow");
-                    dictionaries.push(d);
+                    dictionaries.add(d);
                 }
                 case END -> {
                     if (dictionaries.size() == 1) throw error("dictstackunderflow");
-                    dictionaries.pop();
+                    dictionaries.removeLast();
                 }
-                case CURRENTDICT -> push(dictionaries.peek());
+                case CURRENTDICT -> push(dictionaries.getLast());
                 case LOAD -> {
                     if (!(pop() instanceof Name n)) throw error("typecheck");
                     Object found=lookup(n.text());
