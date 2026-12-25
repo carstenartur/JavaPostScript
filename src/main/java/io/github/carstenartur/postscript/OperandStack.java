@@ -86,6 +86,10 @@ final class OperandStack {
             a++;b--;
         }
     }
+    int countToMark(Object mark) {
+        for(int i=size-1;i>=0;i--) if(references[i]==mark) return size-1-i;
+        throw new IllegalArgumentException("unmatchedmark");
+    }
     void clear() {Arrays.fill(references,0,size,null);size=0;}
     List<Object> snapshot() {
         var result=new ArrayList<Object>(size);
