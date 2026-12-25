@@ -34,14 +34,32 @@ final class GraphicsState {
         matrix=Matrix.identity();color=new Color(0,0,0);width=1;miterLimit=10;
         lineCap=0;lineJoin=0;dash=List.of();dashOffset=0;clip=null;
     }
+    static final class Checkpoint {
+        private final Saved state;
+        private final List<Saved> stack;
+        private Checkpoint(Saved state,List<Saved> stack){this.state=state;this.stack=stack;}
+    }
+    private Saved snapshot() {
+        for(var segment:path) tick.run();
+        return new Saved(matrix,color,width,miterLimit,lineCap,lineJoin,dash,dashOffset,clip,List.copyOf(path),current,start);
+    }
+    Checkpoint checkpoint() {
+        for(var entry:saved) tick.run();
+        return new Checkpoint(snapshot(),List.copyOf(saved));
+    }
+    void restoreCheckpoint(Checkpoint checkpoint) {
+        saved.clear();saved.addAll(checkpoint.stack);
+        apply(checkpoint.state);
+    }
     void save() {
         if(saved.size()>=128) throw new IllegalArgumentException("limitcheck");
-        for(var segment:path) tick.run();
-        saved.push(new Saved(matrix,color,width,miterLimit,lineCap,lineJoin,dash,dashOffset,clip,List.copyOf(path),current,start));
+        saved.push(snapshot());
     }
     void restore() {
         if(saved.isEmpty()) throw new IllegalArgumentException("invalidrestore");
-        var s=saved.pop();
+        apply(saved.pop());
+    }
+    private void apply(Saved s) {
         matrix=s.matrix();color=s.color();width=s.width();miterLimit=s.miterLimit();lineCap=s.lineCap();lineJoin=s.lineJoin();dash=s.dash();dashOffset=s.dashOffset();clip=s.clip();
         path.clear();path.addAll(s.path());current=s.current();start=s.start();
     }
