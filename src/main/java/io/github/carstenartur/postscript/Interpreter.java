@@ -207,7 +207,12 @@ public final class Interpreter {
         }
         GlyphMetrics glyphMetrics;
         void glyphShow(Name name,int depth) {
-            if(currentFont==null||number(currentFont.get("FontType"))!=3) throw error("invalidfont");
+            if(currentFont==null)throw error("invalidfont");
+            if(number(currentFont.get("FontType"))==1){
+                var program=nativeFont();if(program==null)throw error("invalidfont");
+                var glyph=program.glyph(name.text());paintTextOutline(glyph.advance(),glyph.path());return;
+            }
+            if(number(currentFont.get("FontType"))!=3) throw error("invalidfont");
             if(glyphMetrics!=null) throw error("limitcheck");
             Procedure builder=procedure(currentFont.get("BuildGlyph"));
             var origin=graphics.currentPoint();
@@ -532,12 +537,15 @@ public final class Interpreter {
         void showText(String text) {
                     if(currentFont==null||!(currentFont.get("FontName") instanceof Name name)) throw error("invalidfont");
                     for(int i=0;i<text.length();i++) tick();
-                    var origin=graphics.currentPoint();
-                    var m=matrix(currentFont.get("FontMatrix"));
                     var program=nativeFont();
                     var glyph=program==null?null:nativeText(program,text,true);
                     var advance=glyph==null?fontMetrics.advance(name.text(),text):glyph.advance();
                     var outline=glyph==null?fontMetrics.outline(name.text(),text):glyph.path();
+                    paintTextOutline(advance,outline);
+                }
+        void paintTextOutline(GraphicsModel.Point advance,List<GraphicsModel.Segment> outline){
+                    var origin=graphics.currentPoint();
+                    var m=matrix(currentFont.get("FontMatrix"));
                     graphics.save();
                     try {
                         graphics.concat(new GraphicsModel.Matrix(1,0,0,1,origin.x(),origin.y()));
