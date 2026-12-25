@@ -15,6 +15,7 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y gnuplot-nox python3-matplotlib graphviz inkscape texlive-latex-base
       - run: mvn -B -Pcorpus,inkscape-corpus,dvips-corpus,benchmarks,document-benchmarks,benchmark-smoke -Djmh.parameter=-p=document=gnuplot-lines.eps,matplotlib-lines.eps,graphviz-graph.eps,inkscape-shapes.eps clean verify exec:exec@jmh
       - run: mvn -B -Pbenchmarks,document-benchmarks,benchmark-smoke -Djmh.include=.*StreamingDvipsBenchmark.* -Djmh.parameter=-p=document=dvips-typesetting.eps -Djmh.output=target/jmh-dvips.json exec:exec@jmh
+      - run: mvn -B -Pbenchmarks,document-benchmarks,benchmark-smoke -Djmh.include=.*WarmPngBenchmark.* -Djmh.parameter=-p=document=gnuplot-lines.eps,matplotlib-lines.eps,graphviz-graph.eps,inkscape-shapes.eps,dvips-typesetting.eps -Djmh.output=target/jmh-warm-png.json exec:exec@jmh
       - run: python3 benchmarks/plot_jmh.py --output target/jmh-charts "smoke-${GITHUB_SHA:0:8}=target/jmh-results.json"
       - uses: actions/upload-artifact@v4
         if: always()
@@ -23,4 +24,5 @@ jobs:
           path: |
             target/jmh-results.json
             target/jmh-dvips.json
+            target/jmh-warm-png.json
             target/jmh-charts/
