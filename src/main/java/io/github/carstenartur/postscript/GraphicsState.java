@@ -7,11 +7,11 @@ final class GraphicsState {
     private record Saved(Matrix matrix,Color color,double width,double miterLimit,int lineCap,int lineJoin,List<Double> dash,double dashOffset,Clip clip,List<Segment> path,Point current,Point start) {}
     private final Deque<Saved> saved=new ArrayDeque<>();
     private final List<Drawing> drawings=new ArrayList<>();
-    private final List<Segment> path=new ArrayList<>();
+    private List<Segment> path=new ArrayList<>();
     private final PackedPath.Builder packed=Boolean.getBoolean("postscript.packedPaths")?new PackedPath.Builder():null;
     private int pathSize(){return packed==null?path.size():packed.size();}
     private List<Segment> pathSnapshot(){return packed==null?List.copyOf(path):packed.snapshot();}
-    private void clearPath(){if(packed==null)path.clear();else packed.clear();}
+    private void clearPath(){if(packed==null){if(path.size()>4096)path=new ArrayList<>();else path.clear();}else packed.clear();}
     private Matrix matrix=Matrix.identity();
     private Color color=new Color(0,0,0);
     private double width=1,miterLimit=10;
@@ -65,7 +65,7 @@ final class GraphicsState {
     }
     private void apply(Saved s) {
         matrix=s.matrix();color=s.color();width=s.width();miterLimit=s.miterLimit();lineCap=s.lineCap();lineJoin=s.lineJoin();dash=s.dash();dashOffset=s.dashOffset();clip=s.clip();
-        clearPath();if(packed==null)path.addAll(s.path());else GraphicsModel.traverse(s.path(),packed);current=s.current();start=s.start();
+        if(packed==null)path=new ArrayList<>(s.path());else {packed.clear();GraphicsModel.traverse(s.path(),packed);}current=s.current();start=s.start();
     }
     Matrix matrix() {return matrix;}
     void setMatrix(Matrix value) {matrix=value;}
