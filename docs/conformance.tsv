@@ -77,7 +77,7 @@ eq	partial
 erasepage	missing
 exch	implemented-unverified
 exec	implemented-unverified
-executeonly	missing
+executeonly	partial
 exit	implemented-unverified
 exp	implemented-unverified
 false	implemented-unverified
