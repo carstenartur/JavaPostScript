@@ -17,9 +17,9 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: maven
-      - run: sudo apt-get update && sudo apt-get install -y gnuplot-nox python3-matplotlib graphviz inkscape ghostscript
-      - run: mvn -B -Pcorpus,inkscape-corpus,ghostscript,benchmarks clean verify
-      - run: mvn -B -Pbenchmarks,benchmark-smoke exec:exec@jmh '-Djmh.include=.*(GhostscriptProcessBenchmark.rasterProcess|DocumentBenchmark.endToEndRaster)' '-Djmh.parameter=-p=document=gnuplot-lines.eps,matplotlib-lines.eps,graphviz-graph.eps,inkscape-shapes.eps'
+      - run: sudo apt-get update && sudo apt-get install -y gnuplot-nox python3-matplotlib graphviz inkscape ghostscript texlive-latex-base
+      - run: mvn -B -Pcorpus,inkscape-corpus,dvips-corpus,ghostscript,benchmarks clean verify
+      - run: mvn -B -Pbenchmarks,benchmark-smoke exec:exec@jmh '-Djmh.include=.*(GhostscriptProcessBenchmark.rasterProcess|GhostscriptProcessBenchmark.javaRasterProcess)' '-Djmh.parameter=-p=document=gnuplot-lines.eps,matplotlib-lines.eps,graphviz-graph.eps,inkscape-shapes.eps,dvips-typesetting.eps'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
