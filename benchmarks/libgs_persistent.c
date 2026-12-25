@@ -18,11 +18,12 @@ int main(int argc, char **argv) {
     void *gs = NULL;
     int rc = gsapi_new_instance(&gs, NULL), code = 0;
     if (rc < 0) return 1;
-    char geometry[80], output[4096], script[8192];
+    char geometry[80], output[4096], script[8192], permit[4096];
+    if(snprintf(permit,sizeof permit,"--permit-file-read=%s",argv[1]) >= (int)sizeof permit)return 2;
     if (snprintf(geometry,sizeof geometry,"-g%s",argv[3]) >= (int)sizeof geometry ||
         snprintf(output,sizeof output,"-sOutputFile=%s",argv[2]) >= (int)sizeof output ||
         snprintf(script,sizeof script,"save /benchsave exch def %s translate (%s) run benchsave restore",argv[4],argv[1]) >= (int)sizeof script) return 2;
-    char *args[]={"libgs","-q","-dSAFER","-dNOPAUSE","-dFIXEDMEDIA","-sDEVICE=png16m","-r72","-dGraphicsAlphaBits=4","-dTextAlphaBits=4",geometry,output,"-dBATCH"};
+    char *args[]={"libgs","-q","-dSAFER",permit,"-dNOPAUSE","-dFIXEDMEDIA","-sDEVICE=png16m","-r72","-dGraphicsAlphaBits=4","-dTextAlphaBits=4",geometry,output,"-dBATCH","-dNOPROMPT","-c",""};
     rc=gsapi_set_arg_encoding(gs,GS_ARG_ENCODING_UTF8);
     if(rc>=0)rc=gsapi_init_with_args(gs,(int)(sizeof args/sizeof args[0]),args);
     if(rc>=0) {
