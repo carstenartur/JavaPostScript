@@ -1,0 +1,32 @@
+name: EPS operator pairs
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/operator-pairs.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pairs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - run: sudo apt-get update && sudo apt-get install -y gnuplot-nox python3-matplotlib graphviz inkscape texlive-latex-base ghostscript
+      - run: mvn -B -Pcorpus,inkscape-corpus,dvips-corpus,ghostscript clean verify
+      - run: |
+          printf 'document\tfirst\tsecond\tcount\n' > target/operator-pairs.tsv
+          for name in gnuplot-lines matplotlib-lines graphviz-graph inkscape-shapes dvips-typesetting; do
+            java -Djava.awt.headless=true -Dpostscript.operatorPairs=true -cp target/classes io.github.carstenartur.postscript.render.EpsRasterCli "target/corpus/$name.eps" target/pairs.png 2>target/pairs.tmp
+            awk -F '\t' -v doc="$name" '$1=="postscript.pair" {print doc "\t" $2 "\t" $3 "\t" $4; n++} END {if(!n)exit 1}' target/pairs.tmp >> target/operator-pairs.tsv
+            echo "Top pairs: $name"
+            awk -F '\t' -v doc="$name" '$1==doc' target/operator-pairs.tsv | sort -t "$(printf '\t')" -k4,4nr | head -20
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: eps-operator-pairs
+          path: target/operator-pairs.tsv
