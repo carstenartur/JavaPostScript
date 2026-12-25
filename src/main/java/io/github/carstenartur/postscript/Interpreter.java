@@ -24,7 +24,7 @@ public final class Interpreter {
         @Override public int hashCode() {return body.hashCode();}
     }
     private enum Opcode {
-        ADD("add"), SUB("sub"), MUL("mul"), DIV("div"), NEG("neg"), ABS("abs"), SQRT("sqrt"), EXP("exp"), LN("ln"), LOG("log"), SIN("sin"), COS("cos"), ATAN("atan"), FLOOR("floor"), CEILING("ceiling"), ROUND("round"), TRUNCATE("truncate"), IDIV("idiv"), MOD("mod"), DUP("dup"), COUNT("count"), INDEX("index"), COPY("copy"), ROLL("roll"), EXCH("exch"), POP("pop"), CLEAR("clear"), NULL("null"), TRUE("true"), FALSE("false"), EQ("eq"), NE("ne"), LE("le"), GE("ge"), AND("and"), OR("or"), XOR("xor"), NOT("not"), BITSHIFT("bitshift"), LT("lt"), GT("gt"), DEF("def"), DICT("dict"), BEGIN("begin"), END("end"), CURRENTDICT("currentdict"), SYSTEMDICT("systemdict"), USERDICT("userdict"), GLOBALDICT("globaldict"), KNOWN("known"), WHERE("where"), UNDEF("undef"), STORE("store"), LOAD("load"), ARRAY_OPEN("["), ARRAY_CLOSE("]"), DICT_OPEN("<<"), DICT_CLOSE(">>"), ARRAY("array"), LENGTH("length"), GET("get"), PUT("put"), GSAVE("gsave"), GRESTORE("grestore"), NEWPATH("newpath"), MOVETO("moveto"), RMOVETO("rmoveto"), RLINETO("rlineto"), RCURVETO("rcurveto"), CURRENTPOINT("currentpoint"), LINETO("lineto"), CURVETO("curveto"), CLOSEPATH("closepath"), STROKE("stroke"), FILL("fill"), EOFILL("eofill"), CLIP("clip"), EOCLIP("eoclip"), SETLINEWIDTH("setlinewidth"), SETMITERLIMIT("setmiterlimit"), SETLINECAP("setlinecap"), SETLINEJOIN("setlinejoin"), SETDASH("setdash"), CURRENTDASH("currentdash"), SETGRAY("setgray"), SETRGBCOLOR("setrgbcolor"), MATRIX("matrix"), CURRENTMATRIX("currentmatrix"), DEFAULTMATRIX("defaultmatrix"), SETMATRIX("setmatrix"), CONCAT("concat"), TRANSLATE("translate"), SCALE("scale"), ROTATE("rotate"), READONLY("readonly"), RCHECK("rcheck"), WCHECK("wcheck"), BIND("bind"), EXEC("exec"), IF("if"), IFELSE("ifelse"), REPEAT("repeat"), UNKNOWN("");
+        ADD("add"), SUB("sub"), MUL("mul"), DIV("div"), NEG("neg"), ABS("abs"), SQRT("sqrt"), EXP("exp"), LN("ln"), LOG("log"), SIN("sin"), COS("cos"), ATAN("atan"), FLOOR("floor"), CEILING("ceiling"), ROUND("round"), TRUNCATE("truncate"), IDIV("idiv"), MOD("mod"), DUP("dup"), COUNT("count"), INDEX("index"), COPY("copy"), ROLL("roll"), EXCH("exch"), POP("pop"), CLEAR("clear"), NULL("null"), TRUE("true"), FALSE("false"), EQ("eq"), NE("ne"), LE("le"), GE("ge"), AND("and"), OR("or"), XOR("xor"), NOT("not"), BITSHIFT("bitshift"), LT("lt"), GT("gt"), DEF("def"), DICT("dict"), BEGIN("begin"), END("end"), CURRENTDICT("currentdict"), SYSTEMDICT("systemdict"), USERDICT("userdict"), GLOBALDICT("globaldict"), KNOWN("known"), WHERE("where"), UNDEF("undef"), STORE("store"), LOAD("load"), ARRAY_OPEN("["), ARRAY_CLOSE("]"), DICT_OPEN("<<"), DICT_CLOSE(">>"), ARRAY("array"), LENGTH("length"), GET("get"), PUT("put"), GSAVE("gsave"), GRESTORE("grestore"), NEWPATH("newpath"), MOVETO("moveto"), RMOVETO("rmoveto"), RLINETO("rlineto"), RCURVETO("rcurveto"), CURRENTPOINT("currentpoint"), LINETO("lineto"), CURVETO("curveto"), CLOSEPATH("closepath"), STROKE("stroke"), FILL("fill"), EOFILL("eofill"), CLIP("clip"), EOCLIP("eoclip"), SETLINEWIDTH("setlinewidth"), SETMITERLIMIT("setmiterlimit"), SETLINECAP("setlinecap"), SETLINEJOIN("setlinejoin"), SETDASH("setdash"), CURRENTDASH("currentdash"), SETGRAY("setgray"), SETRGBCOLOR("setrgbcolor"), MATRIX("matrix"), CURRENTMATRIX("currentmatrix"), DEFAULTMATRIX("defaultmatrix"), SETMATRIX("setmatrix"), CONCAT("concat"), TRANSLATE("translate"), SCALE("scale"), ROTATE("rotate"), READONLY("readonly"), RCHECK("rcheck"), WCHECK("wcheck"), BIND("bind"), EXEC("exec"), IF("if"), IFELSE("ifelse"), REPEAT("repeat"), FOR("for"), FORALL("forall"), LOOP("loop"), EXIT("exit"), UNKNOWN("");
         final String text;
         Opcode(String text) { this.text=text; }
         static final Map<String,Opcode> BY_NAME;
@@ -145,7 +145,17 @@ public final class Interpreter {
         if (o instanceof Procedure p) return p;
         throw error("typecheck");
     }
+    private static final class LoopExit extends RuntimeException {
+        private static final long serialVersionUID=1L;
+        LoopExit() {super(null,null,false,false);}
+    }
     private final class State {
+        int loopDepth;
+        void looping(Runnable action) {
+            loopDepth++;
+            try {action.run();} catch(LoopExit ignored) { /* nearest loop */ }
+            finally {loopDepth--;}
+        }
         final OperandStack stack = new OperandStack(limit);
         final ArrayList<Dictionary> dictionaries = new ArrayList<>();
         final Dictionary system=new Dictionary(),global=new Dictionary(),user=new Dictionary();
@@ -507,7 +517,38 @@ public final class Interpreter {
                     Procedure p=procedure(pop());
                     double count=stack.popNumber();
                     if (count<0 || count!=Math.rint(count) || count>Integer.MAX_VALUE) throw error("rangecheck");
-                    for (int i=0;i<(int)count;i++) { tick(); run(p.instructions,depth+1); }
+                    looping(()->{for (int i=0;i<(int)count;i++) { tick(); run(p.instructions,depth+1); }});
+                }
+                case EXIT -> {if(loopDepth==0) throw error("invalidexit");throw new LoopExit();}
+                case LOOP -> {
+                    Procedure p=procedure(pop());
+                    looping(()->{while(true) {tick();run(p.instructions,depth+1);}});
+                }
+                case FOR -> {
+                    Procedure p=procedure(pop());
+                    double end=stack.popNumber(),step=stack.popNumber(),start=stack.popNumber();
+                    looping(()->{
+                        for(double n=start;step>=0?n<=end:n>=end;n=finite(n+step)) {
+                            tick();push(n);run(p.instructions,depth+1);
+                        }
+                    });
+                }
+                case FORALL -> {
+                    Procedure p=procedure(pop());Object target=pop();
+                    looping(()->{
+                        if(target instanceof List<?> a) {
+                            for(int i=0;i<a.size();i++) {tick();push(a.get(i));run(p.instructions,depth+1);}
+                        } else if(target instanceof String s) {
+                            for(int i=0;i<s.length();i++) {tick();push((double)s.charAt(i));run(p.instructions,depth+1);}
+                        } else if(target instanceof Dictionary d) {
+                            var keys=new ArrayList<String>();
+                            for(String key:d.keySet()) {tick();keys.add(key);}
+                            for(String key:keys) {
+                                tick();Object value=d.get(key);
+                                if(value!=null) {push(new Name(key));push(value);run(p.instructions,depth+1);}
+                            }
+                        } else throw error("typecheck");
+                    });
                 }
                 default -> throw error("undefined: "+opcode.text);
             }
