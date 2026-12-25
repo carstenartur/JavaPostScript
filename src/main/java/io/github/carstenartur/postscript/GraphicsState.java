@@ -7,7 +7,7 @@ final class GraphicsState {
     private record Saved(Matrix matrix,Color color,double width,double miterLimit,int lineCap,int lineJoin,List<Double> dash,double dashOffset,Clip clip,List<Segment> path,Point current,Point start) {}
     private final Deque<Saved> saved=new ArrayDeque<>();
     private final List<Drawing> drawings=new ArrayList<>();
-    private final List<Segment> path=new ArrayList<>();
+    private List<Segment> path=new ArrayList<>();
     private Matrix matrix=Matrix.identity();
     private Color color=new Color(0,0,0);
     private double width=1,miterLimit=10;
@@ -61,7 +61,7 @@ final class GraphicsState {
     }
     private void apply(Saved s) {
         matrix=s.matrix();color=s.color();width=s.width();miterLimit=s.miterLimit();lineCap=s.lineCap();lineJoin=s.lineJoin();dash=s.dash();dashOffset=s.dashOffset();clip=s.clip();
-        path.clear();path.addAll(s.path());current=s.current();start=s.start();
+        path=new ArrayList<>(s.path());current=s.current();start=s.start();
     }
     Matrix matrix() {return matrix;}
     void setMatrix(Matrix value) {matrix=value;}
@@ -144,7 +144,10 @@ final class GraphicsState {
         }
     }
     void close() { if(current!=null) {path.add(new Close());current=start;} }
-    void clear() {path.clear();current=null;start=null;}
+    void clear() {
+        if(path.size()>4096)path=new ArrayList<>();else path.clear();
+        current=null;start=null;
+    }
     List<Segment> rectangles(double[] values) {
         var result=new ArrayList<Segment>();
         for(int i=0;i<values.length;i+=4) {
