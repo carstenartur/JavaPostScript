@@ -10,6 +10,11 @@ public final class Interpreter {
         public Procedure { body = List.copyOf(body); }
     }
     private record Command(String text) {}
+    private enum Mark { ARRAY }
+    public enum NullValue { INSTANCE }
+    private static final class Dictionary extends HashMap<String,Object> {
+        private static final long serialVersionUID = 1L;
+    }
     private final int limit;
     public Interpreter(int limit) {
         if (limit <= 0) throw new IllegalArgumentException("limit");
@@ -35,6 +40,8 @@ public final class Interpreter {
                     } else if (token.text().equals("}") && frames.size() > 1) {
                         var proc = new Procedure(frames.pop());
                         frames.peek().add(proc);
+                    } else if (token.text().equals("[") || token.text().equals("]")) {
+                        frames.peek().add(new Command(token.text()));
                     } else throw error("unsupported delimiter: " + token.text());
                 }
             }
@@ -63,7 +70,12 @@ public final class Interpreter {
     }
     private final class State {
         final Deque<Object> stack = new ArrayDeque<>();
-        final Map<String,Object> names = new HashMap<>();
+        final Deque<Dictionary> dictionaries = new ArrayDeque<>();
+        State() { dictionaries.push(new Dictionary()); }
+        Object lookup(String name) {
+            for (var dictionary : dictionaries) if (dictionary.containsKey(name)) return dictionary.get(name);
+            return null;
+        }
         int remaining = limit;
         void tick() { if (remaining-- <= 0) throw error("execution limit"); }
         void push(Object o) {
@@ -86,9 +98,16 @@ public final class Interpreter {
                 else push(item);
             }
         }
+        int size(Object o) {
+            double n=number(o);
+            if (n<0 || n!=Math.rint(n) || n>limit) throw error("rangecheck");
+            return (int)n;
+        }
+        @SuppressWarnings("unchecked")
+        void setArray(List<?> a,int i,Object value) { ((List<Object>)a).set(i,value); }
         void command(String name,int depth) {
-            if (names.containsKey(name)) {
-                Object value=names.get(name);
+            Object value=lookup(name);
+            if (value != null) {
                 if (value instanceof Procedure p) run(p.body(),depth+1);
                 else push(value);
                 return;
@@ -103,15 +122,77 @@ public final class Interpreter {
                 case "exch" -> { Object b=pop(),a=pop(); push(b); push(a); }
                 case "pop" -> pop();
                 case "clear" -> stack.clear();
+                case "null" -> push(NullValue.INSTANCE);
                 case "true" -> push(true);
                 case "false" -> push(false);
                 case "eq" -> { Object b=pop(),a=pop(); push(a.equals(b)); }
                 case "lt" -> { double b=number(pop()),a=number(pop()); push(a<b); }
                 case "gt" -> { double b=number(pop()),a=number(pop()); push(a>b); }
                 case "def" -> {
-                    Object value=pop();
+                    Object operand=pop();
                     if (!(pop() instanceof Name n)) throw error("typecheck");
-                    names.put(n.text(),value);
+                    dictionaries.peek().put(n.text(),operand);
+                }
+                case "dict" -> {
+                    size(pop());
+                    push(new Dictionary());
+                }
+                case "begin" -> {
+                    if (!(pop() instanceof Dictionary d)) throw error("typecheck");
+                    if (dictionaries.size() >= 128) throw error("dictstackoverflow");
+                    dictionaries.push(d);
+                }
+                case "end" -> {
+                    if (dictionaries.size() == 1) throw error("dictstackunderflow");
+                    dictionaries.pop();
+                }
+                case "currentdict" -> push(dictionaries.peek());
+                case "load" -> {
+                    if (!(pop() instanceof Name n)) throw error("typecheck");
+                    Object found=lookup(n.text());
+                    if (found==null) throw error("undefined: "+n.text());
+                    push(found);
+                }
+                case "[" -> push(Mark.ARRAY);
+                case "]" -> {
+                    var items=new ArrayList<Object>();
+                    while (!stack.isEmpty() && stack.peek()!=Mark.ARRAY) { tick(); items.add(pop()); }
+                    if (stack.isEmpty()) throw error("unmatchedmark");
+                    pop();
+                    Collections.reverse(items);
+                    push(items);
+                }
+                case "array" -> {
+                    int n=size(pop());
+                    for (int i=0;i<n;i++) tick();
+                    push(new ArrayList<>(Collections.nCopies(n, NullValue.INSTANCE)));
+                }
+                case "length" -> {
+                    Object o=pop();
+                    if (o instanceof List<?> a) push((double)a.size());
+                    else if (o instanceof Dictionary d) push((double)d.size());
+                    else if (o instanceof String s) push((double)s.length());
+                    else throw error("typecheck");
+                }
+                case "get" -> {
+                    Object key=pop(), target=pop();
+                    if (target instanceof List<?> a) {
+                        int i=size(key);
+                        if (i>=a.size()) throw error("rangecheck");
+                        push(a.get(i));
+                    } else if (target instanceof Dictionary d && key instanceof Name n) {
+                        if (!d.containsKey(n.text())) throw error("undefined");
+                        push(d.get(n.text()));
+                    } else throw error("typecheck");
+                }
+                case "put" -> {
+                    Object item=pop(),key=pop(),target=pop();
+                    if (target instanceof Dictionary d && key instanceof Name n) d.put(n.text(),item);
+                    else if (target instanceof List<?> a) {
+                        int i=size(key);
+                        if (i>=a.size()) throw error("rangecheck");
+                        setArray(a,i,item);
+                    } else throw error("typecheck");
                 }
                 case "exec" -> run(procedure(pop()).body(),depth+1);
                 case "if" -> {
