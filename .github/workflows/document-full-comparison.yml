@@ -1,0 +1,67 @@
+name: Full document performance comparison
+on:
+  workflow_dispatch:
+    inputs:
+      baseline:
+        description: Baseline Git revision (must support document benchmarks)
+        required: true
+      candidate:
+        description: Candidate Git revision
+        required: true
+        default: main
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: tooling
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.baseline }}
+          path: baseline
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.candidate }}
+          path: candidate
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+          cache-dependency-path: |
+            baseline/pom.xml
+            candidate/pom.xml
+      - run: sudo apt-get update && sudo apt-get install -y gnuplot-nox python3-matplotlib graphviz ghostscript
+      - name: Build and verify both revisions
+        run: |
+          set -euo pipefail
+          mkdir results
+          for revision in baseline candidate; do
+            (cd "$revision" && mvn -B -Pcorpus,ghostscript,benchmarks,document-benchmarks clean verify)
+            git -C "$revision" rev-parse HEAD >> results/revisions.txt
+            (cd "$revision/target/corpus" && sha256sum gnuplot-lines.eps matplotlib-lines.eps) > "results/$revision-fixtures.txt"
+          done
+          # Generated EPS headers may contain dates; use identical verified baseline bytes.
+          cp baseline/target/corpus/{gnuplot-lines,matplotlib-lines}.eps candidate/target/corpus/
+          java -version > results/java.txt 2>&1
+          lscpu > results/cpu.txt
+          uname -a > results/os.txt
+      - name: Measure ABBA
+        run: |
+          set -euo pipefail
+          for entry in baseline:1 candidate:1 candidate:2 baseline:2; do
+            revision=${entry%:*}
+            round=${entry#*:}
+            (cd "$revision" && mvn -B -Pbenchmarks,document-benchmarks exec:exec@jmh)
+            cp "$revision/target/jmh-results.json" "results/$revision-$round.json"
+          done
+          python3 tooling/benchmarks/plot_jmh.py --output results/charts baseline-1=results/baseline-1.json candidate-1=results/candidate-1.json candidate-2=results/candidate-2.json baseline-2=results/baseline-2.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: full-document-comparison
+          path: results/
