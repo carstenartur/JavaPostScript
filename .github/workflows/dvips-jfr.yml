@@ -1,0 +1,39 @@
+name: dvips warm PNG JFR profiling
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/dvips-jfr.yml'
+      - 'benchmarks/JfrHotspots.java'
+      - 'src/main/java/io/github/carstenartur/postscript/Lexer.java'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  profile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - run: sudo apt-get update && sudo apt-get install -y gnuplot-nox python3-matplotlib graphviz inkscape texlive-latex-base ghostscript
+      - run: mvn -B -Pcorpus,inkscape-corpus,dvips-corpus,ghostscript,benchmarks clean verify
+      - run: |
+          mkdir -p target/profiles
+          git rev-parse HEAD > target/profiles/revision.txt
+          java -version > target/profiles/environment.txt 2>&1
+          lscpu >> target/profiles/environment.txt
+          sha256sum target/corpus/*.eps > target/profiles/fixtures.txt
+          for doc in dvips-typesetting.eps; do
+            java -jar target/*-benchmarks.jar ".*WarmPngBenchmark.convert" -p=document="$doc" -f 1 -wi 5 -i 5 -w 3s -r 3s -jvmArgsAppend "-XX:StartFlightRecording=filename=$(pwd)/target/profiles/$doc.jfr,settings=profile,dumponexit=true"
+            jfr summary "target/profiles/$doc.jfr" > "target/profiles/$doc.summary.txt"
+            jfr print --events jdk.ExecutionSample,jdk.ObjectAllocationSample --stack-depth 12 "target/profiles/$doc.jfr" > "target/profiles/$doc.samples.txt"
+            java benchmarks/JfrHotspots.java "target/profiles/$doc.jfr" | tee "target/profiles/$doc.hotspots.txt"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dvips-warm-png-jfr
+          path: target/profiles/
