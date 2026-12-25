@@ -25,6 +25,7 @@ jobs:
           gnuplot corpus/generate.gp
           cp target/corpus/gnuplot-lines.eps target/png-documents/gnuplot.eps
           java -jar target/*-benchmarks.jar '.*PngDocumentBenchmark.convert' -p fixture=1280x720,3840x2160,gnuplot -foe true -f 2 -wi 3 -i 3 -w 1s -r 1s -prof gc -jvmArgsAppend '-Xmx1g' -rf json -rff target/png-document-study.json
+      - run: python3 -c 'import json; rows=json.load(open("target/png-document-study.json")); assert len(rows)==9; assert all(r["primaryMetric"]["score"]>0 for r in rows)'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
