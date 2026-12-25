@@ -232,3 +232,5 @@ currentmiterlimit	implemented-unverified
 currentlinecap	implemented-unverified
 currentlinejoin	implemented-unverified
 ISOLatin1Encoding	partial
+sethsbcolor	partial
+currenthsbcolor	partial
