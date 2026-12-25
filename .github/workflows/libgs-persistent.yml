@@ -1,5 +1,7 @@
 name: Current persistent Ghostscript comparison
 on:
+  push:
+    branches: [feature/current-persistent-comparison]
   pull_request:
     paths: ['.github/workflows/libgs-persistent.yml','benchmarks/libgs_persistent.c']
   workflow_dispatch:
