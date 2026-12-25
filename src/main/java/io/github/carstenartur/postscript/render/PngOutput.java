@@ -20,7 +20,8 @@ public final class PngOutput {
         var writers=ImageIO.getImageWritersByFormatName("png");
         if(!writers.hasNext())throw new IOException("PNG writer unavailable");
         var writer=writers.next();
-        try(var output=ImageIO.createImageOutputStream(path.toFile())){
+        try(var file=java.nio.file.Files.newOutputStream(path);
+            var output=ImageIO.createImageOutputStream(file)){
             if(output==null)throw new IOException("PNG output unavailable");
             writer.setOutput(output);
             var param=writer.getDefaultWriteParam();
