@@ -16,6 +16,7 @@ public class InterpreterBenchmark {
     private String numeric, graphics;
     private Interpreter.Program numericProgram, graphicsProgram, arrayCopyProgram, procedureMutationProgram;
     private GraphicsModel.Page page;
+    private Type1FontProgram cachedFont,uncachedFont;
     private final Viewport viewport=new Viewport(0,0,100,100);
     private final SvgRenderer svg=new SvgRenderer();
     private final Java2DRenderer raster=new Java2DRenderer(1,10000);
@@ -32,12 +33,18 @@ public class InterpreterBenchmark {
         procedureMutationProgram=interpreter.compile("/p {0} def 1 1 "+iterations+" {/p load 0 3 -1 roll put} for p");
         if(!interpreter.execute(procedureMutationProgram).equals(java.util.List.of((double)iterations)))
             throw new IllegalStateException("Incorrect procedure mutation fixture");
+        var glyphs=java.util.Map.of("A",java.util.HexFormat.of().parseHex("8bf8880d8b8b15ef8b05efef05090e"));
+        cachedFont=new Type1FontProgram(glyphs,java.util.List.of(),-1,1000,true);
+        uncachedFont=new Type1FontProgram(glyphs,java.util.List.of(),-1,1000,false);
+        if(!cachedFont.glyph("A").equals(uncachedFont.glyph("A")))throw new IllegalStateException("Glyph mismatch");
         page=interpreter.render(graphicsProgram);
         if(!interpreter.execute(numericProgram).equals(java.util.List.of((double)iterations))
                 ||page.drawings().getFirst().path().size()!=iterations+1)
             throw new IllegalStateException("Incorrect benchmark fixture");
     }
     @Benchmark public Object executeProcedureMutation() {return interpreter.execute(procedureMutationProgram);}
+    @Benchmark public void cachedGlyphs(org.openjdk.jmh.infra.Blackhole bh){for(int i=0;i<iterations;i++)bh.consume(cachedFont.glyph("A"));}
+    @Benchmark public void uncachedGlyphs(org.openjdk.jmh.infra.Blackhole bh){for(int i=0;i<iterations;i++)bh.consume(uncachedFont.glyph("A"));}
     @Benchmark public Object executeArrayCopy() {return interpreter.execute(arrayCopyProgram);}
     @Benchmark public Object compileNumeric() {return interpreter.compile(numeric);}
     @Benchmark public Object executeNumeric() {return interpreter.execute(numericProgram);}
