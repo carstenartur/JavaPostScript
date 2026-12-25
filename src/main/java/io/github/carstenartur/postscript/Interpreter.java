@@ -279,7 +279,7 @@ public final class Interpreter {
             readOnlyObjects.add(matrix);
             result.put("FontMatrix",matrix);
             result.readOnly=true;
-            mutations.put(fonts,name,result);
+            invalidateNames();mutations.put(fonts,name,result);
             return result;
         }
         Dictionary findFont(Object key) {
@@ -319,7 +319,17 @@ public final class Interpreter {
             }
             return null;
         }
-        Object lookup(String name) {
+        private final Map<String,Object> nameCache=Boolean.getBoolean("postscript.nameCache")?new HashMap<>():null;
+        private void invalidateNames(){if(nameCache!=null)nameCache.clear();}
+        Object lookup(String name){
+            if(nameCache==null)return lookupUncached(name);
+            Object value=nameCache.get(name);
+            if(value!=null)return value;
+            value=lookupUncached(name);
+            if(value!=null&&nameCache.size()<256)nameCache.put(name,value);
+            return value;
+        }
+        Object lookupUncached(String name) {
             if(dictionaries.size()==3){
                 Object value=user.isEmpty()?null:user.get(name);
                 if(value!=null)return value;
@@ -406,8 +416,8 @@ public final class Interpreter {
         boolean globalObject(Object o){return o==global||o==system||globalObjects.contains(o);}
         void checkGlobalReference(Object target,Object value){if(globalObject(target)&&composite(value)&&!globalObject(value)) throw error("invalidaccess");}
         String dictionaryKey(Object key){if(key instanceof Name n)return n.text();if(key instanceof String s){readable(s);return s;}if(key instanceof PsString s){readable(s);return s.toString();}throw error("typecheck");}
-        void putDictionary(Dictionary target,String key,Object value){writable(target);checkGlobalReference(target,value);invalidateFontDictionary(target);if(globalObject(target)) target.put(key,value);else mutations.put(target,key,value);}
-        void removeDictionary(Dictionary target,String key){writable(target);invalidateFontDictionary(target);if(globalObject(target)) target.remove(key);else mutations.remove(target,key);}
+        void putDictionary(Dictionary target,String key,Object value){invalidateNames();writable(target);checkGlobalReference(target,value);invalidateFontDictionary(target);if(globalObject(target)) target.put(key,value);else mutations.put(target,key,value);}
+        void removeDictionary(Dictionary target,String key){invalidateNames();writable(target);invalidateFontDictionary(target);if(globalObject(target)) target.remove(key);else mutations.remove(target,key);}
         private record VmSave(VmUndoLog.Checkpoint token,long epoch,GraphicsState.Checkpoint graphics,Dictionary font,List<Dictionary> fontStack) {}
         private final ArrayList<VmSave> vmSaves=new ArrayList<>();
         private void saveVm() {
@@ -423,6 +433,7 @@ public final class Interpreter {
             if(index<0) throw error("invalidrestore");
             lifetime.validate(save.epoch(),stack.snapshot(),this::tick);
             lifetime.validate(save.epoch(),dictionaries,this::tick);
+            invalidateNames();
             undoLog.restore(save.token());
             clearNativeFonts();
             graphics.restoreCheckpoint(save.graphics());
@@ -752,11 +763,11 @@ public final class Interpreter {
                 case BEGIN -> {
                     if (!(pop() instanceof Dictionary d)) throw error("typecheck");
                     if (dictionaries.size() >= 128) throw error("dictstackoverflow");
-                    readable(d);dictionaries.add(d);
+                    readable(d);invalidateNames();dictionaries.add(d);
                 }
                 case END -> {
                     if (dictionaries.size() == 3) throw error("dictstackunderflow");
-                    dictionaries.removeLast();
+                    invalidateNames();dictionaries.removeLast();
                 }
                 case COUNTDICTSTACK -> push((double)dictionaries.size());
                 case DICTSTACK -> {
@@ -772,7 +783,7 @@ public final class Interpreter {
                     }
                 }
                 case CLEARDICTSTACK -> {
-                    while(dictionaries.size()>3) {tick();dictionaries.removeLast();}
+                    while(dictionaries.size()>3) {tick();invalidateNames();dictionaries.removeLast();}
                 }
                 case CURRENTDICT -> push(dictionaries.getLast());
                 case FONTDIRECTORY -> push(fonts);
@@ -781,7 +792,7 @@ public final class Interpreter {
                     if(!(value instanceof Dictionary font)||!(key instanceof Name name)) throw error("typecheck");
                     if(!font.containsKey("FontType")||!font.containsKey("FontMatrix")) throw error("invalidfont");
                     clearNativeFonts();
-                    mutations.put(fonts,name.text(),font);makeReadonly(font);push(font);
+                    invalidateNames();mutations.put(fonts,name.text(),font);makeReadonly(font);push(font);
                 }
                 case SCALEFONT -> {
                     double scale=stack.popNumber();
@@ -825,7 +836,7 @@ public final class Interpreter {
                 case UNDEFINEFONT -> {
                     if(!(pop() instanceof Name name)) throw error("typecheck");
                     clearNativeFonts();
-                    mutations.remove(fonts,name.text());
+                    invalidateNames();mutations.remove(fonts,name.text());
                 }
                 case SETGLOBAL -> globalAllocation=bool(pop());
                 case CURRENTGLOBAL -> push(globalAllocation);
