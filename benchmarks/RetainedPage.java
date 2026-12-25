@@ -18,6 +18,11 @@ class RetainedPage {
             "GC.class_histogram").inheritIO().start();
         int status=process.waitFor();
         Reference.reachabilityFence(page);
+        if(status==0){
+            page=null;
+            var baseline=new ProcessBuilder(jcmd.toString(),Long.toString(ProcessHandle.current().pid()),"GC.class_histogram").inheritIO().start();
+            if(baseline.waitFor()!=0)throw new IllegalStateException("Baseline histogram failed");
+        }
         if(status!=0)throw new IllegalStateException("Histogram failed: "+status);
     }
 }
