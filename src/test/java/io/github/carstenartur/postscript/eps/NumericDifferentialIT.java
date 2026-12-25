@@ -77,6 +77,24 @@ class NumericDifferentialIT {
         }
         compare(programs,"composite-differential");
     }
+    @Test void compareControlPrograms() throws Exception {
+        var random=new Random(20261229L);
+        var programs=new ArrayList<String>();
+        for(int i=0;i<100;i++) {
+            int a=random.nextInt(201)-100,b=random.nextInt(201)-100,n=random.nextInt(20)+1;
+            programs.add(a+" "+b+" lt {1} {0} ifelse");
+            programs.add(a+" "+b+" ge {1} {0} ifelse");
+            programs.add(a+" true {1 add} if");
+            programs.add(a+" false {1 add} if");
+            programs.add(a+" "+n+" {1 add} repeat");
+            programs.add("0 1 1 "+n+" {add} for");
+            programs.add("0 "+n+" -1 1 {add} for");
+            programs.add("0 ["+a+" "+b+"] {add} forall");
+            programs.add("0 {1 add dup "+n+" ge {exit} if} loop");
+            programs.add("/p {"+a+" add} bind def "+b+" /p load exec");
+        }
+        compare(programs,"control-differential");
+    }
     private static void compare(List<String> programs,String name) throws Exception {
         Path dir=Files.createDirectories(Path.of("target/corpus"));
         Path source=dir.resolve(name+".ps"), output=dir.resolve(name+".txt");
@@ -99,7 +117,7 @@ class NumericDifferentialIT {
             assertEquals(1,result.size(),program);
             double actual=result.getFirst(),error=Math.abs(expected-actual);
             // Ghostscript == prints limited precision and its reals need not be doubles.
-            boolean exact=name.equals("composite-differential")||name.equals("stack-differential")||program.endsWith(" add")||program.endsWith(" sub")||program.endsWith(" mul")||program.endsWith(" idiv")||program.endsWith(" mod");
+            boolean exact=name.equals("control-differential")||name.equals("composite-differential")||name.equals("stack-differential")||program.endsWith(" add")||program.endsWith(" sub")||program.endsWith(" mul")||program.endsWith(" idiv")||program.endsWith(" mod");
             double tolerance=exact?0:Math.max(1e-6,Math.abs(expected)*1e-5);
             boolean ok=Double.isFinite(actual)&&error<=tolerance;
             if(!ok) failures++;
