@@ -1,5 +1,11 @@
 name: Persistent libgs experiment
 on:
+  push:
+    branches:
+      - 'feature/libgs-persistent'
+    paths:
+      - 'benchmarks/libgs_persistent.c'
+      - '.github/workflows/libgs-persistent.yml'
   pull_request:
     paths:
       - 'benchmarks/libgs_persistent.c'
