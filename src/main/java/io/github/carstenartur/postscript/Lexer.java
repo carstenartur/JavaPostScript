@@ -14,11 +14,24 @@ public final class Lexer {
     }
     private static boolean delimiter(char c) { return "()<>[]{}/%".indexOf(c) >= 0; }
     public static List<Token> scan(String source, int maxTokens) {
-        Objects.requireNonNull(source);
-        if (maxTokens <= 0 || source.length() > 1_000_000)
-            throw new IllegalArgumentException("lexical limit");
-        List<Token> result = new ArrayList<>();
-        int i = 0;
+        var cursor=new Cursor(source,maxTokens);
+        List<Token> result=new ArrayList<>();
+        for(Token token; (token=cursor.next())!=null;) result.add(token);
+        return List.copyOf(result);
+    }
+    /** Incremental scanner with a shared raw input position. */
+    public static final class Cursor {
+        private final String source;
+        private final int maxTokens;
+        private int i,count;
+        public Cursor(String source,int maxTokens) {
+            this.source=Objects.requireNonNull(source);
+            if(maxTokens<=0||source.length()>1_000_000) throw new IllegalArgumentException("lexical limit");
+            this.maxTokens=maxTokens;
+        }
+        public int position(){return i;}
+        public int readByte(){if(i==source.length()) return -1;int value=source.charAt(i);if(value>255) throw new IllegalArgumentException("non-byte input");i++;return value;}
+        public Token next(){
         while (i < source.length()) {
             char c = source.charAt(i);
             if (space(c)) { i++; continue; }
@@ -26,7 +39,7 @@ public final class Lexer {
                 while (i < source.length() && source.charAt(i) != '\n' && source.charAt(i) != '\r') i++;
                 continue;
             }
-            if (result.size() >= maxTokens) throw new IllegalArgumentException("token limit");
+            if (count++ >= maxTokens) throw new IllegalArgumentException("token limit");
             int start = i++;
             if (c == '(') {
                 int depth = 1;
@@ -57,10 +70,10 @@ public final class Lexer {
                     } else value.append(ch);
                 }
                 if (depth != 0) throw new IllegalArgumentException("unterminated string at " + start);
-                result.add(new Token(Kind.STRING, value.toString(), start));
+                return new Token(Kind.STRING, value.toString(), start);
             } else if (c == '/') {
                 while (i < source.length() && !space(source.charAt(i)) && !delimiter(source.charAt(i))) i++;
-                result.add(new Token(Kind.LITERAL_NAME, source.substring(start+1,i), start));
+                return new Token(Kind.LITERAL_NAME, source.substring(start+1,i), start);
             } else if (c == '<' && (i == source.length() || (source.charAt(i) != '<' && source.charAt(i) != '~'))) {
                 StringBuilder value = new StringBuilder();
                 int high = -1;
@@ -77,17 +90,18 @@ public final class Lexer {
                 if (i == source.length()) throw new IllegalArgumentException("unterminated hex string at " + start);
                 i++;
                 if (high >= 0) value.append((char)(high << 4));
-                result.add(new Token(Kind.STRING,value.toString(),start));
+                return new Token(Kind.STRING,value.toString(),start);
             } else if (delimiter(c)) {
                 if ((c == '<' || c == '>') && i < source.length() && source.charAt(i) == c) i++;
-                result.add(new Token(Kind.DELIMITER, source.substring(start,i), start));
+                return new Token(Kind.DELIMITER, source.substring(start,i), start);
             } else {
                 while (i < source.length() && !space(source.charAt(i)) && !delimiter(source.charAt(i))) i++;
                 String word = source.substring(start,i);
                 Kind kind = word.matches("[+-]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?") ? Kind.NUMBER : Kind.NAME;
-                result.add(new Token(kind,word,start));
+                return new Token(kind,word,start);
             }
         }
-        return List.copyOf(result);
+        return null;
+        }
     }
 }
