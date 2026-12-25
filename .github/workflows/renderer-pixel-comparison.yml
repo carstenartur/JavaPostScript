@@ -1,0 +1,61 @@
+name: Renderer exact pixel comparison
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/renderer-pixel-comparison.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 76ed566808898f67f787404d81362eb37d737b57
+          path: baseline
+      - uses: actions/checkout@v4
+        with:
+          ref: a988d92afe54ba459b81c3ea90303055dc529503
+          path: candidate
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+          cache-dependency-path: baseline/pom.xml
+      - run: sudo apt-get update && sudo apt-get install -y gnuplot-nox python3-matplotlib python3-pil graphviz inkscape texlive-latex-base
+      - run: |
+          (cd baseline && mvn -B -Pcorpus,inkscape-corpus,dvips-corpus clean verify)
+          (cd candidate && mvn -B -DskipTests package)
+          mkdir -p results/baseline results/candidate
+          for input in baseline/target/corpus/*.eps; do
+            name=$(basename "$input" .eps)
+            for revision in baseline candidate; do
+              java -Djava.awt.headless=true -cp "$revision/target/classes" io.github.carstenartur.postscript.render.EpsRasterCli "$input" "results/$revision/$name.png"
+            done
+          done
+          sha256sum baseline/target/corpus/*.eps > results/fixtures.txt
+      - run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from PIL import Image, ImageChops
+          failures = []
+          files = sorted(Path("results/baseline").glob("*.png"))
+          assert len(files) == 5, files
+          for path in files:
+              with Image.open(path) as a, Image.open(Path("results/candidate") / path.name) as b:
+                  a, b = a.convert("RGBA"), b.convert("RGBA")
+                  assert a.size == b.size, path.name
+                  diff = ImageChops.difference(a, b)
+                  count = sum(pixel != (0,0,0,0) for pixel in diff.getdata())
+                  print(path.name, a.size, "different pixels:", count)
+                  if count:
+                      failures.append(path.name)
+          assert not failures, failures
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: renderer-pixel-comparison
+          path: results/
