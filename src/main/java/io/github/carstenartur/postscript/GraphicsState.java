@@ -79,6 +79,29 @@ final class GraphicsState {
     void relativeCurve(double x1,double y1,double x2,double y2,double x3,double y3) {
         var p=currentPoint();curve(p.x()+x1,p.y()+y1,p.x()+x2,p.y()+y2,p.x()+x3,p.y()+y3);
     }
+    void arc(double x,double y,double radius,double from,double to,boolean clockwise) {
+        if(radius<0) throw new IllegalArgumentException("rangecheck");
+        double sweep=to-from;
+        if(!Double.isFinite(sweep)) throw new IllegalArgumentException("undefinedresult");
+        if(clockwise&&sweep>0) sweep=sweep%360==0?0:sweep%360-360;
+        if(!clockwise&&sweep<0) sweep=sweep%360==0?0:sweep%360+360;
+        double count=Math.ceil(Math.abs(sweep)/90);
+        if(count>Integer.MAX_VALUE) throw new IllegalArgumentException("limitcheck");
+        int segments=(int)count;
+        double a=Math.toRadians(from%360);
+        double px=x+radius*Math.cos(a),py=y+radius*Math.sin(a);
+        if(current==null) move(px,py);else if(!current.equals(point(px,py))) line(px,py);
+        if(segments==0) return;
+        double step=Math.toRadians(sweep/segments),k=4.0/3*Math.tan(step/4);
+        for(int i=0;i<segments;i++) {
+            tick.run();
+            double b=a+step,ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b);
+            curve(x+radius*(ca-k*sa),y+radius*(sa+k*ca),
+                  x+radius*(cb+k*sb),y+radius*(sb-k*cb),
+                  x+radius*cb,y+radius*sb);
+            a=b;
+        }
+    }
     void close() { if(current!=null) {path.add(new Close());current=start;} }
     void clear() {path.clear();current=null;start=null;}
     List<Segment> rectangles(double[] values) {
