@@ -24,7 +24,7 @@ public final class Interpreter {
         @Override public int hashCode() {return body.hashCode();}
     }
     private enum Opcode {
-        ADD("add"), SUB("sub"), MUL("mul"), DIV("div"), NEG("neg"), ABS("abs"), SQRT("sqrt"), EXP("exp"), LN("ln"), LOG("log"), SIN("sin"), COS("cos"), ATAN("atan"), FLOOR("floor"), CEILING("ceiling"), ROUND("round"), TRUNCATE("truncate"), IDIV("idiv"), MOD("mod"), DUP("dup"), COUNT("count"), INDEX("index"), COPY("copy"), ROLL("roll"), EXCH("exch"), POP("pop"), CLEAR("clear"), MARK("mark"), CLEARTOMARK("cleartomark"), COUNTTOMARK("counttomark"), NULL("null"), TRUE("true"), FALSE("false"), TYPE("type"), CVN("cvn"), CVI("cvi"), CVR("cvr"), EQ("eq"), NE("ne"), LE("le"), GE("ge"), AND("and"), OR("or"), XOR("xor"), NOT("not"), BITSHIFT("bitshift"), LT("lt"), GT("gt"), DEF("def"), DICT("dict"), BEGIN("begin"), END("end"), CURRENTDICT("currentdict"), COUNTDICTSTACK("countdictstack"), DICTSTACK("dictstack"), CLEARDICTSTACK("cleardictstack"), DEFINEFONT("definefont"), FINDFONT("findfont"), SCALEFONT("scalefont"), MAKEFONT("makefont"), SETFONT("setfont"), SELECTFONT("selectfont"), CURRENTFONT("currentfont"), GLYPHSHOW("glyphshow"), STRINGWIDTH("stringwidth"), SHOW("show"), ASHOW("ashow"), SETCHARWIDTH("setcharwidth"), SETCACHEDEVICE("setcachedevice"), UNDEFINEFONT("undefinefont"), FONTDIRECTORY("FontDirectory"), SYSTEMDICT("systemdict"), STATUSDICT("statusdict"), ISOLATIN1ENCODING("ISOLatin1Encoding"), USERDICT("userdict"), GLOBALDICT("globaldict"), SETGLOBAL("setglobal"), CURRENTGLOBAL("currentglobal"), CURRENTFILE("currentfile"), READ("read"), READSTRING("readstring"), READHEXSTRING("readhexstring"), EEXEC("eexec"), CLOSEFILE("closefile"), KNOWN("known"), WHERE("where"), UNDEF("undef"), STORE("store"), LOAD("load"), ARRAY_OPEN("["), ARRAY_CLOSE("]"), DICT_OPEN("<<"), DICT_CLOSE(">>"), ARRAY("array"), STRING("string"), ALOAD("aload"), ASTORE("astore"), LENGTH("length"), GET("get"), GETINTERVAL("getinterval"), PUTINTERVAL("putinterval"), PUT("put"), SAVE("save"), RESTORE("restore"), GSAVE("gsave"), GRESTORE("grestore"), NEWPATH("newpath"), MOVETO("moveto"), RMOVETO("rmoveto"), RLINETO("rlineto"), RCURVETO("rcurveto"), CURRENTPOINT("currentpoint"), PATHBBOX("pathbbox"), LINETO("lineto"), CURVETO("curveto"), ARC("arc"), ARCN("arcn"), CLOSEPATH("closepath"), STROKE("stroke"), SHOWPAGE("showpage"), FILL("fill"), EOFILL("eofill"), CLIP("clip"), RECTCLIP("rectclip"), RECTFILL("rectfill"), RECTSTROKE("rectstroke"), EOCLIP("eoclip"), SETLINEWIDTH("setlinewidth"), CURRENTLINEWIDTH("currentlinewidth"), SETMITERLIMIT("setmiterlimit"), CURRENTMITERLIMIT("currentmiterlimit"), SETLINECAP("setlinecap"), CURRENTLINECAP("currentlinecap"), SETLINEJOIN("setlinejoin"), CURRENTLINEJOIN("currentlinejoin"), SETDASH("setdash"), CURRENTDASH("currentdash"), SETGRAY("setgray"), CURRENTGRAY("currentgray"), SETRGBCOLOR("setrgbcolor"), SETHSBCOLOR("sethsbcolor"), CURRENTHSBCOLOR("currenthsbcolor"), CURRENTRGBCOLOR("currentrgbcolor"), MATRIX("matrix"), MAKEPATTERN("makepattern"), CURRENTMATRIX("currentmatrix"), DEFAULTMATRIX("defaultmatrix"), SETMATRIX("setmatrix"), CONCAT("concat"), CONCATMATRIX("concatmatrix"), INVERTMATRIX("invertmatrix"), TRANSFORM("transform"), DTRANSFORM("dtransform"), ITRANSFORM("itransform"), IDTRANSFORM("idtransform"), TRANSLATE("translate"), SCALE("scale"), ROTATE("rotate"), READONLY("readonly"), EXECUTEONLY("executeonly"), RCHECK("rcheck"), WCHECK("wcheck"), BIND("bind"), EXEC("exec"), IF("if"), IFELSE("ifelse"), REPEAT("repeat"), FOR("for"), FORALL("forall"), LOOP("loop"), EXIT("exit"), UNKNOWN("");
+        ADD("add"), SUB("sub"), MUL("mul"), DIV("div"), NEG("neg"), ABS("abs"), SQRT("sqrt"), EXP("exp"), LN("ln"), LOG("log"), SIN("sin"), COS("cos"), ATAN("atan"), FLOOR("floor"), CEILING("ceiling"), ROUND("round"), TRUNCATE("truncate"), IDIV("idiv"), MOD("mod"), DUP("dup"), COUNT("count"), INDEX("index"), COPY("copy"), ROLL("roll"), EXCH("exch"), POP("pop"), CLEAR("clear"), MARK("mark"), CLEARTOMARK("cleartomark"), COUNTTOMARK("counttomark"), NULL("null"), TRUE("true"), FALSE("false"), TYPE("type"), CVN("cvn"), CVI("cvi"), CVR("cvr"), EQ("eq"), NE("ne"), LE("le"), GE("ge"), AND("and"), OR("or"), XOR("xor"), NOT("not"), BITSHIFT("bitshift"), LT("lt"), GT("gt"), DEF("def"), DICT("dict"), BEGIN("begin"), END("end"), CURRENTDICT("currentdict"), COUNTDICTSTACK("countdictstack"), DICTSTACK("dictstack"), CLEARDICTSTACK("cleardictstack"), DEFINEFONT("definefont"), FINDFONT("findfont"), SCALEFONT("scalefont"), MAKEFONT("makefont"), SETFONT("setfont"), SELECTFONT("selectfont"), CURRENTFONT("currentfont"), GLYPHSHOW("glyphshow"), STRINGWIDTH("stringwidth"), SHOW("show"), ASHOW("ashow"), SETCHARWIDTH("setcharwidth"), SETCACHEDEVICE("setcachedevice"), UNDEFINEFONT("undefinefont"), FONTDIRECTORY("FontDirectory"), SYSTEMDICT("systemdict"), STATUSDICT("statusdict"), ISOLATIN1ENCODING("ISOLatin1Encoding"), USERDICT("userdict"), GLOBALDICT("globaldict"), SETGLOBAL("setglobal"), CURRENTGLOBAL("currentglobal"), CURRENTFILE("currentfile"), READ("read"), READSTRING("readstring"), READHEXSTRING("readhexstring"), EEXEC("eexec"), CLOSEFILE("closefile"), KNOWN("known"), WHERE("where"), UNDEF("undef"), STORE("store"), LOAD("load"), ARRAY_OPEN("["), ARRAY_CLOSE("]"), DICT_OPEN("<<"), DICT_CLOSE(">>"), ARRAY("array"), STRING("string"), ALOAD("aload"), ASTORE("astore"), LENGTH("length"), GET("get"), GETINTERVAL("getinterval"), PUTINTERVAL("putinterval"), PUT("put"), SAVE("save"), RESTORE("restore"), GSAVE("gsave"), GRESTORE("grestore"), NEWPATH("newpath"), MOVETO("moveto"), RMOVETO("rmoveto"), RLINETO("rlineto"), RCURVETO("rcurveto"), CURRENTPOINT("currentpoint"), PATHBBOX("pathbbox"), LINETO("lineto"), CURVETO("curveto"), ARC("arc"), ARCN("arcn"), CLOSEPATH("closepath"), STROKE("stroke"), SHOWPAGE("showpage"), FILL("fill"), EOFILL("eofill"), CLIP("clip"), RECTCLIP("rectclip"), RECTFILL("rectfill"), RECTSTROKE("rectstroke"), EOCLIP("eoclip"), SETLINEWIDTH("setlinewidth"), CURRENTLINEWIDTH("currentlinewidth"), SETMITERLIMIT("setmiterlimit"), CURRENTMITERLIMIT("currentmiterlimit"), SETLINECAP("setlinecap"), CURRENTLINECAP("currentlinecap"), SETLINEJOIN("setlinejoin"), CURRENTLINEJOIN("currentlinejoin"), SETDASH("setdash"), CURRENTDASH("currentdash"), SETGRAY("setgray"), CURRENTGRAY("currentgray"), SETRGBCOLOR("setrgbcolor"), SETHSBCOLOR("sethsbcolor"), CURRENTHSBCOLOR("currenthsbcolor"), CURRENTRGBCOLOR("currentrgbcolor"), MATRIX("matrix"), MAKEPATTERN("makepattern"), CURRENTMATRIX("currentmatrix"), DEFAULTMATRIX("defaultmatrix"), SETMATRIX("setmatrix"), CONCAT("concat"), CONCATMATRIX("concatmatrix"), INVERTMATRIX("invertmatrix"), TRANSFORM("transform"), DTRANSFORM("dtransform"), ITRANSFORM("itransform"), IDTRANSFORM("idtransform"), TRANSLATE("translate"), SCALE("scale"), ROTATE("rotate"), READONLY("readonly"), EXECUTEONLY("executeonly"), NOACCESS("noaccess"), RCHECK("rcheck"), WCHECK("wcheck"), BIND("bind"), EXEC("exec"), IF("if"), IFELSE("ifelse"), REPEAT("repeat"), FOR("for"), FORALL("forall"), LOOP("loop"), EXIT("exit"), UNKNOWN("");
         final String text;
         Opcode(String text) { this.text=text; }
         static final Map<String,Opcode> BY_NAME;
@@ -353,8 +353,8 @@ public final class Interpreter {
         private final Set<Object> globalObjects=Collections.newSetFromMap(new IdentityHashMap<>());
         boolean globalObject(Object o){return o==global||o==system||globalObjects.contains(o);}
         void checkGlobalReference(Object target,Object value){if(globalObject(target)&&composite(value)&&!globalObject(value)) throw error("invalidaccess");}
-        void putDictionary(Dictionary target,String key,Object value){checkGlobalReference(target,value);if(globalObject(target)) target.put(key,value);else mutations.put(target,key,value);}
-        void removeDictionary(Dictionary target,String key){if(globalObject(target)) target.remove(key);else mutations.remove(target,key);}
+        void putDictionary(Dictionary target,String key,Object value){writable(target);checkGlobalReference(target,value);if(globalObject(target)) target.put(key,value);else mutations.put(target,key,value);}
+        void removeDictionary(Dictionary target,String key){writable(target);if(globalObject(target)) target.remove(key);else mutations.remove(target,key);}
         private record VmSave(VmUndoLog.Checkpoint token,long epoch,GraphicsState.Checkpoint graphics,Dictionary font,List<Dictionary> fontStack) {}
         private final ArrayList<VmSave> vmSaves=new ArrayList<>();
         private void saveVm() {
@@ -393,7 +393,7 @@ public final class Interpreter {
             String name=command.text();
             Object value=lookup(name);
             if (value != null) {
-                if (value instanceof Procedure p) run(p.instructions,depth+1);
+                if (value instanceof Procedure p) {if(noAccessObjects.contains(p))throw error("invalidaccess");run(p.instructions,depth+1);}
                 else if(value instanceof Opcode op) operator(op,depth);
                 else push(value);
                 return;
@@ -401,6 +401,8 @@ public final class Interpreter {
             if(command.opcode()==Opcode.UNKNOWN) throw error("undefined: "+name);
             operator(command.opcode(),depth);
         }
+        final Set<Object> noAccessObjects=Collections.newSetFromMap(new IdentityHashMap<>());
+        void readable(Object o){if(noAccessObjects.contains(o)||executeOnlyObjects.contains(o))throw error("invalidaccess");}
         final Set<Object> executeOnlyObjects=Collections.newSetFromMap(new IdentityHashMap<>());
         final Set<Object> readOnlyObjects=Collections.newSetFromMap(new IdentityHashMap<>());
         boolean composite(Object o) {return o instanceof Dictionary||o instanceof List<?>||o instanceof Procedure||o instanceof String||o instanceof PsString;}
@@ -420,7 +422,7 @@ public final class Interpreter {
                 readOnlyObjects.add(value);
             }
         }
-        boolean isWritable(Object o) {return composite(o)&&!executeOnlyObjects.contains(o)&&!readOnlyObjects.contains(o)&&(!(o instanceof Dictionary d)||!d.readOnly);}
+        boolean isWritable(Object o) {return composite(o)&&!noAccessObjects.contains(o)&&!executeOnlyObjects.contains(o)&&!readOnlyObjects.contains(o)&&(!(o instanceof Dictionary d)||!d.readOnly);}
         void writable(Object o) {if(!isWritable(o)) throw error("invalidaccess");}
         Procedure bind(Procedure p,int depth) {
             if(!isWritable(p)) return p;
@@ -622,7 +624,7 @@ public final class Interpreter {
                 case BEGIN -> {
                     if (!(pop() instanceof Dictionary d)) throw error("typecheck");
                     if (dictionaries.size() >= 128) throw error("dictstackoverflow");
-                    dictionaries.add(d);
+                    readable(d);dictionaries.add(d);
                 }
                 case END -> {
                     if (dictionaries.size() == 3) throw error("dictstackunderflow");
@@ -755,7 +757,7 @@ public final class Interpreter {
                 case KNOWN -> {
                     Object key=pop(),target=pop();
                     if(!(key instanceof Name n)||!(target instanceof Dictionary d)) throw error("typecheck");
-                    push(d.containsKey(n.text()));
+                    readable(d);push(d.containsKey(n.text()));
                 }
                 case WHERE -> {
                     if(!(pop() instanceof Name n)) throw error("typecheck");
@@ -816,7 +818,7 @@ public final class Interpreter {
                 case ALOAD -> {
                     Object target=pop();
                     if(!(target instanceof List<?> a)) throw error("typecheck");
-                    for(Object item:a) {tick();push(item);}
+                    readable(a);for(Object item:a) {tick();push(item);}
                     push(a);
                 }
                 case ASTORE -> {
@@ -828,7 +830,7 @@ public final class Interpreter {
                     push(a);
                 }
                 case LENGTH -> {
-                    Object o=pop();
+                    Object o=pop();readable(o);
                     if (o instanceof List<?> a) push((double)a.size());
                     else if (o instanceof Dictionary d) push((double)d.size());
                     else if (o instanceof String s) push((double)s.length());
@@ -836,7 +838,7 @@ public final class Interpreter {
                     else throw error("typecheck");
                 }
                 case GETINTERVAL -> {
-                    int count=size(pop()),index=size(pop());Object target=pop();
+                    int count=size(pop()),index=size(pop());Object target=pop();readable(target);
                     if(target instanceof List<?> a) {
                         if(index>a.size()||count>a.size()-index) throw error("rangecheck");
                         push(arrayView(a,index,index+count));
@@ -848,7 +850,7 @@ public final class Interpreter {
                 case PUTINTERVAL -> {
                     Object source=pop();int index=size(pop());Object target=pop();
                     if(!(source instanceof List<?> from)||!(target instanceof List<?> to)) throw error("typecheck");
-                    writable(to);
+                    readable(from);writable(to);
                     if(index>to.size()||from.size()>to.size()-index) throw error("rangecheck");
                     for(int i=0;i<from.size();i++) tick();
                     if(!undoLog.active() && !globalObject(to) && from instanceof PsArray src && to instanceof PsArray dst) dst.copyFrom(index,src);
@@ -858,7 +860,7 @@ public final class Interpreter {
                     }
                 }
                 case GET -> {
-                    Object key=pop(), target=pop();
+                    Object key=pop(), target=pop();readable(target);
                     if(target instanceof PsString s) {int i=size(key);if(i>=s.length()) throw error("rangecheck");push((double)s.get(i));}
                     else if(target instanceof String s) {int i=size(key);if(i>=s.length()) throw error("rangecheck");push((double)s.charAt(i));}
                     else if (target instanceof List<?> a) {
@@ -1020,15 +1022,20 @@ public final class Interpreter {
                     makeReadonly(value);
                     push(value);
                 }
+                case NOACCESS -> {
+                    Object value=pop();if(!composite(value))throw error("typecheck");
+                    if(!noAccessObjects.contains(value)&&undoLog.active()&&!globalObject(value))undoLog.record(()->noAccessObjects.remove(value));
+                    noAccessObjects.add(value);push(value);
+                }
                 case EXECUTEONLY -> {
                     Object value=pop();if(!(value instanceof Procedure)) throw error("typecheck");
                     if(!executeOnlyObjects.contains(value)&&undoLog.active()&&!globalObject(value)) undoLog.record(()->executeOnlyObjects.remove(value));
                     executeOnlyObjects.add(value);push(value);
                 }
-                case RCHECK -> {Object value=pop();if(!composite(value)) throw error("typecheck");push(!executeOnlyObjects.contains(value));}
+                case RCHECK -> {Object value=pop();if(!composite(value)) throw error("typecheck");push(!noAccessObjects.contains(value)&&!executeOnlyObjects.contains(value));}
                 case WCHECK -> {Object value=pop();if(!composite(value)) throw error("typecheck");push(isWritable(value));}
                 case BIND -> push(bind(procedure(pop()),depth+1));
-                case EXEC -> {Object value=pop();if(value instanceof Opcode op) operator(op,depth);else run(procedure(value).instructions,depth+1);}
+                case EXEC -> {Object value=pop();if(noAccessObjects.contains(value))throw error("invalidaccess");if(value instanceof Opcode op) operator(op,depth);else run(procedure(value).instructions,depth+1);}
                 case IF -> {
                     Procedure p=procedure(pop());
                     if (bool(pop())) run(p.instructions,depth+1);
@@ -1058,7 +1065,7 @@ public final class Interpreter {
                     });
                 }
                 case FORALL -> {
-                    Procedure p=procedure(pop());Object target=pop();
+                    Procedure p=procedure(pop());Object target=pop();readable(target);
                     looping(()->{
                         if(target instanceof List<?> a) {
                             for(int i=0;i<a.size();i++) {tick();push(a.get(i));run(p.instructions,depth+1);}
