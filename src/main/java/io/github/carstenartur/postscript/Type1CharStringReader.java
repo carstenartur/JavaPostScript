@@ -19,14 +19,26 @@ final class Type1CharStringReader {
         if(position>=bytes.length)throw new IllegalArgumentException("truncated charstring");
         return Byte.toUnsignedInt(bytes[position++]);
     }
-    Token next(){
-        if(position==bytes.length)return null;
+    private boolean number;
+    private int value;
+    boolean number(){return number;}
+    int value(){return value;}
+    boolean advance(){
+        if(position==bytes.length)return false;
         int b=read();
-        if(b>=32&&b<=246)return SINGLE[b];
-        if(b>=247&&b<=250)return new Token(true,(b-247)*256+read()+108);
-        if(b>=251&&b<=254)return new Token(true,-(b-251)*256-read()-108);
-        if(b==255)return new Token(true,(read()<<24)|(read()<<16)|(read()<<8)|read());
-        if(b==12)return new Token(false,0x0c00|read());
-        return SINGLE[b];
+        number=b>=32;
+        if(b>=32&&b<=246)value=b-139;
+        else if(b>=247&&b<=250)value=(b-247)*256+read()+108;
+        else if(b>=251&&b<=254)value=-(b-251)*256-read()-108;
+        else if(b==255)value=(read()<<24)|(read()<<16)|(read()<<8)|read();
+        else if(b==12)value=0x0c00|read();
+        else value=b;
+        return true;
+    }
+    Token next(){
+        if(!advance())return null;
+        if(number&&value>=-107&&value<=107)return SINGLE[value+139];
+        if(!number&&value>=0&&value<32)return SINGLE[value];
+        return new Token(number,value);
     }
 }
