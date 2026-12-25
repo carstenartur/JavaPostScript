@@ -1,0 +1,39 @@
+package io.github.carstenartur.postscript;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/** Immutable snapshot of Type 1 glyph programs, independent of PostScript VM. */
+final class Type1FontProgram {
+    private final Map<String,byte[]> glyphs;
+    private final List<byte[]> subrs;
+    private final int limit;
+    Type1FontProgram(Map<String,byte[]> glyphs,List<byte[]> subrs,int lenIV,int limit){
+        if(lenIV < -1 || limit<0)throw new IllegalArgumentException("font program limit");
+        this.limit=limit;
+        int remaining=limit;
+        var decoded=new HashMap<String,byte[]>();
+        for(var entry:glyphs.entrySet()){
+            byte[] data=entry.getValue();
+            if(data.length>remaining)throw new IllegalArgumentException("font program limit");
+            remaining-=data.length;decoded.put(entry.getKey(),decode(data,lenIV,limit));
+        }
+        var routines=new ArrayList<byte[]>();
+        for(byte[] data:subrs){
+            if(data.length>remaining)throw new IllegalArgumentException("font program limit");
+            remaining-=data.length;routines.add(decode(data,lenIV,limit));
+        }
+        this.glyphs=Map.copyOf(decoded);this.subrs=List.copyOf(routines);
+    }
+    private static byte[] decode(byte[] data,int lenIV,int limit){
+        return lenIV==-1?data.clone():Type1Cipher.decrypt(data,Type1Cipher.CHARSTRING_SEED,lenIV,limit);
+    }
+    Type1Outline.Glyph glyph(String name){
+        byte[] data=glyphs.get(name);
+        if(data==null)data=glyphs.get(".notdef");
+        if(data==null)throw new IllegalArgumentException("undefined glyph: "+name);
+        return Type1Outline.decode(data,subrs,limit);
+    }
+}
