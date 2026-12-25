@@ -13,6 +13,10 @@ jobs:
           java-version: '25'
           cache: maven
       - run: mvn -B -Pquality clean verify
+      - name: Summarize metrics
+        run: |
+          java -cp target/test-classes io.github.carstenartur.postscript.QualitySummary
+          cat target/quality-summary.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -21,4 +25,5 @@ jobs:
             target/site/jacoco/
             target/spotbugsXml.xml
             target/cpd.xml
+            target/quality-summary.md
             target/surefire-reports/
