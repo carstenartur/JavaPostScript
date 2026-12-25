@@ -8,6 +8,10 @@ final class GraphicsState {
     private final Deque<Saved> saved=new ArrayDeque<>();
     private final List<Drawing> drawings=new ArrayList<>();
     private final List<Segment> path=new ArrayList<>();
+    private final PackedPath.Builder packed=Boolean.getBoolean("postscript.packedPaths")?new PackedPath.Builder():null;
+    private int pathSize(){return packed==null?path.size():packed.size();}
+    private List<Segment> pathSnapshot(){return packed==null?List.copyOf(path):packed.snapshot();}
+    private void clearPath(){if(packed==null)path.clear();else packed.clear();}
     private Matrix matrix=Matrix.identity();
     private Color color=new Color(0,0,0);
     private double width=1,miterLimit=10;
@@ -40,8 +44,8 @@ final class GraphicsState {
         private Checkpoint(Saved state,List<Saved> stack){this.state=state;this.stack=stack;}
     }
     private Saved snapshot() {
-        for(var segment:path) tick.run();
-        return new Saved(matrix,color,width,miterLimit,lineCap,lineJoin,dash,dashOffset,clip,List.copyOf(path),current,start);
+        for(int i=0;i<pathSize();i++) tick.run();
+        return new Saved(matrix,color,width,miterLimit,lineCap,lineJoin,dash,dashOffset,clip,pathSnapshot(),current,start);
     }
     Checkpoint checkpoint() {
         for(var entry:saved) tick.run();
@@ -61,7 +65,7 @@ final class GraphicsState {
     }
     private void apply(Saved s) {
         matrix=s.matrix();color=s.color();width=s.width();miterLimit=s.miterLimit();lineCap=s.lineCap();lineJoin=s.lineJoin();dash=s.dash();dashOffset=s.dashOffset();clip=s.clip();
-        path.clear();path.addAll(s.path());current=s.current();start=s.start();
+        clearPath();if(packed==null)path.addAll(s.path());else GraphicsModel.traverse(s.path(),packed);current=s.current();start=s.start();
     }
     Matrix matrix() {return matrix;}
     void setMatrix(Matrix value) {matrix=value;}
@@ -77,18 +81,18 @@ final class GraphicsState {
         if(!Double.isFinite(p.x())||!Double.isFinite(p.y())) throw new IllegalArgumentException("undefinedresult");
         return p;
     }
-    void move(double x,double y) { current=point(x,y);start=current;path.add(new Move(current)); }
-    void line(double x,double y) { requireCurrent();current=point(x,y);path.add(new Line(current)); }
+    void move(double x,double y) { current=point(x,y);start=current;if(packed==null)path.add(new Move(current));else packed.move(current.x(),current.y()); }
+    void line(double x,double y) { requireCurrent();current=point(x,y);if(packed==null)path.add(new Line(current));else packed.line(current.x(),current.y()); }
     void curve(double x1,double y1,double x2,double y2,double x3,double y3) {
         requireCurrent();var a=point(x1,y1);var b=point(x2,y2);current=point(x3,y3);
-        path.add(new Curve(a,b,current));
+        if(packed==null)path.add(new Curve(a,b,current));else packed.curve(a.x(),a.y(),b.x(),b.y(),current.x(),current.y());
     }
     double[] pathBounds() {
-        if(path.isEmpty()) throw new IllegalArgumentException("nocurrentpoint");
+        if(pathSize()==0) throw new IllegalArgumentException("nocurrentpoint");
         double det=matrix.a()*matrix.d()-matrix.b()*matrix.c();
         if(det==0||!Double.isFinite(det)) throw new IllegalArgumentException("undefinedresult");
         double[] bounds={Double.POSITIVE_INFINITY,Double.POSITIVE_INFINITY,Double.NEGATIVE_INFINITY,Double.NEGATIVE_INFINITY};
-        for(var segment:path) {
+        for(var segment:packed==null?path:packed.snapshot()) {
             tick.run();
             switch(segment) {
                 case Move m -> include(bounds,m.point(),det);
@@ -143,8 +147,8 @@ final class GraphicsState {
             a=b;
         }
     }
-    void close() { if(current!=null) {path.add(new Close());current=start;} }
-    void clear() {path.clear();current=null;start=null;}
+    void close() { if(current!=null) {if(packed==null)path.add(new Close());else packed.close();current=start;} }
+    void clear() {clearPath();current=null;start=null;}
     List<Segment> rectangles(double[] values) {
         var result=new ArrayList<Segment>();
         for(int i=0;i<values.length;i+=4) {
@@ -160,7 +164,7 @@ final class GraphicsState {
         var segments=rectangles(values);
         if(!segments.isEmpty()) drawings.add(new Drawing(segments,paint,color,width,matrix,miterLimit,lineCap,lineJoin,dash,dashOffset,clip));
     }
-    void clip(boolean evenOdd) {clipPath(path,evenOdd);}
+    void clip(boolean evenOdd) {clipPath(packed==null?path:packed.snapshot(),evenOdd);}
     private void clipPath(List<Segment> segments,boolean evenOdd) {
         int depth=0;
         for(var c=clip;c!=null;c=c.parent()) {tick.run();if(++depth>=128) throw new IllegalArgumentException("limitcheck");}
@@ -168,8 +172,8 @@ final class GraphicsState {
         clip=new Clip(segments,evenOdd,clip);
     }
     void paint(Paint paint) {
-        for(var segment:path) tick.run();
-        if(!path.isEmpty()) drawings.add(new Drawing(path,paint,color,width,matrix,miterLimit,lineCap,lineJoin,dash,dashOffset,clip));
+        for(int i=0;i<pathSize();i++) tick.run();
+        if(pathSize()!=0) drawings.add(new Drawing(packed==null?path:packed.snapshot(),paint,color,width,matrix,miterLimit,lineCap,lineJoin,dash,dashOffset,clip));
         clear();
     }
     private static int lineStyle(double value) {
