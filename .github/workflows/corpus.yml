@@ -12,8 +12,8 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: maven
-      - run: sudo apt-get update && sudo apt-get install -y gnuplot-nox python3-matplotlib ghostscript graphviz inkscape
-      - run: mvn -B -Pcorpus,inkscape-corpus,ghostscript -Dcorpus.inkscape.required=true clean verify
+      - run: sudo apt-get update && sudo apt-get install -y gnuplot-nox python3-matplotlib ghostscript graphviz inkscape texlive-latex-base
+      - run: mvn -B -Pcorpus,inkscape-corpus,dvips-corpus,ghostscript -Dcorpus.inkscape.required=true clean verify
       - uses: actions/upload-artifact@v4
         if: always()
         with:
