@@ -44,7 +44,7 @@ currentcolor	missing
 currentcolorspace	missing
 currentdash	implemented-unverified
 currentdict	implemented-unverified
-currentfile	missing
+currentfile	partial
 currentfont	implemented-unverified
 currentglobal	partial
 currentgray	implemented-unverified
@@ -148,7 +148,7 @@ putinterval	partial
 rand	missing
 rcheck	partial
 rcurveto	implemented-unverified
-read	missing
+read	partial
 readline	missing
 readonly	partial
 readstring	missing
