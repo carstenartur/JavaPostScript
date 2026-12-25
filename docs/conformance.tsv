@@ -151,7 +151,7 @@ rcurveto	implemented-unverified
 read	partial
 readline	missing
 readonly	partial
-readstring	missing
+readstring	partial
 rectclip	implemented-unverified
 rectfill	implemented-unverified
 rectstroke	implemented-unverified
@@ -235,3 +235,4 @@ ISOLatin1Encoding	partial
 sethsbcolor	partial
 currenthsbcolor	partial
 statusdict	partial
+readhexstring	partial
