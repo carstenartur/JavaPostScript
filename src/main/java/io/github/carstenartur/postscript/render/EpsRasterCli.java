@@ -2,7 +2,6 @@ package io.github.carstenartur.postscript.render;
 
 import io.github.carstenartur.postscript.Interpreter;
 import io.github.carstenartur.postscript.eps.EpsReader;
-import java.nio.file.Files;
 import java.nio.file.Path;
 
 /** Standalone streaming EPS to PNG conversion. */
@@ -24,13 +23,9 @@ public final class EpsRasterCli {
         var interpreter=new Interpreter(steps,new Java2DFontMetrics(),inputLimit,samples,pixels);
         var reader=new EpsReader(interpreter,inputLimit);
         long initialized=System.nanoTime();
-        byte[] bytes;
-        try(var input=Files.newInputStream(Path.of(args[0]))){
-            bytes=input.readNBytes(inputLimit);
-            if(input.read()!=-1)throw new IllegalArgumentException("EPS input limit");
-        }
+        Path source=Path.of(args[0]);
         long read=System.nanoTime();
-        var doc=reader.readStreaming(bytes);
+        var doc=reader.readStreaming(source);
         long parsed=System.nanoTime();
         var page=doc.interpret(interpreter);
         long interpreted=System.nanoTime();

@@ -1,7 +1,5 @@
 name: High resolution persistent Ghostscript comparison
 on:
-  pull_request:
-    paths: ['.github/workflows/raster-persistent.yml']
   workflow_dispatch:
 permissions:
   contents: read

@@ -3,6 +3,10 @@ package io.github.carstenartur.postscript;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.io.InputStream;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.util.function.IntSupplier;
 
 /** Lexical scanner; does not execute or resolve names. */
 public final class Lexer {
@@ -35,8 +39,9 @@ public final class Lexer {
         }
         return p==n;
     }
-    public static List<Token> scan(String source, int maxTokens) {
-        var cursor=new Cursor(source,maxTokens);
+    public static List<Token> scan(String source, int maxTokens) {return scan(source,maxTokens,1_000_000);}
+    static List<Token> scan(String source,int maxTokens,int maxSourceChars){
+        var cursor=new Cursor(source,maxTokens,maxSourceChars);
         List<Token> result=new ArrayList<>();
         for(Token token; (token=cursor.next())!=null;) result.add(token);
         return List.copyOf(result);
@@ -60,7 +65,9 @@ public final class Lexer {
     /** Incremental scanner with a shared raw input position. */
     public static final class Cursor {
         private final String source;
-        private final java.util.function.IntSupplier filtered;
+        private final IntSupplier filtered;
+        private final int maxSourceChars;
+        private int base;
         private final StringBuilder buffer=new StringBuilder();
         private boolean eof;
         private final int maxTokens;
@@ -69,16 +76,42 @@ public final class Lexer {
         Cursor(String source,int maxTokens,int maxSourceChars) {
             this.source=Objects.requireNonNull(source);this.filtered=null;
             if(maxTokens<=0||maxSourceChars<=0||source.length()>maxSourceChars) throw new IllegalArgumentException("lexical limit");
-            this.maxTokens=maxTokens;
+            this.maxTokens=maxTokens;this.maxSourceChars=maxSourceChars;
         }
-        Cursor(java.util.function.IntSupplier filtered,int maxTokens){this.source=null;this.filtered=Objects.requireNonNull(filtered);if(maxTokens<=0)throw new IllegalArgumentException("lexical limit");this.maxTokens=maxTokens;}
+        Cursor(IntSupplier filtered,int maxTokens){this(filtered,maxTokens,1_000_000);}
+        Cursor(IntSupplier filtered,int maxTokens,int maxSourceChars){
+            this.source=null;this.filtered=Objects.requireNonNull(filtered);
+            if(maxTokens<=0||maxSourceChars<=0)throw new IllegalArgumentException("lexical limit");
+            this.maxTokens=maxTokens;this.maxSourceChars=maxSourceChars;
+        }
+        static Cursor fromStream(InputStream input,int maxTokens,int maxSourceChars){
+            Objects.requireNonNull(input);
+            return new Cursor(new IntSupplier(){
+                private final byte[] bytes=new byte[8192];
+                private int position,length;
+                @Override public int getAsInt(){
+                    if(position==length){
+                        try {do{length=input.read(bytes);}while(length==0);}catch(IOException e){throw new UncheckedIOException(e);}
+                        position=0;if(length<0){length=0;return -1;}
+                    }
+                    return Byte.toUnsignedInt(bytes[position++]);
+                }
+            },maxTokens,maxSourceChars);
+        }
+        /** Drop consumed input, but never discard the active token or unread lookahead. */
+        private void compact(){
+            if(source==null&&i-base>=8192){
+                buffer.delete(0,i-base);base=i;
+                if(buffer.capacity()>65536&&buffer.length()<8192)buffer.trimToSize();
+            }
+        }
         private boolean available(int index){
             if(source!=null)return index<source.length();
-            while(buffer.length()<=index&&!eof){int b=filtered.getAsInt();if(b<0){eof=true;break;}if(b>255||buffer.length()>=1_000_000)throw new IllegalArgumentException("lexical limit");buffer.append((char)b);}
-            return index<buffer.length();
+            while(buffer.length()<=index-base&&!eof){int b=filtered.getAsInt();if(b<0){eof=true;break;}if(b>255||(long)base+buffer.length()>=maxSourceChars)throw new IllegalArgumentException("lexical limit");buffer.append((char)b);}
+            return index-base<buffer.length();
         }
-        private char at(int index){return source!=null?source.charAt(index):buffer.charAt(index);}
-        private String slice(int start,int end){return source!=null?source.substring(start,end):buffer.substring(start,end);}
+        private char at(int index){return source!=null?source.charAt(index):buffer.charAt(index-base);}
+        private String slice(int start,int end){return source!=null?source.substring(start,end):buffer.substring(start-base,end-base);}
         private String knownWord(int start,int end,int hash){
             var table=KnownSpellings.TABLE;
             int slot=KnownSpellings.slot(hash,table.length);
@@ -121,15 +154,22 @@ public final class Lexer {
                 if(value>255)throw new IllegalArgumentException("non-byte input");
                 i++;return value;
             }
-            if(!available(i))return -1;
-            return buffer.charAt(i++);
+            if(i-base<buffer.length()){int value=at(i++);compact();return value;}
+            if(eof)return -1;
+            int value=filtered.getAsInt();
+            if(value<0){eof=true;return -1;}
+            if(value>255||i>=maxSourceChars)throw new IllegalArgumentException("lexical limit");
+            buffer.setLength(0);base=++i;
+            if(buffer.capacity()>65536)buffer.trimToSize();
+            return value;
         }
         public Token next(){
+        compact();
         while (available(i)) {
             char c = at(i);
-            if (space(c)) { i++; continue; }
+            if (space(c)) { i++; compact(); continue; }
             if (c == '%') {
-                while (available(i) && at(i) != '\n' && at(i) != '\r') i++;
+                while (available(i) && at(i) != '\n' && at(i) != '\r') {i++;compact();}
                 continue;
             }
             if (count++ >= maxTokens) throw new IllegalArgumentException("token limit");
@@ -167,6 +207,12 @@ public final class Lexer {
             } else if (c == '/') {
                 while (available(i) && !space(at(i)) && !delimiter(at(i))) i++;
                 return new Token(Kind.LITERAL_NAME, slice(start+1,i), start);
+            } else if(c=='<'&&available(i)&&at(i)=='~') {
+                i++;
+                var value=new StringBuilder();
+                var decoder=new DecodeFilter.Ascii85(()->available(i)?at(i++):-1);
+                for(int b;(b=decoder.read())>=0;)value.append((char)b);
+                return new Token(Kind.STRING,value.toString(),start);
             } else if (c == '<' && (!available(i) || (at(i) != '<' && at(i) != '~'))) {
                 StringBuilder value = new StringBuilder();
                 int high = -1;

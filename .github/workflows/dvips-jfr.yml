@@ -1,10 +1,5 @@
 name: dvips warm PNG JFR profiling
 on:
-  pull_request:
-    paths:
-      - '.github/workflows/dvips-jfr.yml'
-      - 'benchmarks/JfrHotspots.java'
-      - 'src/main/java/io/github/carstenartur/postscript/Lexer.java'
   workflow_dispatch:
 permissions:
   contents: read

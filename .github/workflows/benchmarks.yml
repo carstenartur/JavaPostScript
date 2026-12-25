@@ -1,10 +1,5 @@
 name: Benchmarks
 on:
-  pull_request:
-    paths:
-      - 'pom.xml'
-      - 'src/**'
-      - '.github/workflows/benchmarks.yml'
   workflow_dispatch:
 jobs:
   benchmark:
@@ -23,11 +18,7 @@ jobs:
           lscpu >> environment.txt
           uname -a >> environment.txt
           git rev-parse HEAD >> environment.txt
-      - name: Smoke test
-        if: github.event_name == 'pull_request'
-        run: mvn -B -Pbenchmarks,benchmark-smoke verify exec:exec@jmh
       - name: Measure
-        if: github.event_name == 'workflow_dispatch'
         run: mvn -B -Pbenchmarks verify exec:exec@jmh
       - uses: actions/upload-artifact@v4
         with:

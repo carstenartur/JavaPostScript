@@ -6,7 +6,12 @@ import java.util.List;
 public final class GraphicsModel {
     private GraphicsModel() {}
     public record Point(double x,double y) {}
-    public record Color(double red,double green,double blue) {}
+    public record Color(double red,double green,double blue) {
+        /** Unprofiled DeviceCMYK fallback; not a color-managed conversion. */
+        public static Color fromCmyk(double c,double m,double y,double k){
+            return new Color(1-Math.min(1,c+k),1-Math.min(1,m+k),1-Math.min(1,y+k));
+        }
+    }
     public record Matrix(double a,double b,double c,double d,double e,double f) {
         public static Matrix identity() { return new Matrix(1,0,0,1,0,0); }
         public Point apply(double x,double y) { return new Point(a*x+c*y+e,b*x+d*y+f); }

@@ -39,9 +39,9 @@ count	implemented-unverified
 countdictstack	implemented-unverified
 counttomark	implemented-unverified
 cshow	missing
-currentcmykcolor	missing
-currentcolor	missing
-currentcolorspace	missing
+currentcmykcolor	partial
+currentcolor	partial
+currentcolorspace	partial
 currentdash	implemented-unverified
 currentdict	implemented-unverified
 currentfile	partial
@@ -74,7 +74,7 @@ end	implemented-unverified
 eoclip	implemented-unverified
 eofill	implemented-unverified
 eq	partial
-erasepage	missing
+erasepage	partial
 exch	implemented-unverified
 exec	implemented-unverified
 executeonly	partial
@@ -83,7 +83,7 @@ exp	implemented-unverified
 false	implemented-unverified
 file	missing
 fill	implemented-unverified
-filter	missing
+filter	partial
 findfont	partial
 findresource	missing
 flattenpath	missing
@@ -110,8 +110,8 @@ ifelse	implemented-unverified
 image	partial
 imagemask	partial
 index	implemented-unverified
-initclip	missing
-initgraphics	missing
+initclip	partial
+initgraphics	partial
 invertmatrix	implemented-unverified
 itransform	implemented-unverified
 known	implemented-unverified
@@ -175,9 +175,9 @@ selectfont	partial
 setcachedevice	partial
 setcachedevice2	missing
 setcharwidth	implemented-unverified
-setcmykcolor	missing
-setcolor	missing
-setcolorspace	missing
+setcmykcolor	partial
+setcolor	partial
+setcolorspace	partial
 setdash	implemented-unverified
 setfont	implemented-unverified
 setglobal	partial

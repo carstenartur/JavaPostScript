@@ -1,6 +1,8 @@
 package io.github.carstenartur.postscript;
 
 import java.util.*;
+import java.io.InputStream;
+import java.io.BufferedInputStream;
 import java.util.function.DoubleBinaryOperator;
 
 /** Bounded experimental interpreter. Each execution starts with fresh state. */
@@ -28,7 +30,7 @@ public final class Interpreter {
         @Override public int hashCode() {return body.hashCode();}
     }
     private enum Opcode {
-        ADD("add"), SUB("sub"), MUL("mul"), DIV("div"), NEG("neg"), ABS("abs"), SQRT("sqrt"), EXP("exp"), LN("ln"), LOG("log"), SIN("sin"), COS("cos"), ATAN("atan"), FLOOR("floor"), CEILING("ceiling"), ROUND("round"), TRUNCATE("truncate"), IDIV("idiv"), MOD("mod"), DUP("dup"), COUNT("count"), INDEX("index"), COPY("copy"), ROLL("roll"), EXCH("exch"), POP("pop"), CLEAR("clear"), MARK("mark"), CLEARTOMARK("cleartomark"), COUNTTOMARK("counttomark"), NULL("null"), TRUE("true"), FALSE("false"), TYPE("type"), CVN("cvn"), CVX("cvx"), CVLIT("cvlit"), XCHECK("xcheck"), CVI("cvi"), CVR("cvr"), CVRS("cvrs"), EQ("eq"), NE("ne"), LE("le"), GE("ge"), AND("and"), OR("or"), XOR("xor"), NOT("not"), BITSHIFT("bitshift"), LT("lt"), GT("gt"), DEF("def"), DICT("dict"), BEGIN("begin"), END("end"), CURRENTDICT("currentdict"), COUNTDICTSTACK("countdictstack"), DICTSTACK("dictstack"), CLEARDICTSTACK("cleardictstack"), DEFINEFONT("definefont"), FINDFONT("findfont"), SCALEFONT("scalefont"), MAKEFONT("makefont"), SETFONT("setfont"), SELECTFONT("selectfont"), CURRENTFONT("currentfont"), GLYPHSHOW("glyphshow"), STRINGWIDTH("stringwidth"), SHOW("show"), ASHOW("ashow"), IMAGE("image"), COLORIMAGE("colorimage"), IMAGEMASK("imagemask"), SETCHARWIDTH("setcharwidth"), SETCACHEDEVICE("setcachedevice"), UNDEFINEFONT("undefinefont"), FONTDIRECTORY("FontDirectory"), SYSTEMDICT("systemdict"), STATUSDICT("statusdict"), ISOLATIN1ENCODING("ISOLatin1Encoding"), USERDICT("userdict"), GLOBALDICT("globaldict"), SETGLOBAL("setglobal"), CURRENTGLOBAL("currentglobal"), CURRENTFILE("currentfile"), READ("read"), READSTRING("readstring"), READHEXSTRING("readhexstring"), EEXEC("eexec"), CLOSEFILE("closefile"), KNOWN("known"), WHERE("where"), UNDEF("undef"), STORE("store"), LOAD("load"), ARRAY_OPEN("["), ARRAY_CLOSE("]"), DICT_OPEN("<<"), DICT_CLOSE(">>"), ARRAY("array"), STRING("string"), ALOAD("aload"), ASTORE("astore"), LENGTH("length"), GET("get"), GETINTERVAL("getinterval"), PUTINTERVAL("putinterval"), PUT("put"), SAVE("save"), RESTORE("restore"), GSAVE("gsave"), GRESTORE("grestore"), NEWPATH("newpath"), MOVETO("moveto"), RMOVETO("rmoveto"), RLINETO("rlineto"), RCURVETO("rcurveto"), CURRENTPOINT("currentpoint"), PATHBBOX("pathbbox"), LINETO("lineto"), CURVETO("curveto"), ARC("arc"), ARCN("arcn"), CLOSEPATH("closepath"), STROKE("stroke"), SHOWPAGE("showpage"), FILL("fill"), EOFILL("eofill"), CLIP("clip"), RECTCLIP("rectclip"), RECTFILL("rectfill"), RECTSTROKE("rectstroke"), EOCLIP("eoclip"), SETLINEWIDTH("setlinewidth"), CURRENTLINEWIDTH("currentlinewidth"), SETMITERLIMIT("setmiterlimit"), CURRENTMITERLIMIT("currentmiterlimit"), SETLINECAP("setlinecap"), CURRENTLINECAP("currentlinecap"), SETLINEJOIN("setlinejoin"), CURRENTLINEJOIN("currentlinejoin"), SETDASH("setdash"), CURRENTDASH("currentdash"), SETGRAY("setgray"), CURRENTGRAY("currentgray"), SETRGBCOLOR("setrgbcolor"), SETHSBCOLOR("sethsbcolor"), CURRENTHSBCOLOR("currenthsbcolor"), CURRENTRGBCOLOR("currentrgbcolor"), MATRIX("matrix"), MAKEPATTERN("makepattern"), CURRENTMATRIX("currentmatrix"), DEFAULTMATRIX("defaultmatrix"), SETMATRIX("setmatrix"), CONCAT("concat"), CONCATMATRIX("concatmatrix"), INVERTMATRIX("invertmatrix"), TRANSFORM("transform"), DTRANSFORM("dtransform"), ITRANSFORM("itransform"), IDTRANSFORM("idtransform"), TRANSLATE("translate"), SCALE("scale"), ROTATE("rotate"), READONLY("readonly"), EXECUTEONLY("executeonly"), NOACCESS("noaccess"), RCHECK("rcheck"), WCHECK("wcheck"), BIND("bind"), EXEC("exec"), IF("if"), IFELSE("ifelse"), REPEAT("repeat"), FOR("for"), FORALL("forall"), LOOP("loop"), EXIT("exit"), UNKNOWN("");
+        ADD("add"), SUB("sub"), MUL("mul"), DIV("div"), NEG("neg"), ABS("abs"), SQRT("sqrt"), EXP("exp"), LN("ln"), LOG("log"), SIN("sin"), COS("cos"), ATAN("atan"), FLOOR("floor"), CEILING("ceiling"), ROUND("round"), TRUNCATE("truncate"), IDIV("idiv"), MOD("mod"), DUP("dup"), COUNT("count"), INDEX("index"), COPY("copy"), ROLL("roll"), EXCH("exch"), POP("pop"), CLEAR("clear"), MARK("mark"), CLEARTOMARK("cleartomark"), COUNTTOMARK("counttomark"), NULL("null"), TRUE("true"), FALSE("false"), TYPE("type"), CVN("cvn"), CVX("cvx"), CVLIT("cvlit"), XCHECK("xcheck"), CVI("cvi"), CVR("cvr"), CVRS("cvrs"), EQ("eq"), NE("ne"), LE("le"), GE("ge"), AND("and"), OR("or"), XOR("xor"), NOT("not"), BITSHIFT("bitshift"), LT("lt"), GT("gt"), DEF("def"), DICT("dict"), BEGIN("begin"), END("end"), CURRENTDICT("currentdict"), COUNTDICTSTACK("countdictstack"), DICTSTACK("dictstack"), CLEARDICTSTACK("cleardictstack"), DEFINEFONT("definefont"), FINDFONT("findfont"), SCALEFONT("scalefont"), MAKEFONT("makefont"), SETFONT("setfont"), SELECTFONT("selectfont"), CURRENTFONT("currentfont"), GLYPHSHOW("glyphshow"), STRINGWIDTH("stringwidth"), SHOW("show"), ASHOW("ashow"), IMAGE("image"), COLORIMAGE("colorimage"), IMAGEMASK("imagemask"), SETCHARWIDTH("setcharwidth"), SETCACHEDEVICE("setcachedevice"), UNDEFINEFONT("undefinefont"), FONTDIRECTORY("FontDirectory"), SYSTEMDICT("systemdict"), STATUSDICT("statusdict"), ISOLATIN1ENCODING("ISOLatin1Encoding"), USERDICT("userdict"), GLOBALDICT("globaldict"), SETGLOBAL("setglobal"), CURRENTGLOBAL("currentglobal"), FILTER("filter"), CURRENTFILE("currentfile"), READ("read"), READSTRING("readstring"), READHEXSTRING("readhexstring"), EEXEC("eexec"), CLOSEFILE("closefile"), KNOWN("known"), WHERE("where"), UNDEF("undef"), STORE("store"), LOAD("load"), ARRAY_OPEN("["), ARRAY_CLOSE("]"), DICT_OPEN("<<"), DICT_CLOSE(">>"), ARRAY("array"), STRING("string"), ALOAD("aload"), ASTORE("astore"), LENGTH("length"), GET("get"), GETINTERVAL("getinterval"), PUTINTERVAL("putinterval"), PUT("put"), SAVE("save"), RESTORE("restore"), GSAVE("gsave"), GRESTORE("grestore"), NEWPATH("newpath"), MOVETO("moveto"), RMOVETO("rmoveto"), RLINETO("rlineto"), RCURVETO("rcurveto"), CURRENTPOINT("currentpoint"), PATHBBOX("pathbbox"), LINETO("lineto"), CURVETO("curveto"), ARC("arc"), ARCN("arcn"), CLOSEPATH("closepath"), STROKE("stroke"), SHOWPAGE("showpage"), ERASEPAGE("erasepage"), INITCLIP("initclip"), INITGRAPHICS("initgraphics"), FILL("fill"), EOFILL("eofill"), CLIP("clip"), RECTCLIP("rectclip"), RECTFILL("rectfill"), RECTSTROKE("rectstroke"), EOCLIP("eoclip"), SETLINEWIDTH("setlinewidth"), CURRENTLINEWIDTH("currentlinewidth"), SETMITERLIMIT("setmiterlimit"), CURRENTMITERLIMIT("currentmiterlimit"), SETLINECAP("setlinecap"), CURRENTLINECAP("currentlinecap"), SETLINEJOIN("setlinejoin"), CURRENTLINEJOIN("currentlinejoin"), SETDASH("setdash"), CURRENTDASH("currentdash"), SETCOLORSPACE("setcolorspace"), CURRENTCOLORSPACE("currentcolorspace"), SETCOLOR("setcolor"), CURRENTCOLOR("currentcolor"), SETCMYKCOLOR("setcmykcolor"), CURRENTCMYKCOLOR("currentcmykcolor"), SETGRAY("setgray"), CURRENTGRAY("currentgray"), SETRGBCOLOR("setrgbcolor"), SETHSBCOLOR("sethsbcolor"), CURRENTHSBCOLOR("currenthsbcolor"), CURRENTRGBCOLOR("currentrgbcolor"), MATRIX("matrix"), MAKEPATTERN("makepattern"), CURRENTMATRIX("currentmatrix"), DEFAULTMATRIX("defaultmatrix"), SETMATRIX("setmatrix"), CONCAT("concat"), CONCATMATRIX("concatmatrix"), INVERTMATRIX("invertmatrix"), TRANSFORM("transform"), DTRANSFORM("dtransform"), ITRANSFORM("itransform"), IDTRANSFORM("idtransform"), TRANSLATE("translate"), SCALE("scale"), ROTATE("rotate"), READONLY("readonly"), EXECUTEONLY("executeonly"), NOACCESS("noaccess"), RCHECK("rcheck"), WCHECK("wcheck"), BIND("bind"), EXEC("exec"), IF("if"), IFELSE("ifelse"), REPEAT("repeat"), FOR("for"), FORALL("forall"), LOOP("loop"), EXIT("exit"), UNKNOWN("");
         final String text;
         Opcode(String text) { this.text=text; }
         static final Map<String,Opcode> BY_NAME;
@@ -116,7 +118,7 @@ public final class Interpreter {
     public List<GraphicsModel.Page> renderPages(String source) {return renderPages(compile(source));}
     public List<GraphicsModel.Page> renderPages(Program program) {return evaluate(program).graphics.pages();}
     public Program compile(String source) {
-        var tokens = Lexer.scan(source, limit);
+        var tokens = Lexer.scan(source,limit,maxSourceChars);
         var frames = new ArrayDeque<List<Object>>();
         frames.push(new ArrayList<>());
         for (var token : tokens) {
@@ -147,11 +149,24 @@ public final class Interpreter {
     /** Execute top-level objects incrementally, preserving a single runtime state. */
     public List<Object> executeStreaming(String source) {return evaluateStreaming(source).stack.snapshot();}
     public GraphicsModel.Page renderStreaming(String source) {return evaluateStreaming(source).graphics.page();}
-    private State evaluateStreaming(String source) {
-        var cursor=new Lexer.Cursor(source,limit,maxSourceChars);
-        var state=new State();
+    /** The caller owns the stream; reading is buffered and raw bytes use Latin-1 semantics. */
+    public List<Object> executeStreaming(InputStream source) {return evaluateStreaming(streamCursor(source)).stack.snapshot();}
+    public GraphicsModel.Page renderStreaming(InputStream source) {return evaluateStreaming(streamCursor(source)).graphics.page();}
+    public List<GraphicsModel.Page> renderPagesStreaming(InputStream source) {return evaluateStreaming(streamCursor(source)).graphics.pages();}
+    public List<GraphicsModel.Page> renderPagesStreaming(String source) {return evaluateStreaming(source).graphics.pages();}
+    /** Emits completed pages synchronously, without retaining previous pages in the interpreter. */
+    public void renderPagesStreaming(InputStream source,java.util.function.Consumer<GraphicsModel.Page> sink){
+        evaluateStreaming(streamCursor(source),Objects.requireNonNull(sink)).graphics.finishPages();
+    }
+    private Lexer.Cursor streamCursor(InputStream source){
+        return Lexer.Cursor.fromStream(source instanceof BufferedInputStream?source:new BufferedInputStream(Objects.requireNonNull(source)),limit,maxSourceChars);
+    }
+    private State evaluateStreaming(String source) {return evaluateStreaming(new Lexer.Cursor(source,limit,maxSourceChars));}
+    private State evaluateStreaming(Lexer.Cursor cursor) {return evaluateStreaming(cursor,null);}
+    private State evaluateStreaming(Lexer.Cursor cursor,java.util.function.Consumer<GraphicsModel.Page> sink) {
+        var state=new State(sink);
         state.input=cursor;
-        executeCursor(state,cursor,0);
+        try {executeCursor(state,cursor,0);}finally{state.closeFilters();}
         if(state.operatorPairs!=null){
             var ops=Opcode.values();
             for(int a=0;a<ops.length;a++)for(int b=0;b<ops.length;b++){
@@ -187,7 +202,7 @@ public final class Interpreter {
         Objects.requireNonNull(program);
         if(program.tokenCount>limit) throw error("token limit");
         var state = new State();
-        state.run(program.body, 0);
+        try {state.run(program.body, 0);}finally{state.closeFilters();}
         return state;
     }
     private static IllegalArgumentException error(String message) { return new IllegalArgumentException(message); }
@@ -219,6 +234,38 @@ public final class Interpreter {
     private final class State {
         Lexer.Cursor input;
         Lexer.Cursor encryptedInput;
+        final List<DecodeFilter> filters=new ArrayList<>();
+        void closeFilters(){for(var filter:filters)filter.close();}
+        boolean isFile(Object file){return file instanceof DecodeFilter||file instanceof Lexer.Cursor&&file==input;}
+        int readFile(Object file){
+            if(file instanceof DecodeFilter filter)return filter.readByte();
+            if(file instanceof Lexer.Cursor cursor&&cursor==input)return cursor.readByte();
+            throw error("typecheck");
+        }
+        java.util.function.IntSupplier filterSource(Object source){
+            readable(source);
+            if(isFile(source))return ()->readFile(source);
+            if(source instanceof String||source instanceof PsString){
+                int[] offset={0};
+                if(source instanceof String str)return ()->offset[0]<str.length()?str.charAt(offset[0]++)&255:-1;
+                PsString str=(PsString)source;return ()->offset[0]<str.length()?str.get(offset[0]++):-1;
+            }
+            throw error("typecheck");
+        }
+        void filter(){
+            if(!(pop() instanceof Name name))throw error("typecheck");
+            Object source=pop();int earlyChange=1;
+            if(source instanceof Dictionary params){
+                readable(params);
+                for(String key:params.keySet())if(!key.equals("EarlyChange")||!name.text().equals("LZWDecode"))throw error("unsupported filter parameter: "+key);
+                if(params.containsKey("EarlyChange"))earlyChange=integer(params.get("EarlyChange"));
+                if(earlyChange!=0&&earlyChange!=1)throw error("rangecheck");
+                source=pop();
+            }
+            if(filters.size()>=128)throw error("limitcheck");
+            var filter=new DecodeFilter(name.text(),filterSource(source),this::tick,earlyChange);
+            filters.add(filter);push(filter);
+        }
         int loopDepth;
         void looping(Runnable action) {
             loopDepth++;
@@ -312,7 +359,9 @@ public final class Interpreter {
             result.readOnly=true;
             return result;
         }
-        State() {
+        State(){this(null);}
+        State(java.util.function.Consumer<GraphicsModel.Page> sink) {
+            graphics=new GraphicsState(this::tick,sink);
             for(var entry:Opcode.BY_NAME.entrySet()) system.put(entry.getKey(),entry.getValue());
             system.put("true",Boolean.TRUE);system.put("false",Boolean.FALSE);system.put("null",NullValue.INSTANCE);
             system.put("FontDirectory",fonts);
@@ -360,7 +409,7 @@ public final class Interpreter {
             return result;
         }
         int remaining = limit;
-        final GraphicsState graphics = new GraphicsState(this::tick);
+        final GraphicsState graphics;
         void tick() { if (remaining-- <= 0) throw error("execution limit"); }
         void push(Object o) { stack.push(o); }
         void push(double n) { stack.push(n); }
@@ -525,40 +574,96 @@ public final class Interpreter {
         }
         void rasterImage(RasterImage.Format format,int depth){
             Object source=pop();
+            if(source instanceof Dictionary dictionary){dictionaryImage(dictionary,format==RasterImage.Format.MASK8,depth);return;}
             var m=matrix(pop());
             boolean mask=format==RasterImage.Format.MASK8;
             boolean polarity=!mask||bool(pop());
             int bits=mask?1:integer(pop()),height=size(pop()),width=size(pop());
-            int components=format==RasterImage.Format.RGB8?3:1;
+            double[] decode=null;
+            if(!polarity)decode=new double[]{1,0};
+            rasterImage(format,width,height,bits,m,List.of(source),false,decode,depth);
+        }
+        RasterImage.Format imageFormat(){return switch(graphics.space()){
+            case DeviceGray -> RasterImage.Format.GRAY8;
+            case DeviceRGB -> RasterImage.Format.RGB8;
+            case DeviceCMYK -> RasterImage.Format.CMYK8;
+        };}
+        void dictionaryImage(Dictionary dictionary,boolean mask,int depth){
+            readable(dictionary);
+            if(integer(dictionary.get("ImageType"))!=1)throw error("rangecheck: unsupported ImageType");
+            var format=mask?RasterImage.Format.MASK8:imageFormat();
+            int width=size(dictionary.get("Width")),height=size(dictionary.get("Height")),bits=integer(dictionary.get("BitsPerComponent"));
+            if(mask&&bits!=1)throw error("rangecheck");
+            if(bool(dictionary.getOrDefault("Interpolate",false)))throw error("unsupported image interpolation");
+            boolean multiple=bool(dictionary.getOrDefault("MultipleDataSources",false));
+            if(mask&&multiple)throw error("rangecheck");
+            if(!(dictionary.get("Decode") instanceof List<?> values)||values.size()!=format.components()*2)throw error("rangecheck");
+            readable(values);
+            double[] decode=new double[values.size()];
+            for(int index=0;index<decode.length;index++)decode[index]=number(values.get(index));
+            if(mask){
+                if(!((decode[0]==0&&decode[1]==1)||(decode[0]==1&&decode[1]==0)))throw error("rangecheck");
+                decode[0]=1-decode[0];decode[1]=1-decode[1];
+            }
+            Object source=dictionary.get("DataSource");
+            List<?> sources;
+            if(multiple){if(!(source instanceof List<?> list)||list.size()!=format.components())throw error("rangecheck");readable(list);sources=list;}
+            else {if(source==null)throw error("typecheck");sources=List.of(source);}
+            rasterImage(format,width,height,bits,matrix(dictionary.get("ImageMatrix")),sources,multiple,decode,depth);
+        }
+        void colorImage(int depth){
+            int components=integer(pop());boolean multiple=bool(pop());
+            var format=switch(components){case 1 -> RasterImage.Format.GRAY8;case 3 -> RasterImage.Format.RGB8;case 4 -> RasterImage.Format.CMYK8;default -> throw error("rangecheck");};
+            var sources=new ArrayList<Object>();
+            for(int i=0;i<(multiple?components:1);i++)sources.addFirst(pop());
+            var m=matrix(pop());int bits=integer(pop()),height=size(pop()),width=size(pop());
+            rasterImage(format,width,height,bits,m,sources,multiple,null,depth);
+        }
+        void rasterImage(RasterImage.Format format,int width,int height,int bits,GraphicsModel.Matrix m,List<?> sources,boolean multiple,double[] decode,int depth){
+            int components=format.components();
             if(bits!=1&&bits!=2&&bits!=4&&bits!=8&&bits!=12)throw error("rangecheck");
-            long count=(long)width*height*components;
-            if(width==0||height==0||count>maxImageSamples||(long)width*height>maxImagePixels)throw error("limitcheck");
-            long rowBytes=((long)width*components*bits+7)/8;
-            long encodedLength=rowBytes*height;
+            long pixels=(long)width*height;
+            if(width==0||height==0||pixels>maxImageSamples/components||pixels>maxImagePixels)throw error("limitcheck");
+            long count=pixels*components;
+            int perSource=multiple?1:components;
+            long rowBytes=((long)width*perSource*bits+7)/8;
+            long encodedLength=rowBytes*height*sources.size();
             if(encodedLength>maxImageSamples)throw error("limitcheck");
             double det=m.a()*m.d()-m.b()*m.c();
             if(det==0||!Double.isFinite(det))throw error("undefinedresult");
             var inverse=new GraphicsModel.Matrix(m.d()/det,-m.b()/det,-m.c()/det,m.a()/det,
                 (m.c()*m.f()-m.d()*m.e())/det,(m.b()*m.e()-m.a()*m.f())/det);
             var placement=graphics.matrix().concat(inverse);
-            var encoded=new ImageInput(source,depth);
+            boolean identity=true;
+            if(decode!=null)for(int c=0;c<components;c++)if(decode[c*2]!=0||decode[c*2+1]!=1){identity=false;break;}
             byte[] samples=new byte[(int)count];
-            if(bits==8){
-                encoded.copy8(samples);
+            if(bits==8&&!multiple&&identity){
+                new ImageInput(sources.getFirst(),depth).copy8(samples);
             }else{
+                var inputs=new ArrayList<ImageInput>(sources.size());
+                for(var source:sources)inputs.add(new ImageInput(source,depth));
                 int max=(1<<bits)-1;
                 for(int y=0;y<height;y++){
-                    int buffer=0,available=0;
-                    for(int x=0;x<width*components;x++){
-                        tick();
-                        while(available<bits){buffer=(buffer<<8)|encoded.next();available+=8;}
-                        available-=bits;
-                        int value=(buffer>>>available)&max;
-                        samples[y*width*components+x]=(byte)(((polarity?value:max-value)*255+max/2)/max);
+                    for(int channel=0;channel<inputs.size();channel++){
+                        var encoded=inputs.get(channel);int buffer=0,available=0;
+                        for(int x=0;x<width*perSource;x++){
+                            tick();
+                            while(available<bits){buffer=(buffer<<8)|encoded.next();available+=8;}
+                            available-=bits;
+                            int value=(buffer>>>available)&max;
+                            int component=multiple?channel:x%components;
+                            int index=multiple?(y*width+x)*components+channel:y*width*components+x;
+                            if(identity)samples[index]=(byte)((value*255+max/2)/max);
+                            else{
+                                double fraction=(double)value/max;
+                                double adjusted=(1-fraction)*decode[component*2]+fraction*decode[component*2+1];
+                                samples[index]=(byte)Math.round(Math.clamp(adjusted,0,1)*255);
+                            }
+                        }
                     }
                 }
             }
-            graphics.image(new RasterImage(width,height,format,samples,placement,maxImagePixels));
+            graphics.image(RasterImage.takeOwnership(width,height,format,samples,placement,maxImagePixels));
         }
         final class ImageInput {
             private final Object source;
@@ -584,9 +689,11 @@ public final class Interpreter {
                 }
             }
             int next(){
+                if(isFile(source)){tick();int value=readFile(source);if(value<0)throw error("rangecheck");return value;}
                 ensureChunk();tick();return chunk instanceof PsString s?s.get(offset++):((String)chunk).charAt(offset++)&255;
             }
             void copy8(byte[] target){
+                if(isFile(source)){for(int i=0;i<target.length;i++)target[i]=(byte)next();return;}
                 int position=0;
                 while(position<target.length){
                     tick();ensureChunk();
@@ -812,6 +919,7 @@ public final class Interpreter {
                         case NullValue ignored -> "nulltype";
                         case VmSave ignored -> "savetype";
                         case Lexer.Cursor ignored -> "filetype";
+                        case DecodeFilter ignored -> "filetype";
                         default -> throw error("typecheck");
                     };
                     push(new Name(type));
@@ -937,34 +1045,36 @@ public final class Interpreter {
                     if(!(file instanceof Lexer.Cursor source)||source!=input) throw error("typecheck");
                     if(encryptedInput!=null||depth>=127) throw error("limitcheck");
                     var decoder=new EexecInput(source,this::tick);
-                    var filtered=new Lexer.Cursor(decoder::read,limit);
+                    var filtered=new Lexer.Cursor(decoder::read,limit,maxSourceChars);
                     encryptedInput=filtered;input=filtered;
                     try {executeCursor(this,filtered,depth+1);}
                     finally {input=source;encryptedInput=null;}
                 }
+                case FILTER -> filter();
                 case CLOSEFILE -> {
                     Object file=pop();
+                    if(file instanceof DecodeFilter filter){filter.close();break;}
                     if(file!=input||input==null) throw error("typecheck");
                     if(input!=encryptedInput) throw error("unsupported: closefile on main input");
                     input=null;
                 }
                 case CURRENTFILE -> {if(input==null) throw error("unsupported: currentfile requires streaming execution");push(input);}
                 case READ -> {
-                    Object file=pop();if(!(file instanceof Lexer.Cursor cursor)||cursor!=input) throw error("typecheck");
-                    tick();int value=cursor.readByte();if(value<0) push(false);else {push((double)value);push(true);}
+                    Object file=pop();if(!isFile(file)) throw error("typecheck");
+                    tick();int value=readFile(file);if(value<0) push(false);else {push((double)value);push(true);}
                 }
                 case READSTRING, READHEXSTRING -> {
                     Object target=pop(),file=pop();
-                    if(!(target instanceof PsString s)||!(file instanceof Lexer.Cursor cursor)||cursor!=input) throw error("typecheck");
+                    if(!(target instanceof PsString s)||!isFile(file)) throw error("typecheck");
                     writable(s);
                     clearNativeFonts();
                     boolean journal=undoLog.active()&&!globalObject(s);
                     boolean hex=opcode==Opcode.READHEXSTRING;
                     int n=0,high=-1;
-                    if(hex&&!journal)n=cursor.readHexInto(s,this::tick);
+                    if(hex&&!journal&&file instanceof Lexer.Cursor cursor)n=cursor.readHexInto(s,this::tick);
                     else {
                     while(n<s.length()){
-                        tick();int value=cursor.readByte();
+                        tick();int value=readFile(file);
                         if(value<0) break;
                         if(hex){
                             int digit=value>='0'&&value<='9'?value-'0':value>='a'&&value<='f'?value-'a'+10:value>='A'&&value<='F'?value-'A'+10:-1;
@@ -1162,11 +1272,14 @@ public final class Interpreter {
                 }
                 case CLOSEPATH -> graphics.close();
                 case SHOWPAGE -> graphics.showPage();
+                case ERASEPAGE -> graphics.erasePage();
+                case INITCLIP -> graphics.initClip();
+                case INITGRAPHICS -> graphics.initGraphics();
                 case STROKE -> graphics.paint(GraphicsModel.Paint.STROKE);
                 case FILL -> graphics.paint(GraphicsModel.Paint.FILL);
                 case RECTCLIP -> graphics.rectClip(rectangleOperands());
                 case IMAGE -> rasterImage(RasterImage.Format.GRAY8,depth);
-                case COLORIMAGE -> {int components=integer(pop());boolean multiple=bool(pop());if(components!=3||multiple)throw error("rangecheck");rasterImage(RasterImage.Format.RGB8,depth);}
+                case COLORIMAGE -> colorImage(depth);
                 case IMAGEMASK -> rasterImage(RasterImage.Format.MASK8,depth);
                 case RECTFILL -> graphics.rectPaint(rectangleOperands(),GraphicsModel.Paint.FILL);
                 case RECTSTROKE -> graphics.rectPaint(rectangleOperands(),GraphicsModel.Paint.STROKE);
@@ -1177,7 +1290,29 @@ public final class Interpreter {
                 case CURRENTMITERLIMIT -> push(graphics.miterLimit());
                 case CURRENTLINECAP -> push((double)graphics.lineCap());
                 case CURRENTLINEJOIN -> push((double)graphics.lineJoin());
-                case CURRENTGRAY -> {var color=graphics.color();push(0.3*color.red()+0.59*color.green()+0.11*color.blue());}
+                case CURRENTGRAY -> push(graphics.gray());
+                case CURRENTCMYKCOLOR -> {for(double component:graphics.cmyk())push(component);}
+                case CURRENTCOLORSPACE -> push(allocated(new ArrayList<>(List.of(new Name(graphics.space().name())))));
+                case SETCOLORSPACE -> {
+                    Object value=pop();if(value instanceof List<?> array){if(array.size()!=1)throw error("rangecheck");value=array.getFirst();}
+                    if(!(value instanceof Name name))throw error("typecheck");
+                    try{graphics.space(GraphicsState.Space.valueOf(name.text()));}catch(IllegalArgumentException ex){throw error("rangecheck: unsupported color space");}
+                }
+                case CURRENTCOLOR -> {
+                    switch(graphics.space()){
+                        case DeviceGray -> push(graphics.gray());
+                        case DeviceRGB -> {var c=graphics.color();push(c.red());push(c.green());push(c.blue());}
+                        case DeviceCMYK -> {for(double component:graphics.cmyk())push(component);}
+                    }
+                }
+                case SETCOLOR -> {
+                    switch(graphics.space()){
+                        case DeviceGray -> graphics.gray(stack.popNumber());
+                        case DeviceRGB -> {double b=stack.popNumber(),g=stack.popNumber(),r=stack.popNumber();graphics.rgb(r,g,b);}
+                        case DeviceCMYK -> {double k=stack.popNumber(),y=stack.popNumber(),m=stack.popNumber(),c=stack.popNumber();graphics.cmyk(c,m,y,k);}
+                    }
+                }
+                case SETCMYKCOLOR -> {double k=stack.popNumber(),y=stack.popNumber(),m=stack.popNumber(),c=stack.popNumber();graphics.cmyk(c,m,y,k);}
                 case CURRENTRGBCOLOR -> {var color=graphics.color();push(color.red());push(color.green());push(color.blue());}
                 case SETLINECAP -> graphics.lineCap(stack.popNumber());
                 case SETDASH -> {
@@ -1191,7 +1326,7 @@ public final class Interpreter {
                 case SETLINEJOIN -> graphics.lineJoin(stack.popNumber());
                 case SETMITERLIMIT -> graphics.miterLimit(stack.popNumber());
                 case SETLINEWIDTH -> graphics.width(stack.popNumber());
-                case SETGRAY -> { double g=stack.popNumber();graphics.rgb(g,g,g); }
+                case SETGRAY -> graphics.gray(stack.popNumber());
                 case SETHSBCOLOR -> {
                     double v=Math.clamp(stack.popNumber(),0,1),s=Math.clamp(stack.popNumber(),0,1),h=Math.clamp(stack.popNumber(),0,1);
                     double sector=(h==1?0:h)*6;

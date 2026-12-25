@@ -1,8 +1,5 @@
 name: Array copy comparison
 on:
-  pull_request:
-    paths:
-      - '.github/workflows/array-copy-comparison.yml'
   workflow_dispatch:
 permissions:
   contents: read

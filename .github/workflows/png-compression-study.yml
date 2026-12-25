@@ -1,7 +1,5 @@
 name: PNG compression study
 on:
-  pull_request:
-    paths: ['.github/workflows/png-compression-study.yml','src/jmh/java/io/github/carstenartur/postscript/PngCompressionBenchmark.java']
   workflow_dispatch:
 permissions:
   contents: read

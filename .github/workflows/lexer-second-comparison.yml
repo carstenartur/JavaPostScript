@@ -1,8 +1,5 @@
 name: Second lexer optimization comparison
 on:
-  pull_request:
-    paths:
-      - '.github/workflows/lexer-second-comparison.yml'
   workflow_dispatch:
 permissions:
   contents: read

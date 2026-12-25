@@ -1,7 +1,5 @@
 name: PNG document compression study
 on:
-  pull_request:
-    paths: ['.github/workflows/png-document-study.yml','src/jmh/java/io/github/carstenartur/postscript/PngDocumentBenchmark.java']
   workflow_dispatch:
 permissions:
   contents: read

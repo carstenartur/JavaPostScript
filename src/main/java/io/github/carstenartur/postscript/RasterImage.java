@@ -6,15 +6,23 @@ import io.github.carstenartur.postscript.GraphicsModel.Matrix;
 
 /** Immutable device-independent, row-major raster samples and image-to-page transform. */
 public final class RasterImage {
-    public enum Format { GRAY8(1), RGB8(3), MASK8(1);
+    public enum Format { GRAY8(1), RGB8(3), CMYK8(4), MASK8(1);
         private final int components;
         Format(int components){this.components=components;}
+        public int components(){return components;}
     }
     private final int width,height;
     private final Format format;
     private final byte[] samples;
     private final Matrix imageToPage;
     public RasterImage(int width,int height,Format format,byte[] samples,Matrix imageToPage,long maxPixels){
+        this(width,height,format,samples,imageToPage,maxPixels,false);
+    }
+    /** Only interpreter-owned arrays with no exposed aliases may bypass the defensive copy. */
+    static RasterImage takeOwnership(int width,int height,Format format,byte[] samples,Matrix imageToPage,long maxPixels){
+        return new RasterImage(width,height,format,samples,imageToPage,maxPixels,true);
+    }
+    private RasterImage(int width,int height,Format format,byte[] samples,Matrix imageToPage,long maxPixels,boolean owned){
         this.format=Objects.requireNonNull(format);
         this.imageToPage=Objects.requireNonNull(imageToPage);
         long pixels=(long)width*height;
@@ -25,7 +33,7 @@ public final class RasterImage {
            !Double.isFinite(imageToPage.c())||!Double.isFinite(imageToPage.d())||
            !Double.isFinite(imageToPage.e())||!Double.isFinite(imageToPage.f()))
             throw new IllegalArgumentException("undefinedresult");
-        this.width=width;this.height=height;this.samples=samples.clone();
+        this.width=width;this.height=height;this.samples=owned?samples:samples.clone();
     }
     public int width(){return width;}
     public int height(){return height;}
@@ -34,6 +42,15 @@ public final class RasterImage {
     public int sample(int x,int y,int component){
         Objects.checkIndex(x,width);Objects.checkIndex(y,height);Objects.checkIndex(component,format.components);
         return Byte.toUnsignedInt(samples[(y*width+x)*format.components+component]);
+    }
+    /** Packed RGB in the same unprofiled fallback color space as vector colors. */
+    public int rgb(int x,int y){
+        int first=sample(x,y,0);
+        return switch(format){
+            case GRAY8,MASK8 -> first*0x010101;
+            case RGB8 -> first<<16|sample(x,y,1)<<8|sample(x,y,2);
+            case CMYK8 -> {int k=sample(x,y,3);yield (255-Math.min(255,first+k))<<16|(255-Math.min(255,sample(x,y,1)+k))<<8|(255-Math.min(255,sample(x,y,2)+k));}
+        };
     }
     public byte[] samples(){return samples.clone();}
     @Override public boolean equals(Object other){

@@ -1,8 +1,5 @@
 name: Packed vector scaling comparison
 on:
-  push:
-    branches: [feature/packed-path-prototype]
-    paths: ['.github/workflows/packed-vector-scaling.yml', 'src/main/java/io/github/carstenartur/postscript/GraphicsState.java', 'src/main/java/io/github/carstenartur/postscript/PackedPath.java', 'src/main/java/io/github/carstenartur/postscript/GraphicsModel.java']
   workflow_dispatch:
 permissions:
   contents: read

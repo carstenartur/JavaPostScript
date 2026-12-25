@@ -15,3 +15,24 @@ Source -> Lexer -> Interpreter -> GraphicsState -> immutable GraphicsModel.Page 
 
 ## Decisions and limitations
 The current single Maven module uses package boundaries; split core and adapters into artifacts before publishing if consumers require a java.base-only module. Avoid premature service registries. Paths are stored in page coordinates; strokes retain the painting CTM so anisotropic scaling can be represented. Hairline and singular strokes are rejected by adapters rather than silently approximated. Rendering is not yet a hardened sandbox: geometry complexity, output size and time need dedicated budgets. Java2D currently bounds pixel allocation only. Future work: typed operator registry, structured errors, complete graphics semantics, EPS metadata parser, differential fixtures and architecture checks. Do not copy implementation code from historical iText or Ghostscript.
+
+## Streaming input and bounded decoding
+
+The byte-stream lexer uses a sliding input window, preserving absolute source
+positions and raw read/lexical lookahead. Large active literals may still require
+memory proportional to that literal. The EPS file adapter makes two bounded
+passes (including `(atend)` metadata); a caller must keep the file stable. DSC
+metadata lines are limited to 64 KiB; ordinary image-data lines are skipped in
+the metadata pass. Input streams are caller-owned. Read-only decoders are
+incremental, charge encoded and decoded bytes against the interpreter step
+budget, cap the number of filters per execution and close decoder resources on
+success or failure. Currentfile data and filters do not grant filesystem access.
+
+The interpreter alone transfers ownership of freshly allocated raster buffers
+into the immutable model; public constructors and sample-array getters remain
+defensive. The page sink allows callers to process and release completed pages.
+The model retains a single page until showpage; caller-owned output, large
+individual literals, complex paths, and large pages still need independent
+resource and geometry limits. DeviceCMYK is represented as samples and converted
+by an explicit unprofiled fallback in renderers; ICC and calibrated spaces remain
+future work.

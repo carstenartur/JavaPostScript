@@ -84,6 +84,7 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
             pixels[y*raster.width()+x]=switch(raster.format()){
                 case GRAY8 -> 0xff000000|first*0x010101;
                 case RGB8 -> 0xff000000|(first<<16)|(raster.sample(x,y,1)<<8)|raster.sample(x,y,2);
+                case CMYK8 -> 0xff000000|raster.rgb(x,y);
                 case MASK8 -> (first<<24)|maskColor;
             };
         }

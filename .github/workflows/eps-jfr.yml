@@ -1,10 +1,5 @@
 name: EPS JFR profiling
 on:
-  pull_request:
-    paths:
-      - '.github/workflows/eps-jfr.yml'
-      - 'benchmarks/JfrHotspots.java'
-      - 'src/main/java/io/github/carstenartur/postscript/Lexer.java'
   workflow_dispatch:
 permissions:
   contents: read

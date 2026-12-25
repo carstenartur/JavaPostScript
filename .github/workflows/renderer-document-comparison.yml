@@ -1,8 +1,5 @@
 name: Renderer document performance comparison
 on:
-  pull_request:
-    paths:
-      - '.github/workflows/renderer-document-comparison.yml'
   workflow_dispatch:
 permissions:
   contents: read

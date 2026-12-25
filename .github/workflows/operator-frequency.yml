@@ -1,8 +1,5 @@
 name: EPS operator frequency
 on:
-  pull_request:
-    paths:
-      - '.github/workflows/operator-frequency.yml'
   workflow_dispatch:
 permissions:
   contents: read

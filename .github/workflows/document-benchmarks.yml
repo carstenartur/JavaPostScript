@@ -1,5 +1,6 @@
 name: Document benchmarks
-on: [pull_request, workflow_dispatch]
+on:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:

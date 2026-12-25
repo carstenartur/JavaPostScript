@@ -1,9 +1,5 @@
 name: Ghostscript process benchmark
 on:
-  pull_request:
-    paths:
-      - 'src/jmh/java/io/github/carstenartur/postscript/GhostscriptProcessBenchmark.java'
-      - '.github/workflows/ghostscript-benchmark.yml'
   workflow_dispatch:
     inputs:
       full:

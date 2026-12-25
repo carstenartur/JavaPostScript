@@ -1,7 +1,5 @@
 name: Production PNG profile comparison
 on:
-  pull_request:
-    paths: ['.github/workflows/png-production-comparison.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -28,17 +26,24 @@ jobs:
             gs -q -dSAFER -dBATCH -dNOPAUSE -dEPSCrop -sDEVICE=png16m -r72 -sOutputFile=results/reference.png "$input"
             target/libgs-persistent "$input" "$(pwd)/results/$name-%03d.png" "$name" '0 0' 10 20 > "results/$name.tsv"
             python3 -c 'from PIL import Image,ImageChops; import glob,sys; ref=Image.open("results/reference.png").convert("RGB"); files=glob.glob("results/"+sys.argv[1]+"-*.png"); assert len(files)==30; assert all(Image.open(p).size==ref.size and ImageChops.difference(Image.open(p).convert("RGB"),ref).getbbox() is None for p in files)' "$name"
+            for profile in DEFAULT FAST; do
+              java -Xmx1g -Djava.awt.headless=true -Dpostscript.maxInputBytes=60000000 -Dpostscript.maxSteps=150000000 -Dpostscript.maxImageSamples=25000000 -Dpostscript.maxImagePixels=9000000 -Dpostscript.pngProfile="$profile" -cp target/classes io.github.carstenartur.postscript.render.EpsRasterCli "$input" "results/$name-$profile.png"
+              python3 -c 'from PIL import Image,ImageChops; import sys; a,b=[Image.open(p).convert("RGB") for p in sys.argv[1:]]; assert a.size==b.size; assert ImageChops.difference(a,b).getbbox() is None' "results/$name-$profile.png" results/reference.png
+              wc -c "results/$name-$profile.png" >> results/java-output-bytes.tsv
+            done
             rm results/"$name"-*.png
           done
           sha256sum target/raster-scaling/*.eps > results/fixtures.txt
           git rev-parse HEAD > results/revision.txt
           for profile in DEFAULT FAST; do
-          java -jar target/*-benchmarks.jar '.*RasterDocumentBenchmark.warmPng' -p=size=1280x720,1920x1080,3840x2160 -f 2 -wi 3 -i 3 -w 2s -r 2s -prof gc -jvmArgsAppend "-Xmx1g -Dpostscript.pngProfile=$profile" -rf json -rff "results/java-$profile.json"
+          java -jar target/*-benchmarks.jar '.*RasterDocumentBenchmark.warmPng' -p=size=1280x720,1920x1080,3840x2160 -foe true -f 2 -wi 3 -i 3 -w 2s -r 2s -prof gc -jvmArgsAppend "-Xmx1g -Dpostscript.pngProfile=$profile" -rf json -rff "results/java-$profile.json"
           done
           python3 - <<'PY'
           import json,statistics
           for profile in ('DEFAULT','FAST'):
-            for row in json.load(open('results/java-'+profile+'.json')):
+            rows=json.load(open('results/java-'+profile+'.json'))
+            assert len(rows)==3 and {row['params']['size'] for row in rows}=={'1280x720','1920x1080','3840x2160'}
+            for row in rows:
               name=row['params']['size']
               values=[float(line.split()[1]) for line in open('results/'+name+'.tsv')]
               assert len(values)==20

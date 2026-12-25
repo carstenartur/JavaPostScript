@@ -1,10 +1,5 @@
 name: Native libgs benchmark
 on:
-  pull_request:
-    paths:
-      - 'benchmarks/libgs_batch.c'
-      - 'benchmarks/JavaBatch.java'
-      - '.github/workflows/libgs-benchmark.yml'
   workflow_dispatch:
 permissions:
   contents: read
