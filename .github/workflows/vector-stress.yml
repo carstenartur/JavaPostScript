@@ -1,0 +1,45 @@
+name: Dense vector EPS validation
+on:
+  push:
+    branches: [feature/large-vector-fixture]
+  pull_request:
+    paths: ['corpus/vector-stress.gp', '.github/workflows/vector-stress.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  stress:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - run: sudo apt-get update && sudo apt-get install -y gnuplot-nox ghostscript python3-pil
+      - run: mvn -B clean verify
+      - run: |
+          mkdir -p target/corpus
+          gnuplot corpus/vector-stress.gp
+          input=target/corpus/gnuplot-vector-stress.eps
+          sha256sum "$input"
+          wc -c "$input"
+          java -Djava.awt.headless=true -Dpostscript.phaseTiming=true -cp target/classes io.github.carstenartur.postscript.render.EpsRasterCli "$input" target/vector-java.png
+          gs -dSAFER -dBATCH -dNOPAUSE -dEPSCrop -sDEVICE=png16m -r72 -dTextAlphaBits=4 -dGraphicsAlphaBits=4 -sOutputFile=target/vector-gs.png "$input"
+          python3 - <<'PY'
+          from PIL import Image, ImageChops, ImageStat
+          a=Image.open('target/vector-java.png').convert('RGB')
+          b=Image.open('target/vector-gs.png').convert('RGB')
+          assert a.size==b.size, (a.size,b.size)
+          mae=sum(ImageStat.Stat(ImageChops.difference(a,b)).mean)/(3*255)
+          print(f'dimensions={a.size} normalized_rgb_mae={mae:.8f}')
+          assert mae<=0.025, mae
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dense-vector-eps
+          path: |
+            target/corpus/gnuplot-vector-stress.eps
+            target/vector-*.png
