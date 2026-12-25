@@ -6,8 +6,18 @@ import java.util.function.DoubleBinaryOperator;
 /** Bounded experimental interpreter. Each execution starts with fresh state. */
 public final class Interpreter {
     public record Name(String text) {}
-    public record Procedure(List<Object> body) {
-        public Procedure { body = List.copyOf(body); }
+    public static final class Procedure {
+        private final List<Object> body;
+        private final Instructions instructions;
+        public Procedure(List<Object> body) {
+            this.body=List.copyOf(body);
+            this.instructions=new Instructions(this.body);
+        }
+        public List<Object> body() {return body;}
+        @Override public boolean equals(Object other) {
+            return other instanceof Procedure p && body.equals(p.body);
+        }
+        @Override public int hashCode() {return body.hashCode();}
     }
     private enum Opcode {
         ADD("add"), SUB("sub"), MUL("mul"), DIV("div"), NEG("neg"), DUP("dup"), EXCH("exch"), POP("pop"), CLEAR("clear"), NULL("null"), TRUE("true"), FALSE("false"), EQ("eq"), LT("lt"), GT("gt"), DEF("def"), DICT("dict"), BEGIN("begin"), END("end"), CURRENTDICT("currentdict"), LOAD("load"), ARRAY_OPEN("["), ARRAY_CLOSE("]"), ARRAY("array"), LENGTH("length"), GET("get"), PUT("put"), GSAVE("gsave"), GRESTORE("grestore"), NEWPATH("newpath"), MOVETO("moveto"), LINETO("lineto"), CURVETO("curveto"), CLOSEPATH("closepath"), STROKE("stroke"), FILL("fill"), EOFILL("eofill"), SETLINEWIDTH("setlinewidth"), SETGRAY("setgray"), SETRGBCOLOR("setrgbcolor"), TRANSLATE("translate"), SCALE("scale"), ROTATE("rotate"), EXEC("exec"), IF("if"), IFELSE("ifelse"), REPEAT("repeat"), UNKNOWN("");
@@ -23,12 +33,31 @@ public final class Interpreter {
     private record Command(String text,Opcode opcode) {
         Command(String text) { this(text,Opcode.BY_NAME.getOrDefault(text,Opcode.UNKNOWN)); }
     }
+    private static final class Instructions {
+        private static final byte NUMBER=0, OBJECT=1, COMMAND=2;
+        final byte[] kinds;
+        final double[] numbers;
+        final Object[] operands;
+        Instructions(List<Object> body) {
+            int n=body.size();
+            kinds=new byte[n];numbers=new double[n];operands=new Object[n];
+            for(int i=0;i<n;i++) {
+                Object item=body.get(i);
+                if(item instanceof Double value) {
+                    kinds[i]=NUMBER;numbers[i]=value;
+                } else {
+                    kinds[i]=item instanceof Command?COMMAND:OBJECT;
+                    operands[i]=item;
+                }
+            }
+        }
+    }
     /** Immutable parsed program, reusable across independent executions. */
     public static final class Program {
-        private final List<Object> body;
+        private final Instructions body;
         private final int tokenCount;
         private Program(List<Object> body,int tokenCount) {
-            this.body=List.copyOf(body);this.tokenCount=tokenCount;
+            this.body=new Instructions(body);this.tokenCount=tokenCount;
         }
     }
     private enum Mark { ARRAY }
@@ -126,12 +155,16 @@ public final class Interpreter {
             double b=stack.popNumber(), a=stack.popNumber();
             push(finite(op.applyAsDouble(a,b)));
         }
-        void run(List<Object> body, int depth) {
+        void run(Instructions body, int depth) {
             if (depth >= 128) throw error("execution nesting limit");
-            for (Object item : body) {
+            for(int i=0;i<body.kinds.length;i++) {
                 tick();
-                if (item instanceof Command c) command(c,depth);
-                else push(item);
+                switch(body.kinds[i]) {
+                    case Instructions.NUMBER -> push(body.numbers[i]);
+                    case Instructions.OBJECT -> push(body.operands[i]);
+                    case Instructions.COMMAND -> command((Command)body.operands[i],depth);
+                    default -> throw new AssertionError("Invalid instruction");
+                }
             }
         }
         int size(Object o) {
@@ -145,7 +178,7 @@ public final class Interpreter {
             String name=command.text();
             Object value=lookup(name);
             if (value != null) {
-                if (value instanceof Procedure p) run(p.body(),depth+1);
+                if (value instanceof Procedure p) run(p.instructions,depth+1);
                 else push(value);
                 return;
             }
@@ -250,20 +283,20 @@ public final class Interpreter {
                 case TRANSLATE -> { double y=stack.popNumber(),x=stack.popNumber();graphics.concat(new GraphicsModel.Matrix(1,0,0,1,x,y)); }
                 case SCALE -> { double y=stack.popNumber(),x=stack.popNumber();graphics.concat(new GraphicsModel.Matrix(x,0,0,y,0,0)); }
                 case ROTATE -> { double a=Math.toRadians(stack.popNumber()),s=Math.sin(a),c=Math.cos(a);graphics.concat(new GraphicsModel.Matrix(c,s,-s,c,0,0)); }
-                case EXEC -> run(procedure(pop()).body(),depth+1);
+                case EXEC -> run(procedure(pop()).instructions,depth+1);
                 case IF -> {
                     Procedure p=procedure(pop());
-                    if (bool(pop())) run(p.body(),depth+1);
+                    if (bool(pop())) run(p.instructions,depth+1);
                 }
                 case IFELSE -> {
                     Procedure no=procedure(pop()),yes=procedure(pop());
-                    run((bool(pop())?yes:no).body(),depth+1);
+                    run((bool(pop())?yes:no).instructions,depth+1);
                 }
                 case REPEAT -> {
                     Procedure p=procedure(pop());
                     double count=stack.popNumber();
                     if (count<0 || count!=Math.rint(count) || count>Integer.MAX_VALUE) throw error("rangecheck");
-                    for (int i=0;i<(int)count;i++) { tick(); run(p.body(),depth+1); }
+                    for (int i=0;i<(int)count;i++) { tick(); run(p.instructions,depth+1); }
                 }
                 default -> throw error("undefined: "+name);
             }
