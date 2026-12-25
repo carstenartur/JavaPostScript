@@ -54,7 +54,7 @@ class GhostscriptIT {
         }
         Files.write(dir.resolve("ghostscript-results.tsv"),rows);
         rows.forEach(System.out::println);
-        assertTrue(count>=2);
+        assertTrue(count>=3);
         assertTrue(matplotlibCompared,"Matplotlib reference comparison required");
     }
     private static int white(int argb) {
