@@ -96,8 +96,16 @@ public final class Lexer {
             int n=0,high=-1;
             while(n<target.length()){
                 tick.run();
-                int value=readByte();
-                if(value<0)break;
+                int value;
+                if(source!=null){
+                    if(i>=source.length())break;
+                    value=source.charAt(i);
+                    if(value>255)throw new IllegalArgumentException("non-byte input");
+                    i++;
+                }else{
+                    value=readByte();
+                    if(value<0)break;
+                }
                 int digit=value>='0'&&value<='9'?value-'0':value>='a'&&value<='f'?value-'a'+10:value>='A'&&value<='F'?value-'A'+10:-1;
                 if(digit<0)continue;
                 if(high<0){high=digit;continue;}
