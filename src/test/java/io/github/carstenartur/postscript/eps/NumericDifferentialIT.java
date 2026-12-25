@@ -118,6 +118,24 @@ class NumericDifferentialIT {
         }
         compare(programs,"combined-differential");
     }
+    @Test void compareGraphicsCoordinates() throws Exception {
+        var random=new Random(20261231L);
+        var programs=new ArrayList<String>();
+        for(int i=0;i<100;i++) {
+            int x=random.nextInt(41)-20,y=random.nextInt(41)-20;
+            int dx=random.nextInt(21)-10,dy=random.nextInt(21)-10;
+            String start="matrix setmatrix newpath "+x+" "+y+" moveto ";
+            String delta=dx+" "+dy+" ";
+            for(String suffix:List.of("currentpoint",delta+"rmoveto currentpoint",
+                    delta+"rlineto currentpoint",delta+"rlineto closepath currentpoint",
+                    "gsave "+delta+"translate currentpoint grestore")) {
+                // Restore graphics state after extracting the coordinate pair, not before.
+                programs.add(start+suffix+" pop");
+                programs.add(start+suffix+" exch pop");
+            }
+        }
+        compare(programs,"graphics-coordinate-differential");
+    }
     private static void compare(List<String> programs,String name) throws Exception {
         Path dir=Files.createDirectories(Path.of("target/corpus"));
         Path source=dir.resolve(name+".ps"), output=dir.resolve(name+".txt");
