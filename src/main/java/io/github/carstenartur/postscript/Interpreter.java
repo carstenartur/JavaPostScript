@@ -544,7 +544,7 @@ public final class Interpreter {
             var encoded=new ImageInput(source,depth);
             byte[] samples=new byte[(int)count];
             if(bits==8){
-                for(int i=0;i<samples.length;i++){tick();samples[i]=(byte)encoded.next();}
+                encoded.copy8(samples);
             }else{
                 int max=(1<<bits)-1;
                 for(int y=0;y<height;y++){
@@ -567,7 +567,7 @@ public final class Interpreter {
             private int offset,length;
             private boolean used;
             ImageInput(Object source,int depth){this.source=source;this.depth=depth;}
-            int next(){
+            private void ensureChunk(){
                 if(offset==length){
                     Object value=source;
                     if(source instanceof Procedure p){
@@ -582,7 +582,22 @@ public final class Interpreter {
                     chunk=value;offset=0;
                     if(length==0)throw error("rangecheck");
                 }
-                tick();return chunk instanceof PsString s?s.get(offset++):((String)chunk).charAt(offset++)&255;
+            }
+            int next(){
+                ensureChunk();tick();return chunk instanceof PsString s?s.get(offset++):((String)chunk).charAt(offset++)&255;
+            }
+            void copy8(byte[] target){
+                int position=0;
+                while(position<target.length){
+                    tick();ensureChunk();
+                    int n=Math.min(length-offset,target.length-position);
+                    long charge=2L*n-1;
+                    if(charge>remaining)throw error("execution limit");
+                    remaining-=(int)charge;
+                    if(chunk instanceof PsString s)s.copyTo(offset,target,position,n);
+                    else {String s=(String)chunk;for(int i=0;i<n;i++)target[position+i]=(byte)s.charAt(offset+i);}
+                    offset+=n;position+=n;
+                }
             }
         }
         double[] rectangleOperands() {
