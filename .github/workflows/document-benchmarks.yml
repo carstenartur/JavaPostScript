@@ -1,0 +1,21 @@
+name: Document benchmarks
+on: [pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - run: sudo apt-get update && sudo apt-get install -y gnuplot-nox python3-matplotlib graphviz
+      - run: mvn -B -Pcorpus,benchmarks,document-benchmarks,benchmark-smoke clean verify exec:exec@jmh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: document-jmh
+          path: target/jmh-results.json
