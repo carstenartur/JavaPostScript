@@ -25,6 +25,17 @@ public final class SvgRenderer implements PageRenderer<String> {
                 }
                 out.append("<g clip-path=\"url(#clip").append(id).append(")\">");groups++;
             }
+            if(d.raster()!=null){
+                var raster=d.raster();
+                var m=raster.imageToPage();
+                out.append("<image width=\"").append(raster.width()).append("\" height=\"").append(raster.height())
+                    .append("\" transform=\"matrix(").append(m.a()).append(' ').append(m.b()).append(' ')
+                    .append(m.c()).append(' ').append(m.d()).append(' ').append(m.e()).append(' ').append(m.f())
+                    .append(")\" href=\"data:image/png;base64,")
+                    .append(java.util.Base64.getEncoder().encodeToString(RasterPng.encode(d))).append("\"/>");
+                for(int i=0;i<groups;i++)out.append("</g>");
+                continue;
+            }
             boolean stroke=d.paint()==Paint.STROKE;
             Matrix m=stroke?d.strokeMatrix():Matrix.identity();
             double det=m.a()*m.d()-m.b()*m.c();

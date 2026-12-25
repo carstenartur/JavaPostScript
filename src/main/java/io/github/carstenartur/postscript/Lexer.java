@@ -65,9 +65,10 @@ public final class Lexer {
         private boolean eof;
         private final int maxTokens;
         private int i,count;
-        public Cursor(String source,int maxTokens) {
+        public Cursor(String source,int maxTokens) {this(source,maxTokens,1_000_000);}
+        Cursor(String source,int maxTokens,int maxSourceChars) {
             this.source=Objects.requireNonNull(source);this.filtered=null;
-            if(maxTokens<=0||source.length()>1_000_000) throw new IllegalArgumentException("lexical limit");
+            if(maxTokens<=0||maxSourceChars<=0||source.length()>maxSourceChars) throw new IllegalArgumentException("lexical limit");
             this.maxTokens=maxTokens;
         }
         Cursor(java.util.function.IntSupplier filtered,int maxTokens){this.source=null;this.filtered=Objects.requireNonNull(filtered);if(maxTokens<=0)throw new IllegalArgumentException("lexical limit");this.maxTokens=maxTokens;}
@@ -91,6 +92,28 @@ public final class Lexer {
         }
         public int position(){return i;}
         void consumeTokenSeparator(){if(available(i)&&space(at(i))){char c=at(i++);if(c==13&&available(i)&&at(i)==10)i++;}}
+        int readHexInto(PsString target,Runnable tick){
+            int n=0,high=-1;
+            while(n<target.length()){
+                tick.run();
+                int value;
+                if(source!=null){
+                    if(i>=source.length())break;
+                    value=source.charAt(i);
+                    if(value>255)throw new IllegalArgumentException("non-byte input");
+                    i++;
+                }else{
+                    value=readByte();
+                    if(value<0)break;
+                }
+                int digit=value>='0'&&value<='9'?value-'0':value>='a'&&value<='f'?value-'a'+10:value>='A'&&value<='F'?value-'A'+10:-1;
+                if(digit<0)continue;
+                if(high<0){high=digit;continue;}
+                target.set(n++,(high<<4)|digit);high=-1;
+            }
+            if(n<target.length()&&high>=0)target.set(n++,high<<4);
+            return n;
+        }
         public int readByte(){
             if(source!=null){
                 if(i>=source.length())return -1;

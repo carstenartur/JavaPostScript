@@ -1,0 +1,44 @@
+name: Raster hex decoder ABBA
+on:
+  pull_request:
+    paths: ['.github/workflows/raster-hex-abba.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - run: |
+          git worktree add --detach /tmp/raster-baseline eeae61194d7757ad7cb1fde8bcbc7d6e68fc78f7
+          mkdir -p results target/raster-scaling /tmp/raster-baseline/target/raster-scaling
+          for n in 16 64 128; do
+            python3 corpus/generate-raster.py "$n" "$n" "target/raster-scaling/$n.eps"
+          done
+          cp target/raster-scaling/*.eps /tmp/raster-baseline/target/raster-scaling/
+          sha256sum target/raster-scaling/*.eps > results/fixtures.txt
+          git rev-parse HEAD > results/candidate.txt
+          mvn -B -Pbenchmarks verify
+          (cd /tmp/raster-baseline && mvn -B -Pbenchmarks verify)
+          root=$(pwd)
+          for entry in baseline:1 candidate:1 candidate:2 baseline:2; do
+            mode=${entry%:*}
+            round=${entry#*:}
+            dir="$root"
+            if [ "$mode" = baseline ]; then dir=/tmp/raster-baseline; fi
+            (cd "$dir" && mvn -B -Pbenchmarks exec:exec@jmh '-Djmh.include=.*RasterDocumentBenchmark.interpret' '-Djmh.parameter=-p=size=16,64,128' -Djmh.forks=2 -Djmh.warmup=3 -Djmh.measurements=3 -Djmh.output="$root/results/$mode-$round.json")
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: raster-hex-abba
+          path: results/

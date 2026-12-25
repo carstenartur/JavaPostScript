@@ -43,7 +43,13 @@ public final class GraphicsModel {
     public record Clip(List<Segment> path,boolean evenOdd,Clip parent) {
         public Clip {path=immutablePath(path);}
     }
-    public record Drawing(List<Segment> path,Paint paint,Color color,double lineWidth,Matrix strokeMatrix,double miterLimit,int lineCap,int lineJoin,List<Double> dash,double dashOffset,Clip clip) {
+    public record Drawing(List<Segment> path,Paint paint,Color color,double lineWidth,Matrix strokeMatrix,double miterLimit,int lineCap,int lineJoin,List<Double> dash,double dashOffset,Clip clip,RasterImage raster) {
+        public Drawing(List<Segment> path,Paint paint,Color color,double lineWidth,Matrix strokeMatrix,double miterLimit,int lineCap,int lineJoin,List<Double> dash,double dashOffset,Clip clip) {
+            this(path,paint,color,lineWidth,strokeMatrix,miterLimit,lineCap,lineJoin,dash,dashOffset,clip,null);
+        }
+        public static Drawing image(RasterImage raster,Color color,Clip clip){
+            return new Drawing(List.of(),Paint.FILL,color,1,Matrix.identity(),10,0,0,List.of(),0,clip,java.util.Objects.requireNonNull(raster));
+        }
         public Drawing(List<Segment> path,Paint paint,Color color,double lineWidth,Matrix strokeMatrix,double miterLimit,int lineCap,int lineJoin,List<Double> dash,double dashOffset) {
             this(path,paint,color,lineWidth,strokeMatrix,miterLimit,lineCap,lineJoin,dash,dashOffset,null);
         }
@@ -56,7 +62,7 @@ public final class GraphicsModel {
         public Drawing(List<Segment> path,Paint paint,Color color,double lineWidth,Matrix strokeMatrix) {
             this(path,paint,color,lineWidth,strokeMatrix,10);
         }
-        public Drawing { path=immutablePath(path);dash=List.copyOf(dash); }
+        public Drawing { path=immutablePath(path);dash=List.copyOf(dash);if(raster!=null&&!path.isEmpty())throw new IllegalArgumentException("Mixed path and raster drawing"); }
     }
     public record Page(List<Drawing> drawings) {
         public Page { drawings=List.copyOf(drawings); }

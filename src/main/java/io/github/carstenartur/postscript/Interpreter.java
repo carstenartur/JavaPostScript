@@ -28,7 +28,7 @@ public final class Interpreter {
         @Override public int hashCode() {return body.hashCode();}
     }
     private enum Opcode {
-        ADD("add"), SUB("sub"), MUL("mul"), DIV("div"), NEG("neg"), ABS("abs"), SQRT("sqrt"), EXP("exp"), LN("ln"), LOG("log"), SIN("sin"), COS("cos"), ATAN("atan"), FLOOR("floor"), CEILING("ceiling"), ROUND("round"), TRUNCATE("truncate"), IDIV("idiv"), MOD("mod"), DUP("dup"), COUNT("count"), INDEX("index"), COPY("copy"), ROLL("roll"), EXCH("exch"), POP("pop"), CLEAR("clear"), MARK("mark"), CLEARTOMARK("cleartomark"), COUNTTOMARK("counttomark"), NULL("null"), TRUE("true"), FALSE("false"), TYPE("type"), CVN("cvn"), CVX("cvx"), CVLIT("cvlit"), XCHECK("xcheck"), CVI("cvi"), CVR("cvr"), CVRS("cvrs"), EQ("eq"), NE("ne"), LE("le"), GE("ge"), AND("and"), OR("or"), XOR("xor"), NOT("not"), BITSHIFT("bitshift"), LT("lt"), GT("gt"), DEF("def"), DICT("dict"), BEGIN("begin"), END("end"), CURRENTDICT("currentdict"), COUNTDICTSTACK("countdictstack"), DICTSTACK("dictstack"), CLEARDICTSTACK("cleardictstack"), DEFINEFONT("definefont"), FINDFONT("findfont"), SCALEFONT("scalefont"), MAKEFONT("makefont"), SETFONT("setfont"), SELECTFONT("selectfont"), CURRENTFONT("currentfont"), GLYPHSHOW("glyphshow"), STRINGWIDTH("stringwidth"), SHOW("show"), ASHOW("ashow"), SETCHARWIDTH("setcharwidth"), SETCACHEDEVICE("setcachedevice"), UNDEFINEFONT("undefinefont"), FONTDIRECTORY("FontDirectory"), SYSTEMDICT("systemdict"), STATUSDICT("statusdict"), ISOLATIN1ENCODING("ISOLatin1Encoding"), USERDICT("userdict"), GLOBALDICT("globaldict"), SETGLOBAL("setglobal"), CURRENTGLOBAL("currentglobal"), CURRENTFILE("currentfile"), READ("read"), READSTRING("readstring"), READHEXSTRING("readhexstring"), EEXEC("eexec"), CLOSEFILE("closefile"), KNOWN("known"), WHERE("where"), UNDEF("undef"), STORE("store"), LOAD("load"), ARRAY_OPEN("["), ARRAY_CLOSE("]"), DICT_OPEN("<<"), DICT_CLOSE(">>"), ARRAY("array"), STRING("string"), ALOAD("aload"), ASTORE("astore"), LENGTH("length"), GET("get"), GETINTERVAL("getinterval"), PUTINTERVAL("putinterval"), PUT("put"), SAVE("save"), RESTORE("restore"), GSAVE("gsave"), GRESTORE("grestore"), NEWPATH("newpath"), MOVETO("moveto"), RMOVETO("rmoveto"), RLINETO("rlineto"), RCURVETO("rcurveto"), CURRENTPOINT("currentpoint"), PATHBBOX("pathbbox"), LINETO("lineto"), CURVETO("curveto"), ARC("arc"), ARCN("arcn"), CLOSEPATH("closepath"), STROKE("stroke"), SHOWPAGE("showpage"), FILL("fill"), EOFILL("eofill"), CLIP("clip"), RECTCLIP("rectclip"), RECTFILL("rectfill"), RECTSTROKE("rectstroke"), EOCLIP("eoclip"), SETLINEWIDTH("setlinewidth"), CURRENTLINEWIDTH("currentlinewidth"), SETMITERLIMIT("setmiterlimit"), CURRENTMITERLIMIT("currentmiterlimit"), SETLINECAP("setlinecap"), CURRENTLINECAP("currentlinecap"), SETLINEJOIN("setlinejoin"), CURRENTLINEJOIN("currentlinejoin"), SETDASH("setdash"), CURRENTDASH("currentdash"), SETGRAY("setgray"), CURRENTGRAY("currentgray"), SETRGBCOLOR("setrgbcolor"), SETHSBCOLOR("sethsbcolor"), CURRENTHSBCOLOR("currenthsbcolor"), CURRENTRGBCOLOR("currentrgbcolor"), MATRIX("matrix"), MAKEPATTERN("makepattern"), CURRENTMATRIX("currentmatrix"), DEFAULTMATRIX("defaultmatrix"), SETMATRIX("setmatrix"), CONCAT("concat"), CONCATMATRIX("concatmatrix"), INVERTMATRIX("invertmatrix"), TRANSFORM("transform"), DTRANSFORM("dtransform"), ITRANSFORM("itransform"), IDTRANSFORM("idtransform"), TRANSLATE("translate"), SCALE("scale"), ROTATE("rotate"), READONLY("readonly"), EXECUTEONLY("executeonly"), NOACCESS("noaccess"), RCHECK("rcheck"), WCHECK("wcheck"), BIND("bind"), EXEC("exec"), IF("if"), IFELSE("ifelse"), REPEAT("repeat"), FOR("for"), FORALL("forall"), LOOP("loop"), EXIT("exit"), UNKNOWN("");
+        ADD("add"), SUB("sub"), MUL("mul"), DIV("div"), NEG("neg"), ABS("abs"), SQRT("sqrt"), EXP("exp"), LN("ln"), LOG("log"), SIN("sin"), COS("cos"), ATAN("atan"), FLOOR("floor"), CEILING("ceiling"), ROUND("round"), TRUNCATE("truncate"), IDIV("idiv"), MOD("mod"), DUP("dup"), COUNT("count"), INDEX("index"), COPY("copy"), ROLL("roll"), EXCH("exch"), POP("pop"), CLEAR("clear"), MARK("mark"), CLEARTOMARK("cleartomark"), COUNTTOMARK("counttomark"), NULL("null"), TRUE("true"), FALSE("false"), TYPE("type"), CVN("cvn"), CVX("cvx"), CVLIT("cvlit"), XCHECK("xcheck"), CVI("cvi"), CVR("cvr"), CVRS("cvrs"), EQ("eq"), NE("ne"), LE("le"), GE("ge"), AND("and"), OR("or"), XOR("xor"), NOT("not"), BITSHIFT("bitshift"), LT("lt"), GT("gt"), DEF("def"), DICT("dict"), BEGIN("begin"), END("end"), CURRENTDICT("currentdict"), COUNTDICTSTACK("countdictstack"), DICTSTACK("dictstack"), CLEARDICTSTACK("cleardictstack"), DEFINEFONT("definefont"), FINDFONT("findfont"), SCALEFONT("scalefont"), MAKEFONT("makefont"), SETFONT("setfont"), SELECTFONT("selectfont"), CURRENTFONT("currentfont"), GLYPHSHOW("glyphshow"), STRINGWIDTH("stringwidth"), SHOW("show"), ASHOW("ashow"), IMAGE("image"), COLORIMAGE("colorimage"), IMAGEMASK("imagemask"), SETCHARWIDTH("setcharwidth"), SETCACHEDEVICE("setcachedevice"), UNDEFINEFONT("undefinefont"), FONTDIRECTORY("FontDirectory"), SYSTEMDICT("systemdict"), STATUSDICT("statusdict"), ISOLATIN1ENCODING("ISOLatin1Encoding"), USERDICT("userdict"), GLOBALDICT("globaldict"), SETGLOBAL("setglobal"), CURRENTGLOBAL("currentglobal"), CURRENTFILE("currentfile"), READ("read"), READSTRING("readstring"), READHEXSTRING("readhexstring"), EEXEC("eexec"), CLOSEFILE("closefile"), KNOWN("known"), WHERE("where"), UNDEF("undef"), STORE("store"), LOAD("load"), ARRAY_OPEN("["), ARRAY_CLOSE("]"), DICT_OPEN("<<"), DICT_CLOSE(">>"), ARRAY("array"), STRING("string"), ALOAD("aload"), ASTORE("astore"), LENGTH("length"), GET("get"), GETINTERVAL("getinterval"), PUTINTERVAL("putinterval"), PUT("put"), SAVE("save"), RESTORE("restore"), GSAVE("gsave"), GRESTORE("grestore"), NEWPATH("newpath"), MOVETO("moveto"), RMOVETO("rmoveto"), RLINETO("rlineto"), RCURVETO("rcurveto"), CURRENTPOINT("currentpoint"), PATHBBOX("pathbbox"), LINETO("lineto"), CURVETO("curveto"), ARC("arc"), ARCN("arcn"), CLOSEPATH("closepath"), STROKE("stroke"), SHOWPAGE("showpage"), FILL("fill"), EOFILL("eofill"), CLIP("clip"), RECTCLIP("rectclip"), RECTFILL("rectfill"), RECTSTROKE("rectstroke"), EOCLIP("eoclip"), SETLINEWIDTH("setlinewidth"), CURRENTLINEWIDTH("currentlinewidth"), SETMITERLIMIT("setmiterlimit"), CURRENTMITERLIMIT("currentmiterlimit"), SETLINECAP("setlinecap"), CURRENTLINECAP("currentlinecap"), SETLINEJOIN("setlinejoin"), CURRENTLINEJOIN("currentlinejoin"), SETDASH("setdash"), CURRENTDASH("currentdash"), SETGRAY("setgray"), CURRENTGRAY("currentgray"), SETRGBCOLOR("setrgbcolor"), SETHSBCOLOR("sethsbcolor"), CURRENTHSBCOLOR("currenthsbcolor"), CURRENTRGBCOLOR("currentrgbcolor"), MATRIX("matrix"), MAKEPATTERN("makepattern"), CURRENTMATRIX("currentmatrix"), DEFAULTMATRIX("defaultmatrix"), SETMATRIX("setmatrix"), CONCAT("concat"), CONCATMATRIX("concatmatrix"), INVERTMATRIX("invertmatrix"), TRANSFORM("transform"), DTRANSFORM("dtransform"), ITRANSFORM("itransform"), IDTRANSFORM("idtransform"), TRANSLATE("translate"), SCALE("scale"), ROTATE("rotate"), READONLY("readonly"), EXECUTEONLY("executeonly"), NOACCESS("noaccess"), RCHECK("rcheck"), WCHECK("wcheck"), BIND("bind"), EXEC("exec"), IF("if"), IFELSE("ifelse"), REPEAT("repeat"), FOR("for"), FORALL("forall"), LOOP("loop"), EXIT("exit"), UNKNOWN("");
         final String text;
         Opcode(String text) { this.text=text; }
         static final Map<String,Opcode> BY_NAME;
@@ -89,12 +89,15 @@ public final class Interpreter {
         void writable() {if(readOnly) throw error("invalidaccess");}
     }
     private final int limit;
+    private final int maxSourceChars,maxImageSamples,maxImagePixels;
     private final FontMetricsProvider fontMetrics;
     public Interpreter(int limit) {this(limit,(name,text)->{throw error("unsupported font metrics: "+name);});}
-    public Interpreter(int limit,FontMetricsProvider fontMetrics) {
+    public Interpreter(int limit,FontMetricsProvider fontMetrics) {this(limit,fontMetrics,1_000_000,limit,limit);}
+    public Interpreter(int limit,FontMetricsProvider fontMetrics,int maxSourceChars,int maxImageSamples,int maxImagePixels) {
         this.fontMetrics=Objects.requireNonNull(fontMetrics);
-        if (limit <= 0) throw new IllegalArgumentException("limit");
+        if (limit <= 0||maxSourceChars<=0||maxImageSamples<=0||maxImagePixels<=0) throw new IllegalArgumentException("limit");
         this.limit = limit;
+        this.maxSourceChars=maxSourceChars;this.maxImageSamples=maxImageSamples;this.maxImagePixels=maxImagePixels;
     }
     public List<Double> execute(String source) {
         return executeObjects(source).stream().map(Interpreter::number).toList();
@@ -145,7 +148,7 @@ public final class Interpreter {
     public List<Object> executeStreaming(String source) {return evaluateStreaming(source).stack.snapshot();}
     public GraphicsModel.Page renderStreaming(String source) {return evaluateStreaming(source).graphics.page();}
     private State evaluateStreaming(String source) {
-        var cursor=new Lexer.Cursor(source,limit);
+        var cursor=new Lexer.Cursor(source,limit,maxSourceChars);
         var state=new State();
         state.input=cursor;
         executeCursor(state,cursor,0);
@@ -520,6 +523,83 @@ public final class Interpreter {
             for(int i=0;i<6;i++) setArray(a,i,v[i]);
             push(a);
         }
+        void rasterImage(RasterImage.Format format,int depth){
+            Object source=pop();
+            var m=matrix(pop());
+            boolean mask=format==RasterImage.Format.MASK8;
+            boolean polarity=!mask||bool(pop());
+            int bits=mask?1:integer(pop()),height=size(pop()),width=size(pop());
+            int components=format==RasterImage.Format.RGB8?3:1;
+            if(bits!=1&&bits!=2&&bits!=4&&bits!=8&&bits!=12)throw error("rangecheck");
+            long count=(long)width*height*components;
+            if(width==0||height==0||count>maxImageSamples||(long)width*height>maxImagePixels)throw error("limitcheck");
+            long rowBytes=((long)width*components*bits+7)/8;
+            long encodedLength=rowBytes*height;
+            if(encodedLength>maxImageSamples)throw error("limitcheck");
+            double det=m.a()*m.d()-m.b()*m.c();
+            if(det==0||!Double.isFinite(det))throw error("undefinedresult");
+            var inverse=new GraphicsModel.Matrix(m.d()/det,-m.b()/det,-m.c()/det,m.a()/det,
+                (m.c()*m.f()-m.d()*m.e())/det,(m.b()*m.e()-m.a()*m.f())/det);
+            var placement=graphics.matrix().concat(inverse);
+            var encoded=new ImageInput(source,depth);
+            byte[] samples=new byte[(int)count];
+            if(bits==8){
+                encoded.copy8(samples);
+            }else{
+                int max=(1<<bits)-1;
+                for(int y=0;y<height;y++){
+                    int buffer=0,available=0;
+                    for(int x=0;x<width*components;x++){
+                        tick();
+                        while(available<bits){buffer=(buffer<<8)|encoded.next();available+=8;}
+                        available-=bits;
+                        int value=(buffer>>>available)&max;
+                        samples[y*width*components+x]=(byte)(((polarity?value:max-value)*255+max/2)/max);
+                    }
+                }
+            }
+            graphics.image(new RasterImage(width,height,format,samples,placement,maxImagePixels));
+        }
+        final class ImageInput {
+            private final Object source;
+            private final int depth;
+            private Object chunk;
+            private int offset,length;
+            private boolean used;
+            ImageInput(Object source,int depth){this.source=source;this.depth=depth;}
+            private void ensureChunk(){
+                if(offset==length){
+                    Object value=source;
+                    if(source instanceof Procedure p){
+                        if(noAccessObjects.contains(p))throw error("invalidaccess");
+                        tick();run(p.executable(),depth+1);value=pop();
+                    }else if(used)throw error("rangecheck");
+                    used=true;
+                    readable(value);
+                    if(value instanceof String s)length=s.length();
+                    else if(value instanceof PsString s)length=s.length();
+                    else throw error("typecheck");
+                    chunk=value;offset=0;
+                    if(length==0)throw error("rangecheck");
+                }
+            }
+            int next(){
+                ensureChunk();tick();return chunk instanceof PsString s?s.get(offset++):((String)chunk).charAt(offset++)&255;
+            }
+            void copy8(byte[] target){
+                int position=0;
+                while(position<target.length){
+                    tick();ensureChunk();
+                    int n=Math.min(length-offset,target.length-position);
+                    long charge=2L*n-1;
+                    if(charge>remaining)throw error("execution limit");
+                    remaining-=(int)charge;
+                    if(chunk instanceof PsString s)s.copyTo(offset,target,position,n);
+                    else {String s=(String)chunk;for(int i=0;i<n;i++)target[position+i]=(byte)s.charAt(offset+i);}
+                    offset+=n;position+=n;
+                }
+            }
+        }
         double[] rectangleOperands() {
             Object top=pop();
             if(top instanceof List<?> a) {
@@ -878,24 +958,29 @@ public final class Interpreter {
                     if(!(target instanceof PsString s)||!(file instanceof Lexer.Cursor cursor)||cursor!=input) throw error("typecheck");
                     writable(s);
                     clearNativeFonts();
+                    boolean journal=undoLog.active()&&!globalObject(s);
+                    boolean hex=opcode==Opcode.READHEXSTRING;
                     int n=0,high=-1;
+                    if(hex&&!journal)n=cursor.readHexInto(s,this::tick);
+                    else {
                     while(n<s.length()){
                         tick();int value=cursor.readByte();
                         if(value<0) break;
-                        if(opcode==Opcode.READHEXSTRING){
+                        if(hex){
                             int digit=value>='0'&&value<='9'?value-'0':value>='a'&&value<='f'?value-'a'+10:value>='A'&&value<='F'?value-'A'+10:-1;
                             if(digit<0) continue;
                             if(high<0){high=digit;continue;}
                             value=(high<<4)|digit;high=-1;
                         }
                         int index=n++;
-                        if(undoLog.active()&&!globalObject(s)){int old=s.get(index);undoLog.record(()->s.set(index,old));}
+                        if(journal){int old=s.get(index);undoLog.record(()->s.set(index,old));}
                         s.set(index,value);
                     }
                     if(n<s.length()&&high>=0){
                         int index=n++;
-                        if(undoLog.active()&&!globalObject(s)){int old=s.get(index);undoLog.record(()->s.set(index,old));}
+                        if(journal){int old=s.get(index);undoLog.record(()->s.set(index,old));}
                         s.set(index,high<<4);
+                    }
                     }
                     PsString result=s.prefix(n);
                     if(result!=s){
@@ -1080,6 +1165,9 @@ public final class Interpreter {
                 case STROKE -> graphics.paint(GraphicsModel.Paint.STROKE);
                 case FILL -> graphics.paint(GraphicsModel.Paint.FILL);
                 case RECTCLIP -> graphics.rectClip(rectangleOperands());
+                case IMAGE -> rasterImage(RasterImage.Format.GRAY8,depth);
+                case COLORIMAGE -> {int components=integer(pop());boolean multiple=bool(pop());if(components!=3||multiple)throw error("rangecheck");rasterImage(RasterImage.Format.RGB8,depth);}
+                case IMAGEMASK -> rasterImage(RasterImage.Format.MASK8,depth);
                 case RECTFILL -> graphics.rectPaint(rectangleOperands(),GraphicsModel.Paint.FILL);
                 case RECTSTROKE -> graphics.rectPaint(rectangleOperands(),GraphicsModel.Paint.STROKE);
                 case CLIP -> graphics.clip(false);

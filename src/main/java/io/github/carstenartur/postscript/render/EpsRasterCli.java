@@ -9,14 +9,27 @@ import javax.imageio.ImageIO;
 /** Standalone streaming EPS to PNG conversion. */
 public final class EpsRasterCli {
     private EpsRasterCli(){}
+    private static int positiveLimit(String name,int fallback){
+        int value=Integer.parseInt(System.getProperty(name,Integer.toString(fallback)));
+        if(value<=0)throw new IllegalArgumentException(name);
+        return value;
+    }
     public static void main(String[] args) throws java.io.IOException {
         if(args.length!=2)throw new IllegalArgumentException("Usage: EpsRasterCli input.eps output.png");
         boolean timing=Boolean.getBoolean("postscript.phaseTiming");
         long start=System.nanoTime();
-        var interpreter=new Interpreter(1_000_000,new Java2DFontMetrics());
-        var reader=new EpsReader(interpreter,1_000_000);
+        int inputLimit=positiveLimit("postscript.maxInputBytes",1_000_000);
+        int steps=positiveLimit("postscript.maxSteps",1_000_000);
+        int samples=positiveLimit("postscript.maxImageSamples",1_000_000);
+        int pixels=positiveLimit("postscript.maxImagePixels",1_000_000);
+        var interpreter=new Interpreter(steps,new Java2DFontMetrics(),inputLimit,samples,pixels);
+        var reader=new EpsReader(interpreter,inputLimit);
         long initialized=System.nanoTime();
-        var bytes=Files.readAllBytes(Path.of(args[0]));
+        byte[] bytes;
+        try(var input=Files.newInputStream(Path.of(args[0]))){
+            bytes=input.readNBytes(inputLimit);
+            if(input.read()!=-1)throw new IllegalArgumentException("EPS input limit");
+        }
         long read=System.nanoTime();
         var doc=reader.readStreaming(bytes);
         long parsed=System.nanoTime();
