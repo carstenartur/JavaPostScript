@@ -34,6 +34,7 @@ public final class Interpreter {
             BY_NAME=Map.copyOf(map);
         }
     }
+    static Set<String> registeredNames() {return Opcode.BY_NAME.keySet();}
     private record Command(String text,Opcode opcode) {
         Command(String text) { this(text,Opcode.BY_NAME.getOrDefault(text,Opcode.UNKNOWN)); }
     }
