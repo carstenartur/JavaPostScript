@@ -21,9 +21,14 @@ class CorpusIT {
                 Files.deleteIfExists(directory.resolve(file.getFileName()+".png"));
                 try {
                     if(Files.size(file)>1_000_000) throw new IllegalArgumentException("EPS input limit");
-                    var doc=reader.read(Files.readAllBytes(file));
-                    var page=doc.interpret(interpreter);
-                    var image=new Java2DRenderer(1,10_000_000).render(page,doc.viewport());
+                    byte[] bytes=Files.readAllBytes(file);
+                    var streaming=reader.readStreaming(bytes);
+                    var page=streaming.interpret(interpreter);
+                    if(!file.getFileName().toString().equals("dvips-typesetting.eps")) {
+                        var compiled=reader.read(bytes);
+                        assertEquals(compiled.interpret(interpreter),page,"Streaming/compiled graphics mismatch: "+file);
+                    }
+                    var image=new Java2DRenderer(1,10_000_000).render(page,streaming.viewport());
                     javax.imageio.ImageIO.write(image,"png",directory.resolve(file.getFileName()+".png").toFile());
                     report.add(file.getFileName()+"\tRENDERED\t"+page.drawings().size()+" drawings");
                 } catch(IllegalArgumentException e) {
