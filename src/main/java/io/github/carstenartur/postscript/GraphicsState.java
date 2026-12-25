@@ -45,6 +45,20 @@ final class GraphicsState {
         requireCurrent();var a=point(x1,y1);var b=point(x2,y2);current=point(x3,y3);
         path.add(new Curve(a,b,current));
     }
+    Point currentPoint() {
+        requireCurrent();
+        double det=matrix.a()*matrix.d()-matrix.b()*matrix.c();
+        if(det==0||!Double.isFinite(det)) throw new IllegalArgumentException("undefinedresult");
+        double x=current.x()-matrix.e(),y=current.y()-matrix.f();
+        double u=(matrix.d()*x-matrix.c()*y)/det,v=(matrix.a()*y-matrix.b()*x)/det;
+        if(!Double.isFinite(u)||!Double.isFinite(v)) throw new IllegalArgumentException("undefinedresult");
+        return new Point(u,v);
+    }
+    void relativeMove(double x,double y) {var p=currentPoint();move(p.x()+x,p.y()+y);}
+    void relativeLine(double x,double y) {var p=currentPoint();line(p.x()+x,p.y()+y);}
+    void relativeCurve(double x1,double y1,double x2,double y2,double x3,double y3) {
+        var p=currentPoint();curve(p.x()+x1,p.y()+y1,p.x()+x2,p.y()+y2,p.x()+x3,p.y()+y3);
+    }
     void close() { if(current!=null) {path.add(new Close());current=start;} }
     void clear() {path.clear();current=null;start=null;}
     void paint(Paint paint) {
