@@ -14,7 +14,7 @@ class GhostscriptIT {
         var rows=new ArrayList<String>();
         rows.add("file\tstatus\tmean_absolute_rgb_error\tdifferent_pixels");
         int count=0;
-        boolean matplotlibCompared=false,gnuplotCompared=false,graphvizCompared=false;
+        boolean matplotlibCompared=false,gnuplotCompared=false,graphvizCompared=false,inkscapeCompared=false;
         try(var stream=Files.list(dir)) {
             for(Path eps:stream.filter(p->p.toString().endsWith(".eps")).sorted().toList()) {
                 count++;
@@ -49,6 +49,10 @@ class GhostscriptIT {
                     matplotlibCompared=true;
                     assertTrue(error/(3.0*pixels*255)<=0.01,"Matplotlib RGB error regression");
                 }
+                if(eps.getFileName().toString().equals("inkscape-shapes.eps")) {
+                    inkscapeCompared=true;
+                    assertTrue(error/(3.0*pixels*255)<=0.01,"Inkscape RGB error regression");
+                }
                 if(eps.getFileName().toString().equals("graphviz-graph.eps")) {
                     graphvizCompared=true;
                     assertTrue(error/(3.0*pixels*255)<=0.025,"Graphviz RGB error regression");
@@ -62,6 +66,7 @@ class GhostscriptIT {
         }
         Files.write(dir.resolve("ghostscript-results.tsv"),rows);
         rows.forEach(System.out::println);
+        if(Boolean.getBoolean("corpus.inkscape.required")) assertTrue(inkscapeCompared,"Inkscape reference comparison required");
         assertTrue(count>=3);
         assertTrue(matplotlibCompared,"Matplotlib reference comparison required");
         assertTrue(graphvizCompared,"Graphviz reference comparison required");
