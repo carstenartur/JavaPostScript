@@ -2,7 +2,7 @@ name: Dense vector allocation profiling
 on:
   push:
     branches: [feature/packed-path-prototype]
-    paths: ['.github/workflows/packed-vector-jfr.yml', 'src/main/java/io/github/carstenartur/postscript/GraphicsModel.java']
+    paths: ['.github/workflows/packed-vector-jfr.yml', 'src/main/java/io/github/carstenartur/postscript/GraphicsModel.java', 'benchmarks/RetainedPage.java']
   workflow_dispatch:
 permissions:
   contents: read
@@ -30,6 +30,7 @@ jobs:
             java benchmarks/JfrHotspots.java "target/profiles/$enabled.jfr" | tee "target/profiles/$enabled.hotspots.txt"
             java -Djava.awt.headless=true -Dpostscript.packedPaths="$enabled" -cp target/classes benchmarks/RetainedPage.java target/corpus/gnuplot-vector-stress.eps > "target/profiles/$enabled.heap.txt"
             head -40 "target/profiles/$enabled.heap.txt"
+            grep "^Total" "target/profiles/$enabled.heap.txt"
             jfr summary "target/profiles/$enabled.jfr" > "target/profiles/$enabled.summary.txt"
           done
       - uses: actions/upload-artifact@v4
