@@ -1,0 +1,25 @@
+name: PNG compression study
+on:
+  pull_request:
+    paths: ['.github/workflows/png-compression-study.yml','src/jmh/java/io/github/carstenartur/postscript/PngCompressionBenchmark.java']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - run: mvn -B -Pbenchmarks clean verify
+      - run: java -jar target/*-benchmarks.jar '.*PngCompressionBenchmark.encode' -f 2 -wi 3 -i 3 -w 1s -r 1s -prof gc -jvmArgsAppend '-Xmx1g' -rf json -rff target/png-study.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: png-study
+          path: target/png-study.json
