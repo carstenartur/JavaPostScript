@@ -68,7 +68,7 @@ defineresource	missing
 dict	implemented-unverified
 dictstack	missing
 div	implemented-unverified
-dtransform	missing
+dtransform	implemented-unverified
 dup	implemented-unverified
 end	implemented-unverified
 eoclip	implemented-unverified
@@ -104,7 +104,7 @@ grestoreall	missing
 gsave	implemented-unverified
 gt	implemented-unverified
 idiv	partial
-idtransform	missing
+idtransform	implemented-unverified
 if	implemented-unverified
 ifelse	implemented-unverified
 image	missing
@@ -113,7 +113,7 @@ index	implemented-unverified
 initclip	missing
 initgraphics	missing
 invertmatrix	missing
-itransform	missing
+itransform	implemented-unverified
 known	implemented-unverified
 kshow	missing
 le	implemented-unverified
@@ -207,7 +207,7 @@ stroke	implemented-unverified
 sub	implemented-unverified
 systemdict	implemented-unverified
 token	missing
-transform	missing
+transform	implemented-unverified
 translate	partial
 true	implemented-unverified
 truncate	implemented-unverified
