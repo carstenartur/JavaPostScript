@@ -1,0 +1,42 @@
+name: Dense vector scaling study
+on:
+  push:
+    branches: [feature/large-vector-fixture]
+    paths: ['.github/workflows/vector-scaling.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  scaling:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - run: sudo apt-get update && sudo apt-get install -y gnuplot-nox ghostscript python3-pil time
+      - run: mvn -B clean verify
+      - run: |
+          mkdir -p target/scaling
+          printf 'samples_per_curve\tbytes\tjava_status\tgs_status\tjava_peak_kib\tgs_peak_kib\tmae\n' > target/scaling/results.tsv
+          for n in 200 2000 10000 20000 100000; do
+            base=target/scaling/$n
+            gnuplot -e "sample_count=$n;output_file='$base.eps'" corpus/vector-stress.gp
+            a=0; b=0
+            /usr/bin/time -f '%M' -o "$base.java.rss" timeout 60 java -Djava.awt.headless=true -Dpostscript.phaseTiming=true -cp target/classes io.github.carstenartur.postscript.render.EpsRasterCli "$base.eps" "$base.java.png" 2>"$base.java.log" || a=$?
+            /usr/bin/time -f '%M' -o "$base.gs.rss" timeout 60 gs -dSAFER -dBATCH -dNOPAUSE -dEPSCrop -sDEVICE=png16m -r72 -dTextAlphaBits=4 -dGraphicsAlphaBits=4 -sOutputFile="$base.gs.png" "$base.eps" >"$base.gs.log" 2>&1 || b=$?
+            mae=NA
+            if [ "$a" = 0 ] && [ "$b" = 0 ]; then
+              mae=$(python3 -c 'from PIL import Image,ImageChops,ImageStat; import sys; a,b=[Image.open(p).convert("RGBA") for p in sys.argv[1:]]; assert a.size==b.size; a,b=[Image.alpha_composite(Image.new("RGBA",im.size,"white"),im).convert("RGB") for im in (a,b)]; print(sum(ImageStat.Stat(ImageChops.difference(a,b)).mean)/765)' "$base.java.png" "$base.gs.png")
+            fi
+            printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$n" "$(wc -c < "$base.eps")" "$a" "$b" "$(tail -1 "$base.java.rss")" "$(tail -1 "$base.gs.rss")" "$mae" >> target/scaling/results.tsv
+          done
+          cat target/scaling/results.tsv
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vector-scaling
+          path: target/scaling/
