@@ -137,6 +137,7 @@ public final class Interpreter {
         for(Lexer.Token token;(token=cursor.next())!=null;) {
             parseToken(frames,token);
             if(frames.size()==1&&!frames.peek().isEmpty()) {
+                cursor.consumeTokenSeparator();
                 state.run(new Instructions(frames.peek()),0);
                 frames.peek().clear();
             }
