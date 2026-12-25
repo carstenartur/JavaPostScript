@@ -24,7 +24,7 @@ public final class Interpreter {
         @Override public int hashCode() {return body.hashCode();}
     }
     private enum Opcode {
-        ADD("add"), SUB("sub"), MUL("mul"), DIV("div"), NEG("neg"), ABS("abs"), SQRT("sqrt"), EXP("exp"), LN("ln"), LOG("log"), SIN("sin"), COS("cos"), ATAN("atan"), FLOOR("floor"), CEILING("ceiling"), ROUND("round"), TRUNCATE("truncate"), IDIV("idiv"), MOD("mod"), DUP("dup"), COUNT("count"), INDEX("index"), COPY("copy"), ROLL("roll"), EXCH("exch"), POP("pop"), CLEAR("clear"), NULL("null"), TRUE("true"), FALSE("false"), EQ("eq"), LT("lt"), GT("gt"), DEF("def"), DICT("dict"), BEGIN("begin"), END("end"), CURRENTDICT("currentdict"), SYSTEMDICT("systemdict"), USERDICT("userdict"), GLOBALDICT("globaldict"), KNOWN("known"), WHERE("where"), UNDEF("undef"), STORE("store"), LOAD("load"), ARRAY_OPEN("["), ARRAY_CLOSE("]"), DICT_OPEN("<<"), DICT_CLOSE(">>"), ARRAY("array"), LENGTH("length"), GET("get"), PUT("put"), GSAVE("gsave"), GRESTORE("grestore"), NEWPATH("newpath"), MOVETO("moveto"), RMOVETO("rmoveto"), RLINETO("rlineto"), RCURVETO("rcurveto"), CURRENTPOINT("currentpoint"), LINETO("lineto"), CURVETO("curveto"), CLOSEPATH("closepath"), STROKE("stroke"), FILL("fill"), EOFILL("eofill"), SETLINEWIDTH("setlinewidth"), SETMITERLIMIT("setmiterlimit"), SETLINECAP("setlinecap"), SETLINEJOIN("setlinejoin"), SETGRAY("setgray"), SETRGBCOLOR("setrgbcolor"), TRANSLATE("translate"), SCALE("scale"), ROTATE("rotate"), BIND("bind"), EXEC("exec"), IF("if"), IFELSE("ifelse"), REPEAT("repeat"), UNKNOWN("");
+        ADD("add"), SUB("sub"), MUL("mul"), DIV("div"), NEG("neg"), ABS("abs"), SQRT("sqrt"), EXP("exp"), LN("ln"), LOG("log"), SIN("sin"), COS("cos"), ATAN("atan"), FLOOR("floor"), CEILING("ceiling"), ROUND("round"), TRUNCATE("truncate"), IDIV("idiv"), MOD("mod"), DUP("dup"), COUNT("count"), INDEX("index"), COPY("copy"), ROLL("roll"), EXCH("exch"), POP("pop"), CLEAR("clear"), NULL("null"), TRUE("true"), FALSE("false"), EQ("eq"), NE("ne"), LE("le"), GE("ge"), AND("and"), OR("or"), XOR("xor"), NOT("not"), BITSHIFT("bitshift"), LT("lt"), GT("gt"), DEF("def"), DICT("dict"), BEGIN("begin"), END("end"), CURRENTDICT("currentdict"), SYSTEMDICT("systemdict"), USERDICT("userdict"), GLOBALDICT("globaldict"), KNOWN("known"), WHERE("where"), UNDEF("undef"), STORE("store"), LOAD("load"), ARRAY_OPEN("["), ARRAY_CLOSE("]"), DICT_OPEN("<<"), DICT_CLOSE(">>"), ARRAY("array"), LENGTH("length"), GET("get"), PUT("put"), GSAVE("gsave"), GRESTORE("grestore"), NEWPATH("newpath"), MOVETO("moveto"), RMOVETO("rmoveto"), RLINETO("rlineto"), RCURVETO("rcurveto"), CURRENTPOINT("currentpoint"), LINETO("lineto"), CURVETO("curveto"), CLOSEPATH("closepath"), STROKE("stroke"), FILL("fill"), EOFILL("eofill"), SETLINEWIDTH("setlinewidth"), SETMITERLIMIT("setmiterlimit"), SETLINECAP("setlinecap"), SETLINEJOIN("setlinejoin"), SETGRAY("setgray"), SETRGBCOLOR("setrgbcolor"), TRANSLATE("translate"), SCALE("scale"), ROTATE("rotate"), BIND("bind"), EXEC("exec"), IF("if"), IFELSE("ifelse"), REPEAT("repeat"), UNKNOWN("");
         final String text;
         Opcode(String text) { this.text=text; }
         static final Map<String,Opcode> BY_NAME;
@@ -131,6 +131,11 @@ public final class Interpreter {
     private static double number(Object o) {
         if (o instanceof Double n) return n;
         throw error("typecheck");
+    }
+    private static int integer(Object o) {
+        double n=number(o);
+        if(n!=Math.rint(n)||n<Integer.MIN_VALUE||n>Integer.MAX_VALUE) throw error("typecheck");
+        return (int)n;
     }
     private static boolean bool(Object o) {
         if (o instanceof Boolean b) return b;
@@ -288,7 +293,30 @@ public final class Interpreter {
                 case NULL -> push(NullValue.INSTANCE);
                 case TRUE -> push(true);
                 case FALSE -> push(false);
-                case EQ -> { Object b=pop(),a=pop(); push(a.equals(b)); }
+                case EQ, NE -> {
+                    Object b=pop(),a=pop();
+                    boolean equal;
+                    if(a instanceof Dictionary||a instanceof List<?>||a instanceof Procedure||
+                       b instanceof Dictionary||b instanceof List<?>||b instanceof Procedure) equal=a==b;
+                    else if(a instanceof Double x && b instanceof Double y) equal=x.doubleValue()==y.doubleValue();
+                    else equal=a.equals(b);
+                    push(opcode==Opcode.EQ?equal:!equal);
+                }
+                case LE, GE -> {double b=stack.popNumber(),a=stack.popNumber();push(opcode==Opcode.LE?a<=b:a>=b);}
+                case AND, OR, XOR -> {
+                    Object b=pop(),a=pop();
+                    if(a instanceof Boolean x && b instanceof Boolean y) {
+                        push(switch(opcode){case AND->x&y;case OR->x|y;default->x^y;});
+                    } else {
+                        int x=integer(a),y=integer(b);
+                        push((double)switch(opcode){case AND->x&y;case OR->x|y;default->x^y;});
+                    }
+                }
+                case NOT -> {Object a=pop();if(a instanceof Boolean b) push(!b);else push((double)~integer(a));}
+                case BITSHIFT -> {
+                    int shift=integer(pop()),value=integer(pop());
+                    push((double)(shift>=32||shift<=-32?0:shift>=0?value<<shift:value>>>-shift));
+                }
                 case LT -> { double b=stack.popNumber(),a=stack.popNumber(); push(a<b); }
                 case GT -> { double b=stack.popNumber(),a=stack.popNumber(); push(a>b); }
                 case DEF -> {
