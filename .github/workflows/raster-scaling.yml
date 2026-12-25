@@ -1,0 +1,38 @@
+name: Raster scaling reference
+on:
+  pull_request:
+    paths: ['corpus/generate-raster.py', '.github/workflows/raster-scaling.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - run: sudo apt-get update && sudo apt-get install -y ghostscript python3-pil
+      - run: mvn -B clean verify
+      - run: |
+          mkdir -p target/raster-scaling
+          for n in 16 64 128 256 512; do
+            base=target/raster-scaling/$n
+            python3 corpus/generate-raster.py "$n" "$n" "$base.eps"
+            gs -q -dSAFER -dBATCH -dNOPAUSE -dEPSCrop -sDEVICE=png16m -r72 -sOutputFile="$base.gs.png" "$base.eps"
+            if java -Djava.awt.headless=true -cp target/classes io.github.carstenartur.postscript.render.EpsRasterCli "$base.eps" "$base.java.png" >"$base.log" 2>&1; then
+              python3 -c 'from PIL import Image,ImageChops; import sys; a,b=[Image.open(p).convert("RGB") for p in sys.argv[1:]]; assert a.size==b.size; assert ImageChops.difference(a,b).getbbox() is None; print("Exact pixels:",a.size)' "$base.java.png" "$base.gs.png"
+            else
+              cat "$base.log"
+              if [ "$n" -le 128 ]; then exit 1; fi
+              echo "Conversion failed at $n; investigate resource limits or decoder errors"
+            fi
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: raster-scaling
+          path: target/raster-scaling/
