@@ -11,6 +11,9 @@ public final class EpsReader {
     public record Document(Interpreter.Program program,Viewport viewport) {
         public Page interpret(Interpreter interpreter) {return interpreter.render(program);}
     }
+    public record StreamingDocument(String source,Viewport viewport) {
+        public Page interpret(Interpreter interpreter) {return interpreter.renderStreaming(source);}
+    }
     private final Interpreter interpreter;
     private final int maxBytes;
     public EpsReader(Interpreter interpreter,int maxBytes) {
@@ -19,6 +22,10 @@ public final class EpsReader {
         this.maxBytes=maxBytes;
     }
     public Document read(byte[] bytes) {
+        var document=readStreaming(bytes);
+        return new Document(interpreter.compile(document.source()),document.viewport());
+    }
+    public StreamingDocument readStreaming(byte[] bytes) {
         Objects.requireNonNull(bytes);
         if(bytes.length>maxBytes) throw new IllegalArgumentException("EPS input limit");
         String source=new String(bytes,StandardCharsets.ISO_8859_1);
@@ -52,7 +59,7 @@ public final class EpsReader {
             }
         }
         if(depth!=0||box==null||hiresAtEnd&&hires==null) throw new IllegalArgumentException("Missing EPS bounds or malformed DSC");
-        return new Document(interpreter.compile(source),hires!=null?hires:box);
+        return new StreamingDocument(source,hires!=null?hires:box);
     }
     private static Viewport parseBox(String value) {
         String[] parts=value.split("\\s+");
