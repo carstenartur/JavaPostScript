@@ -374,14 +374,14 @@ public final class Interpreter {
             return (int)n;
         }
         @SuppressWarnings("unchecked")
-        void setArray(List<?> a,int i,Object value) { writable(a);checkGlobalReference(a,value);if(globalObject(a)) ((List<Object>)a).set(i,value);else mutations.set((List<Object>)a,i,value); }
+        void setArray(List<?> a,int i,Object value) { writable(a);checkGlobalReference(a,value);nativeFonts.clear();if(globalObject(a)) ((List<Object>)a).set(i,value);else mutations.set((List<Object>)a,i,value); }
         private boolean globalAllocation;
         private final Set<Object> globalObjects=Collections.newSetFromMap(new IdentityHashMap<>());
         boolean globalObject(Object o){return o==global||o==system||globalObjects.contains(o);}
         void checkGlobalReference(Object target,Object value){if(globalObject(target)&&composite(value)&&!globalObject(value)) throw error("invalidaccess");}
         String dictionaryKey(Object key){if(key instanceof Name n)return n.text();if(key instanceof String s){readable(s);return s;}if(key instanceof PsString s){readable(s);return s.toString();}throw error("typecheck");}
-        void putDictionary(Dictionary target,String key,Object value){writable(target);checkGlobalReference(target,value);if(globalObject(target)) target.put(key,value);else mutations.put(target,key,value);}
-        void removeDictionary(Dictionary target,String key){writable(target);if(globalObject(target)) target.remove(key);else mutations.remove(target,key);}
+        void putDictionary(Dictionary target,String key,Object value){writable(target);checkGlobalReference(target,value);nativeFonts.clear();if(globalObject(target)) target.put(key,value);else mutations.put(target,key,value);}
+        void removeDictionary(Dictionary target,String key){writable(target);nativeFonts.clear();if(globalObject(target)) target.remove(key);else mutations.remove(target,key);}
         private record VmSave(VmUndoLog.Checkpoint token,long epoch,GraphicsState.Checkpoint graphics,Dictionary font,List<Dictionary> fontStack) {}
         private final ArrayList<VmSave> vmSaves=new ArrayList<>();
         private void saveVm() {
@@ -634,6 +634,7 @@ public final class Interpreter {
                         text=Integer.toUnsignedString((int)value,radix).toUpperCase(java.util.Locale.ROOT);
                     }
                     if(text.length()>s.length())throw error("rangecheck");
+                    nativeFonts.clear();
                     for(int i=0;i<text.length();i++){
                         tick();int index=i;
                         if(undoLog.active()&&!globalObject(s)){int old=s.get(index);undoLog.record(()->s.set(index,old));}
@@ -820,6 +821,7 @@ public final class Interpreter {
                     Object target=pop(),file=pop();
                     if(!(target instanceof PsString s)||!(file instanceof Lexer.Cursor cursor)||cursor!=input) throw error("typecheck");
                     writable(s);
+                    nativeFonts.clear();
                     int n=0,high=-1;
                     while(n<s.length()){
                         tick();int value=cursor.readByte();
@@ -951,6 +953,7 @@ public final class Interpreter {
                     readable(from);writable(to);
                     if(index>to.size()||from.size()>to.size()-index) throw error("rangecheck");
                     for(int i=0;i<from.size();i++) tick();
+                    nativeFonts.clear();
                     if(!undoLog.active() && !globalObject(to) && from instanceof PsArray src && to instanceof PsArray dst) dst.copyFrom(index,src);
                     else {
                         var values=new ArrayList<>(from);
@@ -986,7 +989,7 @@ public final class Interpreter {
                         var replacement=new ArrayList<>(old);replacement.set(index,item);p.replaceBody(replacement);
                     }
                     else if (target instanceof Dictionary d) {d.writable();putDictionary(d,dictionaryKey(key),item);}
-                    else if(target instanceof PsString s) {int i=size(key),b=integer(item);if(i>=s.length()||b<0||b>255) throw error("rangecheck");writable(s);if(undoLog.active()&&!globalObject(s)){int old=s.get(i);undoLog.record(()->s.set(i,old));}s.set(i,b);}
+                    else if(target instanceof PsString s) {int i=size(key),b=integer(item);if(i>=s.length()||b<0||b>255) throw error("rangecheck");writable(s);nativeFonts.clear();if(undoLog.active()&&!globalObject(s)){int old=s.get(i);undoLog.record(()->s.set(i,old));}s.set(i,b);}
                     else if (target instanceof List<?> a) {
                         int i=size(key);
                         if (i>=a.size()) throw error("rangecheck");
