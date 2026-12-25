@@ -12,7 +12,7 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: maven
-      - run: sudo apt-get update && sudo apt-get install -y gnuplot-nox python3-matplotlib ghostscript
+      - run: sudo apt-get update && sudo apt-get install -y gnuplot-nox python3-matplotlib ghostscript graphviz
       - run: mvn -B -Pcorpus,ghostscript clean verify
       - uses: actions/upload-artifact@v4
         if: always()
