@@ -1,0 +1,39 @@
+package io.github.carstenartur.postscript.eps;
+
+import io.github.carstenartur.postscript.Interpreter;
+import io.github.carstenartur.postscript.render.Java2DRenderer;
+import java.nio.file.*;
+import java.util.*;
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+
+class CorpusIT {
+    @Test void generatedDocuments() throws Exception {
+        Path directory=Path.of("target/corpus");
+        var report=new ArrayList<String>();
+        report.add("file\tstatus\tdetail");
+        int count=0;
+        var interpreter=new Interpreter(1_000_000);
+        var reader=new EpsReader(interpreter,1_000_000);
+        try(var files=Files.list(directory)) {
+            for(var file:files.filter(p->p.toString().endsWith(".eps")).sorted().toList()) {
+                count++;
+                try {
+                    if(Files.size(file)>1_000_000) throw new IllegalArgumentException("EPS input limit");
+                    var doc=reader.read(Files.readAllBytes(file));
+                    var page=doc.interpret(interpreter);
+                    var image=new Java2DRenderer(1,10_000_000).render(page,doc.viewport());
+                    javax.imageio.ImageIO.write(image,"png",directory.resolve(file.getFileName()+".png").toFile());
+                    report.add(file.getFileName()+"\tRENDERED\t"+page.drawings().size()+" drawings");
+                } catch(IllegalArgumentException e) {
+                    report.add(file.getFileName()+"\tUNSUPPORTED\t"+String.valueOf(e.getMessage()).replaceAll("[\\r\\n\\t]"," "));
+                }
+            }
+        }
+        Files.write(directory.resolve("results.tsv"),report);
+        report.forEach(System.out::println);
+        assertTrue(count>=2,"Expected both generated EPS fixtures");
+        if(Boolean.getBoolean("corpus.strict"))
+            assertTrue(report.stream().noneMatch(s->s.contains("\tUNSUPPORTED\t")), "Unsupported corpus documents");
+    }
+}
