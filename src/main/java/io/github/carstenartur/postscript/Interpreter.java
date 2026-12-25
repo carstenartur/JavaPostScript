@@ -89,12 +89,15 @@ public final class Interpreter {
         void writable() {if(readOnly) throw error("invalidaccess");}
     }
     private final int limit;
+    private final int maxSourceChars,maxImageSamples,maxImagePixels;
     private final FontMetricsProvider fontMetrics;
     public Interpreter(int limit) {this(limit,(name,text)->{throw error("unsupported font metrics: "+name);});}
-    public Interpreter(int limit,FontMetricsProvider fontMetrics) {
+    public Interpreter(int limit,FontMetricsProvider fontMetrics) {this(limit,fontMetrics,1_000_000,limit,limit);}
+    public Interpreter(int limit,FontMetricsProvider fontMetrics,int maxSourceChars,int maxImageSamples,int maxImagePixels) {
         this.fontMetrics=Objects.requireNonNull(fontMetrics);
-        if (limit <= 0) throw new IllegalArgumentException("limit");
+        if (limit <= 0||maxSourceChars<=0||maxImageSamples<=0||maxImagePixels<=0) throw new IllegalArgumentException("limit");
         this.limit = limit;
+        this.maxSourceChars=maxSourceChars;this.maxImageSamples=maxImageSamples;this.maxImagePixels=maxImagePixels;
     }
     public List<Double> execute(String source) {
         return executeObjects(source).stream().map(Interpreter::number).toList();
@@ -145,7 +148,7 @@ public final class Interpreter {
     public List<Object> executeStreaming(String source) {return evaluateStreaming(source).stack.snapshot();}
     public GraphicsModel.Page renderStreaming(String source) {return evaluateStreaming(source).graphics.page();}
     private State evaluateStreaming(String source) {
-        var cursor=new Lexer.Cursor(source,limit);
+        var cursor=new Lexer.Cursor(source,limit,maxSourceChars);
         var state=new State();
         state.input=cursor;
         executeCursor(state,cursor,0);
@@ -529,10 +532,10 @@ public final class Interpreter {
             int components=format==RasterImage.Format.RGB8?3:1;
             if(bits!=1&&bits!=2&&bits!=4&&bits!=8&&bits!=12)throw error("rangecheck");
             long count=(long)width*height*components;
-            if(width==0||height==0||count>limit)throw error("limitcheck");
+            if(width==0||height==0||count>maxImageSamples||(long)width*height>maxImagePixels)throw error("limitcheck");
             long rowBytes=((long)width*components*bits+7)/8;
             long encodedLength=rowBytes*height;
-            if(encodedLength>limit)throw error("limitcheck");
+            if(encodedLength>maxImageSamples)throw error("limitcheck");
             double det=m.a()*m.d()-m.b()*m.c();
             if(det==0||!Double.isFinite(det))throw error("undefinedresult");
             var inverse=new GraphicsModel.Matrix(m.d()/det,-m.b()/det,-m.c()/det,m.a()/det,
@@ -551,7 +554,7 @@ public final class Interpreter {
                     samples[y*width*components+x]=(byte)(((polarity?value:max-value)*255+max/2)/max);
                 }
             }
-            graphics.image(new RasterImage(width,height,format,samples,placement,limit));
+            graphics.image(new RasterImage(width,height,format,samples,placement,maxImagePixels));
         }
         final class ImageInput {
             private final Object source;
