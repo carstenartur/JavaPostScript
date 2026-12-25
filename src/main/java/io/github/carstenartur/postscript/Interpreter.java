@@ -374,7 +374,7 @@ public final class Interpreter {
                 case DIV -> binary((a,b)->a/b);
                 case NEG -> push(finite(-stack.popNumber()));
                 case ABS -> push(Math.abs(stack.popNumber()));
-                case SQRT -> push(finite(Math.sqrt(stack.popNumber())));
+                case SQRT -> {double n=stack.popNumber();if(n<0) throw error("rangecheck");push(Math.sqrt(n));}
                 case EXP -> binary(Math::pow);
                 case LN -> push(finite(Math.log(stack.popNumber())));
                 case LOG -> push(finite(Math.log10(stack.popNumber())));
