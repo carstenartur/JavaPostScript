@@ -5,6 +5,11 @@ on:
       - 'src/jmh/java/io/github/carstenartur/postscript/GhostscriptProcessBenchmark.java'
       - '.github/workflows/ghostscript-benchmark.yml'
   workflow_dispatch:
+    inputs:
+      full:
+        description: Run full JMH measurements instead of smoke
+        type: boolean
+        default: true
 permissions:
   contents: read
 jobs:
@@ -19,9 +24,19 @@ jobs:
           cache: maven
       - run: sudo apt-get update && sudo apt-get install -y gnuplot-nox python3-matplotlib graphviz inkscape ghostscript texlive-latex-base
       - run: mvn -B -Pcorpus,inkscape-corpus,dvips-corpus,ghostscript,benchmarks clean verify
-      - run: mvn -B -Pbenchmarks,benchmark-smoke exec:exec@jmh '-Djmh.include=.*(GhostscriptProcessBenchmark.rasterProcess|GhostscriptProcessBenchmark.javaRasterProcess)' '-Djmh.parameter=-p=document=gnuplot-lines.eps,matplotlib-lines.eps,graphviz-graph.eps,inkscape-shapes.eps,dvips-typesetting.eps'
+      - if: github.event_name != 'workflow_dispatch' || !inputs.full
+        run: mvn -B -Pbenchmarks,benchmark-smoke exec:exec@jmh '-Djmh.include=.*(GhostscriptProcessBenchmark.rasterProcess|GhostscriptProcessBenchmark.javaRasterProcess)' '-Djmh.parameter=-p=document=gnuplot-lines.eps,matplotlib-lines.eps,graphviz-graph.eps,inkscape-shapes.eps,dvips-typesetting.eps'
+      - if: github.event_name == 'workflow_dispatch' && inputs.full
+        run: mvn -B -Pbenchmarks exec:exec@jmh '-Djmh.include=.*(GhostscriptProcessBenchmark.rasterProcess|GhostscriptProcessBenchmark.javaRasterProcess)' '-Djmh.parameter=-p=document=gnuplot-lines.eps,matplotlib-lines.eps,graphviz-graph.eps,inkscape-shapes.eps,dvips-typesetting.eps'
+      - run: |
+          java -version > target/process-environment.txt 2>&1
+          gs --version >> target/process-environment.txt
+          lscpu >> target/process-environment.txt
+          sha256sum target/corpus/*.eps >> target/process-environment.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: ghostscript-process-jmh
-          path: target/jmh-results.json
+          path: |
+            target/jmh-results.json
+            target/process-environment.txt
