@@ -48,6 +48,17 @@ class ImageOperatorTest {
         assertNotNull(image);
         assertArrayEquals(new int[]{0xff000000,0xff555555,0xffaaaaaa,0xffffffff},image.getRGB(0,0,2,2,null,0,2));
     }
+    @Test void independentImageLimits(){
+        FontMetricsProvider fonts=(name,text)->{throw new UnsupportedOperationException();};
+        String source="2 2 8 [1 0 0 1 0 0] <0055AAFF> image";
+        assertThrows(IllegalArgumentException.class,()->new Interpreter(1000,fonts,1000,3,4).renderStreaming(source));
+        assertThrows(IllegalArgumentException.class,()->new Interpreter(1000,fonts,1000,4,3).renderStreaming(source));
+        assertThrows(IllegalArgumentException.class,()->new Interpreter(1000,fonts,10,4,4).renderStreaming(source));
+        assertEquals(4,new Interpreter(1000,fonts,1000,4,4).renderStreaming(source).drawings().getFirst().raster().samples().length);
+        String large="%"+ "x".repeat(1_000_000)+"\n1";
+        assertThrows(IllegalArgumentException.class,()->new Interpreter(1000).executeStreaming(large));
+        assertEquals(java.util.List.of(1.0),new Interpreter(1000,fonts,1_000_010,4,4).executeStreaming(large));
+    }
     @Test void maskPolarity(){
         var interpreter=new Interpreter(1000);
         var page=interpreter.renderStreaming("2 1 false [1 0 0 1 0 0] <80> imagemask");
