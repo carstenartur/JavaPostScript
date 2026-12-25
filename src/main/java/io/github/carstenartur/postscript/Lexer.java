@@ -41,6 +41,16 @@ public final class Lexer {
         for(Token token; (token=cursor.next())!=null;) result.add(token);
         return List.copyOf(result);
     }
+    private static final class KnownSpellings {
+        static final java.util.Map<Integer,List<String>> BY_HASH=build();
+        private static java.util.Map<Integer,List<String>> build(){
+            var result=new java.util.HashMap<Integer,List<String>>();
+            for(String name:Interpreter.registeredNames())
+                result.computeIfAbsent(name.hashCode(),ignored->new ArrayList<>()).add(name);
+            result.replaceAll((key,value)->List.copyOf(value));
+            return java.util.Map.copyOf(result);
+        }
+    }
     /** Incremental scanner with a shared raw input position. */
     public static final class Cursor {
         private final String source;
@@ -62,6 +72,18 @@ public final class Lexer {
         }
         private char at(int index){return source!=null?source.charAt(index):buffer.charAt(index);}
         private String slice(int start,int end){return source!=null?source.substring(start,end):buffer.substring(start,end);}
+        private String knownWord(int start,int end){
+            int hash=0;
+            for(int p=start;p<end;p++)hash=31*hash+at(p);
+            var candidates=KnownSpellings.BY_HASH.get(hash);
+            if(candidates!=null)for(String candidate:candidates){
+                if(candidate.length()!=end-start)continue;
+                int p=0;
+                while(p<candidate.length()&&candidate.charAt(p)==at(start+p))p++;
+                if(p==candidate.length())return candidate;
+            }
+            return slice(start,end);
+        }
         public int position(){return i;}
         void consumeTokenSeparator(){if(available(i)&&space(at(i))){char c=at(i++);if(c==13&&available(i)&&at(i)==10)i++;}}
         public int readByte(){
@@ -149,7 +171,7 @@ public final class Lexer {
                 return new Token(Kind.DELIMITER, spelling, start);
             } else {
                 while (available(i) && !space(at(i)) && !delimiter(at(i))) i++;
-                String word = slice(start,i);
+                String word = knownWord(start,i);
                 Kind kind = numberWord(word) ? Kind.NUMBER : Kind.NAME;
                 return new Token(kind,word,start);
             }
