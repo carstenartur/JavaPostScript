@@ -171,6 +171,7 @@ final class GraphicsState {
         for(var segment:segments) tick.run();
         clip=new Clip(segments,evenOdd,clip);
     }
+    void image(RasterImage raster){drawings.add(Drawing.image(raster,color,clip));}
     void paint(Paint paint) {
         for(int i=0;i<pathSize();i++) tick.run();
         if(pathSize()!=0) drawings.add(new Drawing(packed==null?path:packed.snapshot(),paint,color,width,matrix,miterLimit,lineCap,lineJoin,dash,dashOffset,clip));
