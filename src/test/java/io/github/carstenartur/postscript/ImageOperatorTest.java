@@ -28,6 +28,14 @@ class ImageOperatorTest {
         var image=new Java2DRenderer(1,4).render(page,new Viewport(0,0,2,2));
         assertArrayEquals(new int[]{0xffff0000,0xff000000,0xff0000ff,0xffffffff},image.getRGB(0,0,2,2,null,0,2));
     }
+    @Test void procedureChunksAndCurrentfile(){
+        var interpreter=new Interpreter(1000);
+        var page=interpreter.renderStreaming("2 2 8 [1 0 0 1 0 0] {<0055>} image");
+        assertArrayEquals(new byte[]{0,85,0,85},page.drawings().getFirst().raster().samples());
+        var streamed=interpreter.renderStreaming("/buf 2 string def 2 2 8 [1 0 0 1 0 0] {currentfile buf readhexstring pop} image\n0055AAFF\nshowpage");
+        assertArrayEquals(new byte[]{0,85,(byte)170,(byte)255},streamed.drawings().getFirst().raster().samples());
+        assertThrows(IllegalArgumentException.class,()->interpreter.renderStreaming("1 1 8 [1 0 0 1 0 0] {()} image"));
+    }
     @Test void maskPolarity(){
         var interpreter=new Interpreter(1000);
         var page=interpreter.renderStreaming("2 1 false [1 0 0 1 0 0] <80> imagemask");
