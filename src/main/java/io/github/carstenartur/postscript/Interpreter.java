@@ -773,7 +773,7 @@ public final class Interpreter {
                     clearNativeFonts();
                     for(int i=0;i<text.length();i++){
                         tick();int index=i;
-                        if(journal){int old=s.get(index);undoLog.record(()->s.set(index,old));}
+                        if(undoLog.active()&&!globalObject(s)){int old=s.get(index);undoLog.record(()->s.set(index,old));}
                         s.set(index,text.charAt(i));
                     }
                     var result=s.prefix(text.length());
