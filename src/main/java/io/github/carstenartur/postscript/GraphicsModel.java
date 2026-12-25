@@ -36,8 +36,12 @@ public final class GraphicsModel {
         }
     }
     public enum Paint { STROKE,FILL,EVEN_ODD_FILL }
+    private static List<Segment> immutablePath(List<Segment> path){
+        if(path instanceof PackedPath)return path;
+        return Boolean.getBoolean("postscript.packedPaths")?new PackedPath(path):List.copyOf(path);
+    }
     public record Clip(List<Segment> path,boolean evenOdd,Clip parent) {
-        public Clip {path=List.copyOf(path);}
+        public Clip {path=immutablePath(path);}
     }
     public record Drawing(List<Segment> path,Paint paint,Color color,double lineWidth,Matrix strokeMatrix,double miterLimit,int lineCap,int lineJoin,List<Double> dash,double dashOffset,Clip clip) {
         public Drawing(List<Segment> path,Paint paint,Color color,double lineWidth,Matrix strokeMatrix,double miterLimit,int lineCap,int lineJoin,List<Double> dash,double dashOffset) {
