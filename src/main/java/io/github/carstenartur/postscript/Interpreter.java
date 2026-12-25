@@ -329,6 +329,9 @@ public final class Interpreter {
                 nameCache.clear();
             }
         }
+        private void invalidateName(String name){
+            if(nameCache!=null&&nameCache.remove(name)!=null&&nameCacheStats)nameInvalidations++;
+        }
         Object lookup(String name){
             if(nameCache==null)return lookupUncached(name);
             Object value=nameCache.get(name);
@@ -425,8 +428,8 @@ public final class Interpreter {
         boolean globalObject(Object o){return o==global||o==system||globalObjects.contains(o);}
         void checkGlobalReference(Object target,Object value){if(globalObject(target)&&composite(value)&&!globalObject(value)) throw error("invalidaccess");}
         String dictionaryKey(Object key){if(key instanceof Name n)return n.text();if(key instanceof String s){readable(s);return s;}if(key instanceof PsString s){readable(s);return s.toString();}throw error("typecheck");}
-        void putDictionary(Dictionary target,String key,Object value){invalidateNames();writable(target);checkGlobalReference(target,value);invalidateFontDictionary(target);if(globalObject(target)) target.put(key,value);else mutations.put(target,key,value);}
-        void removeDictionary(Dictionary target,String key){invalidateNames();writable(target);invalidateFontDictionary(target);if(globalObject(target)) target.remove(key);else mutations.remove(target,key);}
+        void putDictionary(Dictionary target,String key,Object value){invalidateName(key);writable(target);checkGlobalReference(target,value);invalidateFontDictionary(target);if(globalObject(target)) target.put(key,value);else mutations.put(target,key,value);}
+        void removeDictionary(Dictionary target,String key){invalidateName(key);writable(target);invalidateFontDictionary(target);if(globalObject(target)) target.remove(key);else mutations.remove(target,key);}
         private record VmSave(VmUndoLog.Checkpoint token,long epoch,GraphicsState.Checkpoint graphics,Dictionary font,List<Dictionary> fontStack) {}
         private final ArrayList<VmSave> vmSaves=new ArrayList<>();
         private void saveVm() {
