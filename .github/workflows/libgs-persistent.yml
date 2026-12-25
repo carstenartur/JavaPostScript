@@ -1,0 +1,45 @@
+name: Current persistent Ghostscript comparison
+on:
+  push:
+    branches: [feature/current-persistent-comparison]
+  pull_request:
+    paths: ['.github/workflows/libgs-persistent.yml','benchmarks/libgs_persistent.c']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - run: sudo apt-get update && sudo apt-get install -y gnuplot-nox python3-matplotlib graphviz inkscape texlive-latex-base ghostscript libgs-dev python3-pil
+      - run: mvn -B -Pcorpus,inkscape-corpus,dvips-corpus,ghostscript,benchmarks clean verify
+      - run: |
+          mkdir -p results
+          cc -O3 -Wall -Wextra -Werror benchmarks/libgs_persistent.c -lgs -o target/libgs-persistent
+          git rev-parse HEAD > results/revision.txt
+          sha256sum target/corpus/*.eps > results/fixtures.txt
+          gs --version > results/environment.txt
+          java -version >> results/environment.txt 2>&1
+          lscpu >> results/environment.txt
+          for name in gnuplot-lines matplotlib-lines graphviz-graph inkscape-shapes dvips-typesetting; do
+            input="$(realpath target/corpus/$name.eps)"
+            gs -q -dSAFER -dBATCH -dNOPAUSE -dEPSCrop -sDEVICE=png16m -r72 -dGraphicsAlphaBits=4 -dTextAlphaBits=4 -sOutputFile=results/reference.png "$input"
+            read -r geometry translation < <(python3 -c 'import re,sys; from PIL import Image; s=open(sys.argv[1],encoding="latin1").read(); b=re.findall(r"^%%BoundingBox: ([-0-9]+) ([-0-9]+) ([-0-9]+) ([-0-9]+)",s,re.M)[-1]; w,h=Image.open("results/reference.png").size; print(f"{w}x{h}",-int(b[0]),-int(b[1]))' "$input")
+            target/libgs-persistent "$input" "$(pwd)/results/$name-%03d.png" "$geometry" "$translation" > "results/$name.tsv"
+            python3 -c 'from PIL import Image; import glob,sys; ref=Image.open("results/reference.png").convert("RGB"); files=glob.glob("results/"+sys.argv[1]+"-*.png"); assert len(files)==200,len(files); assert all(Image.open(p).convert("RGB").tobytes()==ref.tobytes() and Image.open(p).size==ref.size for p in files)' "$name"
+            rm results/"$name"-*.png
+          done
+          mvn -B -Pbenchmarks exec:exec@jmh '-Djmh.include=.*WarmPngBenchmark.convert' '-Djmh.parameter=-p=document=gnuplot-lines.eps,matplotlib-lines.eps,graphviz-graph.eps,inkscape-shapes.eps,dvips-typesetting.eps' -Djmh.output=results/java.json
+      - run: python3 benchmarks/summarize_persistent.py results | tee results/summary.tsv
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: persistent-comparison
+          path: results/
