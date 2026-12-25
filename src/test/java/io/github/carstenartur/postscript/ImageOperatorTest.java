@@ -22,6 +22,17 @@ class ImageOperatorTest {
         var four=interpreter.renderStreaming("2 1 4 [1 0 0 1 0 0] <5A> image");
         assertArrayEquals(new byte[]{85,(byte)170},four.drawings().getFirst().raster().samples());
     }
+    @Test void rgbAndMaskPixels(){
+        var interpreter=new Interpreter(1000);
+        var page=interpreter.renderStreaming("2 2 scale 2 2 8 [2 0 0 -2 0 2] <FF000000FF000000FFFFFFFF> false 3 colorimage 0 setgray 2 2 true [2 0 0 -2 0 2] <4000> imagemask");
+        var image=new Java2DRenderer(1,4).render(page,new Viewport(0,0,2,2));
+        assertArrayEquals(new int[]{0xffff0000,0xff000000,0xff0000ff,0xffffffff},image.getRGB(0,0,2,2,null,0,2));
+    }
+    @Test void maskPolarity(){
+        var interpreter=new Interpreter(1000);
+        var page=interpreter.renderStreaming("2 1 false [1 0 0 1 0 0] <80> imagemask");
+        assertArrayEquals(new byte[]{0,(byte)255},page.drawings().getFirst().raster().samples());
+    }
     @Test void rejectsShortDataAndSingularMatrix(){
         var interpreter=new Interpreter(1000);
         assertThrows(IllegalArgumentException.class,()->interpreter.renderStreaming("2 2 8 [2 0 0 -2 0 2] <00> image"));
