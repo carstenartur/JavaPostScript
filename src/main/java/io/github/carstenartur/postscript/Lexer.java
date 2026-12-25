@@ -30,6 +30,7 @@ public final class Lexer {
             this.maxTokens=maxTokens;
         }
         public int position(){return i;}
+        void consumeTokenSeparator(){if(i<source.length()&&space(source.charAt(i))){char c=source.charAt(i++);if(c==13&&i<source.length()&&source.charAt(i)==10)i++;}}
         public int readByte(){if(i==source.length()) return -1;int value=source.charAt(i);if(value>255) throw new IllegalArgumentException("non-byte input");i++;return value;}
         public Token next(){
         while (i < source.length()) {
