@@ -166,12 +166,34 @@ public final class Interpreter {
             if(!(value instanceof Dictionary d)||!d.containsKey("FontType")||!d.containsKey("FontMatrix")) throw error("invalidfont");
             return d;
         }
+        private static final Set<String> STANDARD_FONTS=Set.of(
+            "Courier","Courier-Bold","Courier-Oblique","Courier-BoldOblique",
+            "Helvetica","Helvetica-Bold","Helvetica-Oblique","Helvetica-BoldOblique",
+            "Helvetica-Narrow","Helvetica-Narrow-Bold","Helvetica-Narrow-Oblique","Helvetica-Narrow-BoldOblique",
+            "Times-Roman","Times-Bold","Times-Italic","Times-BoldItalic",
+            "AvantGarde-Book","AvantGarde-BookOblique","AvantGarde-Demi","AvantGarde-DemiOblique",
+            "Bookman-Light","Bookman-LightItalic","Bookman-Demi","Bookman-DemiItalic",
+            "NewCenturySchlbk-Roman","NewCenturySchlbk-Bold","NewCenturySchlbk-Italic","NewCenturySchlbk-BoldItalic",
+            "Palatino-Roman","Palatino-Bold","Palatino-Italic","Palatino-BoldItalic",
+            "Symbol","ZapfDingbats","ZapfChancery-MediumItalic");
+        Dictionary standardFont(String name) {
+            var result=new Dictionary();
+            result.put("FontName",new Name(name));
+            result.put("FontType",1.0);
+            var matrix=new ArrayList<>(List.of(0.001,0.0,0.0,0.001,0.0,0.0));
+            readOnlyObjects.add(matrix);
+            result.put("FontMatrix",matrix);
+            result.readOnly=true;
+            fonts.put(name,result);
+            return result;
+        }
         Dictionary findFont(Object key) {
             String name;
             if(key instanceof Name n) name=n.text();
             else if(key instanceof String s) name=s;
             else throw error("typecheck");
             Object value=fonts.get(name);
+            if(value==null&&STANDARD_FONTS.contains(name)) return standardFont(name);
             if(value==null) throw error("invalidfont: "+name);
             return font(value);
         }
