@@ -33,12 +33,12 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
             BasicStroke stroke=null;
             io.github.carstenartur.postscript.GraphicsModel.Color previousColor=null;
             for(var d:page.drawings()) {
-                if(d.raster()!=null)throw new UnsupportedOperationException("Raster rendering not implemented");
                 if(d.clip()!=previousClip){
                     g.setClip(originalClip);
                     for(var c=d.clip();c!=null;c=c.parent()) g.clip(path(c.path(),c.evenOdd()));
                     previousClip=d.clip();
                 }
+                if(d.raster()!=null){drawRaster(g,d);continue;}
                 var path=path(d.path(),d.paint()==Paint.EVEN_ODD_FILL);
                 var c=d.color();
                 if(!c.equals(previousColor)){
@@ -70,6 +70,25 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
             }
         } finally {g.dispose();}
         return image;
+    }
+    private void drawRaster(java.awt.Graphics2D g,Drawing drawing){
+        var raster=drawing.raster();
+        if((long)raster.width()*raster.height()>Math.min(maxPixels,Integer.MAX_VALUE/4))
+            throw new IllegalArgumentException("Raster limit");
+        var image=new BufferedImage(raster.width(),raster.height(),BufferedImage.TYPE_INT_ARGB);
+        int[] pixels=((java.awt.image.DataBufferInt)image.getRaster().getDataBuffer()).getData();
+        var c=drawing.color();
+        int maskColor=new Color((float)c.red(),(float)c.green(),(float)c.blue()).getRGB()&0xffffff;
+        for(int y=0;y<raster.height();y++)for(int x=0;x<raster.width();x++){
+            int first=raster.sample(x,y,0);
+            pixels[y*raster.width()+x]=switch(raster.format()){
+                case GRAY8 -> 0xff000000|first*0x010101;
+                case RGB8 -> 0xff000000|(first<<16)|(raster.sample(x,y,1)<<8)|raster.sample(x,y,2);
+                case MASK8 -> (first<<24)|maskColor;
+            };
+        }
+        var m=raster.imageToPage();
+        g.drawImage(image,new AffineTransform(m.a(),m.b(),m.c(),m.d(),m.e(),m.f()),null);
     }
     private static boolean sameStroke(Drawing a,Drawing b){
         return a.lineWidth()==b.lineWidth()&&a.lineCap()==b.lineCap()&&a.lineJoin()==b.lineJoin()
