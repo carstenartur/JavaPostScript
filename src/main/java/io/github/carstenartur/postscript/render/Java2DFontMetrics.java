@@ -7,12 +7,34 @@ import java.awt.geom.AffineTransform;
 /** Optional approximate metrics using installed Java logical fonts, not Adobe AFM. */
 public final class Java2DFontMetrics implements FontMetricsProvider {
     private static final FontRenderContext CONTEXT=new FontRenderContext(new AffineTransform(),true,true);
-    @Override public Point advance(String name,String text) {
+    private static Font font(String name) {
         String family=name.startsWith("Courier")?Font.MONOSPACED:name.startsWith("Helvetica")?Font.SANS_SERIF:
             name.startsWith("Times")||name.startsWith("Palatino")||name.startsWith("Bookman")||name.startsWith("NewCentury")?Font.SERIF:null;
         if(family==null) throw new IllegalArgumentException("unsupported font metrics: "+name);
         int style=(name.contains("Bold")||name.contains("Demi")?Font.BOLD:0)|(name.contains("Italic")||name.contains("Oblique")?Font.ITALIC:0);
-        var font=new Font(family,style,1000);
-        return new Point(font.getStringBounds(text,CONTEXT).getWidth(),0);
+        return new Font(family,style,1000);
+    }
+    @Override public Point advance(String name,String text) {
+        return new Point(font(name).getStringBounds(text,CONTEXT).getWidth(),0);
+    }
+    @Override public java.util.List<io.github.carstenartur.postscript.GraphicsModel.Segment> outline(String name,String text) {
+        var result=new java.util.ArrayList<io.github.carstenartur.postscript.GraphicsModel.Segment>();
+        var it=font(name).createGlyphVector(CONTEXT,text).getOutline().getPathIterator(null);
+        double[] p=new double[6];double x=0,y=0;
+        while(!it.isDone()) {
+            switch(it.currentSegment(p)) {
+                case java.awt.geom.PathIterator.SEG_MOVETO -> {x=p[0];y=-p[1];result.add(new io.github.carstenartur.postscript.GraphicsModel.Move(new Point(x,y)));}
+                case java.awt.geom.PathIterator.SEG_LINETO -> {x=p[0];y=-p[1];result.add(new io.github.carstenartur.postscript.GraphicsModel.Line(new Point(x,y)));}
+                case java.awt.geom.PathIterator.SEG_QUADTO -> {
+                    double a=p[0],b=-p[1],u=p[2],v=-p[3];
+                    result.add(new io.github.carstenartur.postscript.GraphicsModel.Curve(new Point(x+2*(a-x)/3,y+2*(b-y)/3),new Point(u+2*(a-u)/3,v+2*(b-v)/3),new Point(u,v)));x=u;y=v;
+                }
+                case java.awt.geom.PathIterator.SEG_CUBICTO -> {x=p[4];y=-p[5];result.add(new io.github.carstenartur.postscript.GraphicsModel.Curve(new Point(p[0],-p[1]),new Point(p[2],-p[3]),new Point(x,y)));}
+                case java.awt.geom.PathIterator.SEG_CLOSE -> result.add(new io.github.carstenartur.postscript.GraphicsModel.Close());
+                default -> throw new IllegalArgumentException("invalid outline");
+            }
+            it.next();
+        }
+        return java.util.List.copyOf(result);
     }
 }
