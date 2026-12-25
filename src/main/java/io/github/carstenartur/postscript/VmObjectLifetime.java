@@ -22,6 +22,7 @@ final class VmObjectLifetime {
                 throw new IllegalArgumentException("invalidrestore");
         }
     }
+    boolean newerThan(long checkpoint,Object value){return births.getOrDefault(value,0L)>checkpoint;}
     void discardAfter(long checkpoint){
         births.entrySet().removeIf(entry->entry.getValue()>checkpoint);
     }
