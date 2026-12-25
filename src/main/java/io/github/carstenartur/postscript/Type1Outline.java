@@ -12,7 +12,15 @@ final class Type1Outline {
     private double x,y,sx,sy,wx,wy;
     private boolean metrics,open;
     private final List<Segment> path=new ArrayList<>();
-    static Glyph decode(byte[] bytes,int limit){return new Type1Outline().run(bytes,limit);}
+    private int remaining;
+    private List<byte[]> subrs;
+    static Glyph decode(byte[] bytes,int limit){return decode(bytes,List.of(),limit);}
+    static Glyph decode(byte[] bytes,List<byte[]> subrs,int limit){
+        var interpreter=new Type1Outline();
+        interpreter.remaining=limit;interpreter.subrs=subrs;
+        interpreter.run(bytes,0);
+        return new Glyph(new Point(interpreter.wx,interpreter.wy),interpreter.path);
+    }
     private void require(int n){if(size!=n)throw new IllegalArgumentException("charstring operands");}
     private Point point(){return new Point(x,y);}
     private void move(double dx,double dy){x+=dx;y+=dy;sx=x;sy=y;open=true;path.add(new Move(point()));}
@@ -21,8 +29,10 @@ final class Type1Outline {
         if(!open)throw new IllegalArgumentException("charstring path");
         x+=a;y+=b;Point first=point();x+=c;y+=d;Point second=point();x+=e;y+=f;path.add(new Curve(first,second,point()));
     }
-    private Glyph run(byte[] bytes,int limit){
-        var reader=new Type1CharStringReader(bytes,limit);
+    private void run(byte[] bytes,int depth){
+        if(depth>=10||bytes.length>remaining)throw new IllegalArgumentException("charstring limit");
+        remaining-=bytes.length;
+        var reader=new Type1CharStringReader(bytes,bytes.length);
         for(var t=reader.next();t!=null;t=reader.next()){
             if(t.number()){if(size==stack.length)throw new IllegalArgumentException("charstring stack");stack[size++]=t.value();continue;}
             switch(t.value()){
@@ -39,11 +49,22 @@ final class Type1Outline {
                 case 31 -> {require(4);curve(stack[0],0,stack[1],stack[2],0,stack[3]);}
                 case 9 -> {require(0);if(!open)throw new IllegalArgumentException("charstring path");path.add(new Close());x=sx;y=sy;open=false;}
                 case 1,3 -> require(2);
-                case 14 -> {require(0);if(!metrics)throw new IllegalArgumentException("charstring metrics");return new Glyph(new Point(wx,wy),path);}
+                case 10 -> {
+                    if(size==0)throw new IllegalArgumentException("charstring operands");
+                    double index=stack[--size];
+                    if(index!=Math.rint(index)||index<0||index>=subrs.size())throw new IllegalArgumentException("charstring subroutine index");
+                    run(subrs.get((int)index),depth+1);continue;
+                }
+                case 11 -> {if(depth==0)throw new IllegalArgumentException("charstring return");return;}
+                case 0x0c0c -> {
+                    if(size<2||stack[size-1]==0)throw new IllegalArgumentException("charstring div");
+                    stack[size-2]/=stack[size-1];size--;continue;
+                }
+                case 14 -> {require(0);if(depth!=0||!metrics)throw new IllegalArgumentException("charstring metrics");return;}
                 default -> throw new IllegalArgumentException("unsupported charstring operator: "+t.value());
             }
             size=0;
         }
-        throw new IllegalArgumentException("missing charstring endchar");
+        throw new IllegalArgumentException(depth==0?"missing charstring endchar":"missing charstring return");
     }
 }
