@@ -40,7 +40,7 @@ public final class EpsReader {
             int end=lineEnd(source,start);
             int offset=start;
             start=nextLine(source,end);
-            if(offset==end||source.charAt(offset)!=\'%\'){
+            if(offset==end||source.charAt(offset)!='%'){
                 if(depth==0)header=false;
                 continue;
             }
