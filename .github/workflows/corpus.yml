@@ -1,0 +1,21 @@
+name: EPS corpus
+on: [pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  corpus:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - run: sudo apt-get update && sudo apt-get install -y gnuplot-nox python3-matplotlib
+      - run: mvn -B -Pcorpus clean verify
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eps-corpus
+          path: target/corpus/
