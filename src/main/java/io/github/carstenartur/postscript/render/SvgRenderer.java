@@ -1,0 +1,50 @@
+package io.github.carstenartur.postscript.render;
+
+import io.github.carstenartur.postscript.GraphicsModel.*;
+import java.util.Objects;
+
+/** SVG adapter for fills and invertible affine strokes. */
+public final class SvgRenderer implements PageRenderer<String> {
+    @Override public String render(Page page,Viewport v) {
+        Objects.requireNonNull(page);
+        Objects.requireNonNull(v);
+        var out=new StringBuilder("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"");
+        out.append("0 0 ").append(v.width()).append(' ').append(v.height()).append("\">");
+        out.append("<g transform=\"matrix(1 0 0 -1 ").append(-v.x()).append(' ').append(v.y()+v.height()).append(")\">");
+        for(var d:page.drawings()) {
+            boolean stroke=d.paint()==Paint.STROKE;
+            Matrix m=stroke?d.strokeMatrix():Matrix.identity();
+            double det=m.a()*m.d()-m.b()*m.c();
+            if(stroke && (!Double.isFinite(det)||det==0||d.lineWidth()==0))
+                throw new IllegalArgumentException("Unsupported singular or hairline stroke");
+            out.append("<path d=\"");
+            for(var s:d.path()) {
+                switch(s) {
+                    case Move a -> {out.append('M');point(out,a.point(),m,det);}
+                    case Line a -> {out.append('L');point(out,a.point(),m,det);}
+                    case Curve a -> {out.append('C');point(out,a.first(),m,det);point(out,a.second(),m,det);point(out,a.end(),m,det);}
+                    case Close ignored -> out.append("Z ");
+                }
+            }
+            out.append('"');
+            var color=d.color();
+            String rgb="rgb("+(color.red()*100)+"%,"+(color.green()*100)+"%,"+(color.blue()*100)+"%)";
+            if(stroke) {
+                out.append(" fill=\"none\" stroke=\"").append(rgb).append("\" stroke-width=\"").append(d.lineWidth())
+                    .append("\" stroke-miterlimit=\"10\" transform=\"matrix(").append(m.a()).append(' ').append(m.b()).append(' ')
+                    .append(m.c()).append(' ').append(m.d()).append(' ').append(m.e()).append(' ').append(m.f()).append(")\"");
+            } else {
+                out.append(" fill=\"").append(rgb).append("\" fill-rule=\"")
+                    .append(d.paint()==Paint.EVEN_ODD_FILL?"evenodd":"nonzero").append('"');
+            }
+            out.append("/>");
+        }
+        return out.append("</g></svg>").toString();
+    }
+    private static void point(StringBuilder out,Point p,Matrix m,double det) {
+        double x=p.x()-m.e(),y=p.y()-m.f();
+        double a=(m.d()*x-m.c()*y)/det,b=(-m.b()*x+m.a()*y)/det;
+        if(!Double.isFinite(a)||!Double.isFinite(b)) throw new IllegalArgumentException("Invalid transformed point");
+        out.append(a).append(' ').append(b).append(' ');
+    }
+}
