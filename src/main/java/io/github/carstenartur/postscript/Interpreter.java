@@ -961,6 +961,8 @@ public final class Interpreter {
                     boolean journal=undoLog.active()&&!globalObject(s);
                     boolean hex=opcode==Opcode.READHEXSTRING;
                     int n=0,high=-1;
+                    if(hex&&!journal)n=cursor.readHexInto(s,this::tick);
+                    else {
                     while(n<s.length()){
                         tick();int value=cursor.readByte();
                         if(value<0) break;
@@ -978,6 +980,7 @@ public final class Interpreter {
                         int index=n++;
                         if(journal){int old=s.get(index);undoLog.record(()->s.set(index,old));}
                         s.set(index,high<<4);
+                    }
                     }
                     PsString result=s.prefix(n);
                     if(result!=s){
