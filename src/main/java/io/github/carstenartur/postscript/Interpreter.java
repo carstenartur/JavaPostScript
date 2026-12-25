@@ -559,22 +559,26 @@ public final class Interpreter {
         final class ImageInput {
             private final Object source;
             private final int depth;
-            private String chunk="";
-            private int offset;
+            private Object chunk;
+            private int offset,length;
             private boolean used;
             ImageInput(Object source,int depth){this.source=source;this.depth=depth;}
             int next(){
-                if(offset==chunk.length()){
+                if(offset==length){
                     Object value=source;
                     if(source instanceof Procedure p){
                         if(noAccessObjects.contains(p))throw error("invalidaccess");
                         tick();run(p.executable(),depth+1);value=pop();
                     }else if(used)throw error("rangecheck");
                     used=true;
-                    readable(value);chunk=textOperand(value);offset=0;
-                    if(chunk.isEmpty())throw error("rangecheck");
+                    readable(value);
+                    if(value instanceof String s)length=s.length();
+                    else if(value instanceof PsString s)length=s.length();
+                    else throw error("typecheck");
+                    chunk=value;offset=0;
+                    if(length==0)throw error("rangecheck");
                 }
-                tick();return chunk.charAt(offset++)&255;
+                tick();return chunk instanceof PsString s?s.get(offset++):((String)chunk).charAt(offset++)&255;
             }
         }
         double[] rectangleOperands() {
