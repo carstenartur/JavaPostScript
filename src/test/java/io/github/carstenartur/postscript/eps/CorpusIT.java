@@ -33,6 +33,7 @@ class CorpusIT {
         }
         Files.write(directory.resolve("results.tsv"),report);
         report.forEach(System.out::println);
+        assertTrue(report.stream().anyMatch(s->s.startsWith("graphviz-graph.eps\tRENDERED\t")),"Graphviz regression");
         assertTrue(count>=3,"Expected Matplotlib, Gnuplot and Graphviz fixtures");
         assertTrue(report.stream().anyMatch(s->s.startsWith("matplotlib-lines.eps\tRENDERED\t")),"Matplotlib regression");
         assertTrue(report.stream().anyMatch(s->s.startsWith("gnuplot-lines.eps\tRENDERED\t")),"Gnuplot regression");
