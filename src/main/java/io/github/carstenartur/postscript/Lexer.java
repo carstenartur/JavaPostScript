@@ -41,6 +41,22 @@ public final class Lexer {
         for(Token token; (token=cursor.next())!=null;) result.add(token);
         return List.copyOf(result);
     }
+    private static final class KnownSpellings {
+        static final String[] TABLE=build();
+        private static String[] build(){
+            var names=Interpreter.registeredNames();
+            int capacity=1;
+            while(capacity<names.size()*2)capacity<<=1;
+            var result=new String[capacity];
+            for(String name:names){
+                int slot=slot(name.hashCode(),capacity);
+                while(result[slot]!=null)slot=(slot+1)&(capacity-1);
+                result[slot]=name;
+            }
+            return result;
+        }
+        static int slot(int hash,int capacity){return (hash^(hash>>>16))&(capacity-1);}
+    }
     /** Incremental scanner with a shared raw input position. */
     public static final class Cursor {
         private final String source;
@@ -62,6 +78,17 @@ public final class Lexer {
         }
         private char at(int index){return source!=null?source.charAt(index):buffer.charAt(index);}
         private String slice(int start,int end){return source!=null?source.substring(start,end):buffer.substring(start,end);}
+        private String knownWord(int start,int end,int hash){
+            var table=KnownSpellings.TABLE;
+            int slot=KnownSpellings.slot(hash,table.length);
+            for(String candidate;(candidate=table[slot])!=null;slot=(slot+1)&(table.length-1)){
+                if(candidate.hashCode()!=hash||candidate.length()!=end-start)continue;
+                int p=0;
+                while(p<candidate.length()&&candidate.charAt(p)==at(start+p))p++;
+                if(p==candidate.length())return candidate;
+            }
+            return slice(start,end);
+        }
         public int position(){return i;}
         void consumeTokenSeparator(){if(available(i)&&space(at(i))){char c=at(i++);if(c==13&&available(i)&&at(i)==10)i++;}}
         public int readByte(){
@@ -148,8 +175,14 @@ public final class Lexer {
                 };
                 return new Token(Kind.DELIMITER, spelling, start);
             } else {
-                while (available(i) && !space(at(i)) && !delimiter(at(i))) i++;
-                String word = slice(start,i);
+                int hash=c;
+                while(available(i)){
+                    char next=at(i);
+                    if(space(next)||delimiter(next))break;
+                    hash=31*hash+next;
+                    i++;
+                }
+                String word = knownWord(start,i,hash);
                 Kind kind = numberWord(word) ? Kind.NUMBER : Kind.NAME;
                 return new Token(kind,word,start);
             }
