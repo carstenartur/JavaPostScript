@@ -878,7 +878,8 @@ public final class Interpreter {
                     }
                 }
                 case GET -> {
-                    Object key=pop(), target=pop();readable(target);
+                    Object key=pop(), target=pop();
+                    try {readable(target);
                     if(target instanceof PsString s) {int i=size(key);if(i>=s.length()) throw error("rangecheck");push((double)s.get(i));}
                     else if(target instanceof String s) {int i=size(key);if(i>=s.length()) throw error("rangecheck");push((double)s.charAt(i));}
                     else if (target instanceof List<?> a) {
@@ -890,6 +891,10 @@ public final class Interpreter {
                         if (!d.containsKey(name)) throw error("undefined: "+name);
                         push(d.get(name));
                     } else throw error("typecheck");
+                    } catch(IllegalArgumentException e){
+                        if(input==null)throw e;
+                        throw new IllegalArgumentException(e.getMessage()+" [get target="+target.getClass().getSimpleName()+", key="+key.getClass().getSimpleName()+"]",e);
+                    }
                 }
                 case PUT -> {
                     Object item=pop(),key=pop(),target=pop();
