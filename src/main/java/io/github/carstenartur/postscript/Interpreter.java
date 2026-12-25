@@ -14,10 +14,10 @@ public final class Interpreter {
         Objects.requireNonNull(source);
         if (source.length() > 1_000_000) throw new IllegalArgumentException("input limit");
         stack.clear();
-        int steps = 0;
-        for (String token : source.replaceAll("%[^\\r\\n]*", " ").split("\\s+")) {
-            if (token.isEmpty()) continue;
-            if (++steps > limit) throw new IllegalArgumentException("execution limit");
+        for (Lexer.Token lexeme : Lexer.scan(source, limit)) {
+            if (lexeme.kind() != Lexer.Kind.NUMBER && lexeme.kind() != Lexer.Kind.NAME)
+                throw new IllegalArgumentException("unsupported token at " + lexeme.offset());
+            String token = lexeme.text();
             switch (token) {
                 case "add" -> binary((a,b) -> a+b);
                 case "sub" -> binary((a,b) -> a-b);
