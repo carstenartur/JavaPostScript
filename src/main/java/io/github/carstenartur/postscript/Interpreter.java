@@ -215,10 +215,10 @@ public final class Interpreter {
             "Palatino-Roman","Palatino-Bold","Palatino-Italic","Palatino-BoldItalic",
             "Symbol","ZapfDingbats","ZapfChancery-MediumItalic");
         Dictionary standardFont(String name) {
-            var result=new Dictionary();
+            var result=allocated(new Dictionary());
             result.put("FontName",new Name(name));
             result.put("FontType",1.0);
-            var matrix=new ArrayList<>(List.of(0.001,0.0,0.0,0.001,0.0,0.0));
+            var matrix=allocated(new ArrayList<>(List.of(0.001,0.0,0.0,0.001,0.0,0.0)));
             readOnlyObjects.add(matrix);
             result.put("FontMatrix",matrix);
             result.readOnly=true;
@@ -237,9 +237,9 @@ public final class Interpreter {
         }
         Dictionary transformedFont(Dictionary source,GraphicsModel.Matrix transform) {
             var m=matrix(source.get("FontMatrix")).concat(transform);
-            var result=new Dictionary();
+            var result=allocated(new Dictionary());
             for(var entry:source.entrySet()) {tick();result.put(entry.getKey(),entry.getValue());}
-            result.put("FontMatrix",new ArrayList<>(List.of(m.a(),m.b(),m.c(),m.d(),m.e(),m.f())));
+            result.put("FontMatrix",allocated(new ArrayList<>(List.of(m.a(),m.b(),m.c(),m.d(),m.e(),m.f()))));
             result.readOnly=true;
             return result;
         }
@@ -275,7 +275,7 @@ public final class Interpreter {
                 tick();
                 body.add(item instanceof Procedure nested?materialize(nested,depth+1):item);
             }
-            var result=new Procedure(body);
+            var result=allocated(new Procedure(body));
             runtimeProcedures.put(template,result);
             runtimeProcedures.put(result,result);
             return result;
@@ -316,6 +316,11 @@ public final class Interpreter {
         }
         @SuppressWarnings("unchecked")
         void setArray(List<?> a,int i,Object value) { writable(a); mutations.set((List<Object>)a,i,value); }
+        private final VmObjectLifetime lifetime=new VmObjectLifetime();
+        private <T> T allocated(T value) {
+            if(undoLog.active()) {tick();return lifetime.allocated(value);}
+            return value;
+        }
         private final VmUndoLog undoLog=new VmUndoLog(this::tick);
         private final VmMutations mutations=new VmMutations(undoLog);
         void command(Command command,int depth) {
@@ -334,6 +339,7 @@ public final class Interpreter {
         boolean composite(Object o) {return o instanceof Dictionary||o instanceof List<?>||o instanceof Procedure||o instanceof String;}
         List<?> arrayView(List<?> source,int start,int end) {
             var view=source.subList(start,end);
+            if(undoLog.active()) {tick();lifetime.view(view,source);}
             if(!isWritable(source)) readOnlyObjects.add(view);
             return view;
         }
@@ -489,7 +495,7 @@ public final class Interpreter {
                 }
                 case DICT -> {
                     size(pop());
-                    push(new Dictionary());
+                    push(allocated(new Dictionary()));
                 }
                 case BEGIN -> {
                     if (!(pop() instanceof Dictionary d)) throw error("typecheck");
@@ -624,7 +630,7 @@ public final class Interpreter {
                     if(stack.isEmpty()) throw error("unmatchedmark");
                     pop();
                     if(items.size()%2!=0) throw error("rangecheck");
-                    var dictionary=new Dictionary();
+                    var dictionary=allocated(new Dictionary());
                     for(int i=items.size()-1;i>=1;i-=2) {
                         if(!(items.get(i) instanceof Name key)) throw error("typecheck");
                         dictionary.put(key.text(),items.get(i-1));
@@ -638,12 +644,12 @@ public final class Interpreter {
                     if (stack.isEmpty()) throw error("unmatchedmark");
                     pop();
                     Collections.reverse(items);
-                    push(new PsArray(items.toArray()));
+                    push(allocated(new PsArray(items.toArray())));
                 }
                 case ARRAY -> {
                     int n=size(pop());
                     for (int i=0;i<n;i++) tick();
-                    var data=new Object[n];Arrays.fill(data,NullValue.INSTANCE);push(new PsArray(data));
+                    var data=new Object[n];Arrays.fill(data,NullValue.INSTANCE);push(allocated(new PsArray(data)));
                 }
                 case ALOAD -> {
                     Object target=pop();
@@ -753,7 +759,7 @@ public final class Interpreter {
                     for(Object value:values) {tick();pattern.add(number(value));}
                     graphics.dash(pattern,offset);
                 }
-                case CURRENTDASH -> {push(new ArrayList<>(graphics.dash()));push(graphics.dashOffset());}
+                case CURRENTDASH -> {push(allocated(new ArrayList<>(graphics.dash())));push(graphics.dashOffset());}
                 case SETLINEJOIN -> graphics.lineJoin(stack.popNumber());
                 case SETMITERLIMIT -> graphics.miterLimit(stack.popNumber());
                 case SETLINEWIDTH -> graphics.width(stack.popNumber());
@@ -769,16 +775,16 @@ public final class Interpreter {
                     for(Object value:box) number(value);
                     if(number(source.get("XStep"))==0||number(source.get("YStep"))==0) throw error("rangecheck");
                     procedure(source.get("PaintProc"));
-                    var result=new Dictionary();
+                    var result=allocated(new Dictionary());
                     for(var entry:source.entrySet()) {tick();result.put(entry.getKey(),entry.getValue());}
                     var m=graphics.matrix().concat(transform);
-                    var patternMatrix=new ArrayList<>(List.of(m.a(),m.b(),m.c(),m.d(),m.e(),m.f()));
+                    var patternMatrix=allocated(new ArrayList<>(List.of(m.a(),m.b(),m.c(),m.d(),m.e(),m.f())));
                     readOnlyObjects.add(patternMatrix);
                     result.put("PatternMatrix",patternMatrix);
                     result.readOnly=true;
                     push(result);
                 }
-                case MATRIX -> push(new ArrayList<>(List.of(1.0,0.0,0.0,1.0,0.0,0.0)));
+                case MATRIX -> push(allocated(new ArrayList<>(List.of(1.0,0.0,0.0,1.0,0.0,0.0))));
                 case CURRENTMATRIX -> writeMatrix(pop(),graphics.matrix());
                 case DEFAULTMATRIX -> writeMatrix(pop(),GraphicsModel.Matrix.identity());
                 case SETMATRIX -> graphics.setMatrix(matrix(pop()));
