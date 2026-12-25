@@ -10,6 +10,9 @@ final class Type1FontProgram {
     private final Map<String,byte[]> glyphs;
     private final List<byte[]> subrs;
     private final int limit;
+    private final Map<String,Type1Outline.Glyph> cache=new HashMap<>();
+    private int cachedSegments;
+    private static final int MAX_CACHED_GLYPHS=256;
     Type1FontProgram(Map<String,byte[]> glyphs,List<byte[]> subrs,int lenIV,int limit){
         if(lenIV < -1 || limit<0)throw new IllegalArgumentException("font program limit");
         this.limit=limit;
@@ -30,10 +33,14 @@ final class Type1FontProgram {
     private static byte[] decode(byte[] data,int lenIV,int limit){
         return lenIV==-1?data.clone():Type1Cipher.decrypt(data,Type1Cipher.CHARSTRING_SEED,lenIV,limit);
     }
-    Type1Outline.Glyph glyph(String name){
+    synchronized Type1Outline.Glyph glyph(String name){
         byte[] data=glyphs.get(name);
-        if(data==null)data=glyphs.get(".notdef");
+        if(data==null){name=".notdef";data=glyphs.get(name);}
         if(data==null)throw new IllegalArgumentException("undefined glyph: "+name);
-        return Type1Outline.decode(data,subrs,limit);
+        var cached=cache.get(name);
+        if(cached!=null)return cached;
+        var glyph=Type1Outline.decode(data,subrs,limit);
+        if(cache.size()<MAX_CACHED_GLYPHS&&glyph.path().size()<=limit-cachedSegments){cache.put(name,glyph);cachedSegments+=glyph.path().size();}
+        return glyph;
     }
 }
