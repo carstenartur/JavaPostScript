@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
 
 width, height = map(int, sys.argv[1:3])
-if not (1 <= width <= 512 and 1 <= height <= 512):
+if not (1 <= width <= 3840 and 1 <= height <= 2160):
     raise ValueError("fixture dimensions outside supported study range")
 with Path(sys.argv[3]).open("w", encoding="ascii") as out:
     out.write(f"%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 {width} {height}\n%%EndComments\n")
