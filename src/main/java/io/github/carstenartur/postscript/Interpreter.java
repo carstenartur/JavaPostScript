@@ -315,9 +315,9 @@ public final class Interpreter {
         }
         Object lookup(String name) {
             if(dictionaries.size()==3){
-                Object value=user.get(name);
+                Object value=user.isEmpty()?null:user.get(name);
                 if(value!=null)return value;
-                value=global.get(name);
+                value=global.isEmpty()?null:global.get(name);
                 return value!=null?value:system.get(name);
             }
             for(int i=dictionaries.size()-1;i>=0;i--) {
