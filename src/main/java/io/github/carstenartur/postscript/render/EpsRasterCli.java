@@ -26,6 +26,6 @@ public final class EpsRasterCli {
         long rendered=System.nanoTime();
         if(!ImageIO.write(image,"PNG",Path.of(args[1]).toFile()))throw new java.io.IOException("PNG writer unavailable");
         long written=System.nanoTime();
-        if(timing)System.err.printf(java.util.Locale.ROOT,"%d\\t%d\\t%d\\t%d\\t%d\\t%d%n",initialized-start,read-initialized,parsed-read,interpreted-parsed,rendered-interpreted,written-rendered);
+        if(timing)System.err.printf(java.util.Locale.ROOT,"%d\t%d\t%d\t%d\t%d\t%d%n",initialized-start,read-initialized,parsed-read,interpreted-parsed,rendered-interpreted,written-rendered);
     }
 }
