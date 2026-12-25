@@ -21,7 +21,13 @@ public final class GraphicsModel {
     public record Curve(Point first,Point second,Point end) implements Segment {}
     public record Close() implements Segment {}
     public enum Paint { STROKE,FILL,EVEN_ODD_FILL }
-    public record Drawing(List<Segment> path,Paint paint,Color color,double lineWidth,Matrix strokeMatrix,double miterLimit,int lineCap,int lineJoin,List<Double> dash,double dashOffset) {
+    public record Clip(List<Segment> path,boolean evenOdd,Clip parent) {
+        public Clip {path=List.copyOf(path);}
+    }
+    public record Drawing(List<Segment> path,Paint paint,Color color,double lineWidth,Matrix strokeMatrix,double miterLimit,int lineCap,int lineJoin,List<Double> dash,double dashOffset,Clip clip) {
+        public Drawing(List<Segment> path,Paint paint,Color color,double lineWidth,Matrix strokeMatrix,double miterLimit,int lineCap,int lineJoin,List<Double> dash,double dashOffset) {
+            this(path,paint,color,lineWidth,strokeMatrix,miterLimit,lineCap,lineJoin,dash,dashOffset,null);
+        }
         public Drawing(List<Segment> path,Paint paint,Color color,double lineWidth,Matrix strokeMatrix,double miterLimit,int lineCap,int lineJoin) {
             this(path,paint,color,lineWidth,strokeMatrix,miterLimit,lineCap,lineJoin,List.of(),0);
         }
