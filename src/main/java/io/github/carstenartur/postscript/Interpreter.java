@@ -320,8 +320,13 @@ public final class Interpreter {
             return (int)n;
         }
         @SuppressWarnings("unchecked")
-        void setArray(List<?> a,int i,Object value) { writable(a); mutations.set((List<Object>)a,i,value); }
+        void setArray(List<?> a,int i,Object value) { writable(a);checkGlobalReference(a,value);if(globalObject(a)) ((List<Object>)a).set(i,value);else mutations.set((List<Object>)a,i,value); }
         private boolean globalAllocation;
+        private final Set<Object> globalObjects=Collections.newSetFromMap(new IdentityHashMap<>());
+        boolean globalObject(Object o){return o==global||o==system||globalObjects.contains(o);}
+        void checkGlobalReference(Object target,Object value){if(globalObject(target)&&composite(value)&&!globalObject(value)) throw error("invalidaccess");}
+        void putDictionary(Dictionary target,String key,Object value){checkGlobalReference(target,value);if(globalObject(target)) target.put(key,value);else mutations.put(target,key,value);}
+        void removeDictionary(Dictionary target,String key){if(globalObject(target)) target.remove(key);else mutations.remove(target,key);}
         private record VmSave(VmUndoLog.Checkpoint token,long epoch,GraphicsState.Checkpoint graphics,Dictionary font,List<Dictionary> fontStack) {}
         private final ArrayList<VmSave> vmSaves=new ArrayList<>();
         private void saveVm() {
@@ -347,7 +352,10 @@ public final class Interpreter {
         }
         private final VmObjectLifetime lifetime=new VmObjectLifetime();
         private <T> T allocated(T value) {
-            if(globalAllocation) throw error("unsupported: global VM allocation");
+            if(globalAllocation) {
+                if(!(value instanceof PsArray||value instanceof PsString||value instanceof Dictionary)) throw error("unsupported: global VM allocation");
+                tick();globalObjects.add(value);return value;
+            }
             if(undoLog.active()) {tick();return lifetime.allocated(value);}
             return value;
         }
@@ -369,16 +377,17 @@ public final class Interpreter {
         boolean composite(Object o) {return o instanceof Dictionary||o instanceof List<?>||o instanceof Procedure||o instanceof String||o instanceof PsString;}
         List<?> arrayView(List<?> source,int start,int end) {
             var view=source.subList(start,end);
-            if(undoLog.active()) {tick();lifetime.view(view,source);}
+            if(globalObject(source)) {tick();globalObjects.add(view);}
+            else if(undoLog.active()) {tick();lifetime.view(view,source);}
             if(!isWritable(source)) readOnlyObjects.add(view);
             return view;
         }
         void makeReadonly(Object value) {
             if(value instanceof Dictionary d) {
-                if(!d.readOnly&&undoLog.active()) undoLog.record(()->d.readOnly=false);
+                if(!d.readOnly&&undoLog.active()&&!globalObject(d)) undoLog.record(()->d.readOnly=false);
                 d.readOnly=true;
             } else {
-                if(!readOnlyObjects.contains(value)&&undoLog.active()) undoLog.record(()->readOnlyObjects.remove(value));
+                if(!readOnlyObjects.contains(value)&&undoLog.active()&&!globalObject(value)) undoLog.record(()->readOnlyObjects.remove(value));
                 readOnlyObjects.add(value);
             }
         }
@@ -574,7 +583,7 @@ public final class Interpreter {
                     Object operand=pop();
                     if (!(pop() instanceof Name n)) throw error("typecheck");
                     dictionaries.getLast().writable();
-                    mutations.put(dictionaries.getLast(),n.text(),operand);
+                    putDictionary(dictionaries.getLast(),n.text(),operand);
                 }
                 case DICT -> {
                     size(pop());
@@ -675,14 +684,14 @@ public final class Interpreter {
                 case UNDEF -> {
                     Object key=pop(),target=pop();
                     if(!(key instanceof Name n)||!(target instanceof Dictionary d)) throw error("typecheck");
-                    d.writable();mutations.remove(d,n.text());
+                    d.writable();removeDictionary(d,n.text());
                 }
                 case STORE -> {
                     Object value=pop();
                     if(!(pop() instanceof Name n)) throw error("typecheck");
                     var d=containing(n.text());
                     var target=d==null?dictionaries.getLast():d;
-                    target.writable();mutations.put(target,n.text(),value);
+                    target.writable();putDictionary(target,n.text(),value);
                 }
                 case LOAD -> {
                     if (!(pop() instanceof Name n)) throw error("typecheck");
@@ -702,7 +711,7 @@ public final class Interpreter {
                     var dictionary=allocated(new Dictionary());
                     for(int i=items.size()-1;i>=1;i-=2) {
                         if(!(items.get(i) instanceof Name key)) throw error("typecheck");
-                        dictionary.put(key.text(),items.get(i-1));
+                        checkGlobalReference(dictionary,items.get(i-1));dictionary.put(key.text(),items.get(i-1));
                     }
                     push(dictionary);
                 }
@@ -713,7 +722,9 @@ public final class Interpreter {
                     if (stack.isEmpty()) throw error("unmatchedmark");
                     pop();
                     Collections.reverse(items);
-                    push(allocated(new PsArray(items.toArray())));
+                    var array=allocated(new PsArray(items.toArray()));
+                    for(Object item:items) checkGlobalReference(array,item);
+                    push(array);
                 }
                 case STRING -> {int n=size(pop());for(int j=0;j<n;j++) tick();push(allocated(new PsString(n)));}
                 case ARRAY -> {
@@ -759,7 +770,7 @@ public final class Interpreter {
                     writable(to);
                     if(index>to.size()||from.size()>to.size()-index) throw error("rangecheck");
                     for(int i=0;i<from.size();i++) tick();
-                    if(!undoLog.active() && from instanceof PsArray src && to instanceof PsArray dst) dst.copyFrom(index,src);
+                    if(!undoLog.active() && !globalObject(to) && from instanceof PsArray src && to instanceof PsArray dst) dst.copyFrom(index,src);
                     else {
                         var values=new ArrayList<>(from);
                         for(int i=0;i<values.size();i++) setArray(to,index+i,values.get(i));
@@ -780,8 +791,8 @@ public final class Interpreter {
                 }
                 case PUT -> {
                     Object item=pop(),key=pop(),target=pop();
-                    if (target instanceof Dictionary d && key instanceof Name n) {d.writable();mutations.put(d,n.text(),item);}
-                    else if(target instanceof PsString s) {int i=size(key),b=integer(item);if(i>=s.length()||b<0||b>255) throw error("rangecheck");writable(s);if(undoLog.active()){int old=s.get(i);undoLog.record(()->s.set(i,old));}s.set(i,b);}
+                    if (target instanceof Dictionary d && key instanceof Name n) {d.writable();putDictionary(d,n.text(),item);}
+                    else if(target instanceof PsString s) {int i=size(key),b=integer(item);if(i>=s.length()||b<0||b>255) throw error("rangecheck");writable(s);if(undoLog.active()&&!globalObject(s)){int old=s.get(i);undoLog.record(()->s.set(i,old));}s.set(i,b);}
                     else if (target instanceof List<?> a) {
                         int i=size(key);
                         if (i>=a.size()) throw error("rangecheck");
