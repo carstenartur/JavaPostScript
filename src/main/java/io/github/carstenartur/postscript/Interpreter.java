@@ -101,6 +101,12 @@ public final class Interpreter {
         var frames = new ArrayDeque<List<Object>>();
         frames.push(new ArrayList<>());
         for (var token : tokens) {
+            parseToken(frames,token);
+        }
+        if (frames.size() != 1) throw error("unclosed procedure");
+        return new Program(frames.pop(),tokens.size());
+    }
+    private static void parseToken(ArrayDeque<List<Object>> frames,Lexer.Token token) {
             switch (token.kind()) {
                 case NUMBER -> frames.peek().add(finite(Double.parseDouble(token.text())));
                 case NAME -> frames.peek().add(new Command(token.text()));
@@ -118,9 +124,24 @@ public final class Interpreter {
                     } else throw error("unsupported delimiter: " + token.text());
                 }
             }
+    }
+    /** Execute top-level objects incrementally, preserving a single runtime state. */
+    public List<Object> executeStreaming(String source) {return evaluateStreaming(source).stack.snapshot();}
+    public GraphicsModel.Page renderStreaming(String source) {return evaluateStreaming(source).graphics.page();}
+    private State evaluateStreaming(String source) {
+        var cursor=new Lexer.Cursor(source,limit);
+        var state=new State();
+        var frames=new ArrayDeque<List<Object>>();
+        frames.push(new ArrayList<>());
+        for(Lexer.Token token;(token=cursor.next())!=null;) {
+            parseToken(frames,token);
+            if(frames.size()==1&&!frames.peek().isEmpty()) {
+                state.run(new Instructions(frames.peek()),0);
+                frames.peek().clear();
+            }
         }
-        if (frames.size() != 1) throw error("unclosed procedure");
-        return new Program(frames.pop(),tokens.size());
+        if(frames.size()!=1) throw error("unclosed procedure");
+        return state;
     }
     private State evaluate(Program program) {
         Objects.requireNonNull(program);
