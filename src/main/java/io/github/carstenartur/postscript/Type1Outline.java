@@ -37,9 +37,9 @@ final class Type1Outline {
         if(depth>=10||bytes.length>remaining)throw new IllegalArgumentException("charstring limit");
         remaining-=bytes.length;
         var reader=new Type1CharStringReader(bytes,bytes.length);
-        for(var t=reader.next();t!=null;t=reader.next()){
-            if(t.number()){if(size==stack.length)throw new IllegalArgumentException("charstring stack");stack[size++]=t.value();continue;}
-            switch(t.value()){
+        while(reader.advance()){
+            if(reader.number()){if(size==stack.length)throw new IllegalArgumentException("charstring stack");stack[size++]=reader.value();continue;}
+            switch(reader.value()){
                 case 13 -> {require(2);x=stack[0];y=0;wx=stack[1];metrics=true;}
                 case 0x0c07 -> {require(4);x=stack[0];y=stack[1];wx=stack[2];wy=stack[3];metrics=true;}
                 case 21 -> {require(2);move(stack[0],stack[1]);}
@@ -85,7 +85,7 @@ final class Type1Outline {
                     stack[size-2]/=stack[size-1];size--;continue;
                 }
                 case 14 -> {require(0);if(depth!=0||!metrics)throw new IllegalArgumentException("charstring metrics");return;}
-                default -> throw new IllegalArgumentException("unsupported charstring operator: "+t.value());
+                default -> throw new IllegalArgumentException("unsupported charstring operator: "+reader.value());
             }
             size=0;
         }
