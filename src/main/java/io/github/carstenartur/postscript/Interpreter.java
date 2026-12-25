@@ -24,7 +24,7 @@ public final class Interpreter {
         @Override public int hashCode() {return body.hashCode();}
     }
     private enum Opcode {
-        ADD("add"), SUB("sub"), MUL("mul"), DIV("div"), NEG("neg"), DUP("dup"), EXCH("exch"), POP("pop"), CLEAR("clear"), NULL("null"), TRUE("true"), FALSE("false"), EQ("eq"), LT("lt"), GT("gt"), DEF("def"), DICT("dict"), BEGIN("begin"), END("end"), CURRENTDICT("currentdict"), LOAD("load"), ARRAY_OPEN("["), ARRAY_CLOSE("]"), DICT_OPEN("<<"), DICT_CLOSE(">>"), ARRAY("array"), LENGTH("length"), GET("get"), PUT("put"), GSAVE("gsave"), GRESTORE("grestore"), NEWPATH("newpath"), MOVETO("moveto"), LINETO("lineto"), CURVETO("curveto"), CLOSEPATH("closepath"), STROKE("stroke"), FILL("fill"), EOFILL("eofill"), SETLINEWIDTH("setlinewidth"), SETGRAY("setgray"), SETRGBCOLOR("setrgbcolor"), TRANSLATE("translate"), SCALE("scale"), ROTATE("rotate"), BIND("bind"), EXEC("exec"), IF("if"), IFELSE("ifelse"), REPEAT("repeat"), UNKNOWN("");
+        ADD("add"), SUB("sub"), MUL("mul"), DIV("div"), NEG("neg"), DUP("dup"), EXCH("exch"), POP("pop"), CLEAR("clear"), NULL("null"), TRUE("true"), FALSE("false"), EQ("eq"), LT("lt"), GT("gt"), DEF("def"), DICT("dict"), BEGIN("begin"), END("end"), CURRENTDICT("currentdict"), LOAD("load"), ARRAY_OPEN("["), ARRAY_CLOSE("]"), DICT_OPEN("<<"), DICT_CLOSE(">>"), ARRAY("array"), LENGTH("length"), GET("get"), PUT("put"), GSAVE("gsave"), GRESTORE("grestore"), NEWPATH("newpath"), MOVETO("moveto"), LINETO("lineto"), CURVETO("curveto"), CLOSEPATH("closepath"), STROKE("stroke"), FILL("fill"), EOFILL("eofill"), SETLINEWIDTH("setlinewidth"), SETMITERLIMIT("setmiterlimit"), SETGRAY("setgray"), SETRGBCOLOR("setrgbcolor"), TRANSLATE("translate"), SCALE("scale"), ROTATE("rotate"), BIND("bind"), EXEC("exec"), IF("if"), IFELSE("ifelse"), REPEAT("repeat"), UNKNOWN("");
         final String text;
         Opcode(String text) { this.text=text; }
         static final Map<String,Opcode> BY_NAME;
@@ -335,6 +335,7 @@ public final class Interpreter {
                 case STROKE -> graphics.paint(GraphicsModel.Paint.STROKE);
                 case FILL -> graphics.paint(GraphicsModel.Paint.FILL);
                 case EOFILL -> graphics.paint(GraphicsModel.Paint.EVEN_ODD_FILL);
+                case SETMITERLIMIT -> graphics.miterLimit(stack.popNumber());
                 case SETLINEWIDTH -> graphics.width(stack.popNumber());
                 case SETGRAY -> { double g=stack.popNumber();graphics.rgb(g,g,g); }
                 case SETRGBCOLOR -> { double b=stack.popNumber(),g=stack.popNumber(),r=stack.popNumber();graphics.rgb(r,g,b); }
