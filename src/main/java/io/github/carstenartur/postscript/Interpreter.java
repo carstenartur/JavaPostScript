@@ -73,6 +73,8 @@ public final class Interpreter {
     public enum NullValue { INSTANCE }
     private static final class Dictionary extends HashMap<String,Object> {
         private static final long serialVersionUID = 1L;
+        Dictionary(){super();}
+        Dictionary(int expectedSize){super((int)Math.ceil(expectedSize/0.75));}
         boolean readOnly;
         void writable() {if(readOnly) throw error("invalidaccess");}
     }
@@ -197,7 +199,7 @@ public final class Interpreter {
         }
         final OperandStack stack = new OperandStack(limit);
         final ArrayList<Dictionary> dictionaries = new ArrayList<>();
-        final Dictionary system=new Dictionary(),global=new Dictionary(),user=new Dictionary();
+        final Dictionary system=new Dictionary(Opcode.BY_NAME.size()+8),global=new Dictionary(),user=new Dictionary();
         final Dictionary fonts=new Dictionary();
         final Dictionary status=new Dictionary();
         Dictionary currentFont;
