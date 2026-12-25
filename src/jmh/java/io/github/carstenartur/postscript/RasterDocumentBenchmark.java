@@ -21,14 +21,22 @@ public class RasterDocumentBenchmark {
     private EpsReader.StreamingDocument document;
     private GraphicsModel.Page page;
     private Java2DRenderer renderer;
+    private Path input,output;
     @Setup public void setup() throws Exception {
         interpreter=new Interpreter(150_000_000,new Java2DFontMetrics(),60_000_000,25_000_000,9_000_000);
-        document=new EpsReader(interpreter,60_000_000).readStreaming(
-            Files.readAllBytes(Path.of("target/raster-scaling",size+".eps")));
+        input=Path.of("target/raster-scaling",size+".eps");
+        output=Files.createTempFile("raster-benchmark-",".png");
+        document=new EpsReader(interpreter,60_000_000).readStreaming(Files.readAllBytes(input));
         page=document.interpret(interpreter);
         renderer=new Java2DRenderer(1,10_000_000);
         if(page.drawings().size()!=1||page.drawings().getFirst().raster()==null)
             throw new IllegalStateException("Expected one raster operation");
+    }
+    @TearDown public void cleanup() throws java.io.IOException {Files.deleteIfExists(output);}
+    @Benchmark public long warmPng() throws java.io.IOException {
+        var doc=new EpsReader(interpreter,60_000_000).readStreaming(Files.readAllBytes(input));
+        if(!javax.imageio.ImageIO.write(renderer.render(doc.interpret(interpreter),doc.viewport()),"PNG",output.toFile()))throw new java.io.IOException("PNG writer unavailable");
+        return Files.size(output);
     }
     @Benchmark public GraphicsModel.Page interpret(){return document.interpret(interpreter);}
     @Benchmark public java.awt.image.BufferedImage raster(){return renderer.render(page,document.viewport());}
