@@ -29,6 +29,7 @@ jobs:
             java -jar target/*-benchmarks.jar ".*${benchmark}\\.streamingEndToEndRaster" -p=document="$doc" -f 1 -wi 3 -i 3 -w 2s -r 2s -jvmArgsAppend "-XX:StartFlightRecording=filename=$(pwd)/target/profiles/$doc.jfr,settings=profile,dumponexit=true"
             jfr summary "target/profiles/$doc.jfr" > "target/profiles/$doc.summary.txt"
             jfr print --events jdk.ExecutionSample,jdk.ObjectAllocationSample --stack-depth 12 "target/profiles/$doc.jfr" > "target/profiles/$doc.samples.txt"
+            java benchmarks/JfrHotspots.java "target/profiles/$doc.jfr" | tee "target/profiles/$doc.hotspots.txt"
           done
       - uses: actions/upload-artifact@v4
         if: always()
