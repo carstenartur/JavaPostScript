@@ -57,6 +57,35 @@ final class OperandStack {
         double n=numbers[a];numbers[a]=numbers[b];numbers[b]=n;
         Object o=references[a];references[a]=references[b];references[b]=o;
     }
+    void index(int depth) {
+        require(depth+1);reserve();
+        int source=size-1-depth;
+        numbers[size]=numbers[source];references[size]=references[source];size++;
+    }
+    void copy(int count) {
+        require(count);
+        if(count>limit-size) throw new IllegalArgumentException("stackoverflow");
+        int start=size-count;
+        for(int i=0;i<count;i++) {
+            reserve();numbers[size]=numbers[start+i];references[size]=references[start+i];size++;
+        }
+    }
+    void roll(int count,int shift) {
+        require(count);
+        if(count==0) return;
+        int n=Math.floorMod(shift,count);
+        if(n==0) return;
+        reverse(size-count,size-1);
+        reverse(size-count,size-count+n-1);
+        reverse(size-count+n,size-1);
+    }
+    private void reverse(int a,int b) {
+        while(a<b) {
+            double n=numbers[a];numbers[a]=numbers[b];numbers[b]=n;
+            Object o=references[a];references[a]=references[b];references[b]=o;
+            a++;b--;
+        }
+    }
     void clear() {Arrays.fill(references,0,size,null);size=0;}
     List<Object> snapshot() {
         var result=new ArrayList<Object>(size);
