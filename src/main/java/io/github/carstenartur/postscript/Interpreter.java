@@ -421,7 +421,7 @@ public final class Interpreter {
             if(!(value instanceof VmSave save)) throw error("typecheck");
             int index=vmSaves.indexOf(save);
             if(index<0) throw error("invalidrestore");
-            lifetime.validate(save.epoch(),stack.snapshot(),this::tick);
+            stack.validateLifetime(lifetime,save.epoch(),this::tick);
             lifetime.validate(save.epoch(),dictionaries,this::tick);
             undoLog.restore(save.token());
             clearNativeFonts();
