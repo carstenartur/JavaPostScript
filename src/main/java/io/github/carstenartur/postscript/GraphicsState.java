@@ -4,7 +4,7 @@ import java.util.*;
 import static io.github.carstenartur.postscript.GraphicsModel.*;
 
 final class GraphicsState {
-    private record Saved(Matrix matrix,Color color,double width,double miterLimit,int lineCap,int lineJoin,List<Segment> path,Point current,Point start) {}
+    private record Saved(Matrix matrix,Color color,double width,double miterLimit,int lineCap,int lineJoin,List<Double> dash,double dashOffset,List<Segment> path,Point current,Point start) {}
     private final Deque<Saved> saved=new ArrayDeque<>();
     private final List<Drawing> drawings=new ArrayList<>();
     private final List<Segment> path=new ArrayList<>();
@@ -12,6 +12,8 @@ final class GraphicsState {
     private Color color=new Color(0,0,0);
     private double width=1,miterLimit=10;
     private int lineCap,lineJoin;
+    private List<Double> dash=List.of();
+    private double dashOffset;
     private Point current,start;
     private final Runnable tick;
     GraphicsState(Runnable tick) { this.tick=tick; }
@@ -19,12 +21,12 @@ final class GraphicsState {
     void save() {
         if(saved.size()>=128) throw new IllegalArgumentException("limitcheck");
         for(var segment:path) tick.run();
-        saved.push(new Saved(matrix,color,width,miterLimit,lineCap,lineJoin,List.copyOf(path),current,start));
+        saved.push(new Saved(matrix,color,width,miterLimit,lineCap,lineJoin,dash,dashOffset,List.copyOf(path),current,start));
     }
     void restore() {
         if(saved.isEmpty()) throw new IllegalArgumentException("invalidrestore");
         var s=saved.pop();
-        matrix=s.matrix();color=s.color();width=s.width();miterLimit=s.miterLimit();lineCap=s.lineCap();lineJoin=s.lineJoin();
+        matrix=s.matrix();color=s.color();width=s.width();miterLimit=s.miterLimit();lineCap=s.lineCap();lineJoin=s.lineJoin();dash=s.dash();dashOffset=s.dashOffset();
         path.clear();path.addAll(s.path());current=s.current();start=s.start();
     }
     Matrix matrix() {return matrix;}
@@ -65,7 +67,7 @@ final class GraphicsState {
     void clear() {path.clear();current=null;start=null;}
     void paint(Paint paint) {
         for(var segment:path) tick.run();
-        if(!path.isEmpty()) drawings.add(new Drawing(path,paint,color,width,matrix,miterLimit,lineCap,lineJoin));
+        if(!path.isEmpty()) drawings.add(new Drawing(path,paint,color,width,matrix,miterLimit,lineCap,lineJoin,dash,dashOffset));
         clear();
     }
     private static int lineStyle(double value) {
@@ -73,6 +75,14 @@ final class GraphicsState {
         return (int)value;
     }
     void lineCap(double value) {lineCap=lineStyle(value);}
+    void dash(List<Double> values,double offset) {
+        double sum=0;
+        for(double value:values) {if(value<0) throw new IllegalArgumentException("rangecheck");sum+=value;}
+        if(!values.isEmpty()&&(sum<=0||!Double.isFinite(sum))) throw new IllegalArgumentException("rangecheck");
+        dash=List.copyOf(values);dashOffset=offset;
+    }
+    List<Double> dash() {return dash;}
+    double dashOffset() {return dashOffset;}
     void lineJoin(double value) {lineJoin=lineStyle(value);}
     void miterLimit(double value) {if(value<1) throw new IllegalArgumentException("rangecheck");miterLimit=value;}
     void width(double w) { if(w<0) throw new IllegalArgumentException("rangecheck");width=w; }
