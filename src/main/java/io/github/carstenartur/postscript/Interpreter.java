@@ -370,6 +370,7 @@ public final class Interpreter {
             } else if(item instanceof Procedure p) push(materialize(p,depth+1));
             else push(item);
         }
+        final boolean stackPairExperiment=Boolean.getBoolean("postscript.stackPairs");
         void run(Instructions body, int depth) {
             if (depth >= 128) throw error("execution nesting limit");
             for(int i=0;i<body.kinds.length;i++) {
@@ -386,6 +387,14 @@ public final class Interpreter {
                     }
                     case Instructions.BOUND -> {
                         Opcode op=(Opcode)body.operands[i];
+                        if(stackPairExperiment&&operatorCounts==null&&op==Opcode.EXCH&&i+1<body.kinds.length
+                                &&body.kinds[i+1]==Instructions.BOUND&&body.operands[i+1]==Opcode.DUP){
+                            try {stack.exchange();} catch(IllegalArgumentException e){if(input==null)throw e;throw new IllegalArgumentException(e.getMessage()+" [operator "+op.text+"]",e);}
+                            tick();
+                            try {stack.duplicate();} catch(IllegalArgumentException e){if(input==null)throw e;throw new IllegalArgumentException(e.getMessage()+" [operator "+Opcode.DUP.text+"]",e);}
+                            i++;
+                            continue;
+                        }
                         try {operator(op,depth);} catch(IllegalArgumentException e){if(input==null)throw e;throw new IllegalArgumentException(e.getMessage()+" [operator "+op.text+"]",e);}
                     }
                     default -> throw new AssertionError("Invalid instruction");
