@@ -1,0 +1,54 @@
+name: Array copy comparison
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/array-copy-comparison.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: candidate
+      - uses: actions/checkout@v4
+        with:
+          ref: 45254442261590db33bbc414f23f9875da7342aa
+          path: baseline
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+          cache-dependency-path: '**/pom.xml'
+      - name: Use identical benchmark source
+        run: |
+          cp candidate/src/jmh/java/io/github/carstenartur/postscript/InterpreterBenchmark.java baseline/src/jmh/java/io/github/carstenartur/postscript/InterpreterBenchmark.java
+          mkdir results
+          java -version 2> results/java.txt
+          lscpu > results/cpu.txt
+          git -C baseline rev-parse HEAD > results/baseline.txt
+          git -C candidate rev-parse HEAD > results/candidate.txt
+          sha256sum candidate/src/jmh/java/io/github/carstenartur/postscript/InterpreterBenchmark.java > results/benchmark.sha256
+      - name: Build both revisions
+        run: |
+          for side in baseline candidate; do
+            (cd "$side" && mvn -B -Pbenchmarks clean verify)
+          done
+      - name: Measure ABBA with equal budgets
+        run: |
+          for entry in baseline:1 candidate:1 candidate:2 baseline:2; do
+            side=${entry%:*}
+            round=${entry#*:}
+            jar=$(find "$side/target" -maxdepth 1 -name '*benchmarks*.jar' | head -1)
+            test -n "$jar"
+            java -jar "$jar" '.*executeArrayCopy' -p iterations=100,1000,10000 -f 2 -wi 4 -i 4 -w 1s -r 1s -prof gc -rf json -rff "results/$side-$round.json"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: array-copy-comparison
+          path: results/
