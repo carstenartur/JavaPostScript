@@ -7,13 +7,17 @@ import java.util.function.DoubleBinaryOperator;
 public final class Interpreter {
     public record Name(String text) {}
     public static final class Procedure {
-        private final List<Object> body;
-        private final Instructions instructions;
+        private List<Object> body;
+        private Instructions instructions;
         public Procedure(List<Object> body) {
             this.body=List.copyOf(body);
             this.instructions=new Instructions(this.body);
         }
         public List<Object> body() {return body;}
+        private void replaceBody(List<Object> replacement) {
+            body=List.copyOf(replacement);
+            instructions=new Instructions(body);
+        }
         @Override public boolean equals(Object other) {
             return other instanceof Procedure p && body.equals(p.body);
         }
@@ -145,6 +149,21 @@ public final class Interpreter {
             }
             return null;
         }
+        final IdentityHashMap<Procedure,Procedure> runtimeProcedures=new IdentityHashMap<>();
+        Procedure materialize(Procedure template,int depth) {
+            if(depth>=128) throw error("execution nesting limit");
+            var existing=runtimeProcedures.get(template);
+            if(existing!=null) return existing;
+            var body=new ArrayList<Object>(template.body().size());
+            for(Object item:template.body()) {
+                tick();
+                body.add(item instanceof Procedure nested?materialize(nested,depth+1):item);
+            }
+            var result=new Procedure(body);
+            runtimeProcedures.put(template,result);
+            runtimeProcedures.put(result,result);
+            return result;
+        }
         int remaining = limit;
         final GraphicsState graphics = new GraphicsState(this::tick);
         void tick() { if (remaining-- <= 0) throw error("execution limit"); }
@@ -164,7 +183,10 @@ public final class Interpreter {
                 tick();
                 switch(body.kinds[i]) {
                     case Instructions.NUMBER -> push(body.numbers[i]);
-                    case Instructions.OBJECT -> push(body.operands[i]);
+                    case Instructions.OBJECT -> {
+                        Object item=body.operands[i];
+                        push(item instanceof Procedure p?materialize(p,depth+1):item);
+                    }
                     case Instructions.COMMAND -> command((Command)body.operands[i],depth);
                     case Instructions.BOUND -> operator((Opcode)body.operands[i],depth);
                     default -> throw new AssertionError("Invalid instruction");
@@ -198,7 +220,8 @@ public final class Interpreter {
                 else if(item instanceof Procedure nested) body.add(bind(nested,depth+1));
                 else body.add(item);
             }
-            return new Procedure(body);
+            p.replaceBody(body);
+            return p;
         }
         void operator(Opcode opcode,int depth) {
             switch(opcode) {
