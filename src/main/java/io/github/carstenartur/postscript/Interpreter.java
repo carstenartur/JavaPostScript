@@ -24,7 +24,7 @@ public final class Interpreter {
         @Override public int hashCode() {return body.hashCode();}
     }
     private enum Opcode {
-        ADD("add"), SUB("sub"), MUL("mul"), DIV("div"), NEG("neg"), DUP("dup"), EXCH("exch"), POP("pop"), CLEAR("clear"), NULL("null"), TRUE("true"), FALSE("false"), EQ("eq"), LT("lt"), GT("gt"), DEF("def"), DICT("dict"), BEGIN("begin"), END("end"), CURRENTDICT("currentdict"), LOAD("load"), ARRAY_OPEN("["), ARRAY_CLOSE("]"), ARRAY("array"), LENGTH("length"), GET("get"), PUT("put"), GSAVE("gsave"), GRESTORE("grestore"), NEWPATH("newpath"), MOVETO("moveto"), LINETO("lineto"), CURVETO("curveto"), CLOSEPATH("closepath"), STROKE("stroke"), FILL("fill"), EOFILL("eofill"), SETLINEWIDTH("setlinewidth"), SETGRAY("setgray"), SETRGBCOLOR("setrgbcolor"), TRANSLATE("translate"), SCALE("scale"), ROTATE("rotate"), BIND("bind"), EXEC("exec"), IF("if"), IFELSE("ifelse"), REPEAT("repeat"), UNKNOWN("");
+        ADD("add"), SUB("sub"), MUL("mul"), DIV("div"), NEG("neg"), DUP("dup"), EXCH("exch"), POP("pop"), CLEAR("clear"), NULL("null"), TRUE("true"), FALSE("false"), EQ("eq"), LT("lt"), GT("gt"), DEF("def"), DICT("dict"), BEGIN("begin"), END("end"), CURRENTDICT("currentdict"), LOAD("load"), ARRAY_OPEN("["), ARRAY_CLOSE("]"), DICT_OPEN("<<"), DICT_CLOSE(">>"), ARRAY("array"), LENGTH("length"), GET("get"), PUT("put"), GSAVE("gsave"), GRESTORE("grestore"), NEWPATH("newpath"), MOVETO("moveto"), LINETO("lineto"), CURVETO("curveto"), CLOSEPATH("closepath"), STROKE("stroke"), FILL("fill"), EOFILL("eofill"), SETLINEWIDTH("setlinewidth"), SETGRAY("setgray"), SETRGBCOLOR("setrgbcolor"), TRANSLATE("translate"), SCALE("scale"), ROTATE("rotate"), BIND("bind"), EXEC("exec"), IF("if"), IFELSE("ifelse"), REPEAT("repeat"), UNKNOWN("");
         final String text;
         Opcode(String text) { this.text=text; }
         static final Map<String,Opcode> BY_NAME;
@@ -64,7 +64,7 @@ public final class Interpreter {
             this.body=new Instructions(body);this.tokenCount=tokenCount;
         }
     }
-    private enum Mark { ARRAY }
+    private enum Mark { ARRAY, DICTIONARY }
     public enum NullValue { INSTANCE }
     private static final class Dictionary extends HashMap<String,Object> {
         private static final long serialVersionUID = 1L;
@@ -105,7 +105,7 @@ public final class Interpreter {
                     } else if (token.text().equals("}") && frames.size() > 1) {
                         var proc = new Procedure(frames.pop());
                         frames.peek().add(proc);
-                    } else if (token.text().equals("[") || token.text().equals("]")) {
+                    } else if (token.text().equals("[") || token.text().equals("]") || token.text().equals("<<") || token.text().equals(">>")) {
                         frames.peek().add(new Command(token.text()));
                     } else throw error("unsupported delimiter: " + token.text());
                 }
@@ -264,6 +264,22 @@ public final class Interpreter {
                     Object found=lookup(n.text());
                     if (found==null) throw error("undefined: "+n.text());
                     push(found);
+                }
+                case DICT_OPEN -> push(Mark.DICTIONARY);
+                case DICT_CLOSE -> {
+                    var items=new ArrayList<Object>();
+                    while(!stack.isEmpty() && stack.peek()!=Mark.DICTIONARY) {
+                        tick(); items.add(pop());
+                    }
+                    if(stack.isEmpty()) throw error("unmatchedmark");
+                    pop();
+                    if(items.size()%2!=0) throw error("rangecheck");
+                    var dictionary=new Dictionary();
+                    for(int i=items.size()-1;i>=1;i-=2) {
+                        if(!(items.get(i) instanceof Name key)) throw error("typecheck");
+                        dictionary.put(key.text(),items.get(i-1));
+                    }
+                    push(dictionary);
                 }
                 case ARRAY_OPEN -> push(Mark.ARRAY);
                 case ARRAY_CLOSE -> {
