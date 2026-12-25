@@ -29,6 +29,7 @@ jobs:
               printf '%s\t%s\t%s\t%s\n' "$(basename "$input")" "$trial" "$(cat target/phase.tmp)" "$((end-start))" >> target/phases.tsv
             done
           done
+          awk -F '\t' 'NF != 9 {exit 1} END {if (NR != 26) exit 1}' target/phases.tsv
           cat target/phases.tsv
       - uses: actions/upload-artifact@v4
         with:
