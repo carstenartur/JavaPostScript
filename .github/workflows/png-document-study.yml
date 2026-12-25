@@ -19,12 +19,12 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y gnuplot-nox
       - run: mvn -B -Pbenchmarks clean verify
       - run: |
-          mkdir -p target/png-documents
+          mkdir -p target/png-documents target/corpus
           python3 corpus/generate-raster.py 1280 720 target/png-documents/1280x720.eps
           python3 corpus/generate-raster.py 3840 2160 target/png-documents/3840x2160.eps
           gnuplot corpus/generate.gp
           cp target/corpus/gnuplot-lines.eps target/png-documents/gnuplot.eps
-          java -jar target/*-benchmarks.jar '.*PngDocumentBenchmark.convert' -p fixture=1280x720,3840x2160,gnuplot -f 2 -wi 3 -i 3 -w 1s -r 1s -prof gc -jvmArgsAppend '-Xmx1g' -rf json -rff target/png-document-study.json
+          java -jar target/*-benchmarks.jar '.*PngDocumentBenchmark.convert' -p fixture=1280x720,3840x2160,gnuplot -foe true -f 2 -wi 3 -i 3 -w 1s -r 1s -prof gc -jvmArgsAppend '-Xmx1g' -rf json -rff target/png-document-study.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
