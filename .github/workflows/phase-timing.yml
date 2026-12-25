@@ -1,0 +1,36 @@
+name: EPS phase timing
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/phase-timing.yml'
+      - 'src/main/java/io/github/carstenartur/postscript/render/EpsRasterCli.java'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  phases:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - run: sudo apt-get update && sudo apt-get install -y gnuplot-nox python3-matplotlib graphviz inkscape texlive-latex-base ghostscript
+      - run: mvn -B -Pcorpus,inkscape-corpus,dvips-corpus,ghostscript clean verify
+      - run: |
+          printf 'document\ttrial\tinit_ns\tread_ns\tdsc_ns\tinterpret_ns\traster_ns\tpng_ns\twall_ns\n' > target/phases.tsv
+          for input in target/corpus/*.eps; do
+            for trial in 1 2 3 4 5; do
+              start=$(date +%s%N)
+              java -Djava.awt.headless=true -Dpostscript.phaseTiming=true -cp target/classes io.github.carstenartur.postscript.render.EpsRasterCli "$input" target/phase.png 2>target/phase.tmp
+              end=$(date +%s%N)
+              printf '%s\t%s\t%s\t%s\n' "$(basename "$input")" "$trial" "$(cat target/phase.tmp)" "$((end-start))" >> target/phases.tsv
+            done
+          done
+          cat target/phases.tsv
+      - uses: actions/upload-artifact@v4
+        with:
+          name: eps-phase-timing
+          path: target/phases.tsv
