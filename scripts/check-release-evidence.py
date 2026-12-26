@@ -9,7 +9,7 @@ import xml.etree.ElementTree as ET
 root = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--distribution", type=Path, default=root / "target/distribution")
-parser.add_argument("--notes", type=Path, default=root / "docs/RELEASE-NOTES.md")
+parser.add_argument("--notes", type=Path, default=root / "target/release-evidence.md")
 parser.add_argument("--timings", type=Path)
 args = parser.parse_args()
 notes = args.notes.read_text(encoding="utf-8")

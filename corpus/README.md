@@ -15,3 +15,8 @@ Record generator versions and hashes. The files under `target/corpus` can
 vary by platform and version. Inspect `results.tsv` for interpretation
 failures. Compare pixels separately before using the timing results.
 The workflow uploads TSV and text reports for seven days.
+
+The Matplotlib generator suppresses tick labels and rejects font resources
+before inserting two original geometric glyphs. The sequence ABA exercises
+repeated Type 3 glyphs without relying on a host font. The separate dvips
+test still exercises real TeX fonts locally. Do not commit generated output.

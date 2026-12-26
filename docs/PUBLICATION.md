@@ -20,8 +20,8 @@ a binary release and publication to a package registry are separate decisions.
 - [ ] Review all branches, tags, commits, author metadata, issues, pull requests,
   attachments, Actions logs, caches and downloadable artifacts for secrets,
   personal material and third-party rights. The working tree alone cannot establish this.
-- [ ] Verify removal or expiry of the 262 [legacy EPS archives](legacy-eps.tsv)
-  with `python3 scripts/legacy-eps.py`. Keep the generators.
+- [ ] Check retained artifacts, including generated EPS, JVM recordings and
+  diagnostic XML. Do not expose private diagnostics through a visibility change.
 - [ ] Check organization policy, enable private vulnerability reporting and
   verify the link in SECURITY.md. Restrict default Actions token permissions
   to read, require approval for first-time outside contributors and review
@@ -50,12 +50,9 @@ The packages exclude host profiles, FontTools and veraPDF.
 
 ## Visibility and retained artifacts
 
-Keep the repository private pending review. The [dated audit](PUBLICATION-AUDIT-2026-12-26.md)
-identified 262 EPS archives with Type 3 definitions and 65 JFR archives with
-process and environment events. Retention and access can change. Recheck
-availability before changing visibility and record the disposition of each
-affected group. Current packages exclude those archives. Keep historic
-notices, provenance and scan limitations with the audit.
+Publish reviewed release packages only. Generate the EPS corpus locally from
+the [sources](../corpus/README.md). Never upload generated EPS, raw profiles
+or full build directories. Review existing artifacts separately from Git history.
 
 ## Local release rehearsal
 
@@ -147,7 +144,7 @@ This check uses local archives and does not query a registry.
 
 ## Release evidence
 
-After updating the two runtime digests in [release notes](RELEASE-NOTES.md),
+After recording runtime digests in `target/release-evidence.md` as described in the [release notes](RELEASE-NOTES.md),
 run `python3 scripts/check-release-evidence.py`. Add
 `--timings /path/to/paired.json` when reporting local measurements.
 The check compares each staged binary with its documented SHA-256 and
