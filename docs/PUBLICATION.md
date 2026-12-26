@@ -135,6 +135,17 @@ outside the release inventory. The release checker runs the Node tests
 from the actual package, without installing npm dependencies in the test
 directory.
 
+## Consumer installation check
+
+Run `python3 scripts/smoke-consumers.py` against the verified distribution
+with JDK 25 and Node 22 or newer. The check runs a Java source client with
+only the binary JAR on the class path. A separate client installs the npm
+archive offline in a temporary directory with an empty cache and lifecycle
+scripts disabled. It imports the package by its public name, reads the
+worker and Wasm exports and compares Java, JS and Wasm SVG output for a
+vector fixture. Chromium tests separately exercise actual worker execution.
+This check uses local archives and does not query a registry.
+
 ## Release evidence
 
 After updating the two runtime digests in [release notes](RELEASE-NOTES.md),

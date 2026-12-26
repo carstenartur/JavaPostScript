@@ -52,7 +52,7 @@ test('sampled CMYK tables are bounded and apply on both backends', () => {
 });
 
 test('binary Type 1 input resumes the original stream', () => {
-  const block = Buffer.from('d9d66f6370d542d7d77710141aad74075a65e2f8f97e740d3d060fb7d056da29b1c3c198', 'hex');
+  const block = Buffer.from('d9d66f632a4812fbae89f8a58f6531e5c87ba80e5ac7f297101b41ac04d77f83c3f9765d1fd90889308603303f98000e9cbcd198912be9', 'hex');
   const ps = Buffer.concat([Buffer.from('currentfile eexec '), block, Buffer.from('\nx 42 eq {2 3 4 5 rectfill} if')]);
   for (const render of [renderSvg, wasm.renderSvg.bind(wasm)])
     assert.equal(render(ps, options), render('2 3 4 5 rectfill', options));

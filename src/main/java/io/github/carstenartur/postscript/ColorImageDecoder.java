@@ -10,7 +10,7 @@ record ColorImageDecoder(int limit,int maxImagePixels,int maxImageSamples,CmykCo
             GraphicsModel.Matrix m,GraphicsModel.Matrix ctm,List<IntSupplier> inputs,boolean multiple,
             double[] decode,UnaryOperator<double[]> convert,boolean interpolate){
         int perSource=multiple?1:components;
-        if(bits!=1&&bits!=2&&bits!=4&&bits!=8&&bits!=12&&bits!=16)throw new IllegalArgumentException("rangecheck");
+        ImageSamples.validate(bits);
         boolean pixelMask=alpha!=null&&alpha.perPixel();
         int stride=perSource+(pixelMask?1:0);
         int channels=key==null&&alpha==null?3:4;
@@ -23,14 +23,15 @@ record ColorImageDecoder(int limit,int maxImagePixels,int maxImageSamples,CmykCo
 
         var scan=new double[(int)row];var componentsAtPixel=new double[components];var rgb=new byte[(int)pixels*channels];
         byte[] rows=alpha!=null&&alpha.interleave()==2?new byte[Math.toIntExact(alpha.packedSize())]:null;
+        var streams=new ImageSamples[inputs.size()];
+        for(int i=0;i<streams.length;i++)streams[i]=new ImageSamples(inputs.get(i),bits);
         int max=(1<<bits)-1;
         for(int y=0;y<height;y++){
             if(rows!=null)alpha.readRows(rows,y,height,inputs.getFirst(),tick);
             for(int channel=0;channel<inputs.size();channel++){
-                int buffer=0,available=0;var in=inputs.get(channel);
+                var in=streams[channel];in.beginRow();
                 for(int slot=0,x=0;slot<width*stride;slot++){
-                    tick.run();while(available<bits){buffer=(buffer<<8)|in.getAsInt();available+=8;}available-=bits;
-                    int sample=(buffer>>>available)&max;
+                    tick.run();int sample=in.next();
                     if(pixelMask&&slot%stride==0){
                         rgb[4*(y*width+slot/stride)+3]=alpha.opacity(sample);
                         continue;

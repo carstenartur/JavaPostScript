@@ -32,8 +32,11 @@ The current single Maven module uses package boundaries; split core and adapters
 
 ## Streaming input and bounded decoding
 
-The byte-stream lexer uses a sliding input window, preserving absolute source
-positions and raw read/lexical lookahead. Large active literals may still require
+The byte-stream lexer uses a sliding byte array, preserving absolute source
+positions and raw read/lexical lookahead. Raw reads consume buffered
+lookahead before consulting the supplier. Token slices use ISO-8859-1
+for one-to-one byte mapping. The scanner releases oversized windows after
+consumption. Large active literals may still require
 memory proportional to that literal. The EPS file adapter makes two bounded
 passes (including `(atend)` metadata); a caller must keep the file stable. DSC
 metadata lines are limited to 64 KiB; ordinary image-data lines are skipped in
@@ -64,6 +67,17 @@ are not intended to provide a security sandbox for hostile files.
 
 
 ## Extended execution and browser boundary
+
+The Type 1 input scope temporarily puts systemdict on top of the dictionary
+stack. A finally block reinstates both the input cursor and dictionary
+stack on normal or exceptional exit. The original dictionaries remain
+shared so authorized mutations persist. String views share bytes, while
+readability, writability and executability are properties of a view.
+The undo log tracks local references and excludes raw string contents.
+
+ImageSamples centralizes packed component extraction for ordinary and
+color-converted images. Each component stream has independent row alignment.
+Both paths retain encoded sample values until decode or color conversion.
 
 The virtual file policy is a host-created in-memory capability; it never
 interprets PostScript names as OS paths. Virtual files own cursors and bounded

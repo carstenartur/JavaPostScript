@@ -1,25 +1,26 @@
 # JavaPostScript pre-release review, 2026-12-26
 
 This rehearsal covers the unsigned Java 0.1.0-SNAPSHOT and browser
-0.1.0-alpha.1 packages after PR #212. No registry release or public
+0.1.0-alpha.1 packages after PR #213. No registry release or public
 source transition is implied. Rebuild and revalidate the final version.
 
 ## Compatibility changes
 
-- Operator dispatch now uses 18 groups with shared job state and counters.
-- Type 1 eexec accepts binary and ASCII hex streams. Use a streaming entry
-  point. The synthetic binary definition checks transport in both portable
-  backends. Ghostscript rejects its definition of x with invalidaccess.
-  It is outside the 45 direct raster comparisons.
-- Radix notation works in source, token, cvi and cvr. Numeric conversions
-  consume the first token of strings. The 105 base-conversion comparisons
-  against Ghostscript passed.
-- Global procedures survive local restore. Local references remain forbidden
-  in global procedures.
-- Uncolored tiling patterns retain their underlying color components.
-  DeviceCMYK tiles can preserve process inks and overprint in ordinary PDF.
-- Big-endian 16-bit image samples are accepted as an extension. Profiled
-  CMYK conversion precedes 8-bit output rounding.
+- Type 1 eexec starts in read-only systemdict. Direct definitions there
+  now fail with invalidaccess. Use an explicit writable dictionary.
+  Both binary and hexadecimal inputs have positive rendering tests.
+- Input can also come from a string, filter or virtual file. The lexer
+  uses a sliding byte window for streamed tokens and raw image data.
+- Writes into surviving strings persist across restore. This changes
+  behavior for clients that relied on byte rollback. Array and dictionary
+  changes in local VM still roll back. Ghostscript agreed on 64 string cases.
+- Executable string views retain their attribute, including through cvn.
+  Unreadable strings are rejected by cvn.
+- Packed image decoding shares row alignment across devices and custom
+  color spaces. Managed CMYK preserves 12-bit precision until conversion.
+  Rendered channels remain 8-bit.
+- An offline consumer test checks the staged JAR and installed npm archive
+  against one another using Java, JavaScript and Wasm GC.
 
 See [performance measurements](../PERFORMANCE.md) for the EPS workloads
 and [conformance](CONFORMANCE.md) for remaining implementation limits.
@@ -34,11 +35,11 @@ SHA256SUMS also covers the source and Javadoc JARs, POM and both CycloneDX
 
 | Package | SHA-256 |
 | --- | --- |
-| Java JAR | `1ebe92ce2983cea225640ac666752cb8e7d3d8c547d0b45092fb5e7be4028caf` |
-| npm tarball | `fc25d4aca5e56b2526050ab3ddbe0a2934d1c64df5666fd170917b1ea616ef62` |
+| Java JAR | `b2a3fd77a4a3d2559942181d938072cd0619f456aabc48e22dc3a5907da10767` |
+| npm tarball | `03698c71661f5569216388b631691008bfd1596a897d798e77ff006f7be86bc3` |
 
 Chromium 158 runs both JavaScript and Wasm GC against Ghostscript 10.05.1.
-At 72 dpi, 43 of 45 small test cases matched the default reference exactly
+At 72 dpi, 53 of 55 small test cases matched the default reference exactly
 in each engine, including four using the sampled CMYK table.
 The black CMYK stencil matched Ghostscript's unprofiled FastColor output.
 The default profile produced identical coverage with RGB (35, 31, 32)
@@ -63,7 +64,7 @@ The JVM checks cover a bytewise comparison of all four process channels
 after PDF conversion and Ghostscript decoding of 904 indexed name records.
 In a separate tiffsep check, all four process plates and the Varnish plate
 matched the input stencil pixel for pixel.
-veraPDF 1.30.4 accepted all 32 PDF/A-2b specimens and rejected the ordinary
+veraPDF 1.30.4 accepted all 38 PDF/A-2b specimens and rejected the ordinary
 PDF control. Two failed exports preserved the existing file. Validate each
 production document individually. Consult the [known limits](CONFORMANCE.md)
 for incomplete language, composite font, printer and color support.

@@ -34,6 +34,12 @@ Write unsigned radix tokens with a decimal base from 2 through 36, as in
 Procedures constructed in global allocation mode can survive local restore.
 They cannot retain local composite objects.
 
+Restore undoes local array and dictionary changes. It preserves byte
+mutations in strings that existed at save time. Copy the original bytes
+explicitly if they must survive a write. Views returned by getinterval
+and search share backing storage and retain the executable attribute.
+The cvn operator also preserves this attribute and requires read access.
+
 ## Binary resources
 
 Use streaming execution for jobs that change setobjectformat during input.
@@ -46,7 +52,11 @@ Use a nonempty buffer with readstring. A zero-length buffer raises rangecheck.
 For CIDFontType 2, CIDMap can hold a sequence of strings. Glyph IDs can
 cross string boundaries within a GDBytes entry.
 
-Use a streaming entry point for currentfile, eexec and CIDFont StartData.
+Use a streaming entry point for currentfile and CIDFont StartData.
+The eexec operator accepts the current input, readable strings, filters
+and virtual input files. Its initial dictionary is the read-only systemdict.
+Use an explicit writable scope such as `userdict begin /x 42 def end`
+in the font program for definitions that must be visible to the caller.
 For Type 1 eexec, supply binary or ASCII hexadecimal data after the
 separator. Four initial hex digits select hex input. This reads a PostScript
 stream and does not unpack a PFB container. Keep the byte count in decoded
@@ -80,7 +90,7 @@ Read-only filters support `ASCIIHexDecode`, `ASCII85Decode`, `RunLengthDecode`,
 are strings, `currentfile` and other decoding filters. `image` and `imagemask`
 accept ImageType 1 dictionaries; `colorimage` supports interleaved or per-channel
 DeviceGray/RGB/CMYK data. A Ghostscript-compatible extension accepts
-16-bit big-endian image components. Profiled CMYK is converted before
+16-bit big-endian image components. For 12- and 16-bit input, profiled CMYK is converted before
 rounding to the 8-bit display model. This does not provide 16-bit output.
 Dictionary images also support Indexed, Separation, DeviceN and selected CIE color spaces.
 CMYK uses an unprofiled subtractive fallback by default. Browser callers can
@@ -201,7 +211,7 @@ ingestion and visually compare it with an approved rendering. A passing file
 can still contain the wrong glyphs or colors. Browser builds produce SVG.
 
 Run `python3 scripts/verify-pdfa.py --srgb "$SRGB" --verapdf verapdf` from the root.
-The script checks thirty-two positive files, a deliberately ordinary PDF and two
+The script checks thirty-eight positive files, a deliberately ordinary PDF and two
 export errors. The validator and ICC profile are external inputs.
 
 ## Variable TrueType fonts

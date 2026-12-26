@@ -37,6 +37,16 @@ every intermediate page. Java overwrites one output path, whereas Ghostscript
 uses numbered files. Rasterization, font handling and compression can differ.
 The scores include file I/O and exclude host startup.
 
+## Checking run order
+
+Repeat the local command with the two JAR arguments exchanged. Keep the
+native binary, corpus, sample counts and machine settings unchanged.
+Use `python3 benchmarks/pool_reversed.py first.json reverse.json > combined.json`
+to label the builds according to the first run and recompute pooled
+statistics from individual timings. The script checks reversed JAR identities,
+input hashes, image sizes, mean pixel errors, process order and counts.
+Inspect each round as well as the pooled result.
+
 ## JMH
 
 ```sh
