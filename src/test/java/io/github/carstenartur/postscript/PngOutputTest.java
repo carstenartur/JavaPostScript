@@ -86,6 +86,33 @@ class PngOutputTest {
         }
     }
 
+    @Test void repeatedRowsRespectTheDeflateWindowAndMaximumLength() throws Exception {
+        for(int width:new int[]{8191,8192,32767,32768}){
+            boolean indexed=width>8192;
+            int height=1_048_576/width+1;
+            var view=new BufferedImage(width+11,height+2,BufferedImage.TYPE_INT_ARGB)
+                    .getSubimage(5,1,width,height);
+            int[] row=new int[width];
+            int interval=indexed?86:16;
+            // The first three indexed runs give an exact 258-byte match.
+            // RGBA rows stop at 64 whole pixels. Preserve transparent RGB.
+            for(int x=0;x<interval*4;x++)row[x]=0x123400+x/interval;
+            for(int y=0;y<height;y++){
+                row[interval*4]=y%2==0?0xff00ff00:0x80123456;
+                view.setRGB(0,y,width,1,row,0,width);
+            }
+            if(!indexed)for(int x=0;x<300;x++)view.setRGB(width-x-1,0,0x77000000+x);
+            Path file=directory.resolve("row-"+width+".png");
+            PngOutput.write(view,file,PngOutput.Profile.FAST);
+            assertEquals(indexed?3:6,Files.readAllBytes(file)[25]);
+            var decoded=ImageIO.read(file.toFile());
+            for(int y=0;y<height;y++){
+                assertArrayEquals(view.getRGB(0,y,width,1,null,0,width),
+                        decoded.getRGB(0,y,width,1,null,0,width));
+            }
+        }
+    }
+
     @Test void exactPaletteHandlesRunsStrideAndHiddenColors() throws Exception {
         int w=4099,h=66;
         var parent=new BufferedImage(w+7,h+5,BufferedImage.TYPE_INT_ARGB);

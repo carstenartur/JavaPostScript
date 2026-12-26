@@ -127,3 +127,17 @@ Unprofiled CMYK fallback conversion reads four consecutive components
 per pixel. Profiled images still use the configured color transform.
 The stroke painter retains the most recent affine transform and its
 inverse for the duration of a single page or strip.
+
+## Previous-row matches in FAST PNG
+
+For large images with long color runs, the specialized DEFLATE block
+can use a second distance. It is the number of encoded bytes in one
+scanline including its filter byte. Enable this only within the 32 KiB
+window. Compare the original ARGB samples, including invisible colors,
+and copy only whole runs up to 258 bytes. Reuse the same arithmetic
+Adler-32 accumulation for literals, repeated pixels and row matches.
+
+The 32-row sample permits an average of one run per 40 RGBA pixels or
+112 indexed pixels with row references. Wider scanlines retain the
+previous 192 and 384 thresholds. Textured images can still use zlib.
+Heuristics affect size and CPU time per page. Decoded pixels are exact.
