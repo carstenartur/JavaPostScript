@@ -26,6 +26,14 @@ For a truncated image, verify byte counts, scan-line padding and Decode arrays.
 Discard partial output after a failed conversion. Run untrusted files in an
 isolated process with a timeout and memory limits. See [security](../SECURITY.md).
 
+## Number and procedure input
+
+Write unsigned radix tokens with a decimal base from 2 through 36, as in
+`16#FF` or `2#1010`. Use `neg` for negative results. String operands of
+`cvi` and `cvr` use the first token. For example, `(8#12 rest) cvi` yields 10.
+Procedures constructed in global allocation mode can survive local restore.
+They cannot retain local composite objects.
+
 ## Binary resources
 
 Use streaming execution for jobs that change setobjectformat during input.
@@ -39,7 +47,10 @@ For CIDFontType 2, CIDMap can hold a sequence of strings. Glyph IDs can
 cross string boundaries within a GDBytes entry.
 
 Use a streaming entry point for currentfile, eexec and CIDFont StartData.
-Keep the byte count in decoded bytes for Hex data. ReusableStreamDecode
+For Type 1 eexec, supply binary or ASCII hexadecimal data after the
+separator. Four initial hex digits select hex input. This reads a PostScript
+stream and does not unpack a PFB container. Keep the byte count in decoded
+bytes for Hex StartData. ReusableStreamDecode
 buffers a bounded source for fileposition, setfileposition and resetfile.
 SubFileDecode can delimit an embedded stream before buffering it.
 Use `<< /CloseSource true >>` with a streaming decode filter to release an
@@ -68,7 +79,10 @@ Read-only filters support `ASCIIHexDecode`, `ASCII85Decode`, `RunLengthDecode`,
 `FlateDecode` and `LZWDecode` (including `EarlyChange` 0 or 1). Supported sources
 are strings, `currentfile` and other decoding filters. `image` and `imagemask`
 accept ImageType 1 dictionaries; `colorimage` supports interleaved or per-channel
-DeviceGray/RGB/CMYK data. Dictionary images also support Indexed, Separation, DeviceN and selected CIE color spaces.
+DeviceGray/RGB/CMYK data. A Ghostscript-compatible extension accepts
+16-bit big-endian image components. Profiled CMYK is converted before
+rounding to the 8-bit display model. This does not provide 16-bit output.
+Dictionary images also support Indexed, Separation, DeviceN and selected CIE color spaces.
 CMYK uses an unprofiled subtractive fallback by default. Browser callers can
 [supply a sampled display transform](../browser/README.md#supply-a-cmyk-display-table)
 generated from local profiles. Interpolation between samples is approximate.
@@ -187,7 +201,7 @@ ingestion and visually compare it with an approved rendering. A passing file
 can still contain the wrong glyphs or colors. Browser builds produce SVG.
 
 Run `python3 scripts/verify-pdfa.py --srgb "$SRGB" --verapdf verapdf` from the root.
-The script checks twenty-seven positive files, a deliberately ordinary PDF and two
+The script checks thirty-two positive files, a deliberately ordinary PDF and two
 export errors. The validator and ICC profile are external inputs.
 
 ## Variable TrueType fonts

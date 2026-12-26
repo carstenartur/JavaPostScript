@@ -10,6 +10,11 @@ const mask = `20 20 scale << /ImageType 3 /InterleaveType 3
     /ImageMatrix [2 0 0 -1 0 1] /Decode [0 1] /DataSource <40> >> >> image`;
 const cases = {
   stencil: mask,
+  radix: '16#A (2#11 rest) cvi 8#6 36#B rectfill',
+  globalProc: 'save true setglobal { 2 3 6 8 rectfill } false setglobal exch restore dup gcheck {exec} {pop} ifelse',
+  gray16: '20 20 scale 4 1 16 [4 0 0 -1 0 1] <00005555aaaaffff> image',
+  color16: '20 20 scale 2 1 16 [2 0 0 -1 0 1] <ffff000000000000ffff0000> false 3 colorimage',
+  patternComponents: '/p << /PatternType 1 /PaintType 2 /TilingType 1 /BBox [0 0 4 4] /XStep 4 /YStep 4 /PaintProc {pop 0 0 2 4 rectfill} >> matrix makepattern def [/Pattern /DeviceRGB] setcolorspace 0 1 0 p setcolor currentcolor pop pop 1 eq exch 0 eq and {0 0 12 8 rectfill} if',
   restoredUser: 'currentuserparams /VMThreshold get save 54321 setvmthreshold -1 vmreclaim << /JobName (x) >> setuserparams restore currentuserparams /VMThreshold get eq currentuserparams /JobName get length 0 eq and {3 4 5 6 rectfill} if',
   nameLength: '/ABCDE length /abc cvx length add 2 3 4 rectfill',
   oddHex: '(ABC) /ReusableStreamDecode filter 2 string readhexstring not exch length 1 eq and {2 3 4 5 rectfill} if',

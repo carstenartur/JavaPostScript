@@ -50,3 +50,10 @@ test('sampled CMYK tables are bounded and apply on both backends', () => {
       assert.throws(() => render(ps,{...options,cmykTable:table}),RangeError);
   }
 });
+
+test('binary Type 1 input resumes the original stream', () => {
+  const block = Buffer.from('d9d66f6370d542d7d77710141aad74075a65e2f8f97e740d3d060fb7d056da29b1c3c198', 'hex');
+  const ps = Buffer.concat([Buffer.from('currentfile eexec '), block, Buffer.from('\nx 42 eq {2 3 4 5 rectfill} if')]);
+  for (const render of [renderSvg, wasm.renderSvg.bind(wasm)])
+    assert.equal(render(ps, options), render('2 3 4 5 rectfill', options));
+});

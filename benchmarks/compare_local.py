@@ -40,10 +40,14 @@ def compare(args, directory, source):
     size = right - x, top - y
     counts = [str(args.warmup), str(args.samples)]
     images, rounds = {}, []
-    for index, engine in enumerate(("java", "gs", "gs", "java")):
-        if engine == "java":
+    order = ("java", "gs", "gs", "java")
+    if args.baseline_jar:
+        order = ("baseline", *order, "baseline")
+    for index, engine in enumerate(order):
+        if engine != "gs":
+            jar = args.jar if engine == "java" else args.baseline_jar
             target = directory / f"{index}.png"
-            command = ["java", "-cp", os.pathsep.join(map(str, (args.jar, directory.parent))),
+            command = ["java", "-cp", os.pathsep.join(map(str, (jar, directory.parent))),
                        "JavaBatch", source, target, *counts]
         else:
             target = directory / f"{index}-{args.warmup + args.samples}.png"
@@ -57,6 +61,9 @@ def compare(args, directory, source):
         image = read_image(target, size)
         if engine in images and ImageChops.difference(images[engine], image).getbbox():
             raise ValueError(f"Inconsistent final pages for {engine} on {source}")
+        if engine == "java" and "baseline" in images and ImageChops.difference(
+                images["baseline"], image).getbbox():
+            raise ValueError(f"Candidate changed rendered pixels for {source}")
         images[engine] = image
     difference = ImageChops.difference(images["java"], images["gs"])
     result = {"sha256": digest(source), "size": size, "rounds": rounds,
@@ -72,6 +79,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("jar", type=Path)
     parser.add_argument("native", type=Path, help="compiled libgs_persistent executable")
+    parser.add_argument("--baseline-jar", type=Path, help="also measure an earlier build and require matching final pixels")
     parser.add_argument("--corpus", type=Path, default=Path("target/corpus"))
     parser.add_argument("--warmup", type=int, default=200)
     parser.add_argument("--samples", type=int, default=100)
@@ -80,6 +88,8 @@ def main():
         parser.error("Use 0–10000 warmups and 1–10000 samples")
     report = {"jar": digest(args.jar), "native": digest(args.native), "warmup": args.warmup,
               "samples": args.samples, "fixtures": {}}
+    if args.baseline_jar:
+        report["baseline_jar"] = digest(args.baseline_jar)
     with tempfile.TemporaryDirectory() as tmp:
         subprocess.run(["javac", "-cp", args.jar, "-d", tmp,
                         Path(__file__).with_name("JavaBatch.java")], check=True)

@@ -8,6 +8,16 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class NumericDifferentialIT {
+    @Test void radixPrograms() throws Exception {
+        var programs=new ArrayList<String>();
+        for(int base=2;base<=36;base++){
+            var literal=base+"#"+Integer.toString(12345,base);
+            programs.add(literal);
+            programs.add("("+literal.toUpperCase(Locale.ROOT)+" rest) cvi");
+            programs.add("("+literal+") cvr");
+        }
+        compare(programs,"radix-differential");
+    }
     @Test void compareNumericPrograms() throws Exception {
         var random=new Random(20261225L);
         var programs=new ArrayList<String>();

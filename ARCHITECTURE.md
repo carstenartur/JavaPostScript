@@ -13,6 +13,20 @@ Source -> Lexer -> Interpreter -> GraphicsState -> immutable GraphicsModel.Page 
 - Viewport: explicit output bounds in points; adapters must not infer bounds.
 - PageRenderer: typed output adapter contract.
 
+## Operator execution
+
+The guarded entry point handles errors and counts each opcode once. It
+dispatches to 18 methods grouped by semantics, including streams, fonts,
+composite objects, graphics, color and control flow. They share the same
+job state and budget. This keeps individual methods smaller for JVM
+compilation and avoids allocating a handler per instruction. New operators
+need a dispatch entry and a matching case in their group.
+
+PsNumbers converts tokens for compiled code, streaming input and numeric
+string conversions. EexecInput handles binary and hexadecimal framing
+without buffering the entire font program. Type1Cipher remains independent
+of both the lexical cursor and the input representation.
+
 ## Decisions and limitations
 The current single Maven module uses package boundaries; split core and adapters into artifacts before publishing if consumers require a java.base-only module. Avoid premature service registries. Paths are stored in page coordinates; strokes retain the painting CTM so anisotropic scaling can be represented. Singular strokes are rejected; normal hairline strokes use device-width painting (SVG non-scaling stroke and Java2D zero width), while geometry uses a nominal one-point outline. Rendering is not yet a hardened sandbox: geometry complexity, output size and time need dedicated budgets. Java2D currently bounds pixel allocation only. The opcode registry dispatches instructions. EpsReader parses DSC metadata. The integration tests compare representative output with Ghostscript. Structured errors and complete graphics semantics remain open. Do not copy implementation code from historical iText or Ghostscript.
 

@@ -113,6 +113,21 @@ includes the following limitations.
   below), nested stateful mappings, other FMapTypes, CFF2 hint variation and CFF1 composite endchar,
   nonstandard CFF FontMatrix, stroked glyph paths, advanced variation metrics, sfnt
   padding variants, and full font-cache/device semantics remain open.
+- Radix notation supports bases 2–36. Values share the double numeric model
+  and large integers can lose precision. Invalid digits yield a name during
+  scanning. Numeric string conversion requires a leading numeric token.
+- Global procedures and their nested literals respect allocation mode.
+  Local composite references are rejected on writes to global procedures.
+- Uncolored tiling patterns retain their Gray, RGB or CMYK components
+  for currentcolor and tile painting. CMYK can retain native overprint.
+- Binary and ASCII hex eexec share the streaming currentfile boundary.
+  The four leading bytes select the representation. PFB record framing
+  and full eexec dictionary semantics remain outside this path. In the
+  synthetic stream defining x, Ghostscript reports invalidaccess while
+  this interpreter permits the definition in its job-local dictionary.
+- The 16-bit image extension covers ordinary and planar samples and
+  supported custom spaces. ImageType 4 MaskColor is limited to 12 bits.
+  The page model still stores 8-bit channels.
 - Literal strings materialize as independent mutable execution objects, with
   shared views for search/anchorsearch/getinterval, overlap-safe putinterval, and
   local VM undo. The public top-level execution result represents strings as Java

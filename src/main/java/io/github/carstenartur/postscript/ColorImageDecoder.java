@@ -10,7 +10,7 @@ record ColorImageDecoder(int limit,int maxImagePixels,int maxImageSamples,CmykCo
             GraphicsModel.Matrix m,GraphicsModel.Matrix ctm,List<IntSupplier> inputs,boolean multiple,
             double[] decode,UnaryOperator<double[]> convert,boolean interpolate){
         int perSource=multiple?1:components;
-        if(bits!=1&&bits!=2&&bits!=4&&bits!=8&&bits!=12)throw new IllegalArgumentException("rangecheck");
+        if(bits!=1&&bits!=2&&bits!=4&&bits!=8&&bits!=12&&bits!=16)throw new IllegalArgumentException("rangecheck");
         boolean pixelMask=alpha!=null&&alpha.perPixel();
         int stride=perSource+(pixelMask?1:0);
         int channels=key==null&&alpha==null?3:4;
