@@ -10,7 +10,7 @@ record ExplicitImageMask(int interleave, IntSupplier source, boolean inverted, i
 
     void validate(int w,int h,Matrix data,Matrix mask){
         if(w<=0||h<=0||width<=0||height<=0||
-                (interleave==1&&(width!=w||height!=h))||interleave==2&&height%h!=0||
+                (interleave==1&&(width!=w||height!=h))||interleave==2&&height%h!=0&&h%height!=0||
                 !scaled(data.a(),mask.a(),w,width)||!scaled(data.c(),mask.c(),w,width)||
                 !scaled(data.e(),mask.e(),w,width)||!scaled(data.b(),mask.b(),h,height)||
                 !scaled(data.d(),mask.d(),h,height)||!scaled(data.f(),mask.f(),h,height))
@@ -51,10 +51,14 @@ record ExplicitImageMask(int interleave, IntSupplier source, boolean inverted, i
         return RasterImage.takeOwnership(cols,rows,RasterImage.Format.RGBA8,output,transform,limit);
     }
     void readRows(byte[] rows,int row,int dataHeight,IntSupplier data,Runnable tick){
-        int length=rows.length/dataHeight;
+        // A coarse mask row precedes the first row in its data group.
+        int repeat=Math.max(1,dataHeight/height);
+        if(row%repeat!=0)return;
+        int length=rows.length/Math.min(height,dataHeight);
+        int start=(row/repeat)*length;
         for(int i=0;i<length;i++){
             tick.run();
-            rows[row*length+i]=(byte)data.getAsInt();
+            rows[start+i]=(byte)data.getAsInt();
         }
     }
 }

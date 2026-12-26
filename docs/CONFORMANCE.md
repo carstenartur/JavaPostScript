@@ -35,7 +35,8 @@ equivalent output and controlled comparisons, not smoke measurements.
 - Spaced/positioned text, kerning callbacks, character callbacks, Type 3
   encoded strings and metrics. Charpath supports filled Type 1 / host
   outlines including supported nested composite mappings. Stroked fonts and
-  full cache semantics remain open. Type 3 setcachedevice2 supports WMode 1
+  full cache semantics remain open. Named Type 1 seac components use
+  StandardEncoding and share the charstring execution budget. Type 3 setcachedevice2 supports WMode 1
   advance and vertical origin displacement.
 - PDF 1.4 is an output adapter, not a PostScript operator or PDF interpreter.
   It emits path outlines, native CMYK and device-RGB raster images and masks, and native
@@ -64,7 +65,8 @@ been independently certified as fully conforming. The partial entries include:
   reference VM continuation stack. Default handler inventory and full semantics remain open.
 - VM status reports bounded logical allocations, not JVM heap usage or full
   PostScript GC accounting. Packed arrays and deterministic random state
-  remain partial.
+  remain partial. Packed arrays preserve shared read-only storage and type
+  under cvx, cvlit and getinterval.
 - Virtual named read/write/append files, run, readline, token, status and
   flushing are host-allowlisted and memory-bounded. No implicit OS filesystem,
   unrestricted standard device handling, full filter file-position/reset or external
@@ -107,7 +109,7 @@ been independently certified as fully conforming. The partial entries include:
   accepts OpenType CFF1 outlines (unhinted Type 2, local/global subroutines,
   CID-keyed CFF FDSelect 0/3 parsing). Full PostScript CID resource/CMap
   composition (beyond the bounded CID implementations described
-  below), nested stateful mappings, other FMapTypes, CFF2 hint variation and seac,
+  below), nested stateful mappings, other FMapTypes, CFF2 hint variation and CFF1 composite endchar,
   nonstandard CFF FontMatrix, stroked glyph paths, advanced variation metrics, sfnt
   padding variants, and full font-cache/device semantics remain open.
 - Literal strings now materialize as independent mutable execution objects, with
@@ -135,17 +137,20 @@ been independently certified as fully conforming. The partial entries include:
   functions; SVG/Java2D use alternate contone colors, not physical plates.
   Custom-space images are converted to contone RGB; native separation image
   planes and arbitrary CIE decode procedures remain open.
-  Device CMYK overprint is retained for unprofiled native PDF vector marks and CMYK images.
+  Device CMYK overprint is retained for unprofiled native PDF vector marks,
+  CMYK images and native painted stencils. One-bit stencils also support
+  Separation and DeviceN via the vector tint function resource.
   [InkPlateRenderer](USER_GUIDE.md#duplex-and-vector-plates) supports explicit
   vector colorants, native CMYK rasters, painted stencils and successive
   Type 3 threshold screens on a plate. Separate and row-interleaved ImageType 3 masks
-  can use a bounded common grid. Row interleaving needs an integral
-  number of mask rows per data row.
+  can use a bounded common grid. Row interleaving requires an integral
+  ratio in either direction between mask and data row counts.
 - Binary-object input and output support short and extended-length sequences,
   numeric/name/string/boolean/null/mark/array/procedure records in formats 1–4,
   including nested arrays. Binary scalar tokens, homogeneous numeric arrays and
   standard indexed system names are supported. Output uses system indices
-  for the 226 known names. Use tag zero for Ghostscript input. Nonzero
+  for the 226 known names. Repeated non-indexed names share a byte range,
+  separate from mutable strings. Use tag zero for Ghostscript input. Nonzero
   response tags are accepted by this reader for local round trips.
   For real numbers, native real tokens choose the
   little-endian convention. Job-local user name indices, executable strings and shared or cyclic

@@ -21,6 +21,7 @@ final class BinaryObjectWriter {
         var strings=new java.io.ByteArrayOutputStream();
         var byStorage=new IdentityHashMap<Object,List<Slice>>();
         var groups=new ArrayList<List<Slice>>();
+        var names=new java.util.HashMap<String,Integer>();
         for(int i=0;i<objects.size();i++){
             tick.run();Object value=objects.get(i);readable.accept(value);
             int type,length=0,data=0;String bytes=null;List<?> array=null;
@@ -52,11 +53,16 @@ final class BinaryObjectWriter {
                 if(prior!=null){records.add(new BinaryRecord(type,0,length,prior));continue;}
                 if(length>65535||8L*(objects.size()+length)+strings.size()+4>maxSourceChars)throw error("limitcheck: binary object sequence");
                 if(array instanceof PsArray view)layout.add(view,objects.size());
+                else if(array instanceof PackedArray packed)layout.add(packed.cells(),objects.size());
                 data=8*objects.size();offsets.put(value,data);objects.addAll(array);
             }
             if(bytes!=null&&(type==3||type==131||type==6)){
                 int index=BinaryTokens.index(bytes);
                 if(index>=0){data=index;length=65535;bytes=null;}
+                else{
+                    Integer offset=names.putIfAbsent(bytes,strings.size());
+                    if(offset!=null){data=offset;length=bytes.length();bytes=null;}
+                }
             }
             if(bytes!=null){
                 length=bytes.length();

@@ -1,10 +1,16 @@
 # JavaPostScript pre-release review, 2026-12-26
 
 This rehearsal covers the unsigned Java 0.1.0-SNAPSHOT and browser
-0.1.0-alpha.1 packages after PR #208. No registry release or public
+0.1.0-alpha.1 packages after PR #209. No registry release or public
 source transition is implied. Rebuild and revalidate the final version.
 
 ## Compatibility changes
+
+- Named Type 1 seac glyphs can combine a base and accent. Packed array views
+  preserve type and identity. Repeated binary names share payload bytes.
+- Streaming filters support CloseSource for virtual input and filter chains.
+  Row masks can span multiple data rows.
+- Native CMYK and spot stencils use one-bit image masks in ordinary PDF.
 
 - Type 0 fonts can route one to four bytes through FMapType 6 SubsVector
   intervals to byte-oriented descendants.
@@ -28,11 +34,14 @@ SHA256SUMS also covers the source and Javadoc JARs, POM and both CycloneDX
 
 | Package | SHA-256 |
 | --- | --- |
-| Java JAR | `d3e95113970e771aaee1e4a13f055111dea0feb401d8ebf6d347c2731dbd69cb` |
-| npm tarball | `42559fe1f89c896052239497e6dfb8b1887ee1adf286adb3c6d9e464a6751ba8` |
+| Java JAR | `5615d89e8021f3cc9e20e0ee11c5670b7e9e2250fd1775b19671f163287caa0e` |
+| npm tarball | `fbbb1ba46b16be86ee874a2faff89a82765eab0a78aef2bae5ce9368f774b199` |
 
 Chromium 158 runs both JavaScript and Wasm GC against Ghostscript 10.05.1.
-All 22 small programs matched at 72 dpi. The five EPS documents used
+At 72 dpi, 27 small programs matched the default reference exactly.
+The black CMYK stencil matched Ghostscript's unprofiled FastColor output.
+The default profile produced identical coverage with RGB (35, 31, 32)
+where the unprofiled browser output was (0, 0, 0). The five EPS documents used
 retained test inputs from artifact 17894227006 and local Liberation Sans
 and Serif substitutions. The same normalized RGB mean absolute errors
 were measured for both browser engines.
@@ -47,7 +56,9 @@ were measured for both browser engines.
 
 The JVM checks cover a bytewise comparison of all four process channels
 after PDF conversion and Ghostscript decoding of 904 indexed name records.
-veraPDF 1.30.4 accepted all 17 PDF/A-2b specimens and rejected the ordinary
+In a separate tiffsep check, all four process plates and the Varnish plate
+matched the input stencil pixel for pixel.
+veraPDF 1.30.4 accepted all 20 PDF/A-2b specimens and rejected the ordinary
 PDF control. Two failed exports preserved the existing file. Validate each
 production document individually. Consult the [known limits](CONFORMANCE.md)
 for incomplete language, composite font, printer and color support.

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 
@@ -9,6 +10,14 @@ const mask = `20 20 scale << /ImageType 3 /InterleaveType 3
     /ImageMatrix [2 0 0 -1 0 1] /Decode [0 1] /DataSource <40> >> >> image`;
 const cases = {
   stencil: mask,
+  accent: readFileSync(new URL('./seac-fixture.ps', import.meta.url), 'ascii'),
+  packed: 'true setpacking {1 2 7 9} dup cvlit eq {1 2 7 9 rectfill} if',
+  packedInterval: '1 2 7 9 4 packedarray cvx 1 2 getinterval type /packedarraytype eq {2 4 6 8 rectfill} if',
+  closeFilter: '/s (4142>) /ReusableStreamDecode filter def s << /CloseSource true >> /ASCIIHexDecode filter closefile s status not {1 2 7 9 rectfill} if',
+  coarseRows: mask.replace('InterleaveType 3', 'InterleaveType 2')
+    .replace('Height 1 /BitsPerComponent 8', 'Height 2 /BitsPerComponent 8')
+    .replace('[2 0 0 -1 0 1]', '[2 0 0 -2 0 2]').replace(' /DataSource <40>', '').replace('<0040>', '<4000408040>'),
+  blackStencil: '0 0 0 1 setcmykcolor 20 20 scale 2 2 true [2 0 0 -2 0 2] <8040> imagemask',
   liveProc: '/p { /p load 7 9 put 2 3 4 5 rectfill } def p',
   pageOffset: '<< /PageOffset [3 4] >> setpagedevice 1 7 10 5 rectfill',
   rowGrid: mask.replace('InterleaveType 3', 'InterleaveType 2')
@@ -69,16 +78,30 @@ export async function compareReference(page) {
     return outputs;
   }, { cases, size });
   for (const [name, ps] of Object.entries(cases)) {
-    const ppm = execFileSync('gs', ['-q', '-dSAFER', '-dBATCH', '-dNOPAUSE', '-dFIXEDMEDIA',
-      '-r72', '-g20x20', '-sDEVICE=ppmraw', '-sOutputFile=-', '-'],
+    const reference = (...flags) => {
+      const ppm = execFileSync('gs', ['-q', '-dSAFER', '-dBATCH', '-dNOPAUSE', '-dFIXEDMEDIA',
+      ...flags, '-r72', '-g20x20', '-sDEVICE=ppmraw', '-sOutputFile=-', '-'],
       { input: ps + '\nshowpage\n', timeout: 15000 });
-    const start = ppm.length - size * size * 3;
-    assert.match(ppm.toString('ascii', 0, start), /^P6\s+(?:#[^\n]*\n)*20 20\s+255\s$/);
-    const rgb = ppm.subarray(start);
+      const start = ppm.length - size * size * 3;
+      assert.match(ppm.toString('ascii', 0, start), /^P6\s+(?:#[^\n]*\n)*20 20\s+255\s$/);
+      return ppm.subarray(start);
+    };
+    const managed = reference();
+    // Portable DeviceCMYK is unprofiled. Check every channel against the
+    // unprofiled conversion and separately require identical managed coverage.
+    const rgb = name === 'blackStencil' ? reference('-dUseFastColor=true') : managed;
     assert.ok(rgb.some(value => value !== 255), name + ' blank reference');
     for (const [engine, pixels] of outputs[name].entries()) {
       assert.equal(pixels.length, rgb.length);
       const error = pixels.reduce((max, value, i) => Math.max(max, Math.abs(value - rgb[i])), 0);
+      if (rgb !== managed) {
+        const delta = pixels.reduce((max, value, i) => Math.max(max, Math.abs(value - managed[i])), 0);
+        console.log(name, engine ? 'Wasm' : 'JS', 'managed max RGB difference', delta);
+        for (let i = 0; i < pixels.length; i += 3) {
+          const white = values => values[i] === 255 && values[i+1] === 255 && values[i+2] === 255;
+          assert.equal(white(pixels), white(managed), 'managed stencil coverage');
+        }
+      }
       console.log(name, engine ? 'Wasm' : 'JS', 'max RGB error', error);
       assert.equal(error, 0, name);
     }

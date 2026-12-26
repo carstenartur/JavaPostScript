@@ -32,6 +32,14 @@ Use a streaming entry point for currentfile, eexec and CIDFont StartData.
 Keep the byte count in decoded bytes for Hex data. ReusableStreamDecode
 buffers a bounded source for fileposition, setfileposition and resetfile.
 SubFileDecode can delimit an embedded stream before buffering it.
+Use `<< /CloseSource true >>` with a streaming decode filter to release an
+upstream filter or virtual input when the outer filter closes. The default
+keeps the upstream handle independent. A filter cannot own the main input
+cursor or a writable virtual file.
+
+Type 1 seac resolves base and accent names through StandardEncoding even
+when the font uses a custom text encoding. The two components must be simple
+glyphs in the same font. See the [accent example](../browser/seac-fixture.ps).
 
 ## PNG compression profiles
 
@@ -59,8 +67,9 @@ including progressive JPEG. Adobe APP14 color transform is respected for four
 components; decoded ink polarity is preserved for the image Decode array.
 ImageType 3 accepts aligned Type 1 DataDict and MaskDict grids. For
 InterleaveType 1, each pixel starts with a mask sample at the data bit
-depth. For type 2, one or more byte-aligned mask rows precede each data row.
-The mask height must be a positive multiple of the data height.
+depth. For type 2, mask rows precede the corresponding data rows.
+Either height must divide the other. With a coarser mask, each packed mask
+row precedes a whole group of data rows.
 Type 3 uses independent sources. Types 2 and 3 use a one-bit stencil.
 Decode [0 1] paints zero samples and [1 0] reverses the polarity.
 Types 2 and 3 can have different resolutions when both ImageMatrix
@@ -141,7 +150,10 @@ For multiple pages use the same JVM options with `PsPdfCli input.ps output.pdf 5
 The last two arguments specify fallback page dimensions in points. The Java API
 is `PdfRenderer.pdfA2b(Files.readAllBytes(profile)).render(page, viewport)`.
 The default constructor produces ordinary PDF 1.4. Unconverted CMYK images
-retain all four channels and the overprint graphics state. Supplying a host
+retain all four channels and the overprint graphics state. For native CMYK,
+Separation or DeviceN paint, imagemask writes a one-bit stencil in that
+color space. The sRGB archive path uses a resolved appearance and rejects
+unresolved spot colors and overprint. Supplying a host
 color conversion or using the sRGB archive path produces RGB image data.
 The archival renderer emits PDF 1.7 with XMP identification, a document ID
 and an embedded RGB output intent. Glyphs become outlines. Do not expect
@@ -156,7 +168,7 @@ ingestion and visually compare it with an approved rendering. A passing file
 can still contain the wrong glyphs or colors. Browser builds produce SVG.
 
 Run `python3 scripts/verify-pdfa.py --srgb "$SRGB" --verapdf verapdf` from the root.
-The script checks seventeen positive files, a deliberately ordinary PDF and two
+The script checks twenty positive files, a deliberately ordinary PDF and two
 export errors. The validator and ICC profile are external inputs.
 
 ## Variable TrueType fonts

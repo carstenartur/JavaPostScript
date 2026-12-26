@@ -107,7 +107,31 @@ historic diagnostics have been reviewed or have expired.**
 Use a fresh checkout, JDK 25, Maven, Python, FontTools, Pillow, Ghostscript,
 veraPDF and Chromium. Install the pinned browser development dependencies
 with npm ci in browser/. Set CHROMIUM_EXECUTABLE for a system installation
-and SRGB_PROFILE to a local sRGB ICC file. Run from the repository root.
+and SRGB_PROFILE to a local sRGB ICC file.
+
+### Two-build verification
+
+Run the following command at the repository root with a clean checkout
+or fully staged changes. It exports the Git index twice, builds in separate
+temporary directories and moves the unsigned bundle to target/distribution
+only after successful validation. It refuses to overwrite an existing
+bundle. Untracked files are excluded. The build requires Python 3.12+.
+
+```sh
+python3 scripts/rehearse-release.py --srgb "$SRGB_PROFILE"
+```
+
+Add `--offline` to use cached build dependencies. For the extended corpus
+use `--corpus /path/to/eps --cmyk /path/to/reference.icc` and set
+POSTSCRIPT_SANS and POSTSCRIPT_SERIF to local font paths as in the
+[browser instructions](../browser/README.md#supply-a-host-font).
+Without this option, the rehearsal runs synthetic Ghostscript tests and
+skips the five external EPS documents. The script does not invoke a registry
+publish command, sign packages or change repository visibility.
+
+### Individual steps
+
+For debugging, run individual commands from the repository root.
 
 ```sh
 mvn -B -Pghostscript -Dit.test=IndexedNamesIT,NumericDifferentialIT,ErrorDifferentialIT,DecoderDifferentialIT,PdfDifferentialIT,ExtendedDifferentialIT verify

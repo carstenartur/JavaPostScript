@@ -20,5 +20,10 @@ final class StandardEncoding {
         "emdash .notdef .notdef .notdef .notdef .notdef .notdef .notdef .notdef .notdef .notdef .notdef .notdef .notdef .notdef .notdef",
         ".notdef AE .notdef ordfeminine .notdef .notdef .notdef .notdef Lslash Oslash OE ordmasculine .notdef .notdef .notdef .notdef",
         ".notdef ae .notdef .notdef .notdef dotlessi .notdef .notdef lslash oslash oe germandbls .notdef .notdef .notdef .notdef").split(" ");
+    static String component(double code){
+        if(!PsNumbers.integral(code)||code<0||code>255||NAMES[(int)code].equals(".notdef"))
+            throw new IllegalArgumentException("invalidfont: seac component");
+        return NAMES[(int)code];
+    }
     static PsArray create(){Object[] names=new Object[NAMES.length];for(int i=0;i<names.length;i++)names[i]=new Interpreter.Name(NAMES[i]);return new PsArray(names);}
 }
