@@ -20,9 +20,12 @@ equivalent output and controlled comparisons, not smoke measurements.
 - DCTDecode: optional host codec; bounded 8-bit one-/three-/four-component JPEG.
   CMYK and YCCK Adobe APP14 cases are differentially tested. Twelve-bit JPEG
   and full DCT parameter semantics are not supported. An independent portable
-  baseline decoder supports single interleaved 8-bit Huffman scans and is
-  tested against the JDK decoder. Progressive/multi-scan decoding remains
-  a desktop capability; chroma interpolation and IDCT rounding can differ.
+  decoder supports 8-bit sequential/interleaved and progressive Huffman scans,
+  including DC/AC first and refinement passes, EOB runs and restart parsing.
+  Baseline and progressive Gray/RGB were compared with the JDK decoder;
+  baseline CMYK/YCCK and progressive RGB/CMYK with restart markers were
+  also tested. Progressive YCCK still requires independent comparison. Arithmetic coding and lossless JPEG
+  are unsupported; chroma interpolation and IDCT rounding can differ.
 - Flate/LZW prediction: TIFF Predictor 2 and PNG Predictors 10–15, with
   supported packed samples and bounded row state. The remaining filter
   parameter and malformed-stream variants require specification review.
@@ -36,13 +39,13 @@ equivalent output and controlled comparisons, not smoke measurements.
   advance and vertical origin displacement.
 - PDF 1.4 is an output adapter, not a PostScript operator or PDF interpreter.
   It emits path outlines, device-RGB raster images and masks, and native
-  Gray/RGB axial and radial shadings; no embedded
+  Gray/RGB Types 1–5 shadings; no embedded
   fonts, PDF/X, separation preservation or automatic page-device support.
 
 ## Extended operators and limits
 
-All 240 initial inventory names and two additional file-position operators
-are registered (242 tracked names, 123 partial), but none has been
+All 240 initial inventory names plus the two file-position operators and
+strokepath are registered (243 tracked names, 124 partial), but none has been
 independently certified as fully conforming. The partial entries include:
 
 - Resource categories use execution-local registration and VM undo, named
@@ -64,16 +67,24 @@ independently certified as fully conforming. The partial entries include:
   at explicit flush/close.
 - Page device PageSize and NumCopies, including multi-page PDF using explicit
   device sizes; other keys and device policies are rejected. Clippath uses an
-  optional Java2D intersection provider for complex clips and a portable
-  convex polygon intersection provider for the browser.
-- Colored/uncolored tiling-pattern fills and binary pattern image masks;
-  pattern strokes with the Java2D stroke-outline provider (non-hairline).
-  Gray/RGB Type 2 axial and Type 3 radial shadings use a native PDF shading
-  dictionary and an analytic, bounded raster fallback for Java2D/SVG.
-  FunctionTypes 0 (one-dimensional linear sampling), 2 and 3 are implemented.
-  CMYK still uses the profiled nested/axial tessellation fallback; mesh and
-  function-based shadings (Types 1 and 4–7), other function variants, complete
-  boundary cases and exact stroke-adjustment semantics remain open.
+  optional Java2D intersection provider and a portable bounded polygon
+  arrangement supporting concave/self-intersecting paths, multiple contours,
+  nonzero/even-odd winding and holes; curves are flattened at 0.05 page points.
+  Strokepath builds the boundary of the stroke union using either provider.
+  Portable non-hairline stroke expansion supports miter/round/bevel joins,
+  butt/round/square caps and dash patterns, with curve/round approximations.
+- Colored/uncolored tiling-pattern fills, binary pattern image masks and
+  pattern strokes with desktop or portable non-hairline stroke providers.
+  Gray/RGB Type 1 function-based, Type 2 axial, Type 3 radial and Type 4/5
+  triangle meshes use native PDF shadings and bounded analytic raster fallback
+  for Java2D/SVG. Type 5 lattices are emitted as native Type 4 triangles.
+  FunctionTypes 0 (one- and two-dimensional linear sampling), 2, 3 and
+  bounded 4 calculators (restricted arithmetic/stack/conditional operators)
+  and arrays of scalar functions are implemented. Mesh sources can be arrays,
+  byte strings or bounded file streams with packed fields.
+  CMYK still uses the profiled nested/axial tessellation fallback; Type 6/7
+  patch meshes, other function variants, complete boundary cases, hairline
+  outlines and exact stroke-adjustment semantics remain open.
 - Composite Type 0 FMapTypes 2, 4 and 5 including nesting, Type 42 embedded
   glyf-based TrueType (portable unhinted outlines and desktop host provider),
   filled charpath, and vertical Type 3 cache-device metrics. Other FMapTypes,
@@ -81,10 +92,11 @@ independently certified as fully conforming. The partial entries include:
   padding variants, and full font-cache/device semantics remain open.
 - Portable JS and Wasm GC output shares the core and SVG model. Actual Chromium
   tests cover JavaScript/Wasm/worker, canvas pixels, binary input, TrueType,
-  shading, convex clipping and baseline JPEG. Desktop standard-font metrics,
-  general clip/stroke geometry, ICC color management, and progressive/multi-scan
-  JPEG remain unavailable in the portable browser entry point. Browser worker
-  termination is recommended for untrusted jobs.
+  function and mesh shading, clip holes, strokepath, pattern strokes, and
+  baseline/progressive JPEG. Desktop standard-font metrics, ICC color
+  management and full curve/stroke precision remain open for the portable
+  browser entry point. Browser worker termination is recommended for
+  untrusted jobs.
 
 The inventory is not exhaustive. Do not equate name coverage with Adobe
 Level 3 compliance.

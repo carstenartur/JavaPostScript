@@ -58,4 +58,12 @@ class PagePatternShadingTest {
         assertEquals(1,page.drawings().size());assertNotNull(page.drawings().getFirst().shading());
         assertNotNull(i.render("<< /ShadingType 3 /ColorSpace /DeviceGray /Coords [0 0 1 20 20 5] "+FUNCTION+" >> shfill").drawings().getFirst().shading());
     }
+    @Test void calculatorRejectsUnboundedOrHostOperations(){
+        String head="<< /ShadingType 2 /ColorSpace /DeviceGray /Coords [0 0 40 0] /Function << /FunctionType 4 /Domain [0 1] /Range [0 1] /Function ";
+        assertThrows(IllegalArgumentException.class,()->i.render(head+"{ {} loop } >> >> shfill"));
+        assertThrows(IllegalArgumentException.class,()->i.render(head+"{ (secret) (r) file } >> >> shfill"));
+        var result=i.render(head+"{ dup mul } >> >> shfill").drawings().getFirst().shading();
+        var fn=((ContinuousShading)result).function();
+        assertEquals(.25,fn.component(.5,0),1e-10);
+    }
 }

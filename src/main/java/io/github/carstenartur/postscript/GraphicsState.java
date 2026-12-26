@@ -290,7 +290,7 @@ final class GraphicsState {
         for(var segment:segments) tick.run();
         clip=new Clip(segments,evenOdd,clip);
     }
-    void shade(ContinuousShading shade){if(suppressPaint==0){drawings.add(Drawing.shade(shade,clip));copiedUnchanged=false;}}
+    void shade(Shading shade){if(suppressPaint==0){drawings.add(Drawing.shade(shade,clip));copiedUnchanged=false;}}
     void image(RasterImage raster){if(suppressPaint==0){drawings.add(Drawing.image(raster,color,clip));copiedUnchanged=false;}}
     void paint(Paint paint) {
         for(int i=0;i<pathSize();i++) tick.run();

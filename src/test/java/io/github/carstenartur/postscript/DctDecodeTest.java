@@ -41,6 +41,38 @@ class DctDecodeTest {
             assertThrows(IllegalArgumentException.class,()->decoder.decode(Arrays.copyOf(data,data.length-2),12,7,n,-1));
         }
     }
+    @Test void portableProgressiveGrayscaleAndRgb() throws Exception {
+        for(int type:new int[]{BufferedImage.TYPE_BYTE_GRAY,BufferedImage.TYPE_INT_RGB}){
+            var image=new BufferedImage(37,29,type);
+            for(int y=0;y<29;y++)for(int x=0;x<37;x++)image.setRGB(x,y,0xff000000|((x*7+y*5&255)<<16)|((y*9+x*3&255)<<8)|(x*y&255));
+            byte[] data;
+            var writer=ImageIO.getImageWritersByFormatName("JPEG").next();
+            try(var buffer=new ByteArrayOutputStream();var output=ImageIO.createImageOutputStream(buffer)){
+                writer.setOutput(output);var parameters=writer.getDefaultWriteParam();
+                parameters.setProgressiveMode(javax.imageio.ImageWriteParam.MODE_DEFAULT);
+                writer.write(null,new javax.imageio.IIOImage(image,null,null),parameters);output.flush();data=buffer.toByteArray();
+            }finally{writer.dispose();}
+            int n=type==BufferedImage.TYPE_BYTE_GRAY?1:3;
+            byte[] actual=new PortableJpegDecoder().decode(data,37,29,n,-1),reference=new Java2DDctDecoder().decode(data,37,29,n,-1);
+            int error=0,max=0;
+            for(int j=0;j<actual.length;j++){int d=Math.abs((actual[j]&255)-(reference[j]&255));error+=d;max=Math.max(max,d);}
+            assertTrue(error/(double)actual.length<=2,"Progressive JPEG sample MAE "+error/(double)actual.length);
+            assertTrue(max<=8,"Progressive JPEG max sample error "+max);
+            assertThrows(IllegalArgumentException.class,()->new PortableJpegDecoder().decode(Arrays.copyOf(data,data.length-2),37,29,n,-1));
+        }
+    }
+    @Test void progressiveRestartAndCmyk() throws Exception {
+        for(String name:new String[]{"progressive-restart","progressive-cmyk"}){
+            byte[] data;
+            try(var source=getClass().getResourceAsStream("/portable-jpeg/"+name+".jpg")){assertNotNull(source);data=source.readAllBytes();}
+            int n=name.endsWith("cmyk")?4:3;
+            byte[] actual=new PortableJpegDecoder().decode(data,37,29,n,-1),reference=new Java2DDctDecoder().decode(data,37,29,n,-1);
+            int error=0,max=0;
+            for(int j=0;j<actual.length;j++){int d=Math.abs((actual[j]&255)-(reference[j]&255));error+=d;max=Math.max(max,d);}
+            assertTrue(error/(double)actual.length<=2,name+" sample MAE "+error/(double)actual.length);
+            assertTrue(max<=8,name+" max sample error "+max);
+        }
+    }
     @Test void exactEoiAndImageIntegration() throws Exception {
         byte[] image=jpeg(BufferedImage.TYPE_INT_RGB);
         var out=new ByteArrayOutputStream();out.write("12 7 8 [12 0 0 -7 0 7] currentfile /DCTDecode filter false 3 colorimage\n".getBytes(StandardCharsets.US_ASCII));out.write(image);out.write("\nshowpage".getBytes(StandardCharsets.US_ASCII));

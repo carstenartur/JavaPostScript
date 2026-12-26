@@ -2,9 +2,9 @@ package io.github.carstenartur.postscript;
 
 import java.util.Arrays;
 
-/** Sequential, single-scan 8-bit Huffman JPEG decoding without java.desktop.
- *  Independent implementation of baseline entropy decoding and separable IDCT.
- *  Progressive, arithmetic-coded and multi-scan JPEGs are rejected. */
+/** Sequential and progressive 8-bit Huffman JPEG decoding without java.desktop.
+ *  Entropy decoding, successive approximation and separable IDCT are portable.
+ *  Arithmetic coding, lossless JPEG and higher precision frames are rejected. */
 public final class PortableJpegDecoder implements DctDecoder {
     private static final int[] ZIGZAG={0,1,8,16,9,2,3,10,17,24,32,25,18,11,4,5,
         12,19,26,33,40,48,41,34,27,20,13,6,7,14,21,28,35,42,49,56,57,50,43,36,29,22,
@@ -15,7 +15,7 @@ public final class PortableJpegDecoder implements DctDecoder {
         for(int x=0;x<8;x++)for(int k=0;k<8;k++)values[x][k]=(k==0?1/Math.sqrt(2):1)*Math.cos((2*x+1)*k*Math.PI/16)/2;
         return values;
     }
-    private static IllegalArgumentException malformed(){return new IllegalArgumentException("ioerror: malformed baseline JPEG");}
+    private static IllegalArgumentException malformed(){return new IllegalArgumentException("ioerror: malformed JPEG");}
     @Override public byte[] decode(byte[] jpeg,int width,int height,int components,int colorTransform){
         if(width<1||height<1||(components!=1&&components!=3&&components!=4)||(long)width*height*components>1_000_000||jpeg.length>1_000_000)
             throw new IllegalArgumentException("limitcheck: portable JPEG");
@@ -39,6 +39,9 @@ public final class PortableJpegDecoder implements DctDecoder {
     private static final class Component {
         int id,h,v,quant,dc,ac,predictor,stride,rows,validWidth,validHeight;
         byte[] plane;
+        int[] coefficients,quantization;
+        final int[] levels=new int[64];
+        Component(){Arrays.fill(levels,-1);}
     }
     private static final class Scan {
         private final byte[] jpeg;
@@ -46,7 +49,9 @@ public final class PortableJpegDecoder implements DctDecoder {
         private final int[][] quant=new int[4][];
         private final Huffman[][] tables=new Huffman[2][4];
         private Component[] frame;
-        private int p,maxH,maxV,adobe=-1,restart,bitBuffer,bits;
+        private int p,maxH,maxV,adobe=-1,restart,bitBuffer,bits,mx,my,scans,eobRun;
+        private long scanWork;
+        private boolean progressive;
         Scan(byte[] jpeg,int width,int height,int components,int transform){this.jpeg=jpeg;this.width=width;this.height=height;this.components=components;this.transform=transform;}
         int next(){if(p>=jpeg.length)throw malformed();return Byte.toUnsignedInt(jpeg[p++]);}
         int word(){return next()*256+next();}
@@ -56,24 +61,26 @@ public final class PortableJpegDecoder implements DctDecoder {
             return (bitBuffer>>--bits)&1;
         }
         int receive(int size){
-            if(size==0)return 0;int value=0;
-            for(int i=0;i<size;i++)value=value*2+bit();
+            if(size==0)return 0;int value=unsignedBits(size);
             return value<(1<<(size-1))?value+1-(1<<size):value;
         }
+        int unsignedBits(int size){int value=0;for(int i=0;i<size;i++)value=value*2+bit();return value;}
         byte[] decode(){
             if(word()!=0xffd8)throw malformed();
             while(true){
                 int mark=marker();
-                if(mark==217)throw malformed();
+                if(mark==217)return finish();
+                if(mark==1)continue;
+                if(mark==216||mark==0||mark>=208&&mark<=215)throw malformed();
                 int length=word()-2;if(length<0||length>jpeg.length-p)throw malformed();int end=p+length;
                 switch(mark){
-                    case 192 -> frame(end);
+                    case 192,193,194 -> {progressive=mark==194;frame(end);}
                     case 196 -> huffman(end);
                     case 219 -> quantization(end);
                     case 221 -> {if(length!=2)throw malformed();restart=word();}
                     case 238 -> {if(length>=12&&jpeg[p]=='A'&&jpeg[p+1]=='d'&&jpeg[p+2]=='o'&&jpeg[p+3]=='b'&&jpeg[p+4]=='e')adobe=Byte.toUnsignedInt(jpeg[p+11]);p=end;}
-                    case 218 -> {return scan(end);}
-                    default -> {if(mark>=193&&mark<=207)throw new IllegalArgumentException("unsupported: non-baseline JPEG");p=end;}
+                    case 218 -> {scan(end);continue;}
+                    default -> {if(mark>=193&&mark<=207)throw new IllegalArgumentException("unsupported JPEG frame");p=end;}
                 }
                 if(p!=end)throw malformed();
             }
@@ -89,11 +96,20 @@ public final class PortableJpegDecoder implements DctDecoder {
             }
             if(blocks>10)throw malformed();
             if(components==1){maxH=maxV=1;frame[0].h=frame[0].v=1;}
+            mx=(width+8*maxH-1)/(8*maxH);my=(height+8*maxV-1)/(8*maxV);
+            long allocated=0;
+            for(var c:frame){
+                c.stride=mx*c.h*8;c.rows=my*c.v*8;
+                if((allocated+=(long)c.stride*c.rows)>4_000_000)throw new IllegalArgumentException("limitcheck: JPEG plane");
+                c.coefficients=new int[progressive?c.stride*c.rows:64];
+                if(!progressive)c.plane=new byte[c.stride*c.rows];
+                c.validWidth=(width*c.h+maxH-1)/maxH;c.validHeight=(height*c.v+maxV-1)/maxV;
+            }
         }
         void quantization(int end){
             while(p<end){
-                int table=next();if(table>3||end-p<64)throw malformed();int[] q=new int[64];
-                for(int i=0;i<64;i++){int v=next();if(v==0)throw malformed();q[ZIGZAG[i]]=v;}quant[table]=q;
+                int spec=next(),table=spec&15,precision=spec>>4;if(table>3||precision>1||end-p<64*(precision+1))throw malformed();int[] q=new int[64];
+                for(int i=0;i<64;i++){int v=precision==0?next():word();if(v==0)throw malformed();q[ZIGZAG[i]]=v;}quant[table]=q;
             }
         }
         void huffman(int end){
@@ -105,47 +121,141 @@ public final class PortableJpegDecoder implements DctDecoder {
                 tables[kind][id]=new Huffman(lengths,symbols);
             }
         }
-        byte[] scan(int end){
-            if(frame==null||end-p!=4+2*components||next()!=components)throw new IllegalArgumentException("unsupported: multi-scan JPEG");
-            Component[] order=new Component[components];
-            for(int i=0;i<components;i++){
+        void scan(int end){
+            if(frame==null||end-p<6||++scans>128)throw malformed();
+            int n=next();if(n<1||n>components||end-p!=2*n+3)throw malformed();
+            Component[] order=new Component[n];
+            for(int i=0;i<n;i++){
                 int id=next(),select=next();Component c=null;
                 for(var item:frame)if(item.id==id)c=item;
                 if(c==null||select>>4>3||(select&15)>3)throw malformed();
                 for(int j=0;j<i;j++)if(order[j]==c)throw malformed();
-                order[i]=c;c.dc=select>>4;c.ac=select&15;
-                if(tables[0][c.dc]==null||tables[1][c.ac]==null||quant[c.quant]==null)throw malformed();
+                order[i]=c;c.dc=select>>4;c.ac=select&15;c.predictor=0;
+                if(quant[c.quant]==null)throw malformed();
+                if(c.quantization==null)c.quantization=quant[c.quant].clone();
             }
-            if(next()!=0||next()!=63||next()!=0||p!=end)throw malformed();
-            int mx=(width+8*maxH-1)/(8*maxH),my=(height+8*maxV-1)/(8*maxV);
-            long allocated=0;
-            for(var c:frame){
-                c.stride=mx*c.h*8;c.rows=my*c.v*8;
-                if((allocated+=(long)c.stride*c.rows)>4_000_000)throw new IllegalArgumentException("limitcheck: JPEG plane");
-                c.plane=new byte[c.stride*c.rows];c.validWidth=(width*c.h+maxH-1)/maxH;c.validHeight=(height*c.v+maxV-1)/maxV;
-            }
-            int[] block=new int[64];double[] tmp=new double[64];int count=0,rst=0;
-            for(int y=0;y<my;y++)for(int x=0;x<mx;x++){
-                if(restart>0&&count==restart){
-                    bits=0;if(marker()!=208+(rst++&7))throw malformed();count=0;for(var c:frame)c.predictor=0;
+            int ss=next(),se=next(),approximation=next(),ah=approximation>>4,al=approximation&15;
+            if(p!=end)throw malformed();
+            if(!progressive){
+                if(ss!=0||se!=63||ah!=0||al!=0)throw malformed();
+            }else if(ss>se||se>63||ss==0&&se!=0||ss>0&&n!=1||ah>13||al>13||ah!=0&&ah!=al+1)throw malformed();
+            for(var c:order){
+                if(ss>0&&c.levels[0]<0)throw malformed();
+                if(ss==0&&ah==0&&tables[0][c.dc]==null||se>0&&tables[1][c.ac]==null)throw malformed();
+                for(int k=ss;k<=se;k++){
+                    if(c.levels[k]!=(ah==0?-1:ah))throw malformed();
+                    c.levels[k]=al;
                 }
-                for(var c:order)for(int by=0;by<c.v;by++)for(int bx=0;bx<c.h;bx++){
-                    coefficients(c,block);idct(c,block,tmp,(x*c.h+bx)*8,(y*c.v+by)*8);
+            }
+            int cols=n==1?(order[0].validWidth+7)/8:mx,rows=n==1?(order[0].validHeight+7)/8:my;
+            int units=0;for(var c:order)units+=n==1?1:c.h*c.v;
+            scanWork+=(long)cols*rows*units*(se-ss+1);
+            if(scanWork>64_000_000)throw new IllegalArgumentException("limitcheck: JPEG scans");
+            int count=0,rst=0;eobRun=0;bits=0;
+            int[] block=new int[64];double[] tmp=new double[64];
+            for(int y=0;y<rows;y++)for(int x=0;x<cols;x++){
+                if(restart>0&&count==restart){
+                    if(eobRun!=0)throw malformed();
+                    bits=0;if(marker()!=208+(rst++&7))throw malformed();count=0;for(var c:order)c.predictor=0;
+                }
+                for(var c:order){
+                    int h=n==1?1:c.h,v=n==1?1:c.v;
+                    for(int by=0;by<v;by++)for(int bx=0;bx<h;bx++){
+                        int base=((y*v+by)*(c.stride/8)+x*h+bx)*64;
+                        if(!progressive){
+                            Arrays.fill(c.coefficients,0);sequential(c,0);
+                            for(int k=0;k<64;k++)block[k]=c.coefficients[k]*c.quantization[k];
+                            idct(c,block,tmp,(x*h+bx)*8,(y*v+by)*8);
+                        }
+                        else if(ss==0)dc(c,base,ah,al);
+                        else if(ah==0)acFirst(c,base,ss,se,al);
+                        else acRefine(c,base,ss,se,al);
+                    }
                 }
                 count++;
             }
-            bits=0;if(marker()!=217)throw new IllegalArgumentException("unsupported: multi-scan JPEG");
-            return output();
+            if(eobRun!=0)throw malformed();
+            bits=0;
         }
-        void coefficients(Component c,int[] block){
-            Arrays.fill(block,0);int size=tables[0][c.dc].read(this);if(size>11)throw malformed();
-            c.predictor+=receive(size);if(Math.abs(c.predictor)>32768)throw malformed();int[] q=quant[c.quant];block[0]=c.predictor*q[0];
-            int i=1;
+        void set(Component c,int index,long value){
+            if(value< -32768||value>32768)throw malformed();c.coefficients[index]=(int)value;
+        }
+        int predictor(Component c){
+            int size=tables[0][c.dc].read(this);if(size>11)throw malformed();
+            c.predictor+=receive(size);if(c.predictor< -32768||c.predictor>32768)throw malformed();return c.predictor;
+        }
+        void sequential(Component c,int base){
+            set(c,base,predictor(c));int i=1;
             while(i<64){
-                int value=tables[1][c.ac].read(this),run=value>>4;size=value&15;
+                int value=tables[1][c.ac].read(this),run=value>>4,size=value&15;
                 if(size==0){if(run==0)break;if(run!=15||i+16>64)throw malformed();i+=16;continue;}
-                i+=run;if(i>=64||size>10)throw malformed();int at=ZIGZAG[i++];block[at]=receive(size)*q[at];
+                i+=run;if(i>=64||size>10)throw malformed();set(c,base+ZIGZAG[i++],receive(size));
             }
+        }
+        void dc(Component c,int base,int ah,int al){
+            if(ah==0)set(c,base,(long)predictor(c)<<al);
+            else set(c,base,c.coefficients[base]|(bit()<<al));
+        }
+        void acFirst(Component c,int base,int ss,int se,int al){
+            if(eobRun>0){eobRun--;return;}
+            int k=ss;
+            while(k<=se){
+                int value=tables[1][c.ac].read(this),run=value>>4,size=value&15;
+                if(size==0){
+                    if(run==15){k+=16;if(k>se+1)throw malformed();continue;}
+                    eobRun=(1<<run)+unsignedBits(run)-1;break;
+                }
+                k+=run;if(k>se||size>10)throw malformed();
+                set(c,base+ZIGZAG[k++],(long)receive(size)<<al);
+            }
+        }
+        void refine(Component c,int index,int increment){
+            int value=c.coefficients[index];
+            if(bit()!=0&&(Math.abs(value)&increment)==0)set(c,index,value+(value>0?increment:-increment));
+        }
+        void acRefine(Component c,int base,int ss,int se,int al){
+            int increment=1<<al,k=ss;
+            if(eobRun==0){
+                while(k<=se){
+                    int value=tables[1][c.ac].read(this),run=value>>4,size=value&15;
+                    int newValue=0;
+                    if(size==0){
+                        if(run!=15){eobRun=(1<<run)+unsignedBits(run);break;}
+                        run=16;
+                    }else{
+                        if(size!=1)throw malformed();newValue=bit()!=0?increment:-increment;
+                    }
+                    while(k<=se){
+                        int index=base+ZIGZAG[k];
+                        if(c.coefficients[index]!=0){refine(c,index,increment);k++;}
+                        else if(run>0){run--;k++;if(run==0&&newValue==0)break;}
+                        else break;
+                    }
+                    if(run!=0)throw malformed();
+                    if(newValue!=0){if(k>se||c.coefficients[base+ZIGZAG[k]]!=0)throw malformed();set(c,base+ZIGZAG[k++],newValue);}
+                }
+            }
+            if(eobRun>0){
+                while(k<=se){int index=base+ZIGZAG[k++];if(c.coefficients[index]!=0)refine(c,index,increment);}
+                eobRun--;
+            }
+        }
+        byte[] finish(){
+            if(frame==null||scans==0)throw malformed();
+            int[] block=new int[64];double[] tmp=new double[64];
+            for(var c:frame){
+                if(c.levels[0]<0||c.quantization==null)throw malformed();
+                if(progressive){
+                    c.plane=new byte[c.stride*c.rows];
+                    for(int y=0;y<(c.validHeight+7)/8;y++)for(int x=0;x<(c.validWidth+7)/8;x++){
+                        int base=(y*(c.stride/8)+x)*64;
+                        for(int k=0;k<64;k++)block[k]=c.coefficients[base+k]*c.quantization[k];
+                        idct(c,block,tmp,x*8,y*8);
+                    }
+                }
+                c.coefficients=null;
+            }
+            return output();
         }
         void idct(Component c,int[] block,double[] tmp,int x,int y){
             for(int row=0;row<8;row++)for(int i=0;i<8;i++){

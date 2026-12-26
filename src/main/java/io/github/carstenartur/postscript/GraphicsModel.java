@@ -48,11 +48,11 @@ public final class GraphicsModel {
     public record Clip(List<Segment> path,boolean evenOdd,Clip parent) {
         public Clip {path=immutablePath(path);}
     }
-    public record Drawing(List<Segment> path,Paint paint,Color color,double lineWidth,Matrix strokeMatrix,double miterLimit,int lineCap,int lineJoin,List<Double> dash,double dashOffset,Clip clip,RasterImage raster,ContinuousShading shading) {
+    public record Drawing(List<Segment> path,Paint paint,Color color,double lineWidth,Matrix strokeMatrix,double miterLimit,int lineCap,int lineJoin,List<Double> dash,double dashOffset,Clip clip,RasterImage raster,Shading shading) {
         public Drawing(List<Segment> path,Paint paint,Color color,double lineWidth,Matrix strokeMatrix,double miterLimit,int lineCap,int lineJoin,List<Double> dash,double dashOffset,Clip clip,RasterImage raster) {
             this(path,paint,color,lineWidth,strokeMatrix,miterLimit,lineCap,lineJoin,dash,dashOffset,clip,raster,null);
         }
-        public static Drawing shade(ContinuousShading shading,Clip clip){
+        public static Drawing shade(Shading shading,Clip clip){
             return new Drawing(List.of(),Paint.FILL,new Color(0,0,0),1,Matrix.identity(),10,0,0,List.of(),0,clip,null,java.util.Objects.requireNonNull(shading));
         }
         public Drawing(List<Segment> path,Paint paint,Color color,double lineWidth,Matrix strokeMatrix,double miterLimit,int lineCap,int lineJoin,List<Double> dash,double dashOffset,Clip clip) {

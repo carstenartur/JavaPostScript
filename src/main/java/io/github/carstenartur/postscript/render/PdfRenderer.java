@@ -4,6 +4,8 @@ import io.github.carstenartur.postscript.GraphicsModel;
 import io.github.carstenartur.postscript.GraphicsModel.*;
 import io.github.carstenartur.postscript.RasterImage;
 import io.github.carstenartur.postscript.ContinuousShading;
+import io.github.carstenartur.postscript.MeshShading;
+import io.github.carstenartur.postscript.CalculatorFunction;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
@@ -88,9 +90,26 @@ public final class PdfRenderer implements PageRenderer<byte[]> {
         return switch(f){
             case ContinuousShading.Exponential e -> "<< /FunctionType 2"+common+" /C0 "+array(e.c0())+" /C1 "+array(e.c1())+" /N "+num(e.exponent())+" >>";
             case ContinuousShading.Sampled t -> stream("/FunctionType 0"+common+" /Size ["+t.size()+"] /BitsPerSample "+t.bits()+" /Order 1 /Encode "+array(t.encode())+" /Decode "+array(t.decode()),t.data())+" 0 R";
+            case ContinuousShading.SampledGrid t -> stream("/FunctionType 0"+common+" /Size ["+t.width()+" "+t.height()+"] /BitsPerSample "+t.bits()+" /Order 1 /Encode "+array(t.encode())+" /Decode "+array(t.decode()),t.data())+" 0 R";
+            case CalculatorFunction t -> stream("/FunctionType 4"+common,t.pdfProgram().getBytes(StandardCharsets.US_ASCII))+" 0 R";
+            case ContinuousShading.Channels t -> {var b=new StringBuilder("[");for(var child:t.functions())b.append(function(child)).append(' ');yield b+"]";}
             case ContinuousShading.Stitching t -> {var b=new StringBuilder("<< /FunctionType 3"+common+" /Functions [");for(var child:t.functions())b.append(function(child)).append(' ');yield b+"] /Bounds "+array(t.bounds())+" /Encode "+array(t.encode())+" >>";}
         };
     }
+        private int mesh(MeshShading mesh)throws IOException{
+            var decode=mesh.decode();
+            var data=new ByteArrayOutputStream();
+            try(var encoded=new java.io.DataOutputStream(new Limited(data,maxBytes-out.count))){
+                for(var t:mesh.triangles())for(var v:List.of(t.a(),t.b(),t.c())){
+                    // Encode independent triangles; winding and interpolation are preserved.
+                    encoded.writeByte(0);
+                    encoded.writeInt((int)Math.round(Math.clamp((v.x()-decode.get(0))/(decode.get(1)-decode.get(0)),0,1)*4294967295.0));
+                    encoded.writeInt((int)Math.round(Math.clamp((v.y()-decode.get(2))/(decode.get(3)-decode.get(2)),0,1)*4294967295.0));
+                    for(int i=0;i<mesh.channels();i++)encoded.writeShort((int)Math.round(Math.clamp((v.values().get(i)-decode.get(4+2*i))/(decode.get(5+2*i)-decode.get(4+2*i)),0,1)*65535.0));
+                }
+            }
+            return stream("/ShadingType 4 /ColorSpace /"+mesh.colorSpace()+" /BitsPerCoordinate 32 /BitsPerComponent 16 /BitsPerFlag 8 /Decode "+array(decode)+(mesh.function()==null?"":" /Function "+function(mesh.function())),data.toByteArray());
+        }
         private int image(Drawing drawing,boolean alpha)throws IOException{
             var raster=drawing.raster();boolean gray=alpha||raster.format()==RasterImage.Format.GRAY8;
             var bytes=new ByteArrayOutputStream();
@@ -123,8 +142,12 @@ public final class PdfRenderer implements PageRenderer<byte[]> {
                     path(content,clip.path(),Matrix.identity());content.ascii(clip.evenOdd()?"W* n\n":"W n\n");
                 }
                 if(drawing.shading()!=null){
-                    var shade=drawing.shading();String name="Sh"+(++shadeIndex);int object=reserve();
-                    object(object,"<< /ShadingType "+shade.type()+" /ColorSpace /"+shade.colorSpace()+" /Coords "+array(shade.coords())+" /Domain "+array(shade.domain())+" /Extend ["+shade.extendStart()+" "+shade.extendEnd()+"] /Function "+function(shade.function())+" >>");
+                    var shade=drawing.shading();String name="Sh"+(++shadeIndex);int object;
+                    if(shade instanceof ContinuousShading continuous){
+                        object=reserve();
+                        object(object,"<< /ShadingType "+continuous.type()+" /ColorSpace /"+continuous.colorSpace()+(continuous.type()==1?" /Domain "+array(continuous.domain()):" /Coords "+array(continuous.coords())+" /Domain "+array(continuous.domain())+" /Extend ["+continuous.extendStart()+" "+continuous.extendEnd()+"]")+" /Function "+function(continuous.function())+" >>");
+                    }else if(shade instanceof MeshShading mesh)object=mesh(mesh);
+                    else throw new IllegalStateException("unknown shading");
                     shades.append("/").append(name).append(" ").append(object).append(" 0 R ");
                     content.ascii(matrix(shade.matrix())+"/"+name+" sh\n");
                 }else if(drawing.raster()!=null){

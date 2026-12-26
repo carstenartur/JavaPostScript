@@ -31,7 +31,7 @@ public final class Interpreter {
         @Override public int hashCode() {return body.hashCode();}
     }
     private enum Opcode {
-        ADD("add"), SUB("sub"), MUL("mul"), DIV("div"), NEG("neg"), ABS("abs"), SQRT("sqrt"), EXP("exp"), LN("ln"), LOG("log"), SIN("sin"), COS("cos"), ATAN("atan"), FLOOR("floor"), CEILING("ceiling"), ROUND("round"), TRUNCATE("truncate"), IDIV("idiv"), MOD("mod"), DUP("dup"), COUNT("count"), INDEX("index"), COPY("copy"), ROLL("roll"), EXCH("exch"), POP("pop"), CLEAR("clear"), MARK("mark"), CLEARTOMARK("cleartomark"), COUNTTOMARK("counttomark"), NULL("null"), TRUE("true"), FALSE("false"), TYPE("type"), CVN("cvn"), CVX("cvx"), CVLIT("cvlit"), XCHECK("xcheck"), CVI("cvi"), CVR("cvr"), CVRS("cvrs"), EQ("eq"), NE("ne"), LE("le"), GE("ge"), AND("and"), OR("or"), XOR("xor"), NOT("not"), BITSHIFT("bitshift"), LT("lt"), GT("gt"), DEF("def"), DICT("dict"), BEGIN("begin"), END("end"), CURRENTDICT("currentdict"), COUNTDICTSTACK("countdictstack"), DICTSTACK("dictstack"), CLEARDICTSTACK("cleardictstack"), DEFINEFONT("definefont"), FINDFONT("findfont"), SCALEFONT("scalefont"), MAKEFONT("makefont"), SETFONT("setfont"), SELECTFONT("selectfont"), CURRENTFONT("currentfont"), GLYPHSHOW("glyphshow"), STRINGWIDTH("stringwidth"), SHOW("show"), ASHOW("ashow"), WIDTHSHOW("widthshow"), AWIDTHSHOW("awidthshow"), XSHOW("xshow"), YSHOW("yshow"), XYSHOW("xyshow"), KSHOW("kshow"), CSHOW("cshow"), CHARPATH("charpath"), IMAGE("image"), COLORIMAGE("colorimage"), IMAGEMASK("imagemask"), SETCHARWIDTH("setcharwidth"), SETCACHEDEVICE("setcachedevice"), SETCACHEDEVICE2("setcachedevice2"), UNDEFINEFONT("undefinefont"), FONTDIRECTORY("FontDirectory"), SYSTEMDICT("systemdict"), STATUSDICT("statusdict"), ISOLATIN1ENCODING("ISOLatin1Encoding"), USERDICT("userdict"), GLOBALDICT("globaldict"), SETGLOBAL("setglobal"), CURRENTGLOBAL("currentglobal"), FILTER("filter"), CURRENTFILE("currentfile"), READ("read"), READSTRING("readstring"), READHEXSTRING("readhexstring"), EEXEC("eexec"), CLOSEFILE("closefile"), KNOWN("known"), WHERE("where"), UNDEF("undef"), STORE("store"), LOAD("load"), ARRAY_OPEN("["), ARRAY_CLOSE("]"), DICT_OPEN("<<"), DICT_CLOSE(">>"), ARRAY("array"), STRING("string"), ALOAD("aload"), ASTORE("astore"), LENGTH("length"), GET("get"), GETINTERVAL("getinterval"), PUTINTERVAL("putinterval"), PUT("put"), SAVE("save"), RESTORE("restore"), GSAVE("gsave"), GRESTORE("grestore"), GRESTOREALL("grestoreall"), NEWPATH("newpath"), MOVETO("moveto"), RMOVETO("rmoveto"), RLINETO("rlineto"), RCURVETO("rcurveto"), CURRENTPOINT("currentpoint"), PATHBBOX("pathbbox"), PATHFORALL("pathforall"), FLATTENPATH("flattenpath"), REVERSEPATH("reversepath"), SETFLAT("setflat"), CURRENTFLAT("currentflat"), LINETO("lineto"), CURVETO("curveto"), ARC("arc"), ARCN("arcn"), ARCT("arct"), ARCTO("arcto"), CLOSEPATH("closepath"), STROKE("stroke"), SHOWPAGE("showpage"), COPYPAGE("copypage"), ERASEPAGE("erasepage"), INITCLIP("initclip"), INITGRAPHICS("initgraphics"), FILL("fill"), EOFILL("eofill"), CLIP("clip"), RECTCLIP("rectclip"), RECTFILL("rectfill"), RECTSTROKE("rectstroke"), EOCLIP("eoclip"), SETLINEWIDTH("setlinewidth"), CURRENTLINEWIDTH("currentlinewidth"), SETMITERLIMIT("setmiterlimit"), CURRENTMITERLIMIT("currentmiterlimit"), SETLINECAP("setlinecap"), CURRENTLINECAP("currentlinecap"), SETLINEJOIN("setlinejoin"), CURRENTLINEJOIN("currentlinejoin"), SETDASH("setdash"), CURRENTDASH("currentdash"), SETCOLORSPACE("setcolorspace"), CURRENTCOLORSPACE("currentcolorspace"), SETCOLOR("setcolor"), CURRENTCOLOR("currentcolor"), SETCMYKCOLOR("setcmykcolor"), CURRENTCMYKCOLOR("currentcmykcolor"), SETGRAY("setgray"), CURRENTGRAY("currentgray"), SETRGBCOLOR("setrgbcolor"), SETHSBCOLOR("sethsbcolor"), CURRENTHSBCOLOR("currenthsbcolor"), CURRENTRGBCOLOR("currentrgbcolor"), MATRIX("matrix"), MAKEPATTERN("makepattern"), CURRENTMATRIX("currentmatrix"), DEFAULTMATRIX("defaultmatrix"), SETMATRIX("setmatrix"), CONCAT("concat"), CONCATMATRIX("concatmatrix"), INVERTMATRIX("invertmatrix"), TRANSFORM("transform"), DTRANSFORM("dtransform"), ITRANSFORM("itransform"), IDTRANSFORM("idtransform"), TRANSLATE("translate"), SCALE("scale"), ROTATE("rotate"), READONLY("readonly"), EXECUTEONLY("executeonly"), NOACCESS("noaccess"), RCHECK("rcheck"), WCHECK("wcheck"), BIND("bind"), EXEC("exec"), IF("if"), IFELSE("ifelse"), REPEAT("repeat"), FOR("for"), FORALL("forall"), LOOP("loop"), EXIT("exit"), STOP("stop"), STOPPED("stopped"), GCHECK("gcheck"), VMSTATUS("vmstatus"), CURRENTPACKING("currentpacking"), SETPACKING("setpacking"), PACKEDARRAY("packedarray"), CVS("cvs"), RAND("rand"), SRAND("srand"), RRAND("rrand"), DEFINERESOURCE("defineresource"), FINDRESOURCE("findresource"), RESOURCESTATUS("resourcestatus"), RESOURCEFORALL("resourceforall"), UNDEFINERESOURCE("undefineresource"), FILE("file"), RUN("run"), BYTESAVAILABLE("bytesavailable"), READLINE("readline"), RESETFILE("resetfile"), FILEPOSITION("fileposition"), SETFILEPOSITION("setfileposition"), STATUS("status"), TOKEN("token"), WRITE("write"), WRITESTRING("writestring"), FLUSHFILE("flushfile"), FLUSH("flush"), PRINT("print"), CLIPPATH("clippath"), CURRENTPAGEDEVICE("currentpagedevice"), SETPAGEDEVICE("setpagedevice"), SETPATTERN("setpattern"), SHFILL("shfill"), UNKNOWN("");
+        ADD("add"), SUB("sub"), MUL("mul"), DIV("div"), NEG("neg"), ABS("abs"), SQRT("sqrt"), EXP("exp"), LN("ln"), LOG("log"), SIN("sin"), COS("cos"), ATAN("atan"), FLOOR("floor"), CEILING("ceiling"), ROUND("round"), TRUNCATE("truncate"), IDIV("idiv"), MOD("mod"), DUP("dup"), COUNT("count"), INDEX("index"), COPY("copy"), ROLL("roll"), EXCH("exch"), POP("pop"), CLEAR("clear"), MARK("mark"), CLEARTOMARK("cleartomark"), COUNTTOMARK("counttomark"), NULL("null"), TRUE("true"), FALSE("false"), TYPE("type"), CVN("cvn"), CVX("cvx"), CVLIT("cvlit"), XCHECK("xcheck"), CVI("cvi"), CVR("cvr"), CVRS("cvrs"), EQ("eq"), NE("ne"), LE("le"), GE("ge"), AND("and"), OR("or"), XOR("xor"), NOT("not"), BITSHIFT("bitshift"), LT("lt"), GT("gt"), DEF("def"), DICT("dict"), BEGIN("begin"), END("end"), CURRENTDICT("currentdict"), COUNTDICTSTACK("countdictstack"), DICTSTACK("dictstack"), CLEARDICTSTACK("cleardictstack"), DEFINEFONT("definefont"), FINDFONT("findfont"), SCALEFONT("scalefont"), MAKEFONT("makefont"), SETFONT("setfont"), SELECTFONT("selectfont"), CURRENTFONT("currentfont"), GLYPHSHOW("glyphshow"), STRINGWIDTH("stringwidth"), SHOW("show"), ASHOW("ashow"), WIDTHSHOW("widthshow"), AWIDTHSHOW("awidthshow"), XSHOW("xshow"), YSHOW("yshow"), XYSHOW("xyshow"), KSHOW("kshow"), CSHOW("cshow"), CHARPATH("charpath"), IMAGE("image"), COLORIMAGE("colorimage"), IMAGEMASK("imagemask"), SETCHARWIDTH("setcharwidth"), SETCACHEDEVICE("setcachedevice"), SETCACHEDEVICE2("setcachedevice2"), UNDEFINEFONT("undefinefont"), FONTDIRECTORY("FontDirectory"), SYSTEMDICT("systemdict"), STATUSDICT("statusdict"), ISOLATIN1ENCODING("ISOLatin1Encoding"), USERDICT("userdict"), GLOBALDICT("globaldict"), SETGLOBAL("setglobal"), CURRENTGLOBAL("currentglobal"), FILTER("filter"), CURRENTFILE("currentfile"), READ("read"), READSTRING("readstring"), READHEXSTRING("readhexstring"), EEXEC("eexec"), CLOSEFILE("closefile"), KNOWN("known"), WHERE("where"), UNDEF("undef"), STORE("store"), LOAD("load"), ARRAY_OPEN("["), ARRAY_CLOSE("]"), DICT_OPEN("<<"), DICT_CLOSE(">>"), ARRAY("array"), STRING("string"), ALOAD("aload"), ASTORE("astore"), LENGTH("length"), GET("get"), GETINTERVAL("getinterval"), PUTINTERVAL("putinterval"), PUT("put"), SAVE("save"), RESTORE("restore"), GSAVE("gsave"), GRESTORE("grestore"), GRESTOREALL("grestoreall"), NEWPATH("newpath"), MOVETO("moveto"), RMOVETO("rmoveto"), RLINETO("rlineto"), RCURVETO("rcurveto"), CURRENTPOINT("currentpoint"), PATHBBOX("pathbbox"), PATHFORALL("pathforall"), FLATTENPATH("flattenpath"), REVERSEPATH("reversepath"), SETFLAT("setflat"), CURRENTFLAT("currentflat"), LINETO("lineto"), CURVETO("curveto"), ARC("arc"), ARCN("arcn"), ARCT("arct"), ARCTO("arcto"), CLOSEPATH("closepath"), STROKE("stroke"), STROKEPATH("strokepath"), SHOWPAGE("showpage"), COPYPAGE("copypage"), ERASEPAGE("erasepage"), INITCLIP("initclip"), INITGRAPHICS("initgraphics"), FILL("fill"), EOFILL("eofill"), CLIP("clip"), RECTCLIP("rectclip"), RECTFILL("rectfill"), RECTSTROKE("rectstroke"), EOCLIP("eoclip"), SETLINEWIDTH("setlinewidth"), CURRENTLINEWIDTH("currentlinewidth"), SETMITERLIMIT("setmiterlimit"), CURRENTMITERLIMIT("currentmiterlimit"), SETLINECAP("setlinecap"), CURRENTLINECAP("currentlinecap"), SETLINEJOIN("setlinejoin"), CURRENTLINEJOIN("currentlinejoin"), SETDASH("setdash"), CURRENTDASH("currentdash"), SETCOLORSPACE("setcolorspace"), CURRENTCOLORSPACE("currentcolorspace"), SETCOLOR("setcolor"), CURRENTCOLOR("currentcolor"), SETCMYKCOLOR("setcmykcolor"), CURRENTCMYKCOLOR("currentcmykcolor"), SETGRAY("setgray"), CURRENTGRAY("currentgray"), SETRGBCOLOR("setrgbcolor"), SETHSBCOLOR("sethsbcolor"), CURRENTHSBCOLOR("currenthsbcolor"), CURRENTRGBCOLOR("currentrgbcolor"), MATRIX("matrix"), MAKEPATTERN("makepattern"), CURRENTMATRIX("currentmatrix"), DEFAULTMATRIX("defaultmatrix"), SETMATRIX("setmatrix"), CONCAT("concat"), CONCATMATRIX("concatmatrix"), INVERTMATRIX("invertmatrix"), TRANSFORM("transform"), DTRANSFORM("dtransform"), ITRANSFORM("itransform"), IDTRANSFORM("idtransform"), TRANSLATE("translate"), SCALE("scale"), ROTATE("rotate"), READONLY("readonly"), EXECUTEONLY("executeonly"), NOACCESS("noaccess"), RCHECK("rcheck"), WCHECK("wcheck"), BIND("bind"), EXEC("exec"), IF("if"), IFELSE("ifelse"), REPEAT("repeat"), FOR("for"), FORALL("forall"), LOOP("loop"), EXIT("exit"), STOP("stop"), STOPPED("stopped"), GCHECK("gcheck"), VMSTATUS("vmstatus"), CURRENTPACKING("currentpacking"), SETPACKING("setpacking"), PACKEDARRAY("packedarray"), CVS("cvs"), RAND("rand"), SRAND("srand"), RRAND("rrand"), DEFINERESOURCE("defineresource"), FINDRESOURCE("findresource"), RESOURCESTATUS("resourcestatus"), RESOURCEFORALL("resourceforall"), UNDEFINERESOURCE("undefineresource"), FILE("file"), RUN("run"), BYTESAVAILABLE("bytesavailable"), READLINE("readline"), RESETFILE("resetfile"), FILEPOSITION("fileposition"), SETFILEPOSITION("setfileposition"), STATUS("status"), TOKEN("token"), WRITE("write"), WRITESTRING("writestring"), FLUSHFILE("flushfile"), FLUSH("flush"), PRINT("print"), CLIPPATH("clippath"), CURRENTPAGEDEVICE("currentpagedevice"), SETPAGEDEVICE("setpagedevice"), SETPATTERN("setpattern"), SHFILL("shfill"), UNKNOWN("");
         final String text;
         Opcode(String text) { this.text=text; }
         static final Map<String,Opcode> BY_NAME;
@@ -1215,16 +1215,17 @@ public final class Interpreter {
         void shade(Dictionary d){
             if(paintingPattern&&uncoloredPattern)throw error("invalidaccess");
             int type=integer(d.get("ShadingType"));
-            if(type!=2&&type!=3)throw error("unsupported shading type");
+            if(type<1||type>5)throw error("unsupported shading type");
             Object spaceValue=d.get("ColorSpace");if(!(spaceValue instanceof Name name))throw error("typecheck");
             GraphicsState.Space space;try{space=GraphicsState.Space.valueOf(name.text());}catch(IllegalArgumentException ex){throw error("rangecheck: shading color space");}
             int components=switch(space){case DeviceGray->1;case DeviceRGB->3;case DeviceCMYK->4;};
-            var function=shadingFunction(d.get("Function"),components,0);
-            double[] domain=d.containsKey("Domain")?numberArray(d.get("Domain"),2):new double[]{0,1};
-            if(domain[0]>=domain[1])throw error("rangecheck");
+            if(type>=4){meshShade(d,type,space,components);return;}
+            var function=shadingFunction(d.get("Function"),components,type==1?2:1,0);
+            double[] domain=d.containsKey("Domain")?numberArray(d.get("Domain"),type==1?4:2):type==1?new double[]{0,1,0,1}:new double[]{0,1};
+            for(int k=0;k<domain.length;k+=2)if(domain[k]>=domain[k+1])throw error("rangecheck");
             boolean[] extend={false,false};
             if(d.containsKey("Extend")){if(!(d.get("Extend") instanceof List<?> list)||list.size()!=2)throw error("typecheck");extend[0]=bool(list.get(0));extend[1]=bool(list.get(1));}
-            double[] coords=numberArray(d.get("Coords"),type==2?4:6);
+            double[] coords=type==1?new double[0]:numberArray(d.get("Coords"),type==2?4:6);
             var saved=graphics.checkpoint();
             try{
                 graphics.clearPattern();
@@ -1232,6 +1233,14 @@ public final class Interpreter {
                 var bounds=graphics.clipBounds();
                 if(bounds[0]>=bounds[2]||bounds[1]>=bounds[3])return;
                 var inverse=graphics.inverseMatrix();
+                if(type==1){
+                    if(space==GraphicsState.Space.DeviceCMYK)throw error("unsupported: CMYK function shading");
+                    var matrix=d.containsKey("Matrix")?matrix(d.get("Matrix")):GraphicsModel.Matrix.identity();
+                    var combined=graphics.matrix().concat(matrix);
+                    double det=combined.a()*combined.d()-combined.b()*combined.c();
+                    if(det==0||!Double.isFinite(det))throw error("undefinedresult: shading matrix");
+                    graphics.shade(new ContinuousShading(type,space.name(),List.of(),boxed(domain),false,false,function,combined));return;
+                }
                 if(type==2&&coords[0]==coords[2]&&coords[1]==coords[3]||type==3&&(coords[2]<0||coords[5]<0||coords[0]==coords[3]&&coords[1]==coords[4]&&coords[2]==coords[5]))throw error("rangecheck");
                 if(space!=GraphicsState.Space.DeviceCMYK){
                     graphics.shade(new ContinuousShading(type,space.name(),boxed(coords),boxed(domain),extend[0],extend[1],function,graphics.matrix()));
@@ -1248,29 +1257,117 @@ public final class Interpreter {
                 else painter.radialShade(coords,userBounds,extend,color);
             }finally{graphics.restoreCheckpoint(saved);}
         }
+        record MeshPoint(int flag,MeshShading.Vertex vertex){}
+        void meshShade(Dictionary d,int type,GraphicsState.Space space,int components){
+            if(space==GraphicsState.Space.DeviceCMYK)throw error("unsupported: CMYK mesh shading");
+            var fn=d.containsKey("Function")?shadingFunction(d.get("Function"),components,1,0):null;
+            int values=fn==null?components:1;
+            var input=new ArrayList<MeshPoint>();Object source=d.get("DataSource");
+            int max=Math.min(limit,100000);
+            if(source instanceof List<?> list){
+                readable(list);int stride=(type==4?3:2)+values;
+                if(list.size()%stride!=0||list.size()/stride>max)throw error("rangecheck: mesh vertices");
+                for(int i=0;i<list.size();){
+                    tick();int flag=type==4?integer(list.get(i++)):0;
+                    double x=number(list.get(i++)),y=number(list.get(i++));
+                    var channels=new ArrayList<Double>();for(int j=0;j<values;j++){double v=number(list.get(i++));channels.add(fn==null?Math.clamp(v,0,1):v);}
+                    input.add(new MeshPoint(flag,new MeshShading.Vertex(x,y,channels)));
+                }
+            }else{
+                int bc=integer(d.get("BitsPerCoordinate")),bv=integer(d.get("BitsPerComponent")),bf=type==4?integer(d.get("BitsPerFlag")):0;
+                if(bc!=1&&bc!=2&&bc!=4&&bc!=8&&bc!=12&&bc!=16&&bc!=24&&bc!=32||
+                   bv!=1&&bv!=2&&bv!=4&&bv!=8&&bv!=12&&bv!=16||type==4&&bf!=2&&bf!=4&&bf!=8)throw error("rangecheck: mesh precision");
+                double[] decode=numberArray(d.get("Decode"),4+2*values);
+                java.io.ByteArrayOutputStream data=new java.io.ByteArrayOutputStream();
+                if(isFile(source)){
+                    for(int b;(b=readFile(source))>=0;){tick();if(data.size()>=maxImageSamples||data.size()>=limit)throw error("limitcheck: mesh data");data.write(b);}
+                }else if(source instanceof PsString||source instanceof String){
+                    String text=textOperand(source);if(text.length()>maxImageSamples||text.length()>limit)throw error("limitcheck: mesh data");
+                    for(int i=0;i<text.length();i++){tick();data.write(text.charAt(i)&255);}
+                }else throw error("typecheck: mesh data source");
+                byte[] bytes=data.toByteArray();int stride=(bf+2*bc+values*bv+7)/8;
+                if(bytes.length%stride!=0||bytes.length/stride>max)throw error("rangecheck: mesh data length");
+                for(int at=0;at<bytes.length;at+=stride){
+                    tick();long offset=(long)at*8;int flag=type==4?(int)meshBits(bytes,offset,bf):0;offset+=bf;
+                    double x=meshDecode(meshBits(bytes,offset,bc),bc,decode[0],decode[1]);offset+=bc;
+                    double y=meshDecode(meshBits(bytes,offset,bc),bc,decode[2],decode[3]);offset+=bc;
+                    var channels=new ArrayList<Double>();for(int j=0;j<values;j++){double v=meshDecode(meshBits(bytes,offset,bv),bv,decode[4+2*j],decode[5+2*j]);channels.add(fn==null?Math.clamp(v,0,1):v);offset+=bv;}
+                    input.add(new MeshPoint(flag,new MeshShading.Vertex(x,y,channels)));
+                }
+            }
+            var triangles=new ArrayList<MeshShading.Triangle>();
+            if(type==4){
+                MeshShading.Vertex a=null,b=null,c=null;
+                for(int i=0;i<input.size();){
+                    tick();var point=input.get(i++);
+                    if(point.flag()==0){
+                        if(i+1>=input.size())throw error("rangecheck: incomplete mesh triangle");
+                        a=point.vertex();b=input.get(i++).vertex();c=input.get(i++).vertex();
+                    }else if(a!=null&&point.flag()==1){a=b;b=c;c=point.vertex();}
+                    else if(a!=null&&point.flag()==2){b=c;c=point.vertex();}
+                    else throw error("rangecheck: mesh flag");
+                    triangles.add(new MeshShading.Triangle(a,b,c));
+                }
+            }else{
+                int columns=integer(d.get("VerticesPerRow"));
+                if(columns<2||input.size()%columns!=0||input.size()/columns<2)throw error("rangecheck: mesh rows");
+                for(int j=0;j<input.size()/columns-1;j++)for(int i=0;i<columns-1;i++){
+                    tick();int n=j*columns+i;var a=input.get(n).vertex();var b=input.get(n+1).vertex();var c=input.get(n+columns).vertex();var e=input.get(n+columns+1).vertex();
+                    if(triangles.size()>max-2)throw error("limitcheck: mesh triangles");
+                    triangles.add(new MeshShading.Triangle(a,b,c));triangles.add(new MeshShading.Triangle(b,c,e));
+                }
+            }
+            if(triangles.isEmpty())return;
+            var saved=graphics.checkpoint();
+            try{
+                graphics.clearPattern();
+                if(d.containsKey("BBox")){double[] b=numberArray(d.get("BBox"),4);if(b[2]<b[0]||b[3]<b[1])throw error("rangecheck");graphics.rectClip(new double[]{b[0],b[1],b[2]-b[0],b[3]-b[1]});}
+                graphics.shade(new MeshShading(space.name(),triangles,fn,graphics.matrix()));
+            }finally{graphics.restoreCheckpoint(saved);}
+        }
+        long meshBits(byte[] data,long offset,int count){
+            long v=0;for(int i=0;i<count;i++){long pos=offset+i;v=(v<<1)|((data[(int)(pos>>>3)]>>>(7-(int)(pos&7)))&1);}return v;
+        }
+        double meshDecode(long value,int bits,double lo,double hi){return finite(lo+(hi-lo)*value/(double)((1L<<bits)-1));}
         List<Double> boxed(double[] values){var result=new ArrayList<Double>(values.length);for(double v:values)result.add(v);return List.copyOf(result);}
-        ContinuousShading.Function shadingFunction(Object value,int components,int depth){
+        ContinuousShading.Function shadingFunction(Object value,int components,int inputs,int depth){
             tick();if(depth>8)throw error("limitcheck: shading function nesting");
+            if(value instanceof List<?> list){
+                if(depth!=0||list.size()!=components)throw error("rangecheck: function channels");
+                var channels=new ArrayList<ContinuousShading.Function>();
+                for(var entry:list){
+                    if(!(entry instanceof Dictionary))throw error("typecheck");
+                    var channel=shadingFunction(entry,1,inputs,depth+1);
+                    if(!channels.isEmpty()&&!channel.domain().equals(channels.getFirst().domain()))throw error("rangecheck: function channel domains");
+                    channels.add(channel);
+                }
+                return new ContinuousShading.Channels(channels.getFirst().domain(),channels);
+            }
             if(!(value instanceof Dictionary d))throw error("typecheck");
             int type=integer(d.get("FunctionType"));
-            double[] domain=numberArray(d.get("Domain"),2);
-            if(domain[0]>=domain[1])throw error("rangecheck");
+            double[] domain=numberArray(d.get("Domain"),inputs*2);
+            for(int i=0;i<domain.length;i+=2)if(domain[i]>=domain[i+1])throw error("rangecheck");
             double[] range=d.containsKey("Range")?numberArray(d.get("Range"),components*2):new double[0];
             for(int i=0;i<range.length;i+=2)if(range[i]>range[i+1])throw error("rangecheck");
             if(type==0){
                 if(range.length==0)throw error("rangecheck: sampled function range");
-                double[] sizes=numberArray(d.get("Size"),1);
-                int n=integer(sizes[0]),bits=integer(d.get("BitsPerSample"));
-                if(n<1||n>65536||bits!=1&&bits!=2&&bits!=4&&bits!=8&&bits!=12&&bits!=16&&bits!=24&&bits!=32)throw error("rangecheck");
+                double[] sizes=numberArray(d.get("Size"),inputs);
+                int n=integer(sizes[0]),m=inputs==2?integer(sizes[1]):1,bits=integer(d.get("BitsPerSample"));
+                if(n<1||n>65536||m<1||m>65536||bits!=1&&bits!=2&&bits!=4&&bits!=8&&bits!=12&&bits!=16&&bits!=24&&bits!=32)throw error("rangecheck");
                 if(integer(d.getOrDefault("Order",1.0))!=1)throw error("unsupported: sampled function order");
-                double[] encode=d.containsKey("Encode")?numberArray(d.get("Encode"),2):new double[]{0,n-1};
+                double[] encode=d.containsKey("Encode")?numberArray(d.get("Encode"),inputs*2):inputs==1?new double[]{0,n-1}:new double[]{0,n-1,0,m-1};
                 double[] decode=d.containsKey("Decode")?numberArray(d.get("Decode"),components*2):range;
-                long length=((long)n*components*bits+7)/8;
+                long length=((long)n*m*components*bits+7)/8;
                 if(length>maxImageSamples||length>limit)throw error("limitcheck: function samples");
                 Object source=d.get("DataSource");if(!(source instanceof String||source instanceof PsString||isFile(source)))throw error("typecheck: function data source");
                 byte[] data=new byte[(int)length];new ImageInput(source,depth).copy8(data);
-                return new ContinuousShading.Sampled(boxed(domain),boxed(range),n,bits,boxed(encode),boxed(decode),data);
+                return inputs==1?new ContinuousShading.Sampled(boxed(domain),boxed(range),n,bits,boxed(encode),boxed(decode),data):new ContinuousShading.SampledGrid(boxed(domain),boxed(range),n,m,bits,boxed(encode),boxed(decode),data);
             }
+            if(type==4){
+                if(range.length==0)throw error("rangecheck: calculator range");
+                return new CalculatorFunction(boxed(domain),boxed(range),calculatorBlock(procedure(d.get("Function")),0,new int[]{0}));
+            }
+            if(inputs!=1)throw error("unsupported: multidimensional shading function");
             if(type==2){
                 double[] c0=d.containsKey("C0")?numberArray(d.get("C0"),components):new double[]{0};
                 double[] c1=d.containsKey("C1")?numberArray(d.get("C1"),components):new double[]{1};
@@ -1282,10 +1379,23 @@ public final class Interpreter {
                 if(!(d.get("Functions") instanceof List<?> functions)||functions.isEmpty()||functions.size()>64)throw error("rangecheck");
                 double[] bounds=numberArray(d.get("Bounds"),functions.size()-1),encode=numberArray(d.get("Encode"),2*functions.size());
                 double previous=domain[0];for(double b:bounds){if(b<=previous||b>=domain[1])throw error("rangecheck");previous=b;}
-                var parsed=new ArrayList<ContinuousShading.Function>();for(var child:functions)parsed.add(shadingFunction(child,components,depth+1));
+                var parsed=new ArrayList<ContinuousShading.Function>();for(var child:functions)parsed.add(shadingFunction(child,components,inputs,depth+1));
                 return new ContinuousShading.Stitching(boxed(domain),boxed(range),parsed,boxed(bounds),boxed(encode));
             }
             throw error("unsupported shading function: "+type);
+        }
+        CalculatorFunction.Block calculatorBlock(Procedure procedure,int depth,int[] count){
+            if(depth>8)throw error("limitcheck: calculator nesting");
+            readable(procedure);var instructions=new ArrayList<CalculatorFunction.Instruction>();
+            for(Object item:procedure.body()){
+                tick();if(++count[0]>128)throw error("limitcheck: calculator instructions");
+                if(item instanceof Double n)instructions.add(new CalculatorFunction.Literal(n));
+                else if(item instanceof Procedure p)instructions.add(calculatorBlock(p,depth+1,count));
+                else if(item instanceof Command command)instructions.add(CalculatorFunction.Operator.named(command.text()));
+                else if(item instanceof Opcode op)instructions.add(CalculatorFunction.Operator.named(op.text));
+                else throw error("typecheck: calculator token");
+            }
+            return new CalculatorFunction.Block(instructions);
         }
         double[] numberArray(Object value,int length){if(!(value instanceof List<?> list)||list.size()!=length)throw error("typecheck");readable(list);double[] result=new double[length];for(int j=0;j<length;j++)result[j]=number(list.get(j));return result;}
         void operator(Opcode opcode,int depth) {protectedOperator(opcode,depth);}
@@ -1940,6 +2050,11 @@ public final class Interpreter {
                     graphics.pageDevice(size,copies);
                 }
                 case STROKE -> paintCurrent(GraphicsModel.Paint.STROKE,depth);
+                case STROKEPATH -> {
+                    var provider=clipResolver==null?new PortablePathResolver():clipResolver;
+                    var drawing=new GraphicsModel.Drawing(graphics.currentPath(),GraphicsModel.Paint.STROKE,graphics.color(),graphics.width(),graphics.matrix(),graphics.miterLimit(),graphics.lineCap(),graphics.lineJoin(),graphics.dash(),graphics.dashOffset());
+                    graphics.replacePath(provider.strokeBoundary(drawing,Math.min(limit,4096)));
+                }
                 case FILL -> paintCurrent(GraphicsModel.Paint.FILL,depth);
                 case RECTCLIP -> graphics.rectClip(rectangleOperands());
                 case IMAGE -> rasterImage(RasterImage.Format.GRAY8,depth);

@@ -64,9 +64,11 @@ verification inventory](docs/CONFORMANCE.md).
   support show, stringwidth and filled charpath, including nested descendants
   in these mappings. A portable unhinted TrueType provider handles glyf outlines.
 - PageSize / NumCopies, colored and uncolored tiling fills, and Type 2/3
-  shadings are implemented. Gray/RGB uses native continuous PDF shading and
+  shadings are implemented, including 1/2-dimensional sampled and calculator
+  functions and Type 4/5 Gouraud meshes. Gray/RGB uses native PDF shading and
   bounded analytic raster output for SVG/Java2D; CMYK retains tessellation.
-  Pattern masks and desktop pattern strokes are supported.
+  Pattern masks, non-hairline pattern strokes and strokepath are supported
+  with desktop or bounded approximate portable geometry.
 - The [browser/npm package](browser/README.md) compiles the same portable
   interpreter to both JavaScript and WebAssembly GC using an optional Maven
   profile. Desktop-only services are not implicitly available in the browser.

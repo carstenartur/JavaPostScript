@@ -70,6 +70,18 @@ class ExtendedDifferentialIT {
         assertTrue(compare("<< /ShadingType 2 /Coords [0 0 40 0] /ColorSpace /DeviceGray /BBox [0 0 40 40] "+stitching+" >> shfill","stitching")<.025);
         String sampled="/Function << /FunctionType 0 /Domain [0 1] /Range [0 1] /Size [3] /BitsPerSample 8 /DataSource <00FF00> >>";
         assertTrue(compare("<< /ShadingType 2 /Coords [0 0 40 0] /ColorSpace /DeviceGray /BBox [0 0 40 40] "+sampled+" >> shfill","sampled")<.025);
+        String grid="<< /ShadingType 1 /ColorSpace /DeviceGray /Domain [0 1 0 1] /Matrix [40 0 0 40 0 0] /Function << /FunctionType 0 /Domain [0 1 0 1] /Range [0 1] /Size [2 2] /BitsPerSample 8 /DataSource <004080FF> >> >> shfill";
+        assertTrue(compare(grid,"function-grid")<.025);
+        String channels="<< /ShadingType 2 /Coords [0 0 40 0] /ColorSpace /DeviceRGB /BBox [0 0 40 40] /Function [<< /FunctionType 2 /Domain [0 1] /C0 [0] /C1 [1] /N 1 >> << /FunctionType 2 /Domain [0 1] /C0 [1] /C1 [0] /N 1 >> << /FunctionType 2 /Domain [0 1] /C0 [0.5] /C1 [0.5] /N 1 >>] >> shfill";
+        assertTrue(compare(channels,"function-channels")<.025);
+        String triangle="<< /ShadingType 4 /ColorSpace /DeviceRGB /DataSource [0 0 0 1 0 0 0 40 0 0 1 0 0 0 40 0 0 1] >> shfill";
+        assertTrue(compare(triangle,"mesh-triangle")<.025);
+        String lattice="<< /ShadingType 5 /ColorSpace /DeviceGray /VerticesPerRow 2 /DataSource [0 0 0 40 0 .25 0 40 .75 40 40 1] >> shfill";
+        assertTrue(compare(lattice,"mesh-lattice")<.025);
+        String binary="<< /ShadingType 4 /ColorSpace /DeviceGray /BitsPerCoordinate 8 /BitsPerComponent 8 /BitsPerFlag 8 /Decode [0 40 0 40 0 1] /DataSource <0000000000FF00400000FFFF> >> shfill";
+        assertTrue(compare(binary,"mesh-binary")<.025);
+        String calculator="<< /ShadingType 1 /ColorSpace /DeviceGray /Domain [0 1 0 1] /Matrix [40 0 0 40 0 0] /Function << /FunctionType 4 /Domain [0 1 0 1] /Range [0 1] /Function {add .5 mul dup .5 gt {dup mul} if} >> >> shfill";
+        assertTrue(compare(calculator,"calculator")<.025);
         assertTrue(compare(pattern.replace("0 0 40 40 rectfill","2 setlinewidth 0 10 moveto 40 10 lineto stroke"),"pattern-stroke")<.01);
         assertTrue(compare(pattern.replace("0 0 40 40 rectfill","40 40 scale 2 1 true [2 0 0 -1 0 1] <80> imagemask"),"pattern-mask")<.005);
     }

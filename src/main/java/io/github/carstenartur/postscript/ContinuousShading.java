@@ -3,16 +3,18 @@ package io.github.carstenartur.postscript;
 import java.util.List;
 import io.github.carstenartur.postscript.GraphicsModel.*;
 
-/** Analytic axial/radial shading, independent of the output renderer. */
+/** Analytic function-based, axial and radial shading, independent of the output renderer. */
 public record ContinuousShading(int type, String colorSpace, List<Double> coords,
-        List<Double> domain, boolean extendStart, boolean extendEnd, Function function, Matrix matrix) {
+        List<Double> domain, boolean extendStart, boolean extendEnd, Function function, Matrix matrix) implements Shading {
     public ContinuousShading {
         coords=List.copyOf(coords);domain=List.copyOf(domain);
     }
-    public sealed interface Function permits Exponential, Stitching, Sampled {
+    public sealed interface Function permits Exponential, Stitching, Sampled, SampledGrid, Channels, CalculatorFunction {
         List<Double> domain();
         List<Double> range();
         double component(double input,int channel);
+        default int estimate(){return 1;}
+        default double component(double x,double y,int channel){throw new IllegalArgumentException("rangecheck: function dimensions");}
         default double bounded(double value,int channel){
             return range().isEmpty()?value:Math.clamp(value,range().get(2*channel),range().get(2*channel+1));
         }
@@ -26,6 +28,7 @@ public record ContinuousShading(int type, String colorSpace, List<Double> coords
     }
     public record Stitching(List<Double> domain,List<Double> range,List<Function> functions,List<Double> bounds,List<Double> encode) implements Function {
         public Stitching {domain=List.copyOf(domain);range=List.copyOf(range);functions=List.copyOf(functions);bounds=List.copyOf(bounds);encode=List.copyOf(encode);}
+        @Override public int estimate(){int max=0;for(var f:functions)max=Math.max(max,f.estimate());return max+functions.size();}
         public double component(double input,int channel){
             double t=Math.clamp(input,domain.get(0),domain.get(1));int i=0;
             while(i<bounds.size()&&t>=bounds.get(i))i++;
@@ -50,6 +53,36 @@ public record ContinuousShading(int type, String colorSpace, List<Double> coords
             int i=(int)Math.floor(e),j=Math.min(i+1,size-1);double f=e-i;
             double v=sample(i,channel)*(1-f)+sample(j,channel)*f;
             return bounded(decode.get(2*channel)+v*(decode.get(2*channel+1)-decode.get(2*channel)),channel);
+        }
+    }
+    /** Parallel scalar functions, each producing one color component. */
+    public record Channels(List<Double> domain,List<Function> functions) implements Function {
+        public Channels {domain=List.copyOf(domain);functions=List.copyOf(functions);}
+        public List<Double> range(){return List.of();}
+        @Override public int estimate(){int max=1;for(var f:functions)max=Math.max(max,f.estimate());return max;}
+        public double component(double input,int channel){return functions.get(channel).component(input,0);}
+        public double component(double x,double y,int channel){return functions.get(channel).component(x,y,0);}
+    }
+    /** Two-dimensional, bilinearly interpolated sampled function. First input varies fastest. */
+    public record SampledGrid(List<Double> domain,List<Double> range,int width,int height,int bits,List<Double> encode,List<Double> decode,byte[] data) implements Function {
+        public SampledGrid {domain=List.copyOf(domain);range=List.copyOf(range);encode=List.copyOf(encode);decode=List.copyOf(decode);data=data.clone();}
+        @Override public byte[] data(){return data.clone();}
+        private double sample(int x,int y,int channel){
+            int channels=range.size()/2;
+            long offset=(((long)y*width+x)*channels+channel)*bits,value=0;
+            for(int i=0;i<bits;i++){long at=offset+i;value=(value<<1)|((data[(int)(at>>>3)]>>>(7-(int)(at&7)))&1);}
+            return value/(double)((1L<<bits)-1);
+        }
+        public double component(double input,int channel){throw new IllegalArgumentException("rangecheck: two-dimensional function");}
+        private double encoded(double x,int axis,int size){
+            int i=2*axis;
+            double t=(Math.clamp(x,domain.get(i),domain.get(i+1))-domain.get(i))/(domain.get(i+1)-domain.get(i));
+            return Math.clamp(encode.get(i)+t*(encode.get(i+1)-encode.get(i)),0,size-1);
+        }
+        public double component(double x,double y,int channel){
+            double u=encoded(x,0,width),v=encoded(y,1,height);int a=(int)u,b=(int)v,c=Math.min(a+1,width-1),d=Math.min(b+1,height-1);
+            double f=u-a,g=v-b,z=(sample(a,b,channel)*(1-f)+sample(c,b,channel)*f)*(1-g)+(sample(a,d,channel)*(1-f)+sample(c,d,channel)*f)*g;
+            return bounded(decode.get(2*channel)+z*(decode.get(2*channel+1)-decode.get(2*channel)),channel);
         }
     }
     private double coordinate(int i){return coords.get(i);}
@@ -78,6 +111,7 @@ public record ContinuousShading(int type, String colorSpace, List<Double> coords
     }
     public RasterImage raster(double x,double y,double width,double height,int columns,int rows,long maxPixels){
         if(columns<=0||rows<=0||(long)columns*rows>Math.min(maxPixels,Integer.MAX_VALUE/4))throw new IllegalArgumentException("limitcheck: shading raster");
+        if((long)columns*rows*(colorSpace.equals("DeviceGray")?1:3)*function.estimate()>256_000_000L)throw new IllegalArgumentException("limitcheck: shading function work");
         double det=matrix.a()*matrix.d()-matrix.b()*matrix.c();
         var inverse=new Matrix(matrix.d()/det,-matrix.b()/det,-matrix.c()/det,matrix.a()/det,
             (matrix.c()*matrix.f()-matrix.d()*matrix.e())/det,(matrix.b()*matrix.e()-matrix.a()*matrix.f())/det);
@@ -85,11 +119,16 @@ public record ContinuousShading(int type, String colorSpace, List<Double> coords
         double sx=width/columns,sy=height/rows;
         for(int j=0;j<rows;j++)for(int i=0;i<columns;i++){
             Point p=inverse.apply(x+(i+.5)*sx,y+height-(j+.5)*sy);
-            double t=parameter(p.x(),p.y());if(!Double.isFinite(t))continue;
-            double v=domain.get(0)+Math.clamp(t,0,1)*(domain.get(1)-domain.get(0));
+            double v=0;
+            if(type==1){
+                if(p.x()<domain.get(0)||p.x()>domain.get(1)||p.y()<domain.get(2)||p.y()>domain.get(3))continue;
+            }else{
+                double t=parameter(p.x(),p.y());if(!Double.isFinite(t))continue;
+                v=domain.get(0)+Math.clamp(t,0,1)*(domain.get(1)-domain.get(0));
+            }
             int at=(j*columns+i)*4;
-            if(colorSpace.equals("DeviceGray"))rgba[at]=rgba[at+1]=rgba[at+2]=sample(function.component(v,0));
-            else for(int k=0;k<3;k++)rgba[at+k]=sample(function.component(v,k));
+            if(colorSpace.equals("DeviceGray"))rgba[at]=rgba[at+1]=rgba[at+2]=sample(type==1?function.component(p.x(),p.y(),0):function.component(v,0));
+            else for(int k=0;k<3;k++)rgba[at+k]=sample(type==1?function.component(p.x(),p.y(),k):function.component(v,k));
             rgba[at+3]=(byte)255;
         }
         return RasterImage.takeOwnership(columns,rows,RasterImage.Format.RGBA8,rgba,new Matrix(sx,0,0,-sy,x,y+height),maxPixels);

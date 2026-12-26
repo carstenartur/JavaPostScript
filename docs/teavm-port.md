@@ -7,9 +7,10 @@ The npm package contains generated code, TypeScript declarations, and a
 worker entry point, not a hand-maintained second interpreter.
 
 The portable service implementations are bounded and independent of
-java.desktop: embedded TrueType glyf outlines (unhinted), baseline single-scan
-JPEG and convex polygon clip intersections. General clip/stroke geometry,
-desktop standard fonts and ICC are not implicitly available.
+java.desktop: embedded TrueType glyf outlines (unhinted), sequential/progressive
+Huffman JPEG, polygon clip intersections (including holes), and non-hairline
+stroke outlines. Curves and round joins/caps are approximated; desktop standard
+fonts and ICC are not implicitly available.
 
 The opt-in packaging workflow includes the browser test. No registry release
 or performance benchmark is triggered automatically. See browser/README.md

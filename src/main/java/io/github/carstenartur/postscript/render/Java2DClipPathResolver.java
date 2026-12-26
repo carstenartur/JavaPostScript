@@ -38,6 +38,9 @@ public final class Java2DClipPathResolver implements ClipPathResolver {
             return segments(stroke.createStrokedShape(local).getPathIterator(tx),maxSegments);
         }catch(NoninvertibleTransformException e){throw new IllegalArgumentException("undefinedresult",e);}
     }
+    @Override public List<GraphicsModel.Segment> strokeBoundary(GraphicsModel.Drawing drawing,int maxSegments){
+        var outline=stroke(drawing,maxSegments);return segments(new Area(path(outline,false)).getPathIterator(null),maxSegments);
+    }
     private static List<GraphicsModel.Segment> segments(PathIterator it,int maxSegments){
         var result=new ArrayList<GraphicsModel.Segment>();
         double[] p=new double[6];double x=0,y=0;
