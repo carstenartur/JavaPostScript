@@ -4,12 +4,17 @@ import io.github.carstenartur.postscript.GraphicsModel.*;
 import java.awt.BasicStroke;
 import java.awt.image.BufferedImage;
 
-final class PolygonRasterizer extends io.github.carstenartur.document.desktop.PolygonRasterizer {
-    PolygonRasterizer(BufferedImage image,double scale,double left,double top){
-        super(image,scale,left,top,new ClipWindow());
+final class PostScriptRasterizer extends io.github.carstenartur.document.desktop.PolygonRasterizer {
+    private final ClipWindow clips;
+    PostScriptRasterizer(BufferedImage image,double scale,double left,double top){
+        this(image,scale,left,top,new ClipWindow());
+    }
+    private PostScriptRasterizer(BufferedImage image,double scale,double left,double top,ClipWindow clips){
+        super(image,scale,left,top,clips);
+        this.clips=clips;
     }
     boolean clip(Clip clip){
-        return ((ClipWindow)window).set(clip,width,height,scale,tx,ty);
+        return clips.set(clip,width,height,scale,tx,ty);
     }
 
     // Drop exact duplicates only. Treat the two signed zeros as one

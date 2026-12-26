@@ -6,8 +6,8 @@ TeaVM 0.17.1 and generates ES modules and WebAssembly GC.
 
 ## Build and test locally
 
-Install the [matching document-core snapshot](../README.md#convert-your-first-eps)
-first. From the repository root use Java 25, Maven 3.9+ and Node.js 22+.
+The source build includes the portable document-core code.
+From the repository root use Java 25, Maven 3.9+ and Node.js 22+.
 
 ```sh
 mvn -Pbrowser -DskipTests package

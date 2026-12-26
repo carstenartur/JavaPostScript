@@ -136,6 +136,27 @@ per pixel. Profiled images still use the configured color transform.
 The stroke painter retains the most recent affine transform and its
 inverse for the duration of a single page or strip.
 
+## Measured JVM FAST PNG comparison
+
+At [265b4842](https://github.com/carstenartur/JavaPostScript/commit/265b484227cb3e6b93589bc140ac0fbc86832917)
+versus bd451330, 1,000 first pages per resolution used PREVIEW, POLYGON,
+FAST, one active JVM processor and a 40-million-pixel batch limit. Times
+are summed CPU seconds on the rendering thread. These measurements predate
+the shared source integration and do not measure browser or wall time.
+
+| dpi | PNG before / after | Total before / after | Bytes change |
+| ---: | ---: | ---: | ---: |
+| 72 | 1.38 / 1.48 | 18.28 / 18.62 | +0.03% |
+| 144 | 4.19 / 3.46 | 24.70 / 23.43 | −0.35% |
+| 300 | 14.37 / 9.04 | 40.76 / 34.74 | −5.77% |
+| 600 | 48.38 / 20.64 | 96.64 / 70.01 | −12.59% |
+
+At 600 dpi, 375 PNGs shrank, 566 were byte-identical and 59 grew,
+including one by 80.2%. A reverse-order run reduced total CPU time by
+29.63%. At 72 dpi repeated runs showed no stable gain. Decoding the PNGs
+reproduced the source pixels. All 4,000 comparisons retained the same
+Ghostscript error sums.
+
 ## Previous-row matches in FAST PNG
 
 For large images with long color runs, the specialized DEFLATE block

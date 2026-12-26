@@ -57,8 +57,10 @@ subprocess.run([sys.executable, root / "scripts/check-distribution.py"], check=T
 with tempfile.TemporaryDirectory() as folder:
     tmp = Path(folder)
     with zipfile.ZipFile(sources) as archive:
-        expected_sources = {p.relative_to(root / "src/main/java").as_posix()
-                            for p in (root / "src/main/java").rglob("*.java")}
+        originals = {p.relative_to(base).as_posix(): p
+                     for base in (root / "src/main/java", root / "document-core/src/main/java")
+                     for p in base.rglob("*.java")}
+        expected_sources = set(originals)
         expected_sources.add("META-INF/LICENSE")
         if sorted(archive.namelist()) != sorted(expected_sources) or archive.read("META-INF/LICENSE") != (root / "LICENSE").read_bytes():
             raise SystemExit("Incorrect source inventory or license")
@@ -66,9 +68,9 @@ with tempfile.TemporaryDirectory() as folder:
         for member in archive.namelist():
             if member == "META-INF/LICENSE":
                 continue
-            if not member.startswith("io/github/carstenartur/postscript/") or ".." in member.split("/") or not member.endswith(".java"):
+            if not member.startswith(("io/github/carstenartur/postscript/", "io/github/carstenartur/document/")) or ".." in member.split("/") or not member.endswith(".java"):
                 raise SystemExit("Unexpected source entry")
-            if archive.read(member) != (root / "src/main/java" / member).read_bytes():
+            if archive.read(member) != originals[member].read_bytes():
                 raise SystemExit("Source differs from checkout")
             source_files.append(archive.extract(member, tmp))
     subprocess.run(["javac", "-g", "-proc:none", "-encoding", "UTF-8", "--release", "25", "--add-modules", "jdk.incubator.vector", "-d", "classes", *source_files],

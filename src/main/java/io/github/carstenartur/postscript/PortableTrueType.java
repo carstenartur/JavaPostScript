@@ -243,7 +243,7 @@ public final class PortableTrueType implements FontMetricsProvider {
                     xs,ys,stops,u16(hmtx.offset+Math.min(index,metrics-1)*4));
             var shift=variations==null?null:deltas(index,xs,ys,stops,budget,adjustments);
             var result=new ArrayList<List<Vertex>>();int start=0;
-            for(int stop:stops){var contour=new ArrayList<Vertex>();for(int i=start;i<=stop;i++)contour.add(new Vertex(fitted!=null?fitted.x()[i]:xs[i]+(shift==null?0:shift.x()[i]),fitted!=null?fitted.y()[i]:ys[i]+(shift==null?0:shift.y()[i]),(flags[i]&1)!=0));result.add(contour);start=stop+1;}
+            for(int stop:stops){var contour=new ArrayList<Vertex>();for(int i=start;i<=stop;i++)contour.add(new Vertex(fitted!=null?fitted.x(i):xs[i]+(shift==null?0:shift.x()[i]),fitted!=null?fitted.y(i):ys[i]+(shift==null?0:shift.y()[i]),(flags[i]&1)!=0));result.add(contour);start=stop+1;}
             return result;
         }
         private static Vertex mid(Vertex a,Vertex b){return new Vertex((a.x+b.x)/2,(a.y+b.y)/2,true);}

@@ -1,5 +1,6 @@
 package io.github.carstenartur.postscript.render;
 import io.github.carstenartur.document.pdf.PdfObjects;
+import io.github.carstenartur.document.pdf.PdfObjects.Limited;
 
 import io.github.carstenartur.postscript.GraphicsModel;
 import io.github.carstenartur.postscript.GraphicsModel.*;
@@ -58,15 +59,6 @@ public final class PdfRenderer implements PageRenderer<byte[]> {
         try{return m.inverse();}
         catch(IllegalArgumentException ex){throw new IllegalArgumentException("singular PDF stroke",ex);}
     }
-    private static final class Limited extends OutputStream {
-        final OutputStream target;final long limit;long count;
-        Limited(OutputStream target,long limit){this.target=Objects.requireNonNull(target);this.limit=limit;}
-        private void space(int n){if(n<0||n>limit-count)throw new IllegalArgumentException("limitcheck: PDF output bytes");}
-        @Override public void write(int b)throws IOException{space(1);target.write(b);count++;}
-        @Override public void write(byte[] b,int off,int len)throws IOException{Objects.checkFromIndexSize(off,len,b.length);space(len);target.write(b,off,len);count+=len;}
-        void ascii(String value)throws IOException{write(value.getBytes(StandardCharsets.US_ASCII));}
-        @Override public void flush()throws IOException{target.flush();}
-    }
     private static void path(Limited content,List<Segment> segments,Matrix transform) throws IOException {
         try{
             GraphicsModel.traverse(segments,new PathSink(){
@@ -82,7 +74,7 @@ public final class PdfRenderer implements PageRenderer<byte[]> {
     public final class Document {
         private final PdfObjects objects;
         private boolean finished;
-        private Sides sides;
+        private Sides sides=Sides.UNSPECIFIED;
         private Document(OutputStream destination)throws IOException{
             objects=new PdfObjects(destination,archive==null?null:archive.profile(),
                     archive==null?null:PdfArchive.id(),maxBytes,maxObjects,true);
@@ -121,9 +113,12 @@ public final class PdfRenderer implements PageRenderer<byte[]> {
                                           List<Double> values,int channels)throws IOException{
             for(int i=0;i<channels;i++)out.writeShort(quantize(values.get(i),decode,4+2*i,65535.0));
         }
+        private java.io.DataOutputStream meshOutput(ByteArrayOutputStream data){
+            return new java.io.DataOutputStream(objects.streamBuffer(data));
+        }
         private int patch(PatchShading mesh)throws IOException{
             var decode=mesh.decode();var data=new ByteArrayOutputStream();
-            try(var encoded=new java.io.DataOutputStream(new Limited(data,maxBytes-objects.count()))){
+            try(var encoded=meshOutput(data)){
                 for(var patch:mesh.patches()){
                     encoded.writeByte(0);
                     for(var p:patch.points())writeCoordinates(encoded,decode,p.x(),p.y());
@@ -135,7 +130,7 @@ public final class PdfRenderer implements PageRenderer<byte[]> {
         private int mesh(MeshShading mesh)throws IOException{
             var decode=mesh.decode();
             var data=new ByteArrayOutputStream();
-            try(var encoded=new java.io.DataOutputStream(new Limited(data,maxBytes-objects.count()))){
+            try(var encoded=meshOutput(data)){
                 for(var t:mesh.triangles())for(var v:List.of(t.a(),t.b(),t.c())){
                     // Encode independent triangles; winding and interpolation are preserved.
                     encoded.writeByte(0);
@@ -147,7 +142,7 @@ public final class PdfRenderer implements PageRenderer<byte[]> {
         }
         private int stencilImage(RasterImage raster)throws IOException{
             var data=new ByteArrayOutputStream();
-            try(var zip=new DeflaterOutputStream(new Limited(data,maxBytes-objects.count()))){
+            try(var zip=new DeflaterOutputStream(objects.streamBuffer(data))){
                 PdfStencil.write(raster,zip);
             }
             return stream("/Type /XObject /Subtype /Image /ImageMask true /BitsPerComponent 1 /Decode [1 0] "+
@@ -159,7 +154,7 @@ public final class PdfRenderer implements PageRenderer<byte[]> {
             boolean cmyk=archive==null&&raster.format()==RasterImage.Format.CMYK8;
             boolean gray=alpha||raster.format()==RasterImage.Format.GRAY8;
             var bytes=new ByteArrayOutputStream();
-            try(var zip=new DeflaterOutputStream(new Limited(bytes,maxBytes-objects.count()))){
+            try(var zip=new DeflaterOutputStream(objects.streamBuffer(bytes))){
                 int rowSize=Math.multiplyExact(raster.width(),gray?1:cmyk?4:3);if(rowSize>maxBytes-objects.count())throw new IllegalArgumentException("limitcheck: PDF raster row");byte[] row=new byte[rowSize];
                 for(int y=0;y<raster.height();y++){
                     int at=0;
@@ -194,9 +189,9 @@ public final class PdfRenderer implements PageRenderer<byte[]> {
         public void addPage(Page page,Viewport viewport)throws IOException{
             if(finished)throw new IllegalStateException("PDF finished");Objects.requireNonNull(page);Objects.requireNonNull(viewport);
             if(archive!=null)archive.check(page,viewport);
-            if(sides!=null&&sides!=page.sides())throw new IllegalArgumentException("PDF duplex preferences must be uniform");
+            if(objects.hasPages()&&sides!=page.sides())throw new IllegalArgumentException("PDF duplex preferences must be uniform");
             sides=page.sides();
-            var data=new ByteArrayOutputStream();var content=new Limited(data,maxBytes-objects.count());var resources=new StringBuilder();var shades=new StringBuilder();var states=new StringBuilder();var colorSpaces=new StringBuilder();int imageIndex=0,shadeIndex=0,stateIndex=0,colorIndex=0;
+            var data=new ByteArrayOutputStream();var content=objects.streamBuffer(data);var resources=new StringBuilder();var shades=new StringBuilder();var states=new StringBuilder();var colorSpaces=new StringBuilder();int imageIndex=0,shadeIndex=0,stateIndex=0,colorIndex=0;
             content.ascii("q\n"+matrix(new Matrix(1,0,0,1,-viewport.x(),-viewport.y())));
             var thresholds=new java.util.IdentityHashMap<Threshold,String>();
             for(var drawing:page.drawings()){

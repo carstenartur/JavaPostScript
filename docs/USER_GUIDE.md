@@ -3,11 +3,10 @@
 Start with the [build and sample conversion](../README.md). Run the shell
 examples from the repository root. Choose an output path you can overwrite.
 
-The CLI examples use the classpath generated in the quick start. Set it
-again when starting a new shell. In POSIX shells use
-`CP="target/classes:$(cat target/classpath.txt)"`. In PowerShell use
-`$CP = "target/classes;" + (Get-Content -Raw target/classpath.txt).Trim()`.
-The core JAR is required even if you launch from the packaged application JAR.
+Use `CP=target/classes` in a POSIX shell or `$CP = "target/classes"` in
+PowerShell after a standalone build. The standalone JAR also works as the
+entire classpath. [Thin builds](../DEVELOPMENT.md) require the matching
+document-core JAR alongside the application JAR.
 
 | Input | API or command | Bounds |
 | --- | --- | --- |
@@ -117,7 +116,13 @@ coverage and geometry limits.
 
 ## PNG compression profiles
 
-The EPS raster CLI accepts `-Dpostscript.pngProfile=DEFAULT|COMPACT|BALANCED|FAST|UNCOMPRESSED|SPARSE`. All profiles are lossless. DEFAULT preserves the existing ImageIO behavior. For straight TYPE_INT_ARGB images, FAST streams RGBA scanlines with PNG filter None and zlib level 1 in IDAT chunks of at most 32 KiB. Other image types use ImageIO quality 0.9 for FAST. BALANCED uses 0.75, COMPACT 0.0, and UNCOMPRESSED 1.0. Compression quality controls encoding effort, not pixel fidelity. Java applications can use `PngOutput.write(image, path, profile)`. Faster profiles may produce larger files. See [benchmark guidance](../PERFORMANCE.md).
+The EPS raster CLI accepts `-Dpostscript.pngProfile=DEFAULT|COMPACT|BALANCED|FAST|UNCOMPRESSED|SPARSE`. All profiles are lossless. DEFAULT preserves the existing ImageIO behavior. FAST preserves straight ARGB pixels, including transparent color values.
+Large images can use an exact indexed palette. A sample of 32 scanlines
+selects a specialized DEFLATE encoder for long color runs. Repeated spans
+can refer back one scanline when it fits the 32 KiB history window.
+The fallback streams filter-None data through zlib level 1. Compression
+time and size depend on the document, and identical pixels can yield
+different bytes. Other image types use ImageIO quality 0.9 for FAST. BALANCED uses 0.75, COMPACT 0.0, and UNCOMPRESSED 1.0. Compression quality controls encoding effort, not pixel fidelity. Java applications can use `PngOutput.write(image, path, profile)`. Faster profiles may produce larger files. See [benchmark guidance](../PERFORMANCE.md).
 
 ## Bounded file input and image decoding
 

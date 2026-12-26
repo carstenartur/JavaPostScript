@@ -14,7 +14,7 @@ class PolygonRasterizerTest {
     private static final int RED=0xffff0000,BLUE=0xff0000ff;
     private static final Color INK=new Color(1,0,0);
     private final BufferedImage image=new BufferedImage(32,32,BufferedImage.TYPE_INT_ARGB);
-    private final PolygonRasterizer raster=new PolygonRasterizer(image,1,0,32);
+    private final PostScriptRasterizer raster=new PostScriptRasterizer(image,1,0,32);
 
     private static Path2D.Double path(double... p){
         var result=new Path2D.Double();
@@ -26,8 +26,8 @@ class PolygonRasterizerTest {
     @Test void wideSpansMatchTheGeneralWindingRule(){
         var target=new BufferedImage(211,80,BufferedImage.TYPE_INT_ARGB);
         var reference=new BufferedImage(211,80,BufferedImage.TYPE_INT_ARGB);
-        var direct=new PolygonRasterizer(target,1,0,80);
-        var general=new PolygonRasterizer(reference,1,0,80);
+        var direct=new PostScriptRasterizer(target,1,0,80);
+        var general=new PostScriptRasterizer(reference,1,0,80);
         for(int i=0;i<32;i++){
             double x=i*.125-1,y=i*.25+4;
             int color=(i&1)==0?RED:BLUE;
@@ -39,7 +39,7 @@ class PolygonRasterizerTest {
 
     @Test void rectangleRowsMatchGeneralScanConversion(){
         var reference=new BufferedImage(32,32,BufferedImage.TYPE_INT_ARGB);
-        var general=new PolygonRasterizer(reference,1,0,32);
+        var general=new PostScriptRasterizer(reference,1,0,32);
         for(double a:new double[]{-1.25,0,3.125,7.75,31.25}){
             for(double b:new double[]{a+.125,a+.5,a+1,a+12.75}){
                 assertTrue(raster.fill(path(a,.125,a,30.125,b,30.125,b,.125),RED));
@@ -95,7 +95,7 @@ class PolygonRasterizerTest {
 
     @Test void triangleInSubimageUsesStrideAndOffset(){
         var view=image.getSubimage(7,8,16,16);
-        var scan=new PolygonRasterizer(view,1,0,16);
+        var scan=new PostScriptRasterizer(view,1,0,16);
         assertTrue(scan.sampled(path(0,0,16,0,0,16),0,0,RED));
         assertEquals(RED,image.getRGB(7,23));
         assertEquals(0,image.getRGB(6,23));

@@ -28,9 +28,11 @@ with zipfile.ZipFile(jar) as z:
         raise SystemExit("Stale JAR metadata")
     if len(set(z.namelist())) != len(z.namelist()):
         raise SystemExit("Duplicate JAR member")
+    if "io/github/carstenartur/document/Page.class" not in z.namelist():
+        raise SystemExit("Distribution requires a clean standalone build with document-core")
     for entry in z.namelist():
         if not (entry.endswith("/") or entry in allowed or
-                (entry.startswith("io/github/carstenartur/postscript/") and entry.endswith(".class"))):
+                (entry.startswith(("io/github/carstenartur/postscript/", "io/github/carstenartur/document/")) and entry.endswith(".class"))):
             raise SystemExit("Unexpected JAR entry: " + entry)
 expected = {"package.json", "LICENSE", "README.md", "THIRD_PARTY_NOTICES.md",
             "index.js", "index.d.ts", "worker.js", "dist/postscript.js",

@@ -2,12 +2,22 @@
 
 Requirements: JDK 25 or later, Maven 3.9 or later. Java target remains 25.
 
-Install the [pinned core](README.md#convert-your-first-eps) before the
-first Maven invocation, including browser builds. Repeat the install when
-changing core revisions because the snapshot coordinate stays the same.
-For changes spanning both repositories, place JavaPostScript next to afp
-and run the [integration reactor](https://github.com/carstenartur/afp/blob/2782cea472cb0b102e5de5d92c8a90480b6e57d3/document-core/README.md)
-from the AFP directory. It uses a single copy of the core.
+The default build compiles the bundled document-core source. Run
+`python3 scripts/check-document-core.py` from a Git checkout to check
+the staged source tree against its pinned AFP tree and reject local drift.
+
+For changes to shared code, edit AFP first. Copy its document-core/src/main/java
+tree unchanged, stage it and record its reviewed Git tree in the checker.
+Update the provenance in the SBOM generator and the shared library guide.
+Use sibling checkouts named afp and JavaPostScript. Run this from AFP.
+
+```sh
+mvn -B -f integration/pom.xml -Ddocument.core.jar -Dpostscript.dir=../../JavaPostScript clean verify
+```
+
+This reactor uses one document-core JAR for both consumers. Never mix
+standalone and thin builds in one output directory without cleaning.
+For standalone release builds, omit the property and use a clean checkout.
 
 | Task | Command |
 |---|---|

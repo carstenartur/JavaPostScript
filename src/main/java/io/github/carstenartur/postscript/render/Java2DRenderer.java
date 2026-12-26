@@ -190,7 +190,7 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
             io.github.carstenartur.postscript.GraphicsModel.Color previousColor=null;
             long shadingPixels=0;
             var path=new Path2D.Double();
-            var scan=conversion==ScanConversion.POLYGON?new PolygonRasterizer(image,pixelsPerPoint,v.x(),top):null;
+            var scan=conversion==ScanConversion.POLYGON?new PostScriptRasterizer(image,pixelsPerPoint,v.x(),top):null;
             var active=scan;
             var glyphs=new GlyphMasks(page,pagePixels,v.x(),v.y(),pixelsPerPoint);
             var stencils=new Stencils(w,h);
@@ -304,7 +304,7 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
         private Matrix matrix;
         private AffineTransform transform,inverseTransform;
 
-        void draw(Drawing d,java.awt.Graphics2D g,Path2D.Double path,PolygonRasterizer polygon,
+        void draw(Drawing d,java.awt.Graphics2D g,Path2D.Double path,PostScriptRasterizer polygon,
                   ShapeSampler sampler,boolean strip,double bottom,double top,double guard){
             boolean sampleStroke=sampler!=null&&(d.clip()==null||!d.clip().evenOdd());
             var m=d.strokeMatrix();
@@ -495,7 +495,7 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
             var bounds=g.getTransform().createTransformedShape(shape).getBounds2D();
             return fitsTile(bounds,750)&&area+(bounds.getWidth()+6)*(bounds.getHeight()+6)<budget;
         }
-        boolean draw(PolygonRasterizer scan,java.awt.Graphics2D g,java.awt.Shape shape,boolean stroke,boolean thin,boolean rectangle){
+        boolean draw(PostScriptRasterizer scan,java.awt.Graphics2D g,java.awt.Shape shape,boolean stroke,boolean thin,boolean rectangle){
             var old=g.getTransform();
             var bounds=old.createTransformedShape(shape).getBounds2D();
             if(!fitsTile(bounds,768))return false;
@@ -859,7 +859,7 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
         return scale<=0.25?Math.min(scale/2,0.25-scale):scale>0.5&&scale<=1.01?0.125:0;
     }
     static int opacity(int count){
-        return PolygonRasterizer.opacity(count);
+        return PostScriptRasterizer.opacity(count);
     }
     // Downsample small axis-aligned bitmap glyphs on a four-by-four device grid.
     // Allocate at output size and preserve the device clip during the blit.

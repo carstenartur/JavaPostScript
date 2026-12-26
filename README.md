@@ -20,18 +20,14 @@ text layout, print colors or exact geometry. Treat PostScript as executable inpu
 
 ## Convert your first EPS
 
-Use JDK 25 and Maven 3.9 or later. Start at the root of this branch
-in a POSIX shell. If you already have the matching sibling AFP checkout,
-skip the clone. The only required runtime library is the unpublished
-[document-core snapshot](docs/document-core.md). Ghostscript is used
-for independent comparisons and is optional for conversion.
+Use JDK 25 and Maven 3.9 or later. Run these commands in a POSIX shell
+from the repository root. The standalone JAR includes the shared MIT
+[document-core sources](docs/document-core.md). Conversion needs neither
+a sibling checkout nor a Ghostscript installation.
 
 ```sh
-git clone --branch dev/streaming-baseline https://github.com/carstenartur/afp.git ../afp
-git -C ../afp checkout --detach 2782cea472cb0b102e5de5d92c8a90480b6e57d3
-mvn -B -f ../afp/document-core/pom.xml install
-mvn -B verify org.apache.maven.plugins:maven-dependency-plugin:3.8.1:build-classpath -DincludeScope=runtime -Dmdep.outputFile=target/classpath.txt
-CP="target/classes:$(cat target/classpath.txt)"
+mvn -B clean verify
+CP=target/classes
 java -cp "$CP" io.github.carstenartur.postscript.render.EpsRasterCli corpus/raster-operators.eps target/example.png
 java -cp "$CP" io.github.carstenartur.postscript.render.EpsPdfCli corpus/raster-operators.eps target/example.pdf
 ```
@@ -54,14 +50,28 @@ The arguments after the program are the execution budget, viewport origin,
 width and height in points. For binary input, preserve the original bytes
 using the streaming API described in the [user guide](docs/USER_GUIDE.md).
 
+## Choose a rendering path
+
+| Target | Entry point | Important constraint |
+| --- | --- | --- |
+| JVM preview | EpsRasterCli or Java2DRenderer | Java2D is the default. POLYGON is an opt-in preview. |
+| JVM document | PsPdfCli or PdfRenderer | PDF/A-2b requires a trusted sRGB profile and validation. |
+| Browser or worker | npm renderSvg | This is the typed JavaScript API for SVG. |
+| Browser raster and PDF | [Experimental raw exports](docs/document-core.md) | Build from source. Use bounded raster strips for large pages. |
+| JVM with AFP | [Shared library build](DEVELOPMENT.md) | Build both thin JARs with one copy of document-core. |
+
 ## Rendering at 600 dpi
 
-Use the [shared raster API](docs/document-core.md#packed-browser-delivery-and-selected-pages)
-to consume an image in strips. Input is interpreted from the beginning
-through the requested page. The desktop FAST PNG encoder also reuses
-matching scanline runs. Its compression settings do not control the
-browser pixel transfer. See the [integration results](docs/document-core.md#pr-217-integration)
-for the scope of the Ghostscript checks and their limits.
+A 600 dpi A4 raster needs about 139 MB for one four-byte pixel surface.
+Allow space for input data, decoded images, the page model and output.
+Browser clients can consume [192-row strips](docs/document-core.md#packed-browser-delivery-and-selected-pages).
+Opening page N still executes the document through page N.
+
+The [integration study](docs/document-core.md#pr-217-integration) compares
+1,250 **first pages** in Chromium Wasm with Ghostscript. A pass requires
+nonblank output, mean absolute RGB error at most 2% and relative ink error
+at most 20%. It does not certify every page or operator. See the
+[performance notes](PERFORMANCE.md) for the separate JVM PNG study.
 
 ## Choose a guide
 

@@ -1,14 +1,15 @@
 # Shared library build and PDF export
 
-This development branch uses the MIT document-core snapshot from the
-[AFP development branch](https://github.com/carstenartur/afp/tree/dev/streaming-baseline/document-core).
-The integrated revision uses [AFP 2782cea4](https://github.com/carstenartur/afp/tree/2782cea472cb0b102e5de5d92c8a90480b6e57d3/document-core).
-Follow the [quick start](../README.md#convert-your-first-eps) to select it.
-Use JDK 25 with sibling checkouts. Install the dependency before building
-JavaPostScript in a clean environment, including CI. The snapshot is unpublished.
+The default JavaPostScript build includes the MIT sources from
+[AFP document-core](https://github.com/carstenartur/afp/tree/45b3e2e222f33bf18900dc7a19d5831562b24c7e/document-core).
+The [source check](../scripts/check-document-core.py) uses the Git tree
+of the Java sources. It works offline. The standalone package includes
+the same license as the core. The two projects use the same release
+candidate coordinate `io.github.carstenartur:document-core:0.1.0-alpha.1`
+in their optional [joint reactor](../DEVELOPMENT.md). No registry
+publication is assumed.
 
 ```sh
-mvn -f ../afp/document-core/pom.xml install
 mvn verify
 mvn -Pbrowser -DskipTests package
 python scripts/check-vector-pdf.py target/browser/postscript.js "$ICC" verapdf

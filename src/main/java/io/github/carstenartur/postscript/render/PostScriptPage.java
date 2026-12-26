@@ -109,10 +109,7 @@ public record PostScriptPage(GraphicsModel.Page model, double width, double heig
                             | channel(c.blue());
             if(d.raster()!=null){
                 var r=d.raster();
-                var m=r.imageToPage();
-                canvas.transform(m.a(),m.b(),m.c(),m.d(),m.e(),m.f());
-                canvas.transform(r.width(),0,0,r.height(),0,0);
-                canvas.samples(r.width(),r.height(),pixel->r.argb(pixel,rgb),r.interpolate());
+                samples(canvas,r,rgb,r.interpolate());
             } else if(d.shading()!=null && canvas.band()!=null){
                 var band=canvas.band();
                 int cols=band.right()-band.left(),rows=band.end()-band.first();
@@ -123,10 +120,7 @@ public record PostScriptPage(GraphicsModel.Page model, double width, double heig
                 double sx=width/band.width(),sy=height/band.height();
                 var r=d.shading().raster(band.left()*sx,height-(band.top()+band.end())*sy,
                         cols*sx,rows*sy,cols,rows,4_000_000);
-                var m=r.imageToPage();
-                canvas.transform(m.a(),m.b(),m.c(),m.d(),m.e(),m.f());
-                canvas.transform(r.width(),0,0,r.height(),0,0);
-                canvas.samples(r.width(),r.height(),pixel->r.argb(pixel,rgb),false);
+                samples(canvas,r,rgb,false);
             } else if(d.shading()!=null){
                 if(!(d.shading() instanceof ContinuousShading shade)) throw new IOException("Mesh requires native output");
                 var m=shade.matrix();
@@ -158,4 +152,11 @@ public record PostScriptPage(GraphicsModel.Page model, double width, double heig
         if(active!=null)canvas.restore();
     }
 
+    private static void samples(Canvas canvas, io.github.carstenartur.postscript.RasterImage r,
+                                int rgb, boolean interpolate) throws IOException {
+        var m=r.imageToPage();
+        canvas.transform(m.a(),m.b(),m.c(),m.d(),m.e(),m.f());
+        canvas.transform(r.width(),0,0,r.height(),0,0);
+        canvas.samples(r.width(),r.height(),pixel->r.argb(pixel,rgb),interpolate);
+    }
 }
