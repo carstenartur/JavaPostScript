@@ -51,7 +51,11 @@ final class GraphicsState {
     private Interpreter.PatternPaint pattern;
     private boolean patternSpace;
     private Space patternBase;
-    Matrix defaultMatrix(){return device.defaultMatrix();}
+    private Interpreter.RasterDevice raster;
+    void rasterDevice(Interpreter.RasterDevice value){raster=value;}
+    Matrix defaultMatrix(){
+        return raster==null?device.defaultMatrix():new Matrix(1,0,0,1,raster.x(),raster.y()).concat(device.defaultMatrix());
+    }
     void pageDevice(PageDevice next){
         boolean reset=nullDevice||!device.sameGeometry(next);
         device=next;
@@ -66,7 +70,10 @@ final class GraphicsState {
     Clip clip(){return clip;}
     List<Segment> devicePath(){
         var size=device.physicalPageSize();
-        return List.of(new Move(new Point(0,0)),new Line(new Point(size.width(),0)),new Line(new Point(size.width(),size.height())),new Line(new Point(0,size.height())),new Close());
+        double x=raster==null?0:raster.x(),y=raster==null?0:raster.y();
+        double right=raster==null?size.width():x+raster.width()/raster.pixelsPerPoint();
+        double top=raster==null?size.height():y+raster.height()/raster.pixelsPerPoint();
+        return List.of(new Move(new Point(x,y)),new Line(new Point(right,y)),new Line(new Point(right,top)),new Line(new Point(x,top)),new Close());
     }
     void clipPathOutline(ClipPathResolver resolver,int limit){
         List<Segment> result;

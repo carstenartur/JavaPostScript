@@ -72,8 +72,11 @@ strokes retain one sample across their width. Check rotated text separately.
 
 For Type 3 characters with a single reusable mask, PREVIEW aligns the origin
 horizontally to a quarter pixel and vertically to whole pixels when both
-source pixel dimensions are at most a quarter device pixel. The mask sampler
-includes neighbouring source pixels to preserve thin stems. The per-page
+source pixel dimensions are at most 2.01 device pixels, except when both
+are in (0.25, 0.5] where direct averaging is retained. Reduced masks sample
+neighbours to preserve stems. Near native scale the sampler allows a half
+subpixel margin. Enlarged masks use sample centres. Off-band glyphs are
+skipped before allocation. Each tile is limited to 65,536 pixels. The per-page
 cache separates horizontal phases and paint colours, and stores at most
 2,048 tiles totalling at most 131,072 pixels. Ordinary masks do not use
 glyph placement. The original matrix and text advances remain unchanged.
@@ -84,3 +87,16 @@ revisions, with `-XX:ActiveProcessorCount=1 -Xms16m -Xmx96m`. Record the operati
 system peak RSS and page count. A lower heap ceiling alone can change RSS, so
 keep the same ceiling on both runs. These are measurements of the sample,
 not recommended input limits for arbitrary files.
+
+RealRaster supplies an optional Interpreter.RasterDevice in PREVIEW mode.
+Implicit coordinate transforms and currentmatrix expose top-down device
+pixels, including the initial viewport translation. Explicit matrix operands
+already specify their own coordinate system. initmatrix removes the initial
+translation. Retained marks still use page points. The caller must match the
+renderer scale and viewport to the device. Outline glyphs at a horizontal
+half-pixel tie round left. RGB reductions with nearest-neighbour sampling
+bias exact sample boundaries by one millionth of a source pixel.
+
+PREVIEW rounds extents up after allowing one floating-point step of
+multiplication error. Use renderer.pixelExtent for the device dimensions.
+Fractional final rows are aligned to the bottom of the viewport.

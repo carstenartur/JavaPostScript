@@ -47,8 +47,16 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
             }
         }
     }
+    /** Round outward, allowing one unit of floating-point error in preview mode.
+     * For example, 120 points at 300 dpi is exactly 500 pixels. */
+    public int pixelExtent(double points){
+        double value=points*pixelsPerPoint;
+        if(!(value>0)||value>Integer.MAX_VALUE)throw new IllegalArgumentException("Raster limit");
+        if(coverage==StrokeCoverage.PREVIEW&&value>1)value=Math.nextDown(value);
+        return (int)Math.ceil(value);
+    }
     @Override public BufferedImage render(Page page,Viewport v) {
-        double w=Math.ceil(v.width()*pixelsPerPoint),h=Math.ceil(v.height()*pixelsPerPoint);
+        double w=pixelExtent(v.width()),h=pixelExtent(v.height());
         if(w>Integer.MAX_VALUE||h>Integer.MAX_VALUE||w*h>Math.min(maxPixels,Integer.MAX_VALUE/4)||w<1||h<1)
             throw new IllegalArgumentException("Raster limit");
         var image=new BufferedImage((int)w,(int)h,BufferedImage.TYPE_INT_ARGB);
@@ -56,7 +64,8 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
         try {
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
             g.scale(pixelsPerPoint,-pixelsPerPoint);
-            g.translate(-v.x(),-v.y()-v.height());
+            double top=v.y()+(coverage==StrokeCoverage.PREVIEW?h/pixelsPerPoint:v.height());
+            g.translate(-v.x(),-top);
             var edge=coverage==StrokeCoverage.PREVIEW?new BasicStroke((float)(0.25/pixelsPerPoint),0,1):null;
             var originalClip=g.getClip();
             Clip previousClip=null;
@@ -66,7 +75,7 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
             long shadingPixels=0;
             var path=new Path2D.Double();
             var glyphs=new GlyphMasks();
-            var stencils=new Stencils();
+            var stencils=new Stencils(w,h);
             // Only supersample compact graphics. Keep work and temporary storage bounded.
             var sampler=edge!=null&&w*h<=65536&&page.drawings().size()<=4096?new ShapeSampler():null;
             for(var d:page.drawings()) {
@@ -91,7 +100,7 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
                     previousColor=c;
                 }
                 if(d.paint()==Paint.STROKE) {
-                    boolean sampleStroke=sampler!=null&&(d.clip()==null||!d.clip().evenOdd())&&d.dash().isEmpty()&&!hasSlopingEdge(d.path());
+                    boolean sampleStroke=sampler!=null&&(d.clip()==null||!d.clip().evenOdd());
                     var m=d.strokeMatrix();
                     var t=new AffineTransform(m.a(),m.b(),m.c(),m.d(),m.e(),m.f());
                     if(d.lineWidth()<0||d.lineWidth()>Float.MAX_VALUE) throw new IllegalArgumentException("Unsupported stroke width");
@@ -100,7 +109,10 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
                         // A subpixel-wide line must retain a single sample
                         // across its width, even when it straddles two grid cells.
                         double scale=pixelsPerPoint*Math.sqrt(Math.abs(t.getDeterminant()));
-                        boolean thin=sampleStroke&&d.lineWidth()>0&&scale>0&&scale*d.lineWidth()<=0.25;
+                        double deviceWidth=scale*d.lineWidth();
+                        boolean aligned=sampleStroke&&!hasSlopingEdge(d.path());
+                        boolean thin=aligned&&d.lineWidth()>0&&scale>0&&deviceWidth<0.25;
+                        if(!aligned&&sampleStroke)sampleStroke=deviceWidth>=0.5&&!d.path().isEmpty()&&!(d.path().getLast() instanceof Close)&&sampler.fits(g,path);
                         var local=identity?path:t.createInverse().createTransformedShape(path);
                         if(sampler!=null||previousStroke==null||!sameStroke(previousStroke,d)||coverage!=StrokeCoverage.GEOMETRIC&&!previousStroke.strokeMatrix().equals(m)) {
                         float[] dash=null;float phase=0;
@@ -112,7 +124,9 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
                         }
                         double width=d.lineWidth();
                         if(thin)width=Math.min(Float.MAX_VALUE,0.25/scale);
-                        else if(coverage!=StrokeCoverage.GEOMETRIC&&width>0&&!sampleStroke){
+                        else if(aligned&&deviceWidth>=0.25&&deviceWidth<=0.5){
+                            width=Math.min(Float.MAX_VALUE,Math.floor(deviceWidth*4+0.5)/(4*scale));
+                        }else if(coverage!=StrokeCoverage.GEOMETRIC&&width>0&&!sampleStroke){
                             // Conservative coverage of both edges adds one subpixel on average.
                             // The area scale is an approximation for anisotropic transforms.
                             if(scale>0&&Double.isFinite(scale))width+=0.25/scale;
@@ -122,20 +136,25 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
                         previousStroke=d;
                         }
                         if(d.lineWidth()==0){
-                            var old=g.getTransform();try{g.transform(t);g.setStroke(stroke);g.draw(local);}finally{g.setTransform(old);}
+                            if(edge!=null&&d.dash().isEmpty()&&!path.getBounds2D().isEmpty()){
+                                g.setStroke(edge);
+                                g.draw(path);
+                            }else{
+                                var old=g.getTransform();try{g.transform(t);g.setStroke(stroke);g.draw(local);}finally{g.setTransform(old);}
+                            }
                         }else{
                             var outline=stroke.createStrokedShape(local);
                             var deviceShape=identity?outline:t.createTransformedShape(outline);
-                            if(!sampleStroke||!sampler.draw(g,deviceShape,true,thin))g.fill(deviceShape);
+                            if(!sampleStroke||!sampler.draw(g,deviceShape,true,thin,aligned&&deviceWidth>0.5&&d.path().size()==5&&d.path().getLast() instanceof Close))g.fill(deviceShape);
                         }
                     } catch(NoninvertibleTransformException e) {throw new IllegalArgumentException("Singular stroke",e);}
                 } else {
                     if(edge!=null&&!glyph.isEmpty()){
                         var m=d.strokeMatrix();
-                        double x=(m.e()-v.x())*pixelsPerPoint,y=(v.y()+v.height()-m.f())*pixelsPerPoint;
+                        double x=(m.e()-v.x())*pixelsPerPoint,y=(top-m.f())*pixelsPerPoint;
                         path.transform(AffineTransform.getTranslateInstance((Math.floor(x+.5)-x)/pixelsPerPoint,(y-Math.floor(y+.5))/pixelsPerPoint));
                     }
-                    if(edge!=null&&!d.textOutline()&&sampler!=null&&sampler.draw(g,path,false,false))continue;
+                    if(edge!=null&&!d.textOutline()&&sampler!=null&&sampler.draw(g,path,false,false,false))continue;
                     g.fill(path);
                     if(edge!=null&&!d.textOutline()&&hasSlopingEdge(d.path())){
                         // Approximate conservative subpixel coverage only on graphic contours.
@@ -156,17 +175,22 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
     }
     private static final class ShapeSampler {
         private int area,count;
-        boolean draw(java.awt.Graphics2D g,java.awt.Shape shape,boolean stroke,boolean thin){
+        boolean fits(java.awt.Graphics2D g,java.awt.Shape shape){
+            var bounds=g.getTransform().createTransformedShape(shape).getBounds2D();
+            return fitsTile(bounds,250)&&area+(bounds.getWidth()+6)*(bounds.getHeight()+6)<131072;
+        }
+        boolean draw(java.awt.Graphics2D g,java.awt.Shape shape,boolean stroke,boolean thin,boolean rectangle){
             var old=g.getTransform();
             var bounds=old.createTransformedShape(shape).getBounds2D();
             if(!fitsTile(bounds,256))return false;
             int left=(int)Math.floor(bounds.getX()),top=(int)Math.floor(bounds.getY());
-            // A small positive offset disambiguates strokes exactly on sample boundaries.
-            double epsilon=stroke?1.0/128:0;
+            // For rectangular frames wider than the thin-stroke quantization range, break ties towards positive page coordinates.
+            // Raster rows run in the opposite direction to page y.
+            double epsilon=stroke?1.0/48:0;
             int w=(int)Math.ceil(bounds.getMaxX()+epsilon)-left,h=(int)Math.ceil(bounds.getMaxY()+epsilon)-top;
             if(w<1||h<1||area+w*h>131072||++count>4096)return false;
             area+=w*h;
-            var image=sample(null,shape,old,w,h,epsilon-left,epsilon-top,thin?128:1,g.getColor().getRGB()&0xffffff);
+            var image=sample(null,shape,old,w,h,epsilon-left,(rectangle?-epsilon:epsilon)-top,thin?128:1,g.getColor().getRGB()&0xffffff);
             blit(g,image,left,top);
             return true;
         }
@@ -238,7 +262,7 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
                 tile=new Tile(sx,sy,rgb,image,left,top);
                 area+=w*h;tiles.put(glyph,tile);
             }
-            blit(g,tile.image(),(int)Math.floor(ox+0.5)+tile.left(),(int)Math.floor(oy+0.5)+tile.top());
+            blit(g,tile.image(),(int)Math.ceil(ox-0.5)+tile.left(),(int)Math.floor(oy+0.5)+tile.top());
             return true;
         }
     }
@@ -270,10 +294,15 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
         int[] pixels=((java.awt.image.DataBufferInt)image.getRaster().getDataBuffer()).getData();
         raster.copyArgb(pixels,maskColor);
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,raster.interpolate()?RenderingHints.VALUE_INTERPOLATION_BILINEAR:RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
+        // Resolve exact source pixel boundaries towards the next sample on reduction.
+        if(coverage==StrokeCoverage.PREVIEW&&!raster.interpolate()&&raster.format()==RasterImage.Format.RGB8
+                &&m.a()>0&&m.d()<0&&m.a()*pixelsPerPoint<1&&-m.d()*pixelsPerPoint<1&&m.b()==0&&m.c()==0)placement.translate(-1e-6,-1e-6);
         g.drawImage(image,placement,null);
     }
     // Cache one coverage tile per glyph, horizontal phase and paint on this page.
     private final class Stencils {
+        private final double width,height;
+        Stencils(double width,double height){this.width=width;this.height=height;}
         private record Key(Object source,int phase,int rgb){}
         private record Tile(BufferedImage image,int left,int top){}
         private final java.util.Map<Key,Tile> tiles=new java.util.HashMap<>();
@@ -285,8 +314,13 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
             double x=t.getScaleX()*origin.x()+t.getTranslateX(),y=t.getScaleY()*origin.y()+t.getTranslateY();
             t.concatenate(placement);
             double sx=t.getScaleX(),sy=t.getScaleY();
-            if(!(sx>0&&sy>0&&sx<=0.25&&sy<=0.25&&Math.abs(x)<1e8&&Math.abs(y)<1e8)
+            // Preserve exact area averaging for masks reduced to two samples per source pixel.
+            if(sx>0.25&&sy>0.25&&sx<=0.5&&sy<=0.5)return false;
+            if(!(sx>0&&sy>0&&sx<=2.01&&sy<=2.01&&Math.abs(x)<1e8&&Math.abs(y)<1e8)
                     ||Math.abs(t.getShearX())+Math.abs(t.getShearY())>0)return false;
+            // Skip wholly invisible glyphs before allocating any coverage tile.
+            double u=t.getTranslateX(),v=t.getTranslateY();
+            if(u>width+2||v>height+2||u+sx*mask.width()<-2||v+sy*mask.height()<-2)return true;
             int quarter=(int)Math.round(x*4),baseX=quarter>>2,baseY=(int)Math.round(y);
             var key=new Key(mask.glyphPrototype(),quarter&3,rgb);
             var tile=tiles.get(key);
@@ -295,7 +329,7 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
                 if(!(Math.abs(tx)<1e8&&Math.abs(ty)<1e8))return false;
                 int left=(int)Math.floor(tx-sx/2),top=(int)Math.floor(ty-sy/2);
                 int w=(int)Math.ceil(tx+sx*(mask.width()+0.5))-left,h=(int)Math.ceil(ty+sy*(mask.height()+0.5))-top;
-                if(w<1||h<1||(long)w*h>Math.min(4096,maxPixels))return false;
+                if(w<1||h<1||(long)w*h>Math.min(65536,maxPixels))return false;
                 var image=bitmap(mask,sx,sy,tx-left,ty-top,w,h,rgb);
                 tile=new Tile(image,left,top);
                 if(tiles.size()<2048&&area+w*h<=131072){tiles.put(key,tile);area+=w*h;}
@@ -308,22 +342,31 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
     private static BufferedImage bitmap(RasterImage mask,double sx,double sy,double tx,double ty,int w,int h,int rgb){
         var image=new BufferedImage(w,h,BufferedImage.TYPE_INT_ARGB);
         int[] pixels=((java.awt.image.DataBufferInt)image.getRaster().getDataBuffer()).getData();
-        int[] columns=new int[4*w];
-        for(int x=0;x<columns.length;x++)columns[x]=(int)Math.floor(((x+0.5)/4-tx)/sx+0.5);
+        int[] columns=new int[8*w];
+        double dx=extent(sx),dy=extent(sy);
+        for(int x=0;x<4*w;x++){
+            double centre=(x+0.5)/4-tx;
+            columns[2*x]=Math.max(0,(int)Math.floor((centre-dx)/sx));
+            columns[2*x+1]=Math.min(mask.width()-1,(int)Math.floor((centre+dx)/sx));
+        }
         for(int y=0;y<4*h;y++){
-            int row=(int)Math.floor(((y+0.5)/4-ty)/sy+0.5);
-            if(row<0||row>mask.height())continue;
-            for(int x=0;x<columns.length;x++){
-                int col=columns[x];
-                if(col<0||col>mask.width())continue;
-                int a=Math.max(0,col-1),b=Math.min(mask.width()-1,col);
-                int c=Math.max(0,row-1),d=Math.min(mask.height()-1,row);
-                if((mask.sample(a,c,0)|mask.sample(b,c,0)|mask.sample(a,d,0)|mask.sample(b,d,0))!=0)
+            double centre=(y+0.5)/4-ty;
+            int c=Math.max(0,(int)Math.floor((centre-dy)/sy));
+            int d=Math.min(mask.height()-1,(int)Math.floor((centre+dy)/sy));
+            if(c>d)continue;
+            for(int x=0;x<4*w;x++){
+                int a=columns[2*x],b=columns[2*x+1];
+                if(a>b)continue;
+                if(mask.sample(a,c,0)!=0||b!=a&&mask.sample(b,c,0)!=0||
+                        c!=d&&(mask.sample(a,d,0)!=0||a!=b&&mask.sample(b,d,0)!=0))
                     pixels[y/4*w+x/4]++;
             }
         }
         for(int i=0;i<pixels.length;i++)pixels[i]=(opacity(pixels[i])<<24)|rgb;
         return image;
+    }
+    private static double extent(double scale){
+        return scale<=0.25?Math.min(scale/2,0.25-scale):scale>0.5&&scale<=1.01?0.125:0;
     }
     private static int opacity(int count){
         return Math.min(255,(count>8?count-1:count)*17+(count>=8?1:0));

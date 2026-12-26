@@ -67,9 +67,9 @@ final class HostGlyphs {
             var glyph=(Interpreter.Name)latin.get(i);
             values.putIfAbsent(glyph.text(),Character.toString((char)i));
         }
-        for(int i=0;i<GREEK.length;i++)values.put(GREEK[i],LETTERS.substring(i,i+1));
-        String[] names="minus hyphen quoteleft quoteright quotesingle quotedblleft quotedblright endash emdash bullet ellipsis fi fl fraction slash integral partialdiff infinity radical lessequal greaterequal notequal approxequal summation product arrowright arrowleft arrowup arrowdown".split(" ");
-        String symbols="−-‘’'“”–—•…ﬁﬂ⁄/∫∂∞√≤≥≠≈∑∏→←↑↓";
+        for(int i=0;i<GREEK.length;i++)values.putIfAbsent(GREEK[i],LETTERS.substring(i,i+1));
+        String[] names="dagger daggerdbl ff ffi ffl dotlessi dotlessj perthousand quotesinglbase quotedblbase guilsinglleft guilsinglright minus hyphen quoteleft quoteright quotesingle quotedblleft quotedblright endash emdash bullet ellipsis fi fl fraction slash integral partialdiff infinity radical lessequal greaterequal notequal approxequal summation product arrowright arrowleft arrowup arrowdown".split(" ");
+        String symbols="†‡ﬀﬃﬄıȷ‰‚„‹›−-‘’'“”–—•…ﬁﬂ⁄/∫∂∞√≤≥≠≈∑∏→←↑↓";
         for(int i=0;i<names.length;i++)values.put(names[i],symbols.substring(i,i+1));
         for(int i=0;i<MATH.length;i++)values.put(MATH[i],OPERATORS.substring(i,i+1));
         return Map.copyOf(values);

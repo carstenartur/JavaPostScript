@@ -121,6 +121,20 @@ public final class Interpreter {
     public enum MaskSampling { HONOR_HINT, NEAREST }
     private final MaskSampling maskSampling;
     private final ClipPathResolver clipResolver;
+    private final RasterDevice rasterDevice;
+    /** Transform between retained page points and a top-down raster. The optional
+     * initial translation is discarded by initmatrix and device resets. */
+    public record RasterDevice(double x,double y,double pixelsPerPoint,int width,int height){
+        public RasterDevice {
+            if(!(pixelsPerPoint>0)||width<1||height<1||!Double.isFinite(pixelsPerPoint)
+                    ||!Double.isFinite(1/(pixelsPerPoint*pixelsPerPoint))||!Double.isFinite(pixelsPerPoint*pixelsPerPoint)||!Double.isFinite(x)||!Double.isFinite(y)
+                    ||!Double.isFinite(x*pixelsPerPoint)||!Double.isFinite(height+y*pixelsPerPoint))
+                throw new IllegalArgumentException("Invalid raster device");
+        }
+        GraphicsModel.Matrix transform(){
+            return new GraphicsModel.Matrix(pixelsPerPoint,0,0,-pixelsPerPoint,-x*pixelsPerPoint,height+y*pixelsPerPoint);
+        }
+    }
     record PatternPaint(Map<String,Object> definition,GraphicsModel.Matrix matrix,boolean uncolored) {}
     public Interpreter(int limit) {this(limit,(name,text)->{throw error("unsupported font metrics: "+name);});}
     public Interpreter(int limit,FontMetricsProvider fontMetrics) {this(limit,fontMetrics,1_000_000,limit,limit);}
@@ -142,6 +156,12 @@ public final class Interpreter {
     public Interpreter(int limit,FontMetricsProvider fontMetrics,int maxSourceChars,int maxImageSamples,int maxImagePixels,
                        DctDecoder dctDecoder,CmykColorTransform cmykTransform,VirtualFileSystem fileSystem,
                        ClipPathResolver clipResolver,MaskSampling maskSampling){
+        this(limit,fontMetrics,maxSourceChars,maxImageSamples,maxImagePixels,dctDecoder,cmykTransform,fileSystem,clipResolver,maskSampling,null);
+    }
+    public Interpreter(int limit,FontMetricsProvider fontMetrics,int maxSourceChars,int maxImageSamples,int maxImagePixels,
+                       DctDecoder dctDecoder,CmykColorTransform cmykTransform,VirtualFileSystem fileSystem,
+                       ClipPathResolver clipResolver,MaskSampling maskSampling,RasterDevice rasterDevice){
+        this.rasterDevice=rasterDevice;
         this.maskSampling=Objects.requireNonNull(maskSampling);
         this.fontMetrics=Objects.requireNonNull(fontMetrics);this.dctDecoder=dctDecoder;this.cmykTransform=cmykTransform;this.fileSystem=fileSystem==null?null:fileSystem.store();this.clipResolver=clipResolver;
         if (limit <= 0||maxSourceChars<=0||maxImageSamples<=0||maxImagePixels<=0) throw new IllegalArgumentException("limit");
@@ -837,10 +857,20 @@ public final class Interpreter {
         final Map<Dictionary,Map<StencilKey,Stencil>> stencils=new IdentityHashMap<>();
         int stencilBytes;
         void clearStencils(){stencils.clear();stencilBytes=0;}
+        private void paintSingleGlyph(FontMetricsProvider.Glyph glyph,int depth){
+            if(!fontMetrics.individualGlyphs()||graphics.patternSpace()){
+                paintTextOutline(glyph.advance(),glyph.path(),depth);
+                return;
+            }
+            var origin=graphics.currentPoint();
+            var transform=matrix(currentFont.get("FontMatrix"));
+            graphics.paintGlyph(glyph.path(),origin,transform);
+            advanceText(origin,transform,glyph.advance());
+        }
         void glyphShow(Name name,int depth) {
             if(currentFont==null)throw error("invalidfont");
             if(number(currentFont.get("FontType"))==42){
-                var glyph=trueTypeGlyph(name,true);paintTextOutline(glyph.advance(),glyph.path(),depth);return;
+                paintSingleGlyph(trueTypeGlyph(name,true),depth);return;
             }
             if(number(currentFont.get("FontType"))==1){
                 var program=nativeFont();
@@ -996,6 +1026,7 @@ public final class Interpreter {
         State(java.util.function.Consumer<GraphicsModel.Page> sink) {
             glyphBudget.reset(cacheMax,cacheUpper);
             graphics=new GraphicsState(this::tick,sink,cmykTransform);
+            if(rasterDevice!=null)graphics.rasterDevice(rasterDevice);
             for(var entry:Opcode.BY_NAME.entrySet()) system.put(entry.getKey(),entry.getValue());
             system.put("true",Boolean.TRUE);system.put("false",Boolean.FALSE);system.put("null",NullValue.INSTANCE);
             system.put("languagelevel",3.0);
@@ -2000,7 +2031,19 @@ public final class Interpreter {
                         }
                         return;
                     }
-                    if(type==42){var glyph=trueTypeText(text,true);paintTextOutline(glyph.advance(),glyph.path(),depth);return;}
+                    if(type==42){
+                        if(fontMetrics.individualGlyphs()&&!graphics.patternSpace()&&!currentFont.containsKey("__CIDGlyph")){
+                            var encoding=fontEncoding();
+                            for(int i=0;i<text.length();i++){
+                                tick();
+                                paintSingleGlyph(trueTypeGlyph(encodedGlyph(encoding,text.charAt(i)),true),depth);
+                            }
+                        }else{
+                            var glyph=trueTypeText(text,true);
+                            paintTextOutline(glyph.advance(),glyph.path(),depth);
+                        }
+                        return;
+                    }
                     if(type==3){
                         for(int i=0;i<text.length();i++){
                             tick();int code=text.charAt(i);
@@ -4053,20 +4096,26 @@ public final class Interpreter {
                 default -> throw new AssertionError(opcode);
             }
         }
+        private GraphicsModel.Matrix toDevice(GraphicsModel.Matrix page){
+            return rasterDevice==null?page:rasterDevice.transform().concat(page);
+        }
         private void transformOperator(Opcode opcode){
             switch(opcode){
                 case IDENTMATRIX -> writeMatrix(pop(),GraphicsModel.Matrix.identity());
                 case MATRIX -> push(allocated(new ArrayList<>(List.of(1.0,0.0,0.0,1.0,0.0,0.0))));
-                case CURRENTMATRIX -> writeMatrix(pop(),graphics.matrix());
-                case DEFAULTMATRIX -> writeMatrix(pop(),graphics.defaultMatrix());
+                case CURRENTMATRIX -> writeMatrix(pop(),toDevice(graphics.matrix()));
+                case DEFAULTMATRIX -> writeMatrix(pop(),toDevice(graphics.defaultMatrix()));
                 case INITMATRIX -> graphics.setMatrix(graphics.defaultMatrix());
-                case SETMATRIX -> graphics.setMatrix(matrix(pop()));
+                case SETMATRIX -> {
+                    var requested=matrix(pop());
+                    graphics.setMatrix(rasterDevice==null?requested:rasterDevice.transform().inverse().concat(requested));
+                }
                 case TRANSFORM,DTRANSFORM,ITRANSFORM,IDTRANSFORM -> {
                     Object last=pop();
                     GraphicsModel.Matrix m;
                     double y;
                     if(last instanceof List<?>) {m=matrix(last);y=stack.popNumber();}
-                    else {m=graphics.matrix();y=number(last);}
+                    else {m=toDevice(graphics.matrix());y=number(last);}
                     double x=stack.popNumber();
                     boolean delta=opcode==Opcode.DTRANSFORM||opcode==Opcode.IDTRANSFORM;
                     boolean inverse=opcode==Opcode.ITRANSFORM||opcode==Opcode.IDTRANSFORM;

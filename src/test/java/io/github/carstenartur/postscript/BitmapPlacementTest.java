@@ -1,5 +1,6 @@
 package io.github.carstenartur.postscript;
 
+import io.github.carstenartur.postscript.render.Java2DFontMetrics;
 import io.github.carstenartur.postscript.render.Java2DRenderer;
 import io.github.carstenartur.postscript.render.Viewport;
 import java.util.List;
@@ -55,5 +56,57 @@ class BitmapPlacementTest {
     }
     @Test void legacyPrologsDetectColor(){
         assertEquals(List.of(3d),vm.execute("statusdict /processcolors get exec"));
+    }
+    @Test void deviceCoordinatesRoundTrip(){
+        var device=new Interpreter.RasterDevice(10,20,2,100,80);
+        var raster=new Interpreter(100000,new PortableTrueType(),1000000,1000000,1000000,
+                null,null,null,null,Interpreter.MaskSampling.HONOR_HINT,device);
+        assertEquals(List.of(0d,80d,20d,40d,0d,80d,10d,20d,60d,60d),raster.execute("""
+            10 20 transform 10 20 matrix defaultmatrix transform
+            matrix currentmatrix initmatrix setmatrix 10 20 transform clippath pathbbox
+            """));
+        assertThrows(IllegalArgumentException.class,()->new Interpreter.RasterDevice(0,0,Double.MIN_VALUE,1,1));
+    }
+    @Test void enlargedGlyphsMatchAcrossBands(){
+        var page=vm.render(BITMAP+"1.1 2.1 moveto (AA) show");
+        for(int scale:new int[]{8,16}){
+            var renderer=new Java2DRenderer(scale,65536,Java2DRenderer.StrokeCoverage.PREVIEW);
+            var full=renderer.render(page,VIEW);
+            assertEquals(0xff000000,full.getRGB(3*scale/2,11*scale/2));
+            for(int y:new int[]{0,3}){
+                int height=y==0?3:5;
+                var band=renderer.render(page,new Viewport(0,y,16,height));
+                for(int row=0;row<band.getHeight();row++)for(int x=0;x<band.getWidth();x++)
+                    assertEquals(full.getRGB(x,row+(8-y-height)*scale),band.getRGB(x,row));
+            }
+        }
+    }
+    @Test void reencodedDaggersKeepTheirWidths(){
+        var host=new Interpreter(100000,new Java2DFontMetrics(true));
+        assertEquals(List.of(10d,0d),host.execute("""
+            /Times-Roman findfont dup length dict copy dup /Encoding 256 array
+            dup 135 /dagger put dup 136 /daggerdbl put put
+            /Reencoded exch definefont 10 scalefont setfont <8788> stringwidth
+            """));
+    }
+    @Test void rectangularFrameResolvesOppositeEdgesInPageSpace(){
+        var frame=vm.render("1 .945165 scale .77145 setlinewidth .387 1.2032 59.25 11.109 rectstroke");
+        var image=new Java2DRenderer(1,1000,Java2DRenderer.StrokeCoverage.PREVIEW)
+                .render(frame,new Viewport(0,0,61,12));
+        assertEquals(188,image.getRGB(3,0)>>>24);
+        assertEquals(188,image.getRGB(3,10)>>>24);
+        assertEquals(68,image.getRGB(3,11)>>>24);
+    }
+    @Test void greekNamesDoNotOverrideTheLatinMicroSign(){
+        assertEquals("\u00b5",HostGlyphs.text("mu"));
+        assertEquals("\u03bb",HostGlyphs.text("lambda"));
+    }
+    @Test void integralDeviceExtentDoesNotGainAnExtraPixel(){
+        for(int dpi:new int[]{300,600,1200}){
+            var renderer=new Java2DRenderer(dpi/72.0,6000000,Java2DRenderer.StrokeCoverage.PREVIEW);
+            assertEquals(500*(dpi/300),renderer.pixelExtent(120));
+            assertEquals(500*(dpi/300)+1,renderer.pixelExtent(120.001));
+            assertEquals(1,renderer.pixelExtent(.001));
+        }
     }
 }
