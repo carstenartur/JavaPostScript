@@ -11,16 +11,28 @@ public final class RasterImage {
         Format(int components){this.components=components;}
         public int components(){return components;}
     }
+    // A cached Type 3 glyph retains its original, unsnapped placement.
+    private final GraphicsModel.Point glyphOrigin;
+    private final Object prototype;
+    public GraphicsModel.Point glyphOrigin(){return glyphOrigin;}
+    public Object glyphPrototype(){return prototype;}
     private final boolean interpolate;
     public boolean interpolate(){return interpolate;}
     private RasterImage(RasterImage image,boolean interpolate){
+        this.glyphOrigin=image.glyphOrigin;this.prototype=image.prototype;
         this.width=image.width;this.height=image.height;this.samples=image.samples;
         this.format=image.format;this.imageToPage=image.imageToPage;this.interpolate=interpolate;
     }
-    RasterImage translated(double x,double y){
-        var m=imageToPage;
-        var placement=new Matrix(m.a(),m.b(),m.c(),m.d(),m.e()+x,m.f()+y);
-        return takeOwnership(width,height,format,samples,placement,(long)width*height).withInterpolation(interpolate);
+    RasterImage(RasterImage source,GraphicsModel.Point origin){
+        width=source.width;height=source.height;format=source.format;samples=source.samples;
+        interpolate=source.interpolate;glyphOrigin=origin;
+        prototype=source.prototype==null?new Object():source.prototype;
+        var m=source.imageToPage;
+        var old=source.glyphOrigin;
+        imageToPage=old==null?m:new Matrix(m.a(),m.b(),m.c(),m.d(),
+                m.e()+(origin.x()-old.x()),m.f()+(origin.y()-old.y()));
+        if(!Double.isFinite(imageToPage.e())||!Double.isFinite(imageToPage.f()))
+            throw new IllegalArgumentException("undefinedresult");
     }
     RasterImage withInterpolation(boolean enabled){return enabled==interpolate?this:new RasterImage(this,enabled);}
     private final int width,height;
@@ -45,7 +57,7 @@ public final class RasterImage {
            !Double.isFinite(imageToPage.c())||!Double.isFinite(imageToPage.d())||
            !Double.isFinite(imageToPage.e())||!Double.isFinite(imageToPage.f()))
             throw new IllegalArgumentException("undefinedresult");
-        this.interpolate=false;this.width=width;this.height=height;this.samples=owned?samples:samples.clone();
+        this.glyphOrigin=null;this.prototype=null;this.interpolate=false;this.width=width;this.height=height;this.samples=owned?samples:samples.clone();
     }
     static void checkRasterSize(int columns,int rows,long maxPixels,String kind){
         if(columns<=0||rows<=0||(long)columns*rows>Math.min(maxPixels,Integer.MAX_VALUE/4))
@@ -108,7 +120,7 @@ public final class RasterImage {
     public byte[] samples(){return samples.clone();}
     @Override public boolean equals(Object other){
         return other instanceof RasterImage image&&interpolate==image.interpolate&&width==image.width&&height==image.height&&
-            format==image.format&&imageToPage.equals(image.imageToPage)&&Arrays.equals(samples,image.samples);
+            Objects.equals(glyphOrigin,image.glyphOrigin)&&format==image.format&&imageToPage.equals(image.imageToPage)&&Arrays.equals(samples,image.samples);
     }
-    @Override public int hashCode(){return 31*Objects.hash(width,height,format,imageToPage,interpolate)+Arrays.hashCode(samples);}
+    @Override public int hashCode(){return 31*Objects.hash(width,height,format,imageToPage,interpolate,glyphOrigin)+Arrays.hashCode(samples);}
 }

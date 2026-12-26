@@ -833,7 +833,7 @@ public final class Interpreter {
         // Only cache single stencils declared reusable by setcachedevice. Reapply the
         // caller's color and clip on each hit. Never share entries between jobs.
         record StencilKey(Object code,GraphicsModel.Matrix scale,GraphicsModel.Matrix font){}
-        record Stencil(RasterImage mask,GraphicsModel.Point origin,double x,double y){}
+        record Stencil(RasterImage mask,double x,double y){}
         final Map<Dictionary,Map<StencilKey,Stencil>> stencils=new IdentityHashMap<>();
         int stencilBytes;
         void clearStencils(){stencils.clear();stencilBytes=0;}
@@ -871,7 +871,7 @@ public final class Interpreter {
             if(cached!=null&&!graphics.patternSpace()&&graphics.colors().transfer.isIdentity()){
                 var mask=cached.mask();
                 for(int i=0;i<mask.height();i++)tick();
-                graphics.image(mask.translated(position.x()-cached.origin().x(),position.y()-cached.origin().y()));
+                graphics.image(new RasterImage(mask,position));
                 advanceText(origin,fontMatrix,new GraphicsModel.Point(cached.x(),cached.y()));
                 return;
             }
@@ -891,10 +891,10 @@ public final class Interpreter {
                 glyphMetrics=null;currentFont=previousFont;graphics.restore();
             }
             RasterImage image;
-            if(metrics.cacheable&&cached==null&&(image=graphics.singleStencil(before))!=null){
+            if(metrics.cacheable&&cached==null&&(image=graphics.markGlyphStencil(before,position))!=null){
                 long size=192L+(long)image.width()*image.height();
                 if(size<=cacheUpper&&size<=Math.min(1_000_000,cacheMax)-stencilBytes){
-                    stencils.computeIfAbsent(currentFont,k->new HashMap<>()).put(key,new Stencil(image,position,metrics.x,metrics.y));
+                    stencils.computeIfAbsent(currentFont,k->new HashMap<>()).put(key,new Stencil(image,metrics.x,metrics.y));
                     stencilBytes+=(int)size;
                 }
             }
@@ -1008,6 +1008,10 @@ public final class Interpreter {
             system.put("productversion","0.1.0-alpha.1");
             status.put("product",system.get("product"));
             status.put("version",system.get("version"));
+            // Legacy image prologs query this procedure before selecting RGB planes.
+            var processColors=new Procedure(List.of(3d));
+            readOnlyObjects.add(processColors);
+            status.put("processcolors",processColors);
             system.put("FontDirectory",fonts);globalFonts.readOnly=true;globalObjects.add(globalFonts);system.put("GlobalFontDirectory",globalFonts);system.put("SharedFontDirectory",globalFonts);
             system.put("statusdict",status);
             readOnlyObjects.add(defaultReport);readOnlyObjects.add(defaultStop);

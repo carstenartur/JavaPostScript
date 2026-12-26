@@ -8,6 +8,15 @@ class OperandStackTest {
    assertEquals(List.of("x",2.0,2.0),s.snapshot());
    assertEquals(2.0,s.popNumber());s.discard();assertEquals("x",s.pop());
  }
+ @Test void objectViewsPreserveNumericBits(){
+   var s=new OperandStack(32);
+   for(double n:new double[]{-129,-128,-1,-0.0,0.0,1,1.25,255,256,1e20,Double.MIN_VALUE,Double.NaN}){
+     s.push(n);
+     assertEquals(Double.doubleToRawLongBits(n),Double.doubleToRawLongBits((double)s.peek()));
+     assertEquals(List.of(n),s.snapshot());
+     assertEquals(Double.doubleToRawLongBits(n),Double.doubleToRawLongBits((double)s.pop()));
+   }
+ }
  @Test void growth() {
    var s=new OperandStack(100);for(int i=0;i<100;i++)s.push((double)i);
    assertThrows(IllegalArgumentException.class,()->s.push(101.0));

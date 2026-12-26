@@ -333,12 +333,15 @@ final class GraphicsState {
     }
     void shade(Shading shade){if(!nullDevice&&suppressPaint==0){drawings.add(Drawing.shade(colors.transfer.isIdentity()?shade:new TransferredShading(shade,colors.transfer),clip).withThreshold(colors.threshold));copiedUnchanged=false;}}
     int drawingCount(){return drawings.size();}
-    RasterImage singleStencil(int before){
+    RasterImage markGlyphStencil(int before,Point origin){
         if(drawings.size()!=before+1||!colors.transfer.isIdentity()||patternSpace)return null;
         var drawing=drawings.getLast();
         var image=drawing.raster();
-        return image!=null&&image.format()==RasterImage.Format.MASK8&&drawing.clip()==clip
-                &&drawing.color().equals(paintColor())?image:null;
+        if(image==null||image.format()!=RasterImage.Format.MASK8||drawing.clip()!=clip
+                ||!drawing.color().equals(paintColor()))return null;
+        var mask=new RasterImage(image,origin);
+        drawings.set(before,Drawing.image(mask,drawing.color(),clip,drawing.ink()).withThreshold(drawing.threshold()));
+        return mask;
     }
     void image(RasterImage raster){
         boolean stencil=raster.format()==RasterImage.Format.MASK8;

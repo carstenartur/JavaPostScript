@@ -67,8 +67,17 @@ Small axis-aligned glyphs use a per-page coverage cache. Both the glyph and smal
 graphics samplers have a cumulative 131,072 output pixel budget each. A temporary
 four-by-four sample surface is used only for the current mark. Path rendering
 remains the fallback for larger geometry. The compact graphic sampler only runs
-on previews of at most 65,536 pixels and 1,024 marks. The two preview samplers
-are approximations. Check bitmap Type 3 and rotated text separately.
+on previews of at most 65,536 pixels and 4,096 marks. Very thin axis-aligned
+strokes retain one sample across their width. Check rotated text separately.
+
+For Type 3 characters with a single reusable mask, PREVIEW aligns the origin
+horizontally to a quarter pixel and vertically to whole pixels when both
+source pixel dimensions are at most a quarter device pixel. The mask sampler
+includes neighbouring source pixels to preserve thin stems. The per-page
+cache separates horizontal phases and paint colours, and stores at most
+2,048 tiles totalling at most 131,072 pixels. Ordinary masks do not use
+glyph placement. The original matrix and text advances remain unchanged.
+These sampling rules approximate the reference and can still differ at edges.
 
 For comparable memory measurements use one fresh JVM per manual for both
 revisions, with `-XX:ActiveProcessorCount=1 -Xms16m -Xmx96m`. Record the operating
