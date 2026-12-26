@@ -22,6 +22,7 @@ public final class PortableTrueType implements FontMetricsProvider {
         private final CffOutline cff;
         private final int units,glyphs,metrics,locationFormat,verticalMetrics;
         private final GlyphVariations variations;
+        private final VariationAdvance horizontal,vertical;
         private byte[] copy(Table t){return java.util.Arrays.copyOfRange(bytes,t.offset,t.offset+t.size);}
         Face(byte[] sfnt,int face,Map<String,Double> axes){
             if(sfnt.length>1_000_000)throw new IllegalArgumentException("limitcheck: sfnt bytes");
@@ -53,6 +54,8 @@ public final class PortableTrueType implements FontMetricsProvider {
                 variations=new GlyphVariations(copy(table(tables,"fvar",16)),tables.containsKey("avar")?copy(table(tables,"avar",8)):null,
                         copy(table(tables,"gvar",20)),glyphs,axes);
             }
+            horizontal=variations!=null&&tables.containsKey("HVAR")?variations.metrics(copy(table(tables,"HVAR",20))):null;
+            vertical=variations!=null&&tables.containsKey("VVAR")?variations.metrics(copy(table(tables,"VVAR",24))):null;
             if(signature==0x4f54544fL){Table c=table(tables,"CFF ",4);cff=new CffOutline(bytes,c.offset,c.size,glyphs,units);glyf=null;loca=null;}
             else {cff=null;glyf=table(tables,"glyf",0);loca=table(tables,"loca",(glyphs+1)*(locationFormat==0?2:4));}
         }
@@ -74,7 +77,7 @@ public final class PortableTrueType implements FontMetricsProvider {
             var advance=new Point((double)u16(hmtx.offset+Math.min(index,metrics-1)*4)/units,0);
             if(variations!=null){
                 var outlines=read(index,0,new int[]{100000},adjustments);
-                advance=new Point(advance.x()+adjustments[0]/units,0);
+                advance=new Point(advance.x()+(horizontal==null?adjustments[0]:horizontal.delta(index))/units,0);
                 var segments=new ArrayList<Segment>();
                 if(outline)for(var contour:outlines)append(contour,segments);
                 return new Glyph(advance,segments);
@@ -92,7 +95,7 @@ public final class PortableTrueType implements FontMetricsProvider {
             var adjustments=new double[3];
             if(!outline&&variations==null)return new Glyph(new Point(0,-height),List.of());
             var glyph=draw(index,outline,adjustments);
-            height+=adjustments[1]/units;
+            height+=(vertical==null?adjustments[1]:vertical.delta(index))/units;
             if(!outline)return new Glyph(new Point(0,-height),List.of());
             int bearingOffset=index<verticalMetrics?vmtx.offset+4*index+2:vmtx.offset+4*verticalMetrics+2*(index-verticalMetrics);
             double ymax=0;

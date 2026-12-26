@@ -1,0 +1,53 @@
+"""Stage an unsigned local review bundle from a fresh build. Never publish or sign."""
+from pathlib import Path
+import hashlib
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+import xml.etree.ElementTree as ET
+import zipfile
+
+root = Path(__file__).resolve().parents[1]
+target = root / "target"
+version = ET.parse(root / "pom.xml").findtext("{*}version")
+stem = f"java-postscript-{version}"
+package = json.loads((root / "browser/package.json").read_text())
+npm = package["name"].lstrip("@").replace("/", "-") + "-" + package["version"] + ".tgz"
+destination = target / "distribution"
+if destination.exists():
+    raise SystemExit("Use a fresh build directory to avoid mixing review bundles")
+
+
+def run(*command):
+    subprocess.run(command, cwd=root, check=True)
+
+
+run(sys.executable, "scripts/audit-publication.py")
+run(sys.executable, "scripts/check-distribution.py")
+with tempfile.TemporaryDirectory(dir=target) as folder:
+    tmp = Path(folder)
+    stage = tmp / "review"
+    stage.mkdir()
+    api = tmp / "api"
+    run("javadoc", "-quiet", "-Werror", "-Xdoclint:all,-missing", "-notimestamp", "-d", api,
+        "-sourcepath", "src/main/java", "-subpackages", "io.github.carstenartur.postscript")
+    sources = root / "src/main/java"
+    tracked = subprocess.check_output(["git", "ls-files", "-z", "--", "src/main/java"], cwd=root)
+    files = [root / name for name in tracked.decode().split("\0") if name.endswith(".java")]
+    if set(files) != set(sources.rglob("*.java")) or not files or not (api / "index.html").is_file():
+        raise SystemExit("Check source inventory and Javadoc output")
+    for classifier, base, entries in [("sources", sources, files), ("javadoc", api, api.rglob("*"))]:
+        with zipfile.ZipFile(stage / f"{stem}-{classifier}.jar", "w", zipfile.ZIP_DEFLATED) as jar:
+            jar.write(root / "LICENSE", "META-INF/LICENSE")
+            for path in sorted(entries):
+                if path.is_file():
+                    jar.write(path, path.relative_to(base).as_posix())
+    shutil.copyfile(root / "pom.xml", stage / f"{stem}.pom")
+    shutil.copyfile(target / f"{stem}.jar", stage / f"{stem}.jar")
+    shutil.copyfile(root / "browser" / npm, stage / npm)
+    sums = "".join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n" for p in sorted(stage.iterdir()))
+    (stage / "SHA256SUMS").write_text(sums, encoding="ascii")
+    stage.rename(destination)
+print("Unsigned local review bundle", destination)

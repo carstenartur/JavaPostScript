@@ -1025,9 +1025,31 @@ public final class Interpreter {
             case DeviceRGB -> RasterImage.Format.RGB8;
             case DeviceCMYK -> RasterImage.Format.CMYK8;
         };}
+        ExplicitImageMask explicitMask(Dictionary mask,int width,int height,GraphicsModel.Matrix placement,int depth){
+            readable(mask);
+            if(integer(mask.get("ImageType"))!=1||integer(mask.get("BitsPerComponent"))!=1||
+                    size(mask.get("Width"))!=width||size(mask.get("Height"))!=height||
+                    !matrix(mask.get("ImageMatrix")).equals(placement)||
+                    bool(mask.getOrDefault("MultipleDataSources",false))||bool(mask.getOrDefault("Interpolate",false)))
+                throw error("rangecheck: expected an aligned one-bit mask");
+            var pair=numberArray(mask.get("Decode"),2);
+            if(!(pair[0]==0&&pair[1]==1||pair[0]==1&&pair[1]==0))throw error("rangecheck: mask Decode");
+            return new ExplicitImageMask(new ImageInput(mask.get("DataSource"),depth)::next,pair[0]==1);
+        }
         void dictionaryImage(Dictionary dictionary,boolean mask,int depth){
             readable(dictionary);
             int type=integer(dictionary.get("ImageType"));
+            Dictionary stencil=null;
+            if(type==3&&!mask){
+                if(integer(dictionary.get("InterleaveType"))!=3)throw error("rangecheck: unsupported interleave");
+                if(!(dictionary.get("DataDict") instanceof Dictionary data)||
+                        !(dictionary.get("MaskDict") instanceof Dictionary alpha))throw error("typecheck");
+                readable(data);
+                if(integer(data.get("ImageType"))!=1)throw error("rangecheck: DataDict");
+                dictionary=data;
+                stencil=alpha;
+                type=1;
+            }
             if(type!=1&&(type!=4||mask))throw error("rangecheck: unsupported ImageType");
             ColorDefinition custom=!mask&&graphics.colors().customSpace instanceof ColorDefinition c?c:null;
             var format=mask?RasterImage.Format.MASK8:imageFormat();
@@ -1059,10 +1081,11 @@ public final class Interpreter {
                 for(int j=0;j<keys.length;j++)keys[j]=integer(entries.get(j));
                 key=new ImageColorKey(components,bits,keys);
             }
-            if(custom!=null||key!=null)customImage(custom,format,key,width,height,bits,m,sources,multiple,decode,depth,interpolate);
+            var alpha=stencil==null?null:explicitMask(stencil,width,height,m,depth);
+            if(custom!=null||key!=null||alpha!=null)customImage(custom,format,key,alpha,width,height,bits,m,sources,multiple,decode,depth,interpolate);
             else rasterImage(format,width,height,bits,m,sources,multiple,decode,depth,interpolate);
         }
-        void customImage(ColorDefinition custom,RasterImage.Format format,ImageColorKey key,int width,int height,int bits,GraphicsModel.Matrix m,List<?> sources,boolean multiple,double[] decode,int depth,boolean interpolate){
+        void customImage(ColorDefinition custom,RasterImage.Format format,ImageColorKey key,ExplicitImageMask alpha,int width,int height,int bits,GraphicsModel.Matrix m,List<?> sources,boolean multiple,double[] decode,int depth,boolean interpolate){
             String alternate=custom==null?switch(format){
                 case GRAY8->"DeviceGray";case RGB8->"DeviceRGB";case CMYK8->"DeviceCMYK";default->throw error("rangecheck");
             }:custom.alternate();
@@ -1070,7 +1093,7 @@ public final class Interpreter {
             var inputs=new ArrayList<java.util.function.IntSupplier>();
             for(var source:sources)inputs.add(new ImageInput(source,depth)::next);
             var decoder=new ColorImageDecoder(limit,maxImagePixels,maxImageSamples,cmykTransform,this::tick);
-            var raster=decoder.decode(components,alternate,key,width,height,bits,m,graphics.matrix(),inputs,multiple,
+            var raster=decoder.decode(components,alternate,key,alpha,width,height,bits,m,graphics.matrix(),inputs,multiple,
                     decode,custom==null?null:values->customAlternate(custom,values),interpolate);
             if(!graphics.colors().noInk)graphics.image(raster);
         }
@@ -1203,6 +1226,14 @@ public final class Interpreter {
             }
             double h=number(top),w=stack.popNumber(),y=stack.popNumber(),x=stack.popNumber();
             return new double[]{x,y,w,h};
+        }
+        boolean textual(Object value){
+            return value instanceof String||value instanceof PsString||value instanceof Name||value instanceof Command;
+        }
+        String comparisonText(Object value){
+            if(value instanceof Name n)return n.text();
+            if(value instanceof Command c)return c.text();
+            return textOperand(value);
         }
         String textOperand(Object value) {
             readable(value);return internalText(value);
@@ -2035,7 +2066,8 @@ public final class Interpreter {
             else if(type==5){
                 List<GraphicsState.ColorSetup.Screen> list=new ArrayList<>();Object fallback=d.get("Default");
                 for(String name:List.of("Red","Green","Blue","Gray")){
-                    Object value=d.getOrDefault(name,fallback);if(!(value instanceof Dictionary channel)||integer(channel.get("HalftoneType"))!=1)throw error("rangecheck: halftone component");
+                    Object value=d.getOrDefault(name,fallback);if(!(value instanceof Dictionary channel))throw error("typecheck");
+                    readable(channel);if(integer(channel.get("HalftoneType"))!=1)throw error("rangecheck: halftone component");
                     list.add(screen(channel.get("Frequency"),channel.get("Angle"),channel.get("SpotFunction")));
                 }graphics.colors().screens=List.copyOf(list);
             }else throw error("rangecheck: unsupported halftone type");
@@ -2321,10 +2353,11 @@ public final class Interpreter {
                 case EQ, NE -> {
                     Object b=pop(),a=pop();
                     boolean equal;
-                    if(a instanceof Dictionary||a instanceof List<?>||a instanceof Procedure||
+                    if(a instanceof PsArray x && b instanceof PsArray y) equal=x.sameInterval(y);
+                    else if(a instanceof Dictionary||a instanceof List<?>||a instanceof Procedure||
                        b instanceof Dictionary||b instanceof List<?>||b instanceof Procedure) equal=a==b;
                     else if(a instanceof Double x && b instanceof Double y) equal=x.doubleValue()==y.doubleValue();
-                    else if((a instanceof String||a instanceof PsString)&&(b instanceof String||b instanceof PsString))equal=textOperand(a).equals(textOperand(b));
+                    else if(textual(a)&&textual(b))equal=comparisonText(a).equals(comparisonText(b));
                     else equal=a.equals(b);
                     push(opcode==Opcode.EQ?equal:!equal);
                 }
@@ -2530,6 +2563,7 @@ public final class Interpreter {
                 case SETUSERPARAMS -> {Object value=pop();if(!(value instanceof Dictionary d))throw error("typecheck");setUserParameters(d);}
                 case SETSYSTEMPARAMS -> {
                     Object value=pop();if(!(value instanceof Dictionary d))throw error("typecheck");
+                    readable(d);
                     int next=cacheMax,path=userPathMax;for(var entry:d.entrySet()){if(entry.getKey().equals("MaxFontCache"))next=parameterInt(entry.getValue(),0,limit);else if(entry.getKey().equals("MaxUPathCache"))path=parameterInt(entry.getValue(),0,limit);else throw error("invalidaccess: privileged system parameter");}if(cacheMax!=next){cacheMax=next;clearNativeFonts();}userPathMax=path;trimPathCache(0);
                 }
                 case SETVMTHRESHOLD -> vmThreshold=parameterInt(pop(),-1,Integer.MAX_VALUE);
@@ -2538,7 +2572,7 @@ public final class Interpreter {
                 }
                 case CURRENTDEVPARAMS -> push(allocated(deviceParams(textOperand(pop()))));
                 case SETDEVPARAMS -> {
-                    Object value=pop();String dev=textOperand(pop());if(!(value instanceof Dictionary d))throw error("typecheck");deviceParams(dev);
+                    Object value=pop();String dev=textOperand(pop());if(!(value instanceof Dictionary d))throw error("typecheck");readable(d);deviceParams(dev);
                     boolean mounted=ramMounted;for(var entry:d.entrySet()){if(dev.equals("%ram%")&&entry.getKey().equals("Mounted"))mounted=bool(entry.getValue());else throw error("invalidaccess: device parameter");}ramMounted=mounted;
                 }
                 case FINDENCODING -> {
@@ -2985,6 +3019,7 @@ public final class Interpreter {
                 case SETPAGEDEVICE -> {
                     if(glyphMetrics!=null||paintingPattern)throw error("invalidaccess");
                     if(!(pop() instanceof Dictionary d))throw error("typecheck");
+                    readable(d);
                     for(String key:d.keySet())if(!key.equals("PageSize")&&!key.equals("NumCopies")&&!key.equals("Orientation")&&!key.equals("Duplex")&&!key.equals("Tumble"))throw error("unsupported page device key: "+key);
                     var size=graphics.pageSize();int copies=graphics.copies(),orientation=graphics.orientation();
                     if(d.containsKey("PageSize")){

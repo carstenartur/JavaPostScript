@@ -101,3 +101,28 @@ historic diagnostics have been reviewed or have expired.**
   rules, vulnerability reporting, outside-contributor permissions and the
   intended release scope with the owner. No visibility change or deletion
   was performed by this audit.
+
+## Local release rehearsal
+
+Use a fresh checkout, JDK 25, Maven, Python, FontTools, Pillow, Ghostscript,
+veraPDF and Chromium. Install the pinned browser development dependencies
+with npm ci in browser/. Set CHROMIUM_EXECUTABLE for a system installation
+and SRGB_PROFILE to a local sRGB ICC file. Run from the repository root.
+
+```sh
+mvn -B -Pghostscript -Dit.test=NumericDifferentialIT,ErrorDifferentialIT,DecoderDifferentialIT,PdfDifferentialIT,ExtendedDifferentialIT verify
+mvn -B -Pbrowser -DskipTests package
+(cd browser && npm run copy && npm test && POSTSCRIPT_GS_REFERENCE=1 npm run test:browser && npm pack)
+python3 scripts/verify-instance.py --raster --browser
+python3 scripts/verify-pdfa.py --srgb "$SRGB_PROFILE"
+python3 scripts/prepare-distribution.py
+(cd target/distribution && sha256sum --check SHA256SUMS)
+mvn -B -Pquality verify
+```
+
+The staging script checks the tracked source inventory, JAR metadata and npm
+payload. It builds source and API documentation JARs, copies the POM, binary
+JAR and npm archive, and records checksums. It refuses to overwrite a previous
+bundle. The output is an unsigned snapshot for inspection. Select a release
+version, rerun on the intended revision, review the historical items above
+and sign the final Maven artifacts before any registry publication.

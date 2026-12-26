@@ -40,6 +40,15 @@ class OutputExtensionsTest {
         assertEquals(0,screened.getRGB(0,0)&255);assertEquals(255,screened.getRGB(1,0)&255);
         assertThrows(IllegalArgumentException.class,()->cyan.render(i.render("0 0 2 2 rectfill"),view));
     }
+    @Test void mixedScreensKeepPriorMarksOutsideCoverage(){
+        var plate=new InkPlateRenderer("Cyan",1,100);
+        var page=i.render("<< /HalftoneType 3 /Width 1 /Height 1 /Thresholds <40> >> sethalftone "+
+                ".5 0 0 0 setcmykcolor 0 0 4 2 rectfill "+
+                "<< /HalftoneType 3 /Width 1 /Height 1 /Thresholds <c0> >> sethalftone 0 0 2 2 rectfill");
+        var output=plate.render(page,new Viewport(0,0,4,2));
+        assertEquals(255,output.getRGB(0,0)&255);
+        assertEquals(0,output.getRGB(3,0)&255);
+    }
     @Test void duplex(){
         String device="<< /Duplex true /Tumble true >> setpagedevice ";
         assertEquals(List.of(true,true),i.executeObjects(device+"currentpagedevice dup /Duplex get exch /Tumble get"));

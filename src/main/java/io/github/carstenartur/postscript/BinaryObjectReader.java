@@ -23,6 +23,7 @@ final class BinaryObjectReader {
     }
     private final int limit;
     private PsString storage;
+    private PsArray cells;
     final String bytes;final boolean little;final int base,count;
     int recordEnd,stringStart;
     final Map<Integer,Object> decoded=new HashMap<>();
@@ -98,17 +99,19 @@ final class BinaryObjectReader {
                 long key=((long)value<<16)|length;
                 if(!executable&&length>0&&arrays.containsKey(key))yield arrays.get(key);
                 if(executable&&length>0&&procedures.containsKey(key))yield procedures.get(key);
-                Object[] a=new Object[length];
                 if(executable){
+                    Object[] a=new Object[length];
                     var proc=new Procedure(List.of());
                     decoded.put(offset,proc);if(length>0)procedures.put(key,proc);
                     for(int j=0;j<length;j++)a[j]=record(value+j*8,depth+1);
                     vm.complete(proc,Arrays.asList(a));
                     yield proc;
                 }
-                PsArray array=vm.allocate(new PsArray(a));
+                if(length==0)yield vm.allocate(new PsArray(new Object[0]));
+                if(cells==null)cells=new PsArray(new Object[(bytes.length()-base)/8]);
+                PsArray array=vm.allocate(cells.subList(value/8,value/8+length));
                 decoded.put(offset,array);if(length>0)arrays.put(key,array);
-                for(int j=0;j<length;j++)a[j]=record(value+j*8,depth+1);
+                for(int j=0;j<length;j++)array.set(j,record(value+j*8,depth+1));
                 yield array;
             }
             case 10 -> {if(length!=0||value!=0)throw BinaryTokens.syntax();yield Mark.ARRAY;}

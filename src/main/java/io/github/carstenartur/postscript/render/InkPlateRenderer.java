@@ -9,10 +9,12 @@ import java.util.Objects;
 public final class InkPlateRenderer implements PageRenderer<BufferedImage> {
     private final String colorant;
     private final Java2DRenderer rasterizer;
+    private final long maxPixels;
     public InkPlateRenderer(String colorant,double pixelsPerPoint,long maxPixels){
         this.colorant=Objects.requireNonNull(colorant);
         if(colorant.isEmpty()||colorant.equals("None")||colorant.equals("All"))
             throw new IllegalArgumentException("Expected a process or spot colorant");
+        this.maxPixels=maxPixels;
         rasterizer=new Java2DRenderer(pixelsPerPoint,maxPixels);
     }
     // Negative values leave the earlier mark intact. Zero paints paper white.
@@ -36,28 +38,43 @@ public final class InkPlateRenderer implements PageRenderer<BufferedImage> {
     @Override public BufferedImage render(Page page,Viewport viewport){
         var marks=new ArrayList<Drawing>();
         Threshold screen=null;
+        BufferedImage result=null;
+        long remaining=Math.max(8_000_000L,maxPixels);
         for(var mark:page.drawings()){
             if(mark.ink()==null||mark.raster()!=null||mark.shading()!=null)
                 throw new IllegalArgumentException("Plate requires native CMYK, Separation or DeviceN vector marks");
             double tint=coverage(mark.ink());
             if(tint<0)continue;
             if(marks.isEmpty())screen=mark.threshold();
-            else if(!Objects.equals(screen,mark.threshold()))throw new IllegalArgumentException("Mixed threshold screens");
+            else if(!Objects.equals(screen,mark.threshold())){
+                result=composite(result,new Page(marks,page.pageSize(),page.sides()),viewport,screen);
+                long pixels=(long)result.getWidth()*result.getHeight();
+                remaining-=pixels;
+                if(remaining<pixels)throw new IllegalArgumentException("limitcheck: plate layers");
+                marks.clear();
+                screen=mark.threshold();
+            }
             double v=1-Math.clamp(tint,0,1);
             marks.add(new Drawing(mark.path(),mark.paint(),new Color(v,v,v),mark.lineWidth(),mark.strokeMatrix(),
                     mark.miterLimit(),mark.lineCap(),mark.lineJoin(),mark.dash(),mark.dashOffset(),mark.clip()));
         }
-        var image=rasterizer.render(new Page(marks,page.pageSize(),page.sides()),viewport);
+        return composite(result,new Page(marks,page.pageSize(),page.sides()),viewport,screen);
+    }
+    private BufferedImage composite(BufferedImage result,Page page,Viewport viewport,Threshold screen){
+        var image=rasterizer.render(page,viewport);
         if(screen!=null&&(screen.width()<1||screen.height()<1||(long)screen.width()*screen.height()!=screen.values().length()))
             throw new IllegalArgumentException("Invalid threshold dimensions");
         for(int y=0;y<image.getHeight();y++)for(int x=0;x<image.getWidth();x++){
             int pixel=image.getRGB(x,y);
-            int density=((255-(pixel&255))*(pixel>>>24)+127)/255;
+            int density=255-(pixel&255);
+            int alpha=pixel>>>24;
             if(screen!=null){
                 int pos=(y%screen.height())*screen.width()+x%screen.width();
                 density=density>0&&density>=screen.values().charAt(pos)?255:0;
             }
-            image.setRGB(x,y,0xff000000|(255-density)*0x010101);
+            int paper=result==null?255:result.getRGB(x,y)&255;
+            int value=((255-density)*alpha+paper*(255-alpha)+127)/255;
+            image.setRGB(x,y,0xff000000|value*0x010101);
         }
         return image;
     }

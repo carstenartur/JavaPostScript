@@ -4,14 +4,14 @@ import java.util.List;
 import java.util.function.IntSupplier;
 import java.util.function.UnaryOperator;
 
-/** Packed ImageType 1 and 4 rows with a host-supplied alternate-color conversion. */
+/** Packed ImageType 1, 3 and 4 rows with a host-supplied alternate-color conversion. */
 record ColorImageDecoder(int limit,int maxImagePixels,int maxImageSamples,CmykColorTransform cmykTransform,Runnable tick) {
-    RasterImage decode(int components,String alternate,ImageColorKey key,int width,int height,int bits,
+    RasterImage decode(int components,String alternate,ImageColorKey key,ExplicitImageMask alpha,int width,int height,int bits,
             GraphicsModel.Matrix m,GraphicsModel.Matrix ctm,List<IntSupplier> inputs,boolean multiple,
             double[] decode,UnaryOperator<double[]> convert,boolean interpolate){
         int perSource=multiple?1:components;
         if(bits!=1&&bits!=2&&bits!=4&&bits!=8&&bits!=12)throw new IllegalArgumentException("rangecheck");
-        int channels=key==null?3:4;
+        int channels=key==null&&alpha==null?3:4;
         long pixels=(long)width*height,row=(long)width*components;
         if(width==0||height==0||pixels>maxImagePixels||pixels>maxImageSamples/Math.max(channels,components)||
                 row>limit||((long)width*perSource*bits+7)/8*height*inputs.size()>maxImageSamples)throw new IllegalArgumentException("limitcheck");
@@ -22,6 +22,7 @@ record ColorImageDecoder(int limit,int maxImagePixels,int maxImageSamples,CmykCo
         var scan=new double[(int)row];var componentsAtPixel=new double[components];var rgb=new byte[(int)pixels*channels];
         int max=(1<<bits)-1;
         for(int y=0;y<height;y++){
+            if(alpha!=null)alpha.readRow(rgb,y,width,tick);
             for(int channel=0;channel<inputs.size();channel++){
                 int buffer=0,available=0;var in=inputs.get(channel);
                 for(int x=0;x<width*perSource;x++){
@@ -47,6 +48,6 @@ record ColorImageDecoder(int limit,int maxImagePixels,int maxImageSamples,CmykCo
                 int at=(y*width+x)*channels;rgb[at]=(byte)Math.round(color.red()*255);rgb[at+1]=(byte)Math.round(color.green()*255);rgb[at+2]=(byte)Math.round(color.blue()*255);
             }
         }
-        return RasterImage.takeOwnership(width,height,key==null?RasterImage.Format.RGB8:RasterImage.Format.RGBA8,rgb,placement,maxImagePixels).withInterpolation(interpolate);
+        return RasterImage.takeOwnership(width,height,channels==3?RasterImage.Format.RGB8:RasterImage.Format.RGBA8,rgb,placement,maxImagePixels).withInterpolation(interpolate);
     }
 }

@@ -22,6 +22,16 @@ font["fvar"].axes = [axis]
 font["gvar"] = newTable("gvar")
 delta = [(0, 0), (200, 0), (100, 0), (0, 0), (200, 0), (0, 0), (0, 0)]
 font["gvar"].variations = {".notdef": [], "triangle": [TupleVariation({"wght": (0, 1, 1)}, delta)]}
+# A dedicated metric store takes precedence over phantom deltas.
+from fontTools.varLib import builder
+from fontTools.ttLib.tables import otTables
+regions = builder.buildVarRegionList([{"wght": (0, 1, 1)}], ["wght"])
+for tag, amount in [("HVAR", 200), ("VVAR", 100)]:
+    table = newTable(tag)
+    table.table = getattr(otTables, tag)()
+    table.table.Version = 0x10000
+    table.table.VarStore = builder.buildVarStore(regions, [builder.buildVarData([0], [[0], [amount]])])
+    font[tag] = table
 with tempfile.TemporaryDirectory() as folder:
     root = Path(folder)
     font.save(root / "test.ttf")
@@ -40,7 +50,10 @@ with tempfile.TemporaryDirectory() as folder:
         raw = api["resource"](font)
         axis_value = args[0].split("=")[1] if args else "400"
         raw = raw.replace("/CIDMap 0", f"/CIDMap 0 /VariationAxes << /wght {axis_value} >>")
-        source.write_text(raw + "\n/F /Identity-H [/Instance] composefont 10 scalefont setfont "
+        vertical = (font["vmtx"]["triangle"][0] + (width-600)/2)/100
+        vertical_check = ("/V /Identity-V [/Instance] composefont 10 scalefont setfont "
+                          f"<0001> stringwidth exch pop {vertical} add abs .01 gt {{badheight}} if ")
+        source.write_text(raw + "\n" + vertical_check + "\n/F /Identity-H [/Instance] composefont 10 scalefont setfont "
                           f"<0001> stringwidth pop {width/100} sub abs .01 gt {{badwidth}} if "
                           "10 10 moveto <0001> show showpage")
         subprocess.run(["java", "-cp", "target/classes", "io.github.carstenartur.postscript.render.PsPdfCli",

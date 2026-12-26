@@ -72,7 +72,7 @@ been independently certified as fully conforming. The partial entries include:
   use the same host-authorized virtual namespace; input files cannot be changed. Virtual reads and writes support seek/position within the
   current extent (append remains append-only); output is committed
   at explicit flush/close.
-- Page device PageSize, NumCopies and Orientation (0–3), including multi-page PDF using explicit
+- Page device PageSize, NumCopies, Duplex, Tumble and Orientation (0–3), including multi-page PDF using explicit
   device sizes, rotated physical pages and initmatrix; other keys and device
   policies are rejected. Clippath uses an
   optional Java2D intersection provider and a portable bounded polygon
@@ -129,23 +129,23 @@ been independently certified as fully conforming. The partial entries include:
   retained; physical halftone screening and general CRD execution are not
   reproduced. Indexed palettes, Separation and DeviceN with bounded calculator
   tint transforms, and CIEBasedA/ABC matrix conversion and CIEBasedDEF/DEFG table interpolation with white-point adaptation
-  are supported for vector marks and bounded ImageType 1 and 4 dictionary images. Native PDF can preserve vector spot names and tint
+  are supported for vector marks and bounded ImageType 1, aligned Type 3 and Type 4 dictionary images. Native PDF can preserve vector spot names and tint
   functions; SVG/Java2D use alternate contone colors, not physical plates.
   Custom-space images are converted to contone RGB; native separation image
   planes and arbitrary CIE decode procedures remain open.
   Device CMYK overprint is retained for unprofiled native PDF vector marks.
   [InkPlateRenderer](USER_GUIDE.md#duplex-and-vector-plates) supports explicit
-  vector colorants and one uniform threshold screen per plate.
+  vector colorants and successive Type 3 threshold screens on a plate.
 - Binary-object input and output support short and extended-length sequences,
   numeric/name/string/boolean/null/mark/array/procedure records in formats 1–4,
   including nested arrays. Binary scalar tokens, homogeneous numeric arrays and
   standard indexed system names are supported; native real tokens choose the
   little-endian convention. Job-local user name indices, executable strings and shared or cyclic
   literal arrays are supported. Executable array cycles survive decoding and bind.
-  Overlapping string intervals preserve aliasing on input and output.
+  Overlapping string and literal array intervals preserve aliasing on input and output.
   Unreferenced gaps in backing strings are excluded from serialization.
   Bound operators use immediate name lookup at decode time. A redefined name
-  at the receiver can still change semantics. Partial array overlaps remain open.
+  at the receiver can still change semantics. Executable and literal views of the same array still have separate storage.
 - Composefont supports multiple TrueType CIDFontType 2 descendants, Identity-H
   and Identity-V, explicit code spaces, CID char/range and notdef char/range,
   usefont and usecmap. TrueType vertical metrics use vhea/vmtx. A bounded
