@@ -10,6 +10,9 @@ const mask = `20 20 scale << /ImageType 3 /InterleaveType 3
     /ImageMatrix [2 0 0 -1 0 1] /Decode [0 1] /DataSource <40> >> >> image`;
 const cases = {
   stencil: mask,
+  restoredUser: 'currentuserparams /VMThreshold get save 54321 setvmthreshold -1 vmreclaim << /JobName (x) >> setuserparams restore currentuserparams /VMThreshold get eq currentuserparams /JobName get length 0 eq and {3 4 5 6 rectfill} if',
+  nameLength: '/ABCDE length /abc cvx length add 2 3 4 rectfill',
+  oddHex: '(ABC) /ReusableStreamDecode filter 2 string readhexstring not exch length 1 eq and {2 3 4 5 rectfill} if',
   restoredModes: 'save true setpacking 3 setobjectformat true setglobal restore currentobjectformat 2 eq currentpacking not and currentglobal not and {2 2 7 9 rectfill} if',
   randomState: '1 srand rand 16807 eq rand 282475249 eq and {3 4 5 6 rectfill} if',
   byteName: '0 setobjectformat /A\x88B 6 def 2 3 A\x88B 9 rectfill',
@@ -59,6 +62,7 @@ export async function compareReference(page) {
   const size = 20;
   const table = process.env.POSTSCRIPT_CMYK_TABLE;
   const inputs = { ...cases };
+  inputs.nearestMask = cases.smoothMask;
   if (table) {
     inputs.profileStencil = cases.blackStencil;
     inputs.profileVector = '0 0 0 1 setcmykcolor 2 3 10 8 rectfill';
@@ -76,7 +80,7 @@ export async function compareReference(page) {
     for (const [name, ps] of Object.entries(cases)) {
       outputs[name] = [];
       for (const render of [renderSvg, wasm.renderSvg.bind(wasm)]) {
-        const svg = render(ps, { width: size, height: size, cmykTable: name.startsWith("profile") ? cmykTable : undefined });
+        const svg = render(ps, { width: size, height: size, maskSampling: name === 'nearestMask' ? 'nearest' : 'honor', cmykTable: name.startsWith("profile") ? cmykTable : undefined });
         const img = new Image();
         img.src = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
         try {

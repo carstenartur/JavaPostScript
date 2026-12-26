@@ -75,7 +75,7 @@ See the repository conformance inventory for the supported PostScript subset.
 
 For a direct raster comparison, install Ghostscript on PATH and run
 `POSTSCRIPT_GS_REFERENCE=1 npm run test:browser` after building both engines.
-The test renders 32 small programs on white paper at 72 dpi. It compares
+The test renders 36 small cases on white paper at 72 dpi. It compares
 every RGB channel in each 20 × 20 canvas with Ghostscript's raw PPM output.
 The fixtures use integer-aligned geometry. They do not measure text hinting,
 curved-edge antialiasing or production print fidelity.
@@ -83,7 +83,9 @@ curved-edge antialiasing or production print fidelity.
 The mask interpolation case also checks the expected bilinear coverage
 at pixel centers. Ghostscript can ignore the interpolation hint and draw
 a hard edge. The test records the difference and requires the same solid
-regions and the requested ramp.
+regions and the requested ramp. Pass `maskSampling: "nearest"` to match
+the hard edge on ImageType 3 masks. This leaves color interpolation alone.
+The default `"honor"` follows the mask hint. Both modes are compared.
 
 ## Supply a CMYK display table
 

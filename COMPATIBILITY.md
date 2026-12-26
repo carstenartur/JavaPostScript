@@ -8,8 +8,7 @@ model. The optional JavaScript/Wasm build uses the same interpreter and SVG
 adapter, with desktop-specific services explicitly unavailable.
 
 The [operator inventory](docs/conformance.tsv) tracks registered names, including
-constants and delimiters. All names in that initial inventory are registered,
-but registration is not equivalent to implementation of every operand variant,
+constants and delimiters. Registration alone does not establish support for every operand variant,
 error behavior, security feature or device configuration. See the [conformance
 notes](docs/CONFORMANCE.md) for verified scope and current limitations.
 

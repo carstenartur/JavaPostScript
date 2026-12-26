@@ -43,6 +43,7 @@ test('sampled CMYK tables are bounded and apply on both backends', () => {
   const rgb = new Uint8Array(48);
   rgb.set([255,0,0],3);
   for (const render of [renderSvg, wasm.renderSvg]) {
+    assert.throws(() => render(ps,{...options,maskSampling:'invalid'}), RangeError);
     assert.equal(render(ps,{...options,cmykTable:{grid:2,rgb}}),
       render('1 0 0 setrgbcolor 0 0 10 10 rectfill',options));
     for (const table of [null, {grid:3,rgb}, {grid:22,rgb}, {grid:2,rgb:[1,2]}])

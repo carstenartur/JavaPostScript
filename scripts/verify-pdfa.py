@@ -79,6 +79,9 @@ with tempfile.TemporaryDirectory() as tmp:
     cases["mask-rows"] = shared.replace("InterleaveType 3", "InterleaveType 2").replace("<0040>", "<400040>")
     cases["mask-pixels"] = (shared.replace("InterleaveType 3", "InterleaveType 1")
                             .replace("Component 1", "Component 8").replace("<0040>", "<00000140>"))
+    cases["name-length"] = "/ABCDE length /abc cvx length add 2 3 4 rectfill showpage"
+    cases["user-restore"] = "save 123456 setvmthreshold restore currentuserparams /VMThreshold get 8000000 eq {1 2 7 9 rectfill} if showpage"
+    cases["odd-hex"] = "(ABC) /ReusableStreamDecode filter 2 string readhexstring not exch length 1 eq and {2 3 4 5 rectfill} if showpage"
     cases["copies"] = "<< /NumCopies 2 >> setpagedevice 1 1 2 2 rectfill copypage 2 2 3 3 rectfill showpage"
     for name, program in cases.items():
         source = root / (name + ".ps")

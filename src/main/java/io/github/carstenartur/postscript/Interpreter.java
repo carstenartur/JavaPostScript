@@ -112,6 +112,8 @@ public final class Interpreter {
     private final DctDecoder dctDecoder;
     private final CmykColorTransform cmykTransform;
     private final VirtualFileSystem.Store fileSystem;
+    public enum MaskSampling { HONOR_HINT, NEAREST }
+    private final MaskSampling maskSampling;
     private final ClipPathResolver clipResolver;
     record PatternPaint(Map<String,Object> definition,GraphicsModel.Matrix matrix,GraphicsModel.Color base) {}
     public Interpreter(int limit) {this(limit,(name,text)->{throw error("unsupported font metrics: "+name);});}
@@ -129,6 +131,12 @@ public final class Interpreter {
         this(limit,fontMetrics,maxSourceChars,maxImageSamples,maxImagePixels,dctDecoder,cmykTransform,fileSystem,null);
     }
     public Interpreter(int limit,FontMetricsProvider fontMetrics,int maxSourceChars,int maxImageSamples,int maxImagePixels,DctDecoder dctDecoder,CmykColorTransform cmykTransform,VirtualFileSystem fileSystem,ClipPathResolver clipResolver){
+        this(limit,fontMetrics,maxSourceChars,maxImageSamples,maxImagePixels,dctDecoder,cmykTransform,fileSystem,clipResolver,MaskSampling.HONOR_HINT);
+    }
+    public Interpreter(int limit,FontMetricsProvider fontMetrics,int maxSourceChars,int maxImageSamples,int maxImagePixels,
+                       DctDecoder dctDecoder,CmykColorTransform cmykTransform,VirtualFileSystem fileSystem,
+                       ClipPathResolver clipResolver,MaskSampling maskSampling){
+        this.maskSampling=Objects.requireNonNull(maskSampling);
         this.fontMetrics=Objects.requireNonNull(fontMetrics);this.dctDecoder=dctDecoder;this.cmykTransform=cmykTransform;this.fileSystem=fileSystem==null?null:fileSystem.store();this.clipResolver=clipResolver;
         if (limit <= 0||maxSourceChars<=0||maxImageSamples<=0||maxImagePixels<=0) throw new IllegalArgumentException("limit");
         this.limit = limit;
@@ -946,12 +954,31 @@ public final class Interpreter {
             GState(){saved=graphics.snapshot();font=currentFont;}
             void update(){var previous=saved;var oldFont=font;if(undoLog.active())undoLog.record(()->{saved=previous;font=oldFont;});saved=graphics.snapshot();font=currentFont;}
         }
-        private record VmSave(VmUndoLog.Checkpoint token,long epoch,GraphicsState.Checkpoint graphics,Dictionary font,List<Dictionary> fontStack,long units,boolean packing,boolean global,int format) {}
+        private record UserLimits(int operands,int dictionaries,int execution,long local,long global,
+                                  int threshold,int reclaim,String job,int pathItem,int lower,int upper) {}
+        private UserLimits userLimits(){
+            return new UserLimits(stack.limit(),maxDictStack,maxExecStack,maxLocalVm,maxGlobalVm,
+                    vmThreshold,vmReclaim,jobName,userPathItem,cacheLower,cacheUpper);
+        }
+        private void restoreLimits(UserLimits saved){
+            stack.limit(saved.operands());
+            maxDictStack=saved.dictionaries();
+            maxExecStack=saved.execution();
+            maxLocalVm=saved.local();
+            maxGlobalVm=saved.global();
+            vmThreshold=saved.threshold();
+            vmReclaim=saved.reclaim();
+            jobName=saved.job();
+            userPathItem=saved.pathItem();
+            cacheLower=saved.lower();
+            cacheUpper=saved.upper();
+        }
+        private record VmSave(VmUndoLog.Checkpoint token,long epoch,GraphicsState.Checkpoint graphics,Dictionary font,List<Dictionary> fontStack,long units,boolean packing,boolean global,int format,UserLimits limits) {}
         private final ArrayList<VmSave> vmSaves=new ArrayList<>();
         private void saveVm() {
             var checkpoint=graphics.checkpoint();
             var token=undoLog.save();
-            var save=new VmSave(token,lifetime.checkpoint(),checkpoint,currentFont,new ArrayList<>(savedFonts),allocatedUnits,packing,globalAllocation,objectFormat);
+            var save=new VmSave(token,lifetime.checkpoint(),checkpoint,currentFont,new ArrayList<>(savedFonts),allocatedUnits,packing,globalAllocation,objectFormat,userLimits());
             vmSaves.add(save);
             push(save);
         }
@@ -959,8 +986,11 @@ public final class Interpreter {
             if(!(value instanceof VmSave save)) throw error("typecheck");
             int index=vmSaves.indexOf(save);
             if(index<0) throw error("invalidrestore");
+            if(stack.size()>save.limits().operands()||dictionaries.size()>save.limits().dictionaries())
+                throw error("invalidrestore");
             stack.validateLifetime(lifetime,save.epoch(),this::tick);
             lifetime.validate(save.epoch(),dictionaries,this::tick);
+            restoreLimits(save.limits());
             undoLog.restore(save.token());
             clearNativeFonts();clearPathCache();
             graphics.restoreCheckpoint(save.graphics());
@@ -1102,7 +1132,7 @@ public final class Interpreter {
             if(!(pair[0]==0&&pair[1]==1||pair[0]==1&&pair[1]==0))throw error("rangecheck: mask Decode");
             if(mask.containsKey("DataSource")!=(interleave==3))throw error("rangecheck: mask DataSource");
             var result=new ExplicitImageMask(interleave,interleave==3?new ImageInput(mask.get("DataSource"),depth)::next:null,pair[0]==1,
-                    size(mask.get("Width")),size(mask.get("Height")),bool(mask.getOrDefault("Interpolate",false)));
+                    size(mask.get("Width")),size(mask.get("Height")),bool(mask.getOrDefault("Interpolate",false))&&maskSampling==MaskSampling.HONOR_HINT);
             result.validate(width,height,placement,matrix(mask.get("ImageMatrix")));
             return result;
         }
@@ -1377,19 +1407,17 @@ public final class Interpreter {
             return new Type1Outline.Glyph(new GraphicsModel.Point(x,y),path);
         }
         void pushPoint(GraphicsModel.Matrix transform,GraphicsModel.Point p){var point=transform.apply(p.x(),p.y());push(finite(point.x()));push(finite(point.y()));}
-        record CMapRange(int length,long first,long last,int cid,int font,boolean notdef){}
-        record CMapData(List<CMapRange> spaces,List<CMapRange> ranges){}
-        record CMapCode(int cid,int font,int end){}
+        record CMapData(List<CMapIndex.Range> spaces,List<CMapIndex.Range> ranges){}
         int cmapFontIndex;
         int cmapCount=-1;
         Dictionary cmapDictionary;
         Opcode cmapOpcode;
-        CMapRange cmapRange(Object first,Object last,int cid,boolean notdef){
+        CMapIndex.Range cmapRange(Object first,Object last,int cid,boolean notdef){
             String a=textOperand(first),b=textOperand(last);
             if(a.isEmpty()||a.length()>4||a.length()!=b.length())throw error("rangecheck: CMap code length");
             long x=cmapNumber(a,0,a.length()),y=cmapNumber(b,0,b.length());
             if(y<x||cid>=0&&!notdef&&y-x>Integer.MAX_VALUE-cid)throw error("rangecheck: CMap range");
-            return new CMapRange(a.length(),x,y,cid,cmapFontIndex,notdef);
+            return new CMapIndex.Range(a.length(),x,y,cid,cmapFontIndex,notdef);
         }
         long cmapNumber(String text,int start,int length){long n=0;for(int j=0;j<length;j++)n=n*256+(text.charAt(start+j)&255);return n;}
         CMapData cmapData(Dictionary dictionary){
@@ -1403,7 +1431,7 @@ public final class Interpreter {
             if(cmapCount<0||cmapDictionary==null||cmapOpcode!=kind)throw error("invalidaccess: CMap construction");
             var data=cmapData(cmapDictionary);var spaces=new ArrayList<>(data.spaces());var ranges=new ArrayList<>(data.ranges());
             if((long)spaces.size()+ranges.size()+cmapCount>10000)throw error("limitcheck: CMap ranges");
-            var additions=new ArrayList<CMapRange>();
+            var additions=new ArrayList<CMapIndex.Range>();
             for(int i=0;i<cmapCount;i++){tick();
                 if(kind==Opcode.BEGINCODESPACERANGE){Object last=pop();additions.add(cmapRange(pop(),last,-1,false));}
                 else{int cid=integer(pop());if(cid<0)throw error("rangecheck");Object last=pop(),first=kind==Opcode.BEGINCIDCHAR||kind==Opcode.BEGINNOTDEFCHAR?last:pop();additions.add(cmapRange(first,last,cid,kind==Opcode.BEGINNOTDEFCHAR||kind==Opcode.BEGINNOTDEFRANGE));}
@@ -1414,7 +1442,7 @@ public final class Interpreter {
         Dictionary cmapResource(String key){
             if(key.equals("Identity-H")||key.equals("Identity-V")){
                 var cmap=new Dictionary();cmap.put("WMode",key.endsWith("V")?1d:0d);
-                cmap.put("__CMapData",new CMapData(List.of(new CMapRange(2,0,65535,-1,0,false)),List.of(new CMapRange(2,0,65535,0,0,false))));cmap.readOnly=true;return cmap;
+                cmap.put("__CMapData",new CMapData(List.of(new CMapIndex.Range(2,0,65535,-1,0,false)),List.of(new CMapIndex.Range(2,0,65535,0,0,false))));cmap.readOnly=true;return cmap;
             }
             var category=resourceCategory("CMap",key);
             if(category==null||!(category.get(key) instanceof Dictionary cmap))throw error("undefinedresource");return cmap;
@@ -1433,22 +1461,12 @@ public final class Interpreter {
             }
             for(var range:data.ranges())if(range.font()>=resolved.size())throw error("invalidfont: CMap font index");
             var result=allocated(new Dictionary());result.put("FontType",0d);result.put("FontName",new Name(key));result.put("FMapType",9d);
-            result.put("FontMatrix",List.of(1d,0d,0d,1d,0d,0d));result.put("FDepVector",List.copyOf(resolved));result.put("Encoding",List.of(0d));result.put("WMode",(double)mode);result.put("CMap",cmap);result.put("__CMapData",data);
+            result.put("FontMatrix",List.of(1d,0d,0d,1d,0d,0d));result.put("FDepVector",List.copyOf(resolved));result.put("Encoding",List.of(0d));result.put("WMode",(double)mode);result.put("CMap",cmap);result.put("__CMapData",new CMapIndex(data.spaces(),data.ranges(),this::tick));
             result.readOnly=true;mutations.put(fonts,key,result);return result;
         }
-        CMapCode cmapCode(CMapData data,String source,int start){
-            for(int n=1;n<=4&&start+n<=source.length();n++){
-                long code=cmapNumber(source,start,n);boolean valid=false;
-                for(var space:data.spaces()){tick();if(space.length()==n&&code>=space.first()&&code<=space.last()){valid=true;break;}}
-                if(!valid)continue;
-                for(boolean notdef:new boolean[]{false,true})for(int j=data.ranges().size()-1;j>=0;j--){tick();var range=data.ranges().get(j);if(range.notdef()==notdef&&range.length()==n&&code>=range.first()&&code<=range.last())return new CMapCode(range.cid()+(notdef?0:(int)(code-range.first())),range.font(),start+n);}
-                return new CMapCode(0,0,start+n);
-            }
-            throw error("rangecheck: CMap code");
-        }
         CompositeChar cmapChar(Dictionary parent,String source,int start){
-            if(!(parent.get("__CMapData") instanceof CMapData data)||!(parent.get("FDepVector") instanceof List<?> descendants) )throw error("invalidfont");
-            var code=cmapCode(data,source,start);int index=code.cid();if(code.font()>=descendants.size()||!(descendants.get(code.font()) instanceof Dictionary cid))throw error("invalidfont");
+            if(!(parent.get("__CMapData") instanceof CMapIndex data)||!(parent.get("FDepVector") instanceof List<?> descendants) )throw error("invalidfont");
+            var code=data.decode(source,start,this::tick);int index=code.cid();if(code.font()>=descendants.size()||!(descendants.get(code.font()) instanceof Dictionary cid))throw error("invalidfont");
             int count=integer(cid.get("CIDCount"));if(count<=0)throw error("invalidfont: CIDCount");if(index>=count)index=0;
             if(integer(cid.get("CIDFontType"))==0)return cidType0Char(parent,cid,index,code.end());
             Object mapping=cid.get("CIDMap");int glyph;
@@ -2764,6 +2782,7 @@ public final class Interpreter {
                     boolean journal=undoLog.active()&&!globalObject(s);
                     boolean hex=opcode==Opcode.READHEXSTRING;
                     int n=0,high=-1;
+                    if(!hex&&s.length()==0)throw error("rangecheck");
                     if(hex&&!journal&&file instanceof Lexer.Cursor cursor)n=cursor.readHexInto(s,this::tick);
                     else {
                     while(n<s.length()){
@@ -2778,11 +2797,6 @@ public final class Interpreter {
                         int index=n++;
                         if(journal){int old=s.get(index);undoLog.record(()->s.set(index,old));}
                         s.set(index,value);
-                    }
-                    if(n<s.length()&&high>=0){
-                        int index=n++;
-                        if(journal){int old=s.get(index);undoLog.record(()->s.set(index,old));}
-                        s.set(index,high<<4);
                     }
                     }
                     PsString result=s.prefix(n);
@@ -2967,7 +2981,9 @@ public final class Interpreter {
                 }
                 case LENGTH -> {
                     Object o=pop();readable(o);
-                    if (o instanceof Procedure p) push((double)p.body.size());
+                    if (o instanceof Name name) push((double)name.text().length());
+                    else if(o instanceof Command command) push((double)command.text().length());
+                    else if (o instanceof Procedure p) push((double)p.body.size());
                     else if (o instanceof List<?> a) push((double)a.size());
                     else if (o instanceof Dictionary d) push((double)d.size());
                     else if (o instanceof String s) push((double)s.length());

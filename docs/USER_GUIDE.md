@@ -31,6 +31,10 @@ isolated process with a timeout and memory limits. See [security](../SECURITY.md
 Use streaming execution for jobs that change setobjectformat during input.
 Format zero treats bytes 128–159 as ordinary name characters. Compiling a
 whole program in advance fixes token boundaries before the program runs.
+At end of input, readhexstring discards a trailing single hex digit.
+A literal such as `<A>` still pads the last digit to form byte A0.
+Use a nonempty buffer with readstring. A zero-length buffer raises rangecheck.
+
 For CIDFontType 2, CIDMap can hold a sequence of strings. Glyph IDs can
 cross string boundaries within a GDBytes entry.
 
@@ -88,7 +92,9 @@ can exceed the pixel budget. ImageType 3 honors Interpolate separately
 on DataDict and MaskDict. A selected plane uses bilinear sampling at pixel
 centers. The other plane retains sharp edges. This grid accounts for the
 page span in points and still counts against the image budget. Ghostscript
-can use hard edges for the same mask at 72 dpi.
+can use hard edges for the same mask at 72 dpi. Set
+`maskSampling: "nearest"` in the browser or select
+`Interpreter.MaskSampling.NEAREST` on the JVM for hard mask edges.
 The browser requests pixelated sampling for images with
 Interpolate false.
 
@@ -120,10 +126,10 @@ not PDF/X, output-intent or separation-preserving output.
 
 ## Extended language and portable builds
 
-The current operator inventory registers every previously listed name, including
+The interpreter supports
 resource lookup/registration, stop/stopped, logical VM accounting, additional
 read/write/token operators, page devices, clippath, tiling patterns and shfill.
-Registration is not full operator conformance. See [the limitations and
+See [the limitations and
 verification inventory](CONFORMANCE.md).
 
 - Virtual files: construct a `VirtualFileSystem` with an explicit input map and
@@ -181,7 +187,7 @@ ingestion and visually compare it with an approved rendering. A passing file
 can still contain the wrong glyphs or colors. Browser builds produce SVG.
 
 Run `python3 scripts/verify-pdfa.py --srgb "$SRGB" --verapdf verapdf` from the root.
-The script checks twenty-four positive files, a deliberately ordinary PDF and two
+The script checks twenty-seven positive files, a deliberately ordinary PDF and two
 export errors. The validator and ICC profile are external inputs.
 
 ## Variable TrueType fonts

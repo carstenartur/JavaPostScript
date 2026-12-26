@@ -1,6 +1,7 @@
 package io.github.carstenartur.postscript.browser;
 
 import io.github.carstenartur.postscript.render.PortableSvg;
+import io.github.carstenartur.postscript.Interpreter.MaskSampling;
 import org.teavm.jso.JSExport;
 
 /** Same core as the JVM; browser adapter has no filesystem or desktop codec capabilities. */
@@ -8,7 +9,7 @@ public final class BrowserApi {
     private BrowserApi(){}
     public static void main(String[] args) {}
     @JSExport
-    public static String renderSvg(String source,int budget,double x,double y,double width,double height,String fonts,int grid,String samples){
+    public static String renderSvg(String source,int budget,double x,double y,double width,double height,String fonts,int grid,String samples,boolean nearestMask){
         if(budget<=0||budget>1_000_000||source.length()>1_000_000||width>20000||height>20000)
             throw new IllegalArgumentException("browser limits");
         io.github.carstenartur.postscript.CmykColorTransform transform=null;
@@ -37,6 +38,6 @@ public final class BrowserApi {
         }
         return PortableSvg.render(source,budget,x,y,width,height,supplied.isEmpty()?
                 new io.github.carstenartur.postscript.PortableTrueType():
-                new io.github.carstenartur.postscript.HostFontMap(supplied),transform);
+                new io.github.carstenartur.postscript.HostFontMap(supplied),transform,nearestMask?MaskSampling.NEAREST:MaskSampling.HONOR_HINT);
     }
 }

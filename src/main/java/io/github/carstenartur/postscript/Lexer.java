@@ -145,7 +145,7 @@ public final class Lexer {
                 if(high<0){high=digit;continue;}
                 target.set(n++,(high<<4)|digit);high=-1;
             }
-            if(n<target.length()&&high>=0)target.set(n++,high<<4);
+            // readhexstring returns only complete bytes, unlike a hex literal.
             return n;
         }
         int peekByte(){return available(i)?at(i):-1;}

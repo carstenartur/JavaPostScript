@@ -3,7 +3,7 @@
 Reference: Adobe PostScript Language Reference, third edition (1999).
 The TSV is an implementation and known-missing inventory, NOT an exhaustive Adobe operator
 list or a conformance percentage. Registered names include constants and delimiters.
-No entry is certified verified yet. The initial known-missing backlog is now registered, with its new implementations classified as partial.
+No entry has completed the full verification procedure.
 
 Statuses: missing, partial, implemented-unverified, verified.
 Verification requires documented specification semantics, operand variants,
@@ -48,10 +48,8 @@ equivalent output and controlled comparisons, not smoke measurements.
 ## Extended operators and limits
 
 362 operator names are registered (243 partial, 119 implemented-unverified).
-All 88 formerly missing names now have an implementation, plus eight CMap construction
-operators. Zero names in this inventory are classified as missing. This is **not**
-complete Level 3 conformance: partial marks limitations, not certification. None has
-been independently certified as fully conforming. The partial entries include:
+The inventory includes eight CMap construction operators. Partial support
+includes the following limitations.
 
 - Resource categories use execution-local registration and VM undo, named
   keys, status and glob iteration. Non-Font global registrations survive local
@@ -66,7 +64,9 @@ been independently certified as fully conforming. The partial entries include:
 - VM status reports bounded logical allocations, not JVM heap usage or full
   PostScript GC accounting. The job-local Park–Miller generator retains
   its state across restore. The packing, global allocation and binary format
-  modes revert to their saved values. Packed arrays preserve shared read-only storage and type
+  modes revert to their saved values. Restore also reinstates user stack
+  and memory limits, VM thresholds, reclamation mode, JobName, the user
+  path item limit and glyph cache thresholds. Packed arrays preserve shared read-only storage and type
   under cvx, cvlit and getinterval.
 - Virtual named read/write/append files, run, readline, token, status and
   flushing are host-allowlisted and memory-bounded. No implicit OS filesystem,
@@ -113,7 +113,7 @@ been independently certified as fully conforming. The partial entries include:
   below), nested stateful mappings, other FMapTypes, CFF2 hint variation and CFF1 composite endchar,
   nonstandard CFF FontMatrix, stroked glyph paths, advanced variation metrics, sfnt
   padding variants, and full font-cache/device semantics remain open.
-- Literal strings now materialize as independent mutable execution objects, with
+- Literal strings materialize as independent mutable execution objects, with
   shared views for search/anchorsearch/getinterval, overlap-safe putinterval, and
   local VM undo. The public top-level execution result represents strings as Java
   String values. Diagnostic output, user objects, isolated quit, and controlled
@@ -121,7 +121,7 @@ been independently certified as fully conforming. The partial entries include:
 - Explicit graphics-state objects, clip save/restore, bbox declarations, user
   paths in ordinary and bounded encoded forms, point/region hit testing, and
   FormType 1 painting are supported. Curves, stroke outlines, hit testing and
-  bounding geometry inherit approximation limits; bounded user-path caching now retains normalized paths; form caching
+  bounding geometry inherit approximation limits; bounded user-path caching retains normalized paths; form caching
   is not implemented. Smoothness and stroke-adjust flags are recorded, not full
   device rasterization algorithms. Null device suppresses marking.
 - Cache, VM, user, system and device parameter operators expose bounded logical
@@ -216,7 +216,7 @@ This check does not validate operand combinations or error behavior.
   provides bounded seekable input with Filter and matching DecodeParms.
   Chains may use the supported decoders. Nested reusable streams are rejected.
 - Browser tests sample actual pixels for streamed CID subroutines, executable
-  strings and interpolated images in addition to the earlier cases.
+  strings and interpolated images with both mask sampling policies.
 
 ## Reference inventory and execution limits
 
@@ -241,9 +241,8 @@ display color space and does not preserve native ink planes.
 Run `python3 scripts/audit-reference-operators.py` (optionally `--gs PATH`).
 It reports registry status and whether each name is a native operator in the
 installed Ghostscript system dictionary. On local Ghostscript 10.05.1, the
-non-dot native set contains 344 names. The formerly unclassified 28 names
-are recorded in `ghostscript-classification.tsv`: seven now registered, the
-other 21 provisionally categorized as implementation, host/device, display,
+non-dot native set contains 344 names. The file `ghostscript-classification.tsv`
+records seven registered names and 21 other names provisionally categorized as implementation, host/device, display,
 application, or optional operators. The classification is a discovery audit,
 not an independently certified Adobe inventory; Ghostscript also implements
 some standard names as procedures. The script flags previously unseen names.

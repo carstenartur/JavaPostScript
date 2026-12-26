@@ -7,6 +7,8 @@ export interface RenderOptions {
   budget?: number;
   /** RGB samples at grid^4 CMYK nodes, K changes fastest. Grid size 2–21. */
   cmykTable?: { grid: number; rgb: Uint8Array };
+  /** ImageType 3 coverage only. The default honors the mask interpolation hint. */
+  maskSampling?: 'honor' | 'nearest';
   /** Explicit PostScript font names mapped to local sfnt bytes. */
   fonts?: Record<string, Uint8Array>;
 }

@@ -28,11 +28,13 @@ function args(source, options = {}) {
     if (total > 4_000_000) throw new RangeError('Font data exceeds limit');
     return name + ':' + bytes.length + ':' + sourceText(bytes);
   }).join('');
+  const sampling = options.maskSampling === undefined ? 'honor' : options.maskSampling;
+  if (sampling !== 'honor' && sampling !== 'nearest') throw new RangeError('Invalid mask sampling');
   const table = options.cmykTable;
   if (table !== undefined && (!Number.isInteger(table?.grid) || table.grid < 2 || table.grid > 21 ||
       !(table.rgb instanceof Uint8Array) || table.rgb.length !== 3 * table.grid ** 4))
     throw new RangeError('Invalid CMYK table');
-  return [sourceText(source), budget, x, y, width, height, payload, table?.grid ?? 0, table ? sourceText(table.rgb) : ''];
+  return [sourceText(source), budget, x, y, width, height, payload, table?.grid ?? 0, table ? sourceText(table.rgb) : '', sampling === 'nearest'];
 }
 function invoke(fn, source, options) {
   const parameters = args(source, options);

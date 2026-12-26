@@ -37,7 +37,8 @@ resource and geometry limits. DeviceCMYK is represented as samples by default an
 fallback in renderers. Optional host-provided `CmykColorTransform` converts
 paths and image samples into the same RGB model, preserving original vector
 components for PostScript queries. The Java2D adapter supplies an ICC-backed
-implementation. Calibrated PostScript color spaces remain future work.
+implementation. The core also supports selected CIEBased spaces and
+bounded rendering dictionaries as described in [conformance](docs/CONFORMANCE.md).
 
 DCT parsing and allocation limits are in the core; the optional `DctDecoder`
 port leaves the JPEG codec in the adapter. TIFF and PNG prediction stages
@@ -79,10 +80,16 @@ automatic additional CI workflow.
 
 ## Execution and output boundaries
 
-The interpreter keeps PostScriptRandom at job scope and the three restorable
-modes in VmSave. Streaming lexers consult the active binary mode at each
-token boundary. CidGlyphMap resolves segmented data through VM access checks.
+The interpreter keeps PostScriptRandom at job scope. VmSave restores
+packing, global allocation, object format, user limits and cache thresholds.
+It checks retained stack depths before applying a saved configuration. Streaming lexers consult the active binary mode at each
+token boundary. Composing a CID font builds an immutable CMapIndex by code
+width. Disjoint intervals use binary search. Overlaps preserve reverse
+definition order and ordinary mappings precede notdef fallback ranges.
+CidGlyphMap resolves segmented data through VM access checks.
 MaskResampler samples color and coverage independently before rendering.
+A per-interpreter mask policy can force nearest coverage for target devices
+that ignore the interpolation hint. It leaves color sampling unchanged.
 SampledCmykTransform implements the same color conversion interface as host
 transforms. The browser receives a bounded table of RGB samples, keeping ICC
 parsing and the choice of profiles outside the portable runtime.
