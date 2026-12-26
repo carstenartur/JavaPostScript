@@ -847,10 +847,13 @@ public final class Interpreter {
                 if(program==null){
                     String font=type1Name(1),text=HostGlyphs.text(name.text());
                     if(text==null)throw error("undefined: glyph");
-                    paintTextOutline(fontMetrics.advance(font,text),fontMetrics.outline(font,text),depth);
+                    var glyph=withMetrics(name,fontMetrics.advance(font,text),fontMetrics.outline(font,text));
+                    paintTextOutline(glyph.advance(),glyph.path(),depth);
                     return;
                 }
-                var glyph=program.glyph(name.text());paintTextOutline(glyph.advance(),glyph.path(),depth);return;
+                var raw=program.glyph(name.text());
+                var glyph=withMetrics(name,raw.advance(),raw.path());
+                paintTextOutline(glyph.advance(),glyph.path(),depth);return;
             }
             if(number(currentFont.get("FontType"))!=3) throw error("invalidfont");
             if(glyphMetrics!=null) throw error("limitcheck");
@@ -935,8 +938,7 @@ public final class Interpreter {
                 return glyphs;
             });
             result.put("CharStrings",hostCharacters);
-            var bbox=allocated(new Procedure(name.startsWith("Times")?List.of(-168d,-218d,1000d,898d):
-                    name.startsWith("Courier")?List.of(-23d,-250d,715d,805d):List.of(-166d,-225d,1000d,931d)));
+            var bbox=allocated(new Procedure(HostGlyphs.bounds(name)));
             readOnlyObjects.add(bbox);
             result.put("FontBBox",bbox);
             result.put("FontType",1.0);
@@ -1694,29 +1696,21 @@ public final class Interpreter {
         private static GraphicsModel.Point offsetPoint(GraphicsModel.Point p,double dx,double dy){
             return new GraphicsModel.Point(p.x()+dx,p.y()+dy);
         }
-        private FontMetricsProvider.Glyph encodedText(Type1FontProgram program,String text,boolean outlines){
+        private FontMetricsProvider.Glyph encodedTrueType(String text,boolean outlines){
             var encoding=fontEncoding();
+            return assembleGlyphs(text,outlines,code->{
+                tick();
+                return trueTypeGlyph(encodedGlyph(encoding,code),outlines);
+            });
+        }
+        private FontMetricsProvider.Glyph assembleGlyphs(String text,boolean outlines,
+                java.util.function.IntFunction<FontMetricsProvider.Glyph> lookup){
             double x=0,y=0;
             List<GraphicsModel.Segment> path=outlines?new ArrayList<>():List.of();
             for(int i=0;i<text.length();i++){
-                tick();
-                var name=encodedGlyph(encoding,text.charAt(i));
-                GraphicsModel.Point advance;
-                List<GraphicsModel.Segment> segments;
-                if(program==null){
-                    var glyph=trueTypeGlyph(name,outlines);
-                    advance=glyph.advance();
-                    segments=glyph.path();
-                }else{
-                    var glyph=program.glyph(name.text());
-                    advance=glyph.advance();
-                    segments=glyph.path();
-                    if(Boolean.TRUE.equals(currentFont.get("__VerticalCID"))&&advance.y()==0&&advance.x()!=0)
-                        throw error("invalidfont: vertical CID requires an explicit sbw displacement");
-                }
-                if(outlines)appendGlyph(path,segments,x,y);
-                x+=advance.x();
-                y+=advance.y();
+                var glyph=lookup.apply(text.charAt(i));
+                if(outlines)appendGlyph(path,glyph.path(),x,y);
+                x+=glyph.advance().x();y+=glyph.advance().y();
             }
             return new FontMetricsProvider.Glyph(new GraphicsModel.Point(x,y),path);
         }
@@ -1912,7 +1906,7 @@ public final class Interpreter {
         }
         FontMetricsProvider.Glyph trueTypeText(String text,boolean outlines){
             if(currentFont.containsKey("__CIDGlyph"))return embeddedGlyph(integer(currentFont.get("__CIDGlyph")),outlines);
-            return encodedText(null,text,outlines);
+            return encodedTrueType(text,outlines);
         }
         record CompositeChar(Dictionary font,String text,int code,int end) {}
         int fontByte(Dictionary font,String name,int fallback){
@@ -1988,6 +1982,20 @@ public final class Interpreter {
                             var item=compositeChar(parent,unit);currentFont=item.font();try{showText(item.text(),depth+1);}finally{currentFont=parent;}
                         }}finally{rootFont=previousRoot;}return;
                     }
+                    if(type==1&&fontMetrics.individualGlyphs()&&!graphics.patternSpace()){
+                        String family=type1Name(type);
+                        var program=nativeFont();
+                        var transform=matrix(currentFont.get("FontMatrix"));
+                        for(int i=0;i<text.length();i++){
+                            tick();
+                            var origin=graphics.currentPoint();
+                            var glyph=type1Glyph(program,family,text.charAt(i),true);
+                            if(program!=null)for(int j=glyph.path().size();j>0;j--)tick();
+                            graphics.paintGlyph(glyph.path(),origin,transform);
+                            advanceText(origin,transform,glyph.advance());
+                        }
+                        return;
+                    }
                     if(type==42){var glyph=trueTypeText(text,true);paintTextOutline(glyph.advance(),glyph.path(),depth);return;}
                     if(type==3){
                         for(int i=0;i<text.length();i++){
@@ -2007,9 +2015,42 @@ public final class Interpreter {
             String family=hostFamilies.get(currentFont.get("CharStrings"));
             return family==null?dictionaryKey(currentFont.get("FontName")):family;
         }
+        private FontMetricsProvider.Glyph withMetrics(Name key,GraphicsModel.Point advance,List<GraphicsModel.Segment> path){
+            if(currentFont.get("Metrics") instanceof Dictionary metrics){
+                readable(metrics);
+                Object entry=metrics.get(key.text());
+                if(entry instanceof Double width)advance=new GraphicsModel.Point(width,0);
+                else if(entry instanceof List<?> values){
+                    readable(values);
+                    if(values.size()!=2&&values.size()!=4)throw error("invalidfont: Metrics");
+                    double dx=number(values.getFirst()),dy=values.size()==4?number(values.get(1)):0;
+                    advance=values.size()==2?new GraphicsModel.Point(number(values.get(1)),0):
+                        new GraphicsModel.Point(number(values.get(2)),number(values.get(3)));
+                    var shifted=new ArrayList<GraphicsModel.Segment>(path.size());
+                    appendGlyph(shifted,path,dx,dy);path=shifted;
+                }else if(entry!=null)throw error("invalidfont: Metrics");
+            }
+            return new FontMetricsProvider.Glyph(advance,path);
+        }
+        private FontMetricsProvider.Glyph type1Glyph(Type1FontProgram program,String family,char code,boolean outlines){
+            var key=encodedGlyph(fontEncoding(),code);
+            if(program!=null){
+                tick();
+                var glyph=program.glyph(key.text());
+                var result=withMetrics(key,glyph.advance(),outlines?glyph.path():List.of());
+                if(Boolean.TRUE.equals(currentFont.get("__VerticalCID"))&&result.advance().y()==0&&result.advance().x()!=0)
+                    throw error("invalidfont: vertical CID requires an explicit sbw displacement");
+                return result;
+            }
+            String text=HostGlyphs.text(key.text());
+            if(text==null)text=String.valueOf(code);
+            return withMetrics(key,fontMetrics.advance(family,text),outlines?fontMetrics.outline(family,text):List.of());
+        }
         private FontMetricsProvider.Glyph type1Text(String name,String text,boolean outlines){
             var program=nativeFont();
-            if(program!=null)return encodedText(program,text,outlines);
+            if(program!=null||currentFont.get("Metrics") instanceof Dictionary){
+                return assembleGlyphs(text,outlines,code->type1Glyph(program,name,(char)code,outlines));
+            }
             if(currentFont.get("Encoding") instanceof List<?> codes&&hostFamilies.containsKey(currentFont.get("CharStrings"))){
                 readable(codes);
                 var converted=new StringBuilder(text.length());

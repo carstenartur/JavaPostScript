@@ -39,7 +39,7 @@ public final class GraphicsModel {
         void close();
     }
     public static void traverse(List<Segment> path,PathSink sink){
-        if(path instanceof TextPath text)path=text.data;
+        if(path instanceof TextPath text&&text.placement==null)path=text.data;
         if(path instanceof PackedPath packed){packed.traverse(sink);return;}
         for(Segment segment:path)switch(segment){
             case Move m -> sink.move(m.point().x(),m.point().y());
@@ -52,9 +52,21 @@ public final class GraphicsModel {
     /** Preserve the distinction between text and graphics for scan conversion. */
     static final class TextPath extends java.util.AbstractList<Segment> implements java.util.RandomAccess {
         private final List<Segment> data;
-        TextPath(List<Segment> segments){data=immutablePath(segments);}
+        private final Matrix placement;
+        TextPath(List<Segment> segments){data=immutablePath(segments);placement=null;}
+        TextPath(List<Segment> glyph,Matrix transform){data=List.copyOf(glyph);placement=transform;}
         @Override public int size(){return data.size();}
-        @Override public Segment get(int index){return data.get(index);}
+        private Point place(Point p){return placement.apply(p.x(),p.y());}
+        @Override public Segment get(int index){
+            var segment=data.get(index);
+            if(placement==null)return segment;
+            return switch(segment){
+                case Move m -> new Move(place(m.point()));
+                case Line l -> new Line(place(l.point()));
+                case Curve c -> new Curve(place(c.first()),place(c.second()),place(c.end()));
+                case Close ignored -> segment;
+            };
+        }
     }
     private static List<Segment> readPath(List<Segment> path){
         return path instanceof PackedPath||path instanceof TextPath ? path : List.copyOf(path);
@@ -112,6 +124,10 @@ public final class GraphicsModel {
             this(path,paint,color,lineWidth,strokeMatrix,10);
         }
         @Override public List<Segment> path(){return readPath(path);}
+        /** Shared immutable glyph path before strokeMatrix placement, if available. */
+        public List<Segment> glyphOutline(){
+            return path instanceof TextPath text&&text.placement==strokeMatrix?text.data:List.of();
+        }
         public boolean textOutline(){return path instanceof TextPath;}
         public Drawing { path=immutablePath(path);dash=List.copyOf(dash);if(raster!=null&&!path.isEmpty())throw new IllegalArgumentException("Mixed path and raster drawing"); }
     }

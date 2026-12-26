@@ -52,3 +52,26 @@ For repeated cold starts on JDK 25, train once on trusted, separate examples by 
 `-XX:AOTCache=renderer.aot -XX:AOTMode=on` and the identical JDK, class path and VM options.
 Regenerate the cache after a build or JDK change. Report training cost and cache size separately.
 Do not distribute locally trained caches or third-party color tables.
+
+## Text placement and memory comparison
+
+For Java2D use `new Java2DFontMetrics(true)` together with
+`Java2DRenderer.StrokeCoverage.PREVIEW`. The EPS CLI pairs these when invoked with
+`-Dpostscript.strokeCoverage=PREVIEW`. The default keeps text grouped. The optional
+mode retains individual Type 1 glyph positions, shares immutable glyph geometry
+and rounds in device space during rasterization. The original drawing coordinates
+remain available to other renderers. Font-specific boxes use URW Base 35 AFM
+metrics. The standard fonts still require appropriate local substitutes.
+
+Small axis-aligned glyphs use a per-page coverage cache. Both the glyph and small
+graphics samplers have a cumulative 131,072 output pixel budget each. A temporary
+four-by-four sample surface is used only for the current mark. Path rendering
+remains the fallback for larger geometry. The compact graphic sampler only runs
+on previews of at most 65,536 pixels and 1,024 marks. The two preview samplers
+are approximations. Check bitmap Type 3 and rotated text separately.
+
+For comparable memory measurements use one fresh JVM per manual for both
+revisions, with `-XX:ActiveProcessorCount=1 -Xms16m -Xmx96m`. Record the operating
+system peak RSS and page count. A lower heap ceiling alone can change RSS, so
+keep the same ceiling on both runs. These are measurements of the sample,
+not recommended input limits for arbitrary files.

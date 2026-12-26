@@ -7,6 +7,47 @@ import java.util.Set;
 /** Map named glyphs to Unicode only for the host outline provider. */
 final class HostGlyphs {
     private HostGlyphs(){}
+    // FontBBox in glyph units from the corresponding URW Base 35 AFM headers.
+    static java.util.List<Object> bounds(String name){
+        return switch(name){
+            case "Courier" -> java.util.List.of(-161d,-317d,761d,933d);
+            case "Courier-Bold" -> java.util.List.of(-161d,-393d,761d,1007d);
+            case "Courier-Oblique" -> java.util.List.of(-161d,-317d,792d,933d);
+            case "Courier-BoldOblique" -> java.util.List.of(-161d,-393d,844d,997d);
+            case "Helvetica" -> java.util.List.of(-210d,-299d,1032d,1075d);
+            case "Helvetica-Bold" -> java.util.List.of(-188d,-307d,1069d,1070d);
+            case "Helvetica-Oblique" -> java.util.List.of(-144d,-284d,1154d,1070d);
+            case "Helvetica-BoldOblique" -> java.util.List.of(-144d,-309d,1196d,1073d);
+            case "Helvetica-Narrow" -> java.util.List.of(-144d,-285d,1000d,1072d);
+            case "Helvetica-Narrow-Bold" -> java.util.List.of(-144d,-307d,1000d,1094d);
+            case "Helvetica-Narrow-Oblique" -> java.util.List.of(-144d,-286d,1000d,1056d);
+            case "Helvetica-Narrow-BoldOblique" -> java.util.List.of(-144d,-298d,1000d,1088d);
+            case "Times-Roman" -> java.util.List.of(-168d,-281d,1000d,1053d);
+            case "Times-Bold" -> java.util.List.of(-168d,-341d,1079d,1044d);
+            case "Times-Italic" -> java.util.List.of(-169d,-270d,1085d,951d);
+            case "Times-BoldItalic" -> java.util.List.of(-200d,-324d,1154d,972d);
+            case "AvantGarde-Book" -> java.util.List.of(-144d,-260d,1151d,1019d);
+            case "AvantGarde-BookOblique" -> java.util.List.of(-144d,-260d,1275d,1023d);
+            case "AvantGarde-Demi" -> java.util.List.of(-144d,-279d,1248d,1083d);
+            case "AvantGarde-DemiOblique" -> java.util.List.of(-144d,-292d,1281d,1099d);
+            case "Bookman-Light" -> java.util.List.of(-188d,-290d,1266d,1034d);
+            case "Bookman-LightItalic" -> java.util.List.of(-228d,-281d,1269d,1003d);
+            case "Bookman-Demi" -> java.util.List.of(-194d,-306d,1346d,1093d);
+            case "Bookman-DemiItalic" -> java.util.List.of(-231d,-335d,1333d,1074d);
+            case "NewCenturySchlbk-Roman" -> java.util.List.of(-217d,-302d,1118d,1116d);
+            case "NewCenturySchlbk-Bold" -> java.util.List.of(-186d,-372d,1210d,1170d);
+            case "NewCenturySchlbk-Italic" -> java.util.List.of(-166d,-329d,1200d,1090d);
+            case "NewCenturySchlbk-BoldItalic" -> java.util.List.of(-170d,-371d,1277d,1140d);
+            case "Palatino-Roman" -> java.util.List.of(-166d,-283d,1080d,1109d);
+            case "Palatino-Bold" -> java.util.List.of(-152d,-301d,1115d,1120d);
+            case "Palatino-Italic" -> java.util.List.of(-170d,-305d,1102d,1098d);
+            case "Palatino-BoldItalic" -> java.util.List.of(-170d,-314d,1134d,1107d);
+            case "Symbol" -> java.util.List.of(-180d,-293d,1090d,1010d);
+            case "ZapfDingbats" -> java.util.List.of(-1d,-144d,981d,819d);
+            case "ZapfChancery-MediumItalic" -> java.util.List.of(-145d,-300d,1148d,947d);
+            default -> throw new IllegalArgumentException("invalidfont");
+        };
+    }
     private static final String[] GREEK=("Alpha Beta Chi Delta Epsilon Phi Gamma Eta Iota theta1 Kappa Lambda Mu Nu Omicron Pi Theta Rho Sigma Tau Upsilon sigma1 Omega Xi Psi Zeta "+
             "alpha beta chi delta epsilon phi gamma eta iota phi1 kappa lambda mu nu omicron pi theta rho sigma tau upsilon omega1 omega xi psi zeta").split(" ");
     private static final String LETTERS="ΑΒΧΔΕΦΓΗΙϑΚΛΜΝΟΠΘΡΣΤΥςΩΞΨΖαβχδεφγηιϕκλμνοπθρστυϖωξψζ";

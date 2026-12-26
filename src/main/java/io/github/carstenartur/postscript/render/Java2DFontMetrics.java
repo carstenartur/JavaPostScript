@@ -6,6 +6,10 @@ import java.awt.font.FontRenderContext;
 import java.awt.geom.AffineTransform;
 /** Prefer installed Base 35 faces. Logical fonts approximate missing families. */
 public final class Java2DFontMetrics implements FontMetricsProvider {
+    private final boolean separate;
+    public Java2DFontMetrics(){this(false);}
+    public Java2DFontMetrics(boolean individualGlyphs){separate=individualGlyphs;}
+    @Override public boolean individualGlyphs(){return separate;}
     private static final FontRenderContext CONTEXT=new FontRenderContext(new AffineTransform(),true,true);
     private record Key(String name,String text){}
     private final java.util.Map<Key,java.util.List<io.github.carstenartur.postscript.GraphicsModel.Segment>> outlines=new java.util.LinkedHashMap<>();

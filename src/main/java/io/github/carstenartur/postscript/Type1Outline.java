@@ -10,7 +10,7 @@ final class Type1Outline {
     record Glyph(Point advance,List<Segment> path) {Glyph {path=List.copyOf(path);}}
     private final double[] stack=new double[24];
     private int size;
-    private double x,y,sx,sy,wx,wy,originX,originY;
+    private double x,y,wx,wy,originX,originY;
     private boolean metrics,open;
     private final List<Segment> path=new ArrayList<>();
     private int remaining;
@@ -36,7 +36,7 @@ final class Type1Outline {
     }
     private void require(int n){if(size!=n)throw new IllegalArgumentException("charstring operands");}
     private Point point(){return new Point(x,y);}
-    private void move(double dx,double dy){x+=dx;y+=dy;if(flex)return;sx=x;sy=y;open=true;path.add(new Move(point()));}
+    private void move(double dx,double dy){x+=dx;y+=dy;if(flex)return;open=true;path.add(new Move(point()));}
     private void line(double dx,double dy){if(!open)throw new IllegalArgumentException("charstring path");x+=dx;y+=dy;path.add(new Line(point()));}
     private void curve(double a,double b,double c,double d,double e,double f){
         if(!open)throw new IllegalArgumentException("charstring path");
@@ -76,7 +76,8 @@ final class Type1Outline {
                 case 8 -> {require(6);curve(stack[0],stack[1],stack[2],stack[3],stack[4],stack[5]);}
                 case 30 -> {require(4);curve(0,stack[0],stack[1],stack[2],stack[3],0);}
                 case 31 -> {require(4);curve(stack[0],0,stack[1],stack[2],0,stack[3]);}
-                case 9 -> {require(0);if(open){path.add(new Close());x=sx;y=sy;open=false;}}
+                // Type 1 closepath preserves the relative origin for the next contour.
+                case 9 -> {require(0);if(open){path.add(new Close());open=false;}}
                 // Type 1 hints affect grid fitting, never the unhinted outline.
                 case 0x0c00 -> require(0);
                 case 0x0c01,0x0c02 -> require(6);

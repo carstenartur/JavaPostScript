@@ -21,12 +21,12 @@ public final class RealRaster {
         int pages=Integer.getInteger("postscript.maxPages",1);
         if(pages<1||pages>200||first&&pages>1)throw new IllegalArgumentException("page selection");
         var streams=first||pages>1?new VirtualFileSystem(Map.of(),Set.of("%stdout"),1048576):null;
-        var interpreter=new Interpreter(Integer.getInteger("postscript.steps",12000000),new Java2DFontMetrics(),10000000,
+        var coverage=Java2DRenderer.StrokeCoverage.valueOf(System.getProperty("postscript.strokeCoverage","GEOMETRIC"));
+        var interpreter=new Interpreter(Integer.getInteger("postscript.steps",12000000),new Java2DFontMetrics(coverage==Java2DRenderer.StrokeCoverage.PREVIEW),10000000,
             25000000,8000000,new Java2DDctDecoder(),colorTable(),
             streams,new Java2DClipPathResolver());
         var viewport=new Viewport(Integer.parseInt(args[2]),Integer.parseInt(args[3]),
             Integer.parseInt(args[4]),Integer.parseInt(args[5]));
-        var coverage=Java2DRenderer.StrokeCoverage.valueOf(System.getProperty("postscript.strokeCoverage","GEOMETRIC"));
         var renderer=new Java2DRenderer(Integer.parseInt(args[6])/72.0,20000000,coverage);
         try(var in=Files.newInputStream(Path.of(args[0]))) {
             if(pages>1){

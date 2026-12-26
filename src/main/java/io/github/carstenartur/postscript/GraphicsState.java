@@ -352,6 +352,30 @@ final class GraphicsState {
         drawings.add(Drawing.image(image,paintColor(),clip,ink).withThreshold(colors.threshold));
         copiedUnchanged=false;
     }
+    private static void validateGlyphPoint(Matrix m,Point p){
+        if(!Double.isFinite(m.a()*p.x()+m.c()*p.y()+m.e())||!Double.isFinite(m.b()*p.x()+m.d()*p.y()+m.f()))
+            throw new IllegalArgumentException("undefinedresult");
+    }
+    void paintGlyph(List<Segment> outline,Point origin,Matrix font){
+        var m=matrix.concat(new Matrix(1,0,0,1,origin.x(),origin.y())).concat(font);
+        // Keep the execution charge and fail eagerly even though placement is lazy.
+        for(var segment:outline){
+            tick.run();tick.run();
+            switch(segment){
+                case Move move -> validateGlyphPoint(m,move.point());
+                case Line line -> validateGlyphPoint(m,line.point());
+                case Curve curve -> {
+                    validateGlyphPoint(m,curve.first());validateGlyphPoint(m,curve.second());validateGlyphPoint(m,curve.end());
+                }
+                case Close ignored -> {}
+            }
+        }
+        if(!nullDevice&&!colors.noInk&&suppressPaint==0&&!outline.isEmpty()){
+            drawings.add(new Drawing(new TextPath(outline,m),Paint.FILL,paintColor(),width,m,miterLimit,
+                    lineCap,lineJoin,dash,dashOffset,clip,null,null,paintInk(),colors.threshold));
+            copiedUnchanged=false;
+        }
+    }
     void paint(Paint paint){paint(paint,false);}
     void paint(Paint paint,boolean text) {
         for(int i=0;i<pathSize();i++) tick.run();
