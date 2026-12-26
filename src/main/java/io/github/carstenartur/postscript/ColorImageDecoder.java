@@ -16,7 +16,7 @@ record ColorImageDecoder(int limit,int maxImagePixels,int maxImageSamples,CmykCo
         int channels=key==null&&alpha==null?3:4;
         long pixels=(long)width*height,row=(long)width*components;
         if(width==0||height==0||pixels>maxImagePixels||pixels>maxImageSamples/Math.max(channels,components)||
-                row>limit||(((long)width*stride*bits+7)/8*inputs.size()+(alpha!=null&&!pixelMask?(width+7L)/8:0))*height>maxImageSamples)throw new IllegalArgumentException("limitcheck");
+                row>limit||((long)width*stride*bits+7)/8*inputs.size()*height+(alpha==null?0:alpha.packedSize())>maxImageSamples)throw new IllegalArgumentException("limitcheck");
         double det=m.a()*m.d()-m.b()*m.c();if(det==0||!Double.isFinite(det))throw new IllegalArgumentException("undefinedresult");
         var placement=ctm.concat(new GraphicsModel.Matrix(m.d()/det,-m.b()/det,-m.c()/det,m.a()/det,
                 (m.c()*m.f()-m.d()*m.e())/det,(m.b()*m.e()-m.a()*m.f())/det));
@@ -24,7 +24,7 @@ record ColorImageDecoder(int limit,int maxImagePixels,int maxImageSamples,CmykCo
         var scan=new double[(int)row];var componentsAtPixel=new double[components];var rgb=new byte[(int)pixels*channels];
         int max=(1<<bits)-1;
         for(int y=0;y<height;y++){
-            if(alpha!=null&&!pixelMask)alpha.readRow(rgb,y,width,inputs.getFirst(),tick);
+            if(alpha!=null&&alpha.interleave()==2)alpha.readRow(rgb,y,inputs.getFirst(),tick);
             for(int channel=0;channel<inputs.size();channel++){
                 int buffer=0,available=0;var in=inputs.get(channel);
                 for(int slot=0,x=0;slot<width*stride;slot++){
@@ -56,6 +56,8 @@ record ColorImageDecoder(int limit,int maxImagePixels,int maxImageSamples,CmykCo
                 int at=(y*width+x)*channels;rgb[at]=(byte)Math.round(color.red()*255);rgb[at+1]=(byte)Math.round(color.green()*255);rgb[at+2]=(byte)Math.round(color.blue()*255);
             }
         }
+        if(alpha!=null&&alpha.interleave()==3)
+            return alpha.combine(rgb,width,height,placement,Math.min(maxImagePixels,maxImageSamples/4),tick).withInterpolation(interpolate);
         return RasterImage.takeOwnership(width,height,channels==3?RasterImage.Format.RGB8:RasterImage.Format.RGBA8,rgb,placement,maxImagePixels).withInterpolation(interpolate);
     }
 }

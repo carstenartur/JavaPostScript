@@ -62,7 +62,10 @@ InterleaveType 1, each pixel starts with a mask sample at the data bit
 depth. For type 2, each byte-aligned mask row precedes its data row.
 Type 3 uses independent sources. Types 2 and 3 use a one-bit stencil.
 Decode [0 1] paints zero samples and [1 0] reverses the polarity.
-Different mask resolutions and interpolated masks are unsupported.
+Independent sources can have different resolutions when both ImageMatrix
+values describe the same footprint and axes. The raster uses the least common
+multiple of the two sample counts on each axis. Relatively prime dimensions
+can exceed the pixel budget. Interpolated stencils remain unsupported.
 The browser requests pixelated sampling for images with
 Interpolate false.
 
@@ -213,7 +216,11 @@ settings become PDF viewer preferences. The PDF catalog declares version 1.7
 when required. The printer decides whether to honor them. Mixed preferences
 within one PDF are rejected.
 
-For a page made exclusively of native vector inks, use one JVM renderer per
+An explicit NumCopies from 1 to 100 overrides the legacy #copies value.
+Use /NumCopies null to resume lookup on each showpage and copypage.
+The default is one copy. Counts above 100 are rejected.
+
+For native inks, use one JVM renderer per
 colorant. The following produces an opaque grayscale image at 300 dpi.
 
 ```java
@@ -223,10 +230,12 @@ var plate = renderer.render(page, viewport);
 
 Choose Cyan, Magenta, Yellow, Black or an exact Separation or DeviceN name.
 White means no ink. Overprint can leave an earlier mark intact. Consecutive
-vector marks with the same Type 3 screen form one layer. Each screen starts
+marks with the same Type 3 screen form one layer. Each screen starts
 at the upper left of the raster. Layers composite in paint order, preserving
 earlier marks outside the current geometry. The cumulative layer budget is
 the larger of eight million pixels and the configured single-image limit.
-Raster images, shadings and marks without native ink data are
+Native CMYK images retain their individual samples, including zero process
+components in overprint mode. A stencil uses the current native ink.
+Profile-converted or RGB images, shadings and marks without native ink data are
 rejected. The result is a plate preview. Verify actual print conditions on
 the target device. PDF/A export still requires resolved RGB appearance.

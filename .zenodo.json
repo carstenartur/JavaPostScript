@@ -1,0 +1,18 @@
+{
+  "title": "JavaPostScript",
+  "description": "Java 25 interpreter for rendering EPS and PostScript on the JVM and in browsers.",
+  "upload_type": "software",
+  "license": "MIT",
+  "creators": [
+    {
+      "name": "Hammer, Carsten",
+      "orcid": "0009-0005-1047-6381"
+    }
+  ],
+  "keywords": [
+    "PostScript",
+    "EPS",
+    "Java",
+    "WebAssembly"
+  ]
+}

@@ -9,6 +9,12 @@ const mask = `20 20 scale << /ImageType 3 /InterleaveType 3
     /ImageMatrix [2 0 0 -1 0 1] /Decode [0 1] /DataSource <40> >> >> image`;
 const cases = {
   stencil: mask,
+  fineMask: mask.replace('Width 2 /Height 1 /BitsPerComponent 1', 'Width 4 /Height 1 /BitsPerComponent 1')
+    .replace('[2 0 0 -1 0 1] /Decode [0 1] /DataSource <40>', '[4 0 0 -1 0 1] /Decode [0 1] /DataSource <50>'),
+  coarseMask: mask.replace('Width 2 /Height 1 /BitsPerComponent 1', 'Width 1 /Height 1 /BitsPerComponent 1')
+    .replace('[2 0 0 -1 0 1] /Decode [0 1] /DataSource <40>', '[1 0 0 -1 0 1] /Decode [0 1] /DataSource <00>'),
+  byteView: '/s <000102> def 2 3 s 1 2 getinterval {s 2 9 put} forall rectfill',
+  copyReset: '<< /NumCopies 2 >> setpagedevice << /NumCopies null >> setpagedevice /#copies 1 def 1 2 3 4 rectfill',
   rows: mask.replace('InterleaveType 3', 'InterleaveType 2').replace(' /DataSource <40>', '').replace('<0040>', '<400040>'),
   samples: mask.replace('InterleaveType 3', 'InterleaveType 1').replace(' /DataSource <40>', '')
     .replace('Component 1', 'Component 8').replace('<0040>', '<00000140>'),

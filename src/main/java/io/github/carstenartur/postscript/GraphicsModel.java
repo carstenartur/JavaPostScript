@@ -79,7 +79,10 @@ public final class GraphicsModel {
             this(path,paint,color,lineWidth,strokeMatrix,miterLimit,lineCap,lineJoin,dash,dashOffset,clip,null);
         }
         public static Drawing image(RasterImage raster,Color color,Clip clip){
-            return new Drawing(List.of(),Paint.FILL,color,1,Matrix.identity(),10,0,0,List.of(),0,clip,java.util.Objects.requireNonNull(raster));
+            return image(raster,color,clip,null);
+        }
+        static Drawing image(RasterImage raster,Color color,Clip clip,Ink ink){
+            return new Drawing(List.of(),Paint.FILL,color,1,Matrix.identity(),10,0,0,List.of(),0,clip,java.util.Objects.requireNonNull(raster),null,ink);
         }
         public Drawing(List<Segment> path,Paint paint,Color color,double lineWidth,Matrix strokeMatrix,double miterLimit,int lineCap,int lineJoin,List<Double> dash,double dashOffset) {
             this(path,paint,color,lineWidth,strokeMatrix,miterLimit,lineCap,lineJoin,dash,dashOffset,null);

@@ -110,8 +110,13 @@ consistency. These components can be tested independently of operator dispatch.
 
 BinaryArrayLayout assigns shared cells after object discovery and relocates
 references before serialization. It never follows Java list equality through
-cyclic graphs. ExplicitImageMask reads one packed row per image row without
-building a second full raster. VariationStore evaluates the per-instance
+cyclic graphs. BinaryObjectReader checks the reachable record and
+string ranges before constructing shared views. Its array backing store
+excludes the string payload. ExplicitImageMask reads interleaved rows in
+place. For independent sources it validates the common footprint, expands
+samples onto a bounded common grid and scales the image transform once.
+The plate renderer delegates process channel extraction to RasterImage so
+it can reuse clipping, interpolation and compositing in the Java2D adapter. VariationStore evaluates the per-instance
 region weights once, then selects the metric row by glyph ID. The interpreter
 retains access checks and delegates all three formats to portable code.
 

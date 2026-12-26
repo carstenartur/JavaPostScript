@@ -1,24 +1,60 @@
 package io.github.carstenartur.postscript;
 
 import java.util.function.IntSupplier;
+import io.github.carstenartur.postscript.GraphicsModel.Matrix;
 
-/** Aligned ImageType 3 stencil. Pixel masks share the data sample width. */
-record ExplicitImageMask(int interleave, IntSupplier source, boolean inverted) {
-    boolean perPixel() { return interleave == 1; }
+/** ImageType 3 stencil with a common, lossless sample grid for separate sources. */
+record ExplicitImageMask(int interleave, IntSupplier source, boolean inverted, int width, int height) {
+    boolean perPixel(){return interleave==1;}
+    byte opacity(int sample){return (sample!=0)==inverted?(byte)255:0;}
 
-    byte opacity(int sample) {
-        return (sample != 0) == inverted ? (byte) 255 : 0;
+    void validate(int w,int h,Matrix data,Matrix mask){
+        if(w<=0||h<=0||width<=0||height<=0||
+                (interleave!=3&&(width!=w||height!=h))||
+                !scaled(data.a(),mask.a(),w,width)||!scaled(data.c(),mask.c(),w,width)||
+                !scaled(data.e(),mask.e(),w,width)||!scaled(data.b(),mask.b(),h,height)||
+                !scaled(data.d(),mask.d(),h,height)||!scaled(data.f(),mask.f(),h,height))
+            throw new IllegalArgumentException("rangecheck: mask placement");
     }
-
-    void readRow(byte[] rgba, int row, int width, IntSupplier data, Runnable tick) {
-        IntSupplier input = interleave == 2 ? data : source;
-        int packed = 0;
-        for (int x = 0; x < width; x++) {
-            if ((x & 7) == 0) {
-                tick.run();
-                packed = input.getAsInt();
+    private static boolean scaled(double a,double b,int size,int other){
+        double left=a/size,right=b/other;
+        return Math.abs(left-right)<=4*Math.max(Math.ulp(left),Math.ulp(right));
+    }
+    long packedSize(){return perPixel()?0:((width+7L)/8)*height;}
+    private static int common(int a,int b,int limit){
+        int x=a,y=b;
+        while(y!=0){int r=x%y;x=y;y=r;}
+        long value=(long)(a/x)*b;
+        if(value>limit)throw new IllegalArgumentException("limitcheck: mask grid");
+        return (int)value;
+    }
+    RasterImage combine(byte[] data,int w,int h,Matrix placement,int limit,Runnable tick){
+        int cols=common(w,width,limit),rows=common(h,height,limit);
+        long pixels=(long)cols*rows;
+        if(pixels>limit||pixels>Integer.MAX_VALUE/4)throw new IllegalArgumentException("limitcheck: mask grid");
+        int dx=cols/w,dy=rows/h,mx=cols/width,my=rows/height;
+        byte[] output=dx==1&&dy==1?data:new byte[(int)pixels*4];
+        for(int y=0;y<height;y++) {
+            int packed=0;
+            for(int x=0;x<width;x++) {
+                if((x&7)==0){tick.run();packed=source.getAsInt();}
+                byte a=opacity(packed&(128>>(x&7)));
+                for(int j=y*my;j<(y+1)*my;j++)for(int i=x*mx;i<(x+1)*mx;i++){
+                    tick.run();
+                    int to=4*(j*cols+i);
+                    if(output!=data)System.arraycopy(data,4*((j/dy)*w+i/dx),output,to,3);
+                    output[to+3]=a;
+                }
             }
-            rgba[4 * (row * width + x) + 3] = opacity(packed & (128 >> (x & 7)));
+        }
+        Matrix transform=placement.concat(new Matrix(1d/dx,0,0,1d/dy,0,0));
+        return RasterImage.takeOwnership(cols,rows,RasterImage.Format.RGBA8,output,transform,limit);
+    }
+    void readRow(byte[] rgba,int row,IntSupplier data,Runnable tick){
+        int packed=0;
+        for(int x=0;x<width;x++){
+            if((x&7)==0){tick.run();packed=data.getAsInt();}
+            rgba[4*(row*width+x)+3]=opacity(packed&(128>>(x&7)));
         }
     }
 }

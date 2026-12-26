@@ -75,7 +75,7 @@ See the repository conformance inventory for the supported PostScript subset.
 
 For a direct raster comparison, install Ghostscript on PATH and run
 `POSTSCRIPT_GS_REFERENCE=1 npm run test:browser` after building both engines.
-The test renders fourteen small programs on white paper at 72 dpi. It compares
+The test renders eighteen small programs on white paper at 72 dpi. It compares
 every RGB channel in each 20 × 20 canvas with Ghostscript's raw PPM output.
 The fixtures use integer-aligned geometry. They do not measure text hinting,
 curved-edge antialiasing or production print fidelity.
@@ -95,7 +95,7 @@ const svg = renderSvg('/Helvetica findfont 14 scalefont setfont 2 6 moveto (Hell
 
 Names accept up to 128 ASCII letters, digits and characters from `._+-`.
 Use up to 16 fonts, each at most 1,000,000 bytes and 4,000,000 bytes in
-total. The host provider reads Unicode cmap formats 4 and 12 and maps byte
+total. The host provider reads Unicode cmap formats 0, 4, 6, 10, 12 and 13 and maps byte
 values to U+0000 through U+00FF. It does not implement arbitrary font
 re-encoding, shaping, kerning or hinting. Substitutes can change text
 metrics. No system font is distributed with this package.

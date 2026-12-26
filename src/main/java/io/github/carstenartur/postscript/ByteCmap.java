@@ -15,24 +15,37 @@ final class ByteCmap {
     }
     static void decode(byte[] b,int[] ids){
         if(word(b,0)!=0)throw invalid();
-        int count=word(b,2),start=-1;
-        if(count>256)throw invalid();
+        int count=word(b,2),start=-1,best=0;
+        if(count>256||4+8*count>b.length)throw invalid();
         for(int i=0;i<count;i++){
             int p=4+i*8,platform=word(b,p),encoding=word(b,p+2);
             if(platform!=0&&!(platform==3&&(encoding==1||encoding==10)))continue;
             int at=wide(b,p+4),format=word(b,at);
-            if(format==12){start=at;break;}
-            if(format==4)start=at;
+            int rank=switch(format){case 12->6;case 4->5;case 10->4;case 6->3;case 13->2;case 0->1;default->0;};
+            if(rank>best){start=at;best=rank;}
         }
         if(start<0)throw invalid();
-        if(word(b,start)==12){
+        int format=word(b,start);
+        if(format==0){
+            if(word(b,start+2)!=262||262>b.length-start)throw invalid();
+            for(int c=0;c<256;c++)ids[c]=b[start+6+c]&255;
+        }else if(format==6||format==10){
+            boolean wideCodes=format==10;
+            int header=wideCodes?20:10;
+            int length=wideCodes?wide(b,start+4):word(b,start+2);
+            int first=wideCodes?wide(b,start+12):word(b,start+6);
+            int size=wideCodes?wide(b,start+16):word(b,start+8);
+            if(length>b.length-start||length!=header+2L*size||
+                    first>(wideCodes?0x110000:65536)-size)throw invalid();
+            for(int i=0;i<size&&first+i<256;i++)ids[first+i]=word(b,start+header+2*i);
+        }else if(format==12||format==13){
             int length=wide(b,start+4),groups=wide(b,start+12);
             if(length<16||length>b.length-start||groups>(length-16)/12)throw invalid();
             int previous=-1;
             for(int i=0;i<groups;i++){
                 int p=start+16+i*12,from=wide(b,p),to=wide(b,p+4),glyph=wide(b,p+8);
-                if(from<=previous||to<from||to>0x10ffff||glyph>65535)throw invalid();
-                for(int c=from;c<=to&&c<256;c++)ids[c]=glyph+c-from;
+                if(from<=previous||to<from||to>0x10ffff||glyph>65535||format==12&&to-from>65535-glyph)throw invalid();
+                for(int c=from;c<=to&&c<256;c++)ids[c]=format==13?glyph:glyph+c-from;
                 previous=to;
             }
         }else{
