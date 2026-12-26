@@ -37,6 +37,8 @@ final class DecodeFilter implements AutoCloseable {
         decoder=options.predictor()==1?raw:new Predictor(raw,options,charge);
     }
     // One decoded byte of lookahead consumes the end marker at exact image boundaries.
+    int peekByte(){if(closed)return -1;if(next==-2)next=advance();return next;}
+    boolean isOpen(){return !closed;}
     int readByte(){
         if(closed)return -1;
         if(next==-2)next=advance();

@@ -4,7 +4,7 @@ import java.util.*;
 import static io.github.carstenartur.postscript.GraphicsModel.*;
 
 final class GraphicsState {
-    private record Saved(Matrix matrix,Color color,Space space,double cyan,double magenta,double yellow,double black,double width,double flatness,double miterLimit,int lineCap,int lineJoin,List<Double> dash,double dashOffset,Clip clip,List<Segment> path,Point current,Point start) {}
+    private record Saved(Matrix matrix,Color color,Space space,double cyan,double magenta,double yellow,double black,double width,double flatness,double miterLimit,int lineCap,int lineJoin,List<Double> dash,double dashOffset,Clip clip,PageSize pageSize,int copies,Interpreter.PatternPaint pattern,boolean patternSpace,Space patternBase,List<Segment> path,Point current,Point start) {}
     private final Deque<Saved> saved=new ArrayDeque<>();
     private final List<Drawing> drawings=new ArrayList<>();
     private List<Segment> path=new ArrayList<>();
@@ -22,6 +22,59 @@ final class GraphicsState {
     private List<Double> dash=List.of();
     private double dashOffset;
     private Clip clip;
+    private PageSize pageSize;
+    private int copies=1;
+    private Interpreter.PatternPaint pattern;
+    private boolean patternSpace;
+    private Space patternBase;
+    PageSize pageSize(){return pageSize==null?new PageSize(612,792):pageSize;}
+    int copies(){return copies;}
+    void pageDevice(PageSize size,int count){
+        if(!Objects.equals(pageSize,size)){erasePage();pageSize=size;initGraphics();}
+        copies=count;
+    }
+    boolean patternSpace(){return patternSpace;}
+    Space patternBase(){return patternBase;}
+    Interpreter.PatternPaint pattern(){return pattern;}
+    void setPatternSpace(Space base){patternSpace=true;patternBase=base;pattern=null;}
+    void setPattern(Interpreter.PatternPaint value){patternSpace=true;pattern=value;}
+    void clearPattern(){pattern=null;patternSpace=false;patternBase=null;}
+    Clip clip(){return clip;}
+    List<Segment> devicePath(){
+        var size=pageSize();
+        return List.of(new Move(new Point(0,0)),new Line(new Point(size.width(),0)),new Line(new Point(size.width(),size.height())),new Line(new Point(0,size.height())),new Close());
+    }
+    void clipPathOutline(ClipPathResolver resolver,int limit){
+        List<Segment> result;
+        if(clip==null)result=devicePath();
+        else if(resolver!=null){
+            for(var c=clip;c!=null;c=c.parent())for(var seg:c.path())tick.run();
+            result=resolver.resolve(clip,devicePath(),Math.min(limit,4096));
+        }else if(clip.parent()==null&&!clip.evenOdd())result=clip.path();
+        else throw new IllegalArgumentException("unsupported: clip intersection requires a geometry provider");
+        replacePath(result);
+    }
+    double[] clipBounds(){
+        var size=pageSize();
+        double[] box={0,0,size.width(),size.height()};
+        for(var c=clip;c!=null;c=c.parent()){
+            var b=pageBounds(c.path());
+            box[0]=Math.max(box[0],b[0]);box[1]=Math.max(box[1],b[1]);box[2]=Math.min(box[2],b[2]);box[3]=Math.min(box[3],b[3]);
+        }
+        return box;
+    }
+    double[] pageBounds(List<Segment> segments){
+        double[] b={Double.POSITIVE_INFINITY,Double.POSITIVE_INFINITY,Double.NEGATIVE_INFINITY,Double.NEGATIVE_INFINITY};
+        for(var segment:segments){tick.run();switch(segment){
+            case Move m->includePage(b,m.point());
+            case Line l->includePage(b,l.point());
+            case Curve c->{includePage(b,c.first());includePage(b,c.second());includePage(b,c.end());}
+            case Close ignored->{}
+        }}
+        return b;
+    }
+    private static void includePage(double[] b,Point p){b[0]=Math.min(b[0],p.x());b[1]=Math.min(b[1],p.y());b[2]=Math.max(b[2],p.x());b[3]=Math.max(b[3],p.y());}
+    List<Segment> currentPath(){return pathSnapshot();}
     private Point current,start;
     private final Runnable tick;
     private final CmykColorTransform cmykTransform;
@@ -37,27 +90,27 @@ final class GraphicsState {
     private final List<Page> pages=new ArrayList<>();
     Page page() {
         if(pages.size()>1||(!pages.isEmpty()&&!drawings.isEmpty()&&!copiedUnchanged)) throw new IllegalArgumentException("multiple pages: use renderPages");
-        return pages.isEmpty()?new Page(drawings):pages.getFirst();
+        return pages.isEmpty()?new Page(drawings,pageSize):pages.getFirst();
     }
     List<Page> pages() {
         var result=new ArrayList<>(pages);
-        if(!drawings.isEmpty()&&!copiedUnchanged||result.isEmpty()) result.add(new Page(drawings));
+        if(!drawings.isEmpty()&&!copiedUnchanged||result.isEmpty()) result.add(new Page(drawings,pageSize));
         return List.copyOf(result);
     }
     private void emitPage(){
         for(var drawing:drawings)tick.run();
-        var page=new Page(drawings);
+        var page=new Page(drawings,pageSize);
         if(pageSink==null)pages.add(page);else pageSink.accept(page);
         emitted++;
     }
     void finishPages(){if(pageSink!=null&&(!drawings.isEmpty()&&!copiedUnchanged||emitted==0)){emitPage();drawings.clear();}}
-    void showPage(){emitPage();erasePage();initGraphics();}
+    void showPage(){for(int i=0;i<copies;i++){tick.run();emitPage();}erasePage();initGraphics();}
     void copyPage(){emitPage();copiedUnchanged=true;}
     void erasePage(){drawings.clear();copiedUnchanged=false;}
-    void initClip(){clip=null;}
+    void initClip(){clip=pageSize==null?null:new Clip(devicePath(),false,null);}
     void initGraphics(){
         clear();matrix=Matrix.identity();gray(0);width=1;flatness=1;miterLimit=10;
-        lineCap=0;lineJoin=0;dash=List.of();dashOffset=0;clip=null;
+        lineCap=0;lineJoin=0;dash=List.of();dashOffset=0;initClip();
     }
     static final class Checkpoint {
         private final Saved state;
@@ -66,7 +119,7 @@ final class GraphicsState {
     }
     private Saved snapshot() {
         for(int i=0;i<pathSize();i++) tick.run();
-        return new Saved(matrix,color,space,cyan,magenta,yellow,black,width,flatness,miterLimit,lineCap,lineJoin,dash,dashOffset,clip,pathSnapshot(),current,start);
+        return new Saved(matrix,color,space,cyan,magenta,yellow,black,width,flatness,miterLimit,lineCap,lineJoin,dash,dashOffset,clip,pageSize,copies,pattern,patternSpace,patternBase,pathSnapshot(),current,start);
     }
     Checkpoint checkpoint() {
         for(var entry:saved) tick.run();
@@ -85,7 +138,7 @@ final class GraphicsState {
         apply(saved.pop());
     }
     private void apply(Saved s) {
-        matrix=s.matrix();color=s.color();space=s.space();cyan=s.cyan();magenta=s.magenta();yellow=s.yellow();black=s.black();width=s.width();flatness=s.flatness();miterLimit=s.miterLimit();lineCap=s.lineCap();lineJoin=s.lineJoin();dash=s.dash();dashOffset=s.dashOffset();clip=s.clip();
+        matrix=s.matrix();color=s.color();space=s.space();cyan=s.cyan();magenta=s.magenta();yellow=s.yellow();black=s.black();width=s.width();flatness=s.flatness();miterLimit=s.miterLimit();lineCap=s.lineCap();lineJoin=s.lineJoin();dash=s.dash();dashOffset=s.dashOffset();clip=s.clip();pageSize=s.pageSize();copies=s.copies();pattern=s.pattern();patternSpace=s.patternSpace();patternBase=s.patternBase();
         if(packed==null)path=new ArrayList<>(s.path());else {packed.clear();GraphicsModel.traverse(s.path(),packed);}current=s.current();start=s.start();
     }
     Matrix matrix() {return matrix;}
@@ -114,7 +167,7 @@ final class GraphicsState {
             }
         }
     }
-    private void replacePath(List<Segment> replacement){
+    void replacePath(List<Segment> replacement){
         clearPath();current=null;start=null;
         for(var segment:replacement){
             tick.run();
@@ -231,7 +284,7 @@ final class GraphicsState {
         if(suppressPaint==0&&!segments.isEmpty()){drawings.add(new Drawing(segments,paint,color,width,matrix,miterLimit,lineCap,lineJoin,dash,dashOffset,clip));copiedUnchanged=false;}
     }
     void clip(boolean evenOdd) {clipPath(packed==null?path:packed.snapshot(),evenOdd);}
-    private void clipPath(List<Segment> segments,boolean evenOdd) {
+    void clipPath(List<Segment> segments,boolean evenOdd) {
         int depth=0;
         for(var c=clip;c!=null;c=c.parent()) {tick.run();if(++depth>=128) throw new IllegalArgumentException("limitcheck");}
         for(var segment:segments) tick.run();
@@ -264,10 +317,10 @@ final class GraphicsState {
     void lineJoin(double value) {lineJoin=lineStyle(value);}
     void miterLimit(double value) {if(value<1) throw new IllegalArgumentException("rangecheck");miterLimit=value;}
     void width(double w) { if(w<0) throw new IllegalArgumentException("rangecheck");width=w; }
-    void rgb(double r,double g,double b) {space=Space.DeviceRGB;color=new Color(clamp(r),clamp(g),clamp(b));}
-    void gray(double value){space=Space.DeviceGray;double g=clamp(value);color=new Color(g,g,g);}
+    void rgb(double r,double g,double b) {clearPattern();space=Space.DeviceRGB;color=new Color(clamp(r),clamp(g),clamp(b));}
+    void gray(double value){clearPattern();space=Space.DeviceGray;double g=clamp(value);color=new Color(g,g,g);}
     void cmyk(double c,double m,double y,double k){
-        space=Space.DeviceCMYK;cyan=clamp(c);magenta=clamp(m);yellow=clamp(y);black=clamp(k);
+        clearPattern();space=Space.DeviceCMYK;cyan=clamp(c);magenta=clamp(m);yellow=clamp(y);black=clamp(k);
         color=cmykTransform==null?Color.fromCmyk(cyan,magenta,yellow,black):CmykColorTransform.convert(cmykTransform,cyan,magenta,yellow,black);
     }
     Space space(){return space;}

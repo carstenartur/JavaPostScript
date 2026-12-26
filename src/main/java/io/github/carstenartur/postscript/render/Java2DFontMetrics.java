@@ -37,9 +37,21 @@ public final class Java2DFontMetrics implements FontMetricsProvider {
         }
         return result;
     }
+    @Override public EmbeddedFont embeddedTrueType(byte[] sfnt){
+        final Font embedded;
+        try{embedded=Font.createFont(Font.TRUETYPE_FONT,new java.io.ByteArrayInputStream(sfnt)).deriveFont(1f);}
+        catch(java.io.IOException|java.awt.FontFormatException ex){throw new IllegalArgumentException("invalidfont: embedded TrueType",ex);}
+        return (index,outline)->{
+            if(index<0||index>=embedded.getNumGlyphs())throw new IllegalArgumentException("invalidfont: glyph index");
+            var vector=embedded.createGlyphVector(CONTEXT,new int[]{index});var metrics=vector.getGlyphMetrics(0);
+            return new Glyph(new Point(metrics.getAdvanceX(),-metrics.getAdvanceY()),outline?convertOutline(vector.getGlyphOutline(0).getPathIterator(null)):java.util.List.of());
+        };
+    }
     private static java.util.List<io.github.carstenartur.postscript.GraphicsModel.Segment> computeOutline(String name,String text) {
+        return convertOutline(font(name).createGlyphVector(CONTEXT,text).getOutline().getPathIterator(null));
+    }
+    private static java.util.List<io.github.carstenartur.postscript.GraphicsModel.Segment> convertOutline(java.awt.geom.PathIterator it) {
         var result=new java.util.ArrayList<io.github.carstenartur.postscript.GraphicsModel.Segment>();
-        var it=font(name).createGlyphVector(CONTEXT,text).getOutline().getPathIterator(null);
         double[] p=new double[6];double x=0,y=0;
         while(!it.isDone()) {
             switch(it.currentSegment(p)) {

@@ -46,3 +46,27 @@ consumes the same page model and has independent byte and object limits. Its
 streaming document writer retains cross-reference offsets, page ids and the
 current page content rather than holding all pages. The PDF and ICC adapters
 are not intended to provide a security sandbox for hostile files.
+
+
+## Extended execution and browser boundary
+
+The virtual file policy is a host-created in-memory capability; it never
+interprets PostScript names as OS paths. Virtual files own cursors and bounded
+output buffers, and filters can share lexical/raw cursors. Resource dictionaries
+have execution-local lifetimes and use the VM undo journal. Logical allocation
+and operation budgets remain separate; caught language errors cannot swallow
+hard execution limits.
+
+Page-device metadata travels through the immutable Page record. Tiling fills
+execute the PostScript paint procedure in isolated graphics checkpoints; axial
+and nested radial shading tessellation lives in ShadingPainter and writes the
+same vector model. ClipPathResolver and the embedded TrueType font port keep
+optional desktop geometry/font implementations outside the interpreter.
+Desktop parser/geometry calls are bounded at their input, not a hard sandbox.
+
+The optional browser Maven profile uses TeaVM to compile the existing core and
+SVG adapter into JS and Wasm GC; it uses separate build output from the regular
+JVM artifact. No Java2D dependency is reachable from the portable entry point.
+The npm wrapper validates the caller viewport, preserves raw bytes and exposes
+a module-worker integration. Browser package creation is manual rather than an
+automatic additional CI workflow.

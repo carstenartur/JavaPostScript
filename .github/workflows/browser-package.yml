@@ -1,0 +1,28 @@
+name: Browser and npm package
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: mvn -B -Pbrowser -DskipTests package
+      - working-directory: browser
+        run: |
+          npm run copy
+          npm test
+          npm pack
+      - uses: actions/upload-artifact@v4
+        with:
+          name: java-postscript-npm
+          path: browser/*.tgz

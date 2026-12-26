@@ -5,6 +5,6 @@ public final class PortableSvg {
     private PortableSvg() {}
     public static String render(String source,int budget,double x,double y,double width,double height) {
         var viewport=new Viewport(x,y,width,height);
-        return new SvgRenderer().render(new Interpreter(budget).render(source),viewport);
+        return new SvgRenderer().render(new Interpreter(budget).renderStreaming(source),viewport);
     }
 }

@@ -1,0 +1,39 @@
+{
+  "name": "@carstenhammer/java-postscript",
+  "version": "0.1.0-alpha.1",
+  "description": "Browser and WebAssembly GC build of the JavaPostScript interpreter",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/carstenartur/JavaPostScript.git",
+    "directory": "browser"
+  },
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "import": "./index.js"
+    },
+    "./worker": "./worker.js",
+    "./wasm": "./dist/postscript.wasm"
+  },
+  "files": [
+    "dist/",
+    "index.js",
+    "index.d.ts",
+    "worker.js",
+    "README.md",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md",
+    "licenses/"
+  ],
+  "scripts": {
+    "build": "node build.mjs",
+    "copy": "node build.mjs --copy-only",
+    "test": "node --test test.mjs",
+    "prepack": "node --test test.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

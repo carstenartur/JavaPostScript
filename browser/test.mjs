@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { renderSvg, createWasmRenderer } from './index.js';
+const options = { width: 40, height: 40, budget: 100000 };
+const wasm = await createWasmRenderer();
+const examples = {
+  vector: '1 0 0 setrgbcolor 0 0 10 10 rectfill 2 2 moveto 10 10 lineto stroke',
+  clip: '0 0 20 20 rectclip 1 setgray 0 0 40 40 rectfill',
+  type3: '/enc 256 array def enc 65 /A put /F << /FontType 3 /FontMatrix [.1 0 0 .1 0 0] /Encoding enc /BuildGlyph {pop pop 10 0 setcharwidth 0 0 8 8 rectfill} >> definefont setfont 2 2 moveto (AA) show',
+  pattern: '/p << /PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 4 4] /XStep 4 /YStep 4 /PaintProc {pop 1 0 0 setrgbcolor 0 0 2 4 rectfill} >> matrix makepattern def /Pattern setcolorspace p setpattern 0 0 8 8 rectfill',
+  resource: '/red {1 0 0 setrgbcolor} /ProcSet defineresource pop /red /ProcSet findresource exec 0 0 10 10 rectfill',
+  raster: '2 2 8 [2 0 0 -2 0 2] <FF000000FF000000FFFFFF00> false 3 colorimage',
+  filter: '2 1 8 [2 0 0 -1 0 1] (00FF>) /ASCIIHexDecode filter image',
+  binary: Uint8Array.from([...new TextEncoder().encode('2 1 8 [2 0 0 -1 0 1] currentfile image\n'), 0, 255])
+};
+for (const [name, source] of Object.entries(examples)) {
+  test(name, () => {
+    const js = renderSvg(source, options), w = wasm.renderSvg(source, options);
+    assert.ok(js.startsWith('<svg'));
+    assert.equal(w, js);
+    assert.match(js, /<(path|image) /);
+  });
+}
+test('errors and hard budget are enforced on both backends', () => {
+  for (const fn of [renderSvg, wasm.renderSvg]) {
+    assert.throws(() => fn('doesnotexist', options));
+    assert.throws(() => fn('{} loop', { ...options, budget: 100 }));
+    assert.throws(() => fn('(/etc/passwd) (r) file', options));
+    assert.throws(() => fn('1 1 moveto', { width: 0, height: 10 }));
+  }
+});
