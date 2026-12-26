@@ -21,6 +21,11 @@ class ResourceAndErrorTest {
         assertEquals(List.of(true,new Interpreter.Name("undefined")),i.executeObjects("{missingName} stopped $error /errorname get"));
         assertThrows(IllegalArgumentException.class,()->new Interpreter(100).executeObjects("{{} loop} stopped"));
     }
+    @Test void procedureExecutionSnapshots(){
+        assertEquals(List.of(0.0,1.0,2.0,2.0,0.0),i.execute("countexecstack {countexecstack {countexecstack countexecstack array execstack length} exec} exec countexecstack"));
+        assertEquals(List.of(1.0,0.0,true,2.0),i.executeObjects("$error /recordstacks true put {{1 0 div} exec} stopped $error /estack get length"));
+        assertThrows(IllegalArgumentException.class,()->i.execute("{0 array execstack} exec"));
+    }
     @Test void customHandlersAndGlobalResources(){
         assertEquals(List.of(1.0,0.0,99.0,false),i.executeObjects("errordict /undefinedresult {pop 99} put {1 0 div} stopped"));
         assertEquals(List.of(7.0),i.executeObjects("errordict /undefined {pop 7} put missingName"));

@@ -47,19 +47,20 @@ public final class SvgRenderer implements PageRenderer<String> {
             boolean stroke=d.paint()==Paint.STROKE;
             Matrix m=stroke?d.strokeMatrix():Matrix.identity();
             double det=m.a()*m.d()-m.b()*m.c();
-            if(stroke && (!Double.isFinite(det)||det==0||d.lineWidth()==0))
-                throw new IllegalArgumentException("Unsupported singular or hairline stroke");
+            if(stroke && (!Double.isFinite(det)||det==0))
+                throw new IllegalArgumentException("Unsupported singular stroke");
             out.append("<path d=\"");
             path(out,d.path(),m,det);
             out.append('"');
             var color=d.color();
             String rgb="rgb("+(color.red()*100)+"%,"+(color.green()*100)+"%,"+(color.blue()*100)+"%)";
             if(stroke) {
-                out.append(" fill=\"none\" stroke=\"").append(rgb).append("\" stroke-width=\"").append(d.lineWidth())
+                out.append(" fill=\"none\" stroke=\"").append(rgb).append("\" stroke-width=\"").append(d.lineWidth()==0?1:d.lineWidth())
                     .append("\" stroke-linecap=\"").append(switch(d.lineCap()){case 1->"round";case 2->"square";default->"butt";})
                     .append("\" stroke-linejoin=\"").append(switch(d.lineJoin()){case 1->"round";case 2->"bevel";default->"miter";})
                     .append("\" stroke-miterlimit=\"").append(d.miterLimit()).append("\" transform=\"matrix(").append(m.a()).append(' ').append(m.b()).append(' ')
                     .append(m.c()).append(' ').append(m.d()).append(' ').append(m.e()).append(' ').append(m.f()).append(")\"");
+                if(d.lineWidth()==0)out.append(" vector-effect=\"non-scaling-stroke\"");
                 if(!d.dash().isEmpty()) {
                     out.append(" stroke-dasharray=\"");
                     for(double value:d.dash()) out.append(value).append(' ');

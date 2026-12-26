@@ -14,7 +14,7 @@ Source -> Lexer -> Interpreter -> GraphicsState -> immutable GraphicsModel.Page 
 - PageRenderer: typed output adapter contract.
 
 ## Decisions and limitations
-The current single Maven module uses package boundaries; split core and adapters into artifacts before publishing if consumers require a java.base-only module. Avoid premature service registries. Paths are stored in page coordinates; strokes retain the painting CTM so anisotropic scaling can be represented. Hairline and singular strokes are rejected by adapters rather than silently approximated. Rendering is not yet a hardened sandbox: geometry complexity, output size and time need dedicated budgets. Java2D currently bounds pixel allocation only. Future work: typed operator registry, structured errors, complete graphics semantics, EPS metadata parser, differential fixtures and architecture checks. Do not copy implementation code from historical iText or Ghostscript.
+The current single Maven module uses package boundaries; split core and adapters into artifacts before publishing if consumers require a java.base-only module. Avoid premature service registries. Paths are stored in page coordinates; strokes retain the painting CTM so anisotropic scaling can be represented. Singular strokes are rejected; normal hairline strokes use device-width painting (SVG non-scaling stroke and Java2D zero width), while geometry uses a nominal one-point outline. Rendering is not yet a hardened sandbox: geometry complexity, output size and time need dedicated budgets. Java2D currently bounds pixel allocation only. Future work: typed operator registry, structured errors, complete graphics semantics, EPS metadata parser, differential fixtures and architecture checks. Do not copy implementation code from historical iText or Ghostscript.
 
 ## Streaming input and bounded decoding
 
@@ -61,12 +61,12 @@ Page-device metadata travels through the immutable Page record. Tiling fills
 execute the PostScript paint procedure in isolated graphics checkpoints; binary
 masks become bounded run rectangles and pattern strokes use a stroke-outline
 provider. ContinuousShading is an immutable analytic drawing operation.
-PDF emits native Gray/RGB function, axial, radial, and triangle mesh shadings;
+PDF emits native Gray/RGB/CMYK function, axial, radial, triangle and patch mesh shadings;
 SVG and Java2D sample the same analytic parameterization. The shading interface
-separates continuous functions from triangle meshes; Type 4 calculator
-functions have a restricted stateless evaluator with separate limits. ShadingPainter retains color-managed CMYK
-tessellation. ClipPathResolver and FontMetricsProvider keep desktop
-geometry/font implementations outside the interpreter. The portable polygon arrangement and stroke expansion, TrueType glyf outline
+separates continuous functions, triangle meshes and Coons/tensor patches; Type 4 calculator
+functions have a restricted stateless evaluator with separate limits. Explicit ICC profiles are serialized in native PDF shading color spaces, while
+custom transforms without profiles use bounded raster output. ClipPathResolver and FontMetricsProvider keep desktop
+geometry/font implementations outside the interpreter. The portable polygon arrangement and stroke expansion, TrueType glyf and OpenType CFF1 outline
 reader and sequential/progressive JPEG decoder supply bounded AWT-free
 alternatives. Curve flattening and stroke expansion are approximate. Parser/geometry limits are not a hard sandbox.
 

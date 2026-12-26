@@ -10,11 +10,12 @@ final class PortableStroke {
     private final int max;
     private final double radius,flatness;
     private final Matrix transform;
+    private final boolean hairline;
     private final List<Segment> output=new ArrayList<>();
     private long work;
     private record Run(List<Point> points,boolean closed){}
     PortableStroke(Drawing drawing,int max){
-        this.drawing=drawing;this.max=max;transform=drawing.strokeMatrix();radius=drawing.lineWidth()/2;
+        this.drawing=drawing;this.max=max;transform=drawing.strokeMatrix();hairline=drawing.lineWidth()==0;radius=hairline?.5:drawing.lineWidth()/2;
         double scale=Math.hypot(transform.a(),transform.b())+Math.hypot(transform.c(),transform.d());
         flatness=Math.min(.05/scale,radius/16);
         if(!Double.isFinite(radius)||radius<=0||!Double.isFinite(flatness)||flatness<=0)throw new IllegalArgumentException("unsupported: hairline or singular stroke");
@@ -58,12 +59,12 @@ final class PortableStroke {
             Point p=points.get(i),q=points.get(i+1);area+=(p.x()-first.x())*(q.y()-first.y())-(p.y()-first.y())*(q.x()-first.x());
         }
         if(area==0)return;
-        output.add(new Move(apply(transform,first)));
-        for(int j=1;j<points.size();j++)output.add(new Line(apply(transform,points.get(area>0?j:points.size()-j))));
+        output.add(new Move(hairline?first:apply(transform,first)));
+        for(int j=1;j<points.size();j++){var p=points.get(area>0?j:points.size()-j);output.add(new Line(hairline?p:apply(transform,p)));}
         output.add(new Close());
     }
     private void disk(Point p){
-        double angle=Math.acos(Math.clamp(1-flatness/radius,-1,1));
+        double angle=Math.acos(Math.clamp(1-(hairline?.05:flatness)/radius,-1,1));
         int n=(int)Math.max(8,Math.ceil(Math.PI/angle));
         if(n>256)throw new IllegalArgumentException("limitcheck: round stroke outline");
         var ring=new ArrayList<Point>(n);
@@ -75,7 +76,7 @@ final class PortableStroke {
         var clean=new ArrayList<Point>();
         for(var p:points)if(clean.isEmpty()||!clean.getLast().equals(p))clean.add(p);
         if(closed&&clean.size()>1&&clean.getFirst().equals(clean.getLast()))clean.removeLast();
-        if(clean.size()==1){if(drawing.lineCap()==1&&!closed)disk(clean.getFirst());return;}
+        if(clean.size()==1){if(drawing.lineCap()==1&&!closed)disk(hairline?apply(transform,clean.getFirst()):clean.getFirst());return;}
         if(drawing.dash().isEmpty())solid(new Run(clean,closed));
         else dashed(clean,closed);
     }
@@ -99,7 +100,7 @@ final class PortableStroke {
                 if(left<=0){
                     if(index%2==0){
                         if(!active.isEmpty()){runs.add(new Run(active,false));active=new ArrayList<>();}
-                        else if(pattern.get(index)==0&&drawing.lineCap()==1)disk(here);
+                        else if(pattern.get(index)==0&&drawing.lineCap()==1)disk(hairline?apply(transform,here):here);
                     }
                     index=(index+1)%pattern.size();left=pattern.get(index);continue;
                 }
@@ -128,7 +129,7 @@ final class PortableStroke {
         for(var run:runs)solid(run);
     }
     private void solid(Run run){
-        List<Point> p=run.points;int n=p.size();if(n<2)return;
+        List<Point> p=hairline?run.points.stream().map(point->apply(transform,point)).toList():run.points;int n=p.size();if(n<2)return;
         int count=run.closed?n:n-1;
         for(int i=0;i<count;i++){
             tick();Point a=p.get(i),b=p.get((i+1)%n);double length=distance(a,b);if(length==0)continue;

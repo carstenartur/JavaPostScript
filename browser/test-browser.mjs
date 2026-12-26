@@ -10,6 +10,8 @@ const product = new Map([
   ['/triangle-fixture.ps', 'text/plain'],
   ['/jpeg-fixture.ps', 'text/plain'],
   ['/progressive-fixture.ps', 'text/plain'],
+  ['/cff-fixture.ps', 'text/plain'],
+  ['/ttc-fixture.ps', 'text/plain'],
   ['/worker.js', 'text/javascript'],
   ['/dist/postscript.js', 'text/javascript'],
   ['/dist/classes.wasm-runtime.js', 'text/javascript'],
@@ -84,7 +86,17 @@ try {
     const mesh = '<< /ShadingType 4 /ColorSpace /DeviceRGB /DataSource [0 0 0 1 0 0 0 20 0 0 1 0 0 0 20 0 0 1] >> shfill';
     const calculator = '<< /ShadingType 1 /ColorSpace /DeviceGray /Domain [0 1 0 1] /Matrix [20 0 0 20 0 0] /Function << /FunctionType 4 /Domain [0 1 0 1] /Range [0 1] /Function {add .5 mul dup .5 gt {dup mul} if} >> >> shfill';
     const patternedStroke = '/p << /PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 4 4] /XStep 4 /YStep 4 /PaintProc {pop 1 0 0 setrgbcolor 0 0 2 4 rectfill} >> matrix makepattern def /Pattern setcolorspace p setpattern 2 setlinewidth 0 5 moveto 20 5 lineto stroke';
-    const cases = [progressive,hole,stroke,grid,mesh,calculator,patternedStroke];
+    const cff = await (await fetch('/cff-fixture.ps')).text();
+    const ttc = await (await fetch('/ttc-fixture.ps')).text();
+    const boundary = '0 0 0 7 0 13 0 20 7 20 13 20 20 20 20 13 20 7 20 0 13 0 7 0 ';
+    const coons = '<< /ShadingType 6 /ColorSpace /DeviceGray /DataSource [0 '+boundary+'0 .25 1 .75] >> shfill';
+    const tensor = '<< /ShadingType 7 /ColorSpace /DeviceGray /DataSource [0 '+boundary+'7 7 7 13 13 13 13 7 0 .25 1 .75] >> shfill';
+    const cmyk = '<< /ShadingType 2 /ColorSpace /DeviceCMYK /Coords [0 0 20 0] /Function << /FunctionType 2 /Domain [0 1] /C0 [0 0 0 0] /C1 [1 0 0 0] /N 1 >> >> shfill';
+    const hairline = '0 setlinewidth 2 5 moveto 18 5 lineto 1 0 0 setrgbcolor stroke';
+    const orient = '<< /PageSize [20 20] /Orientation 1 >> setpagedevice 1 0 0 setrgbcolor 0 0 5 5 rectfill';
+    const type3 = '/enc 256 array def 0 1 255 {enc exch /A put} for /F << /FontType 3 /FontName /F /FontMatrix [1 0 0 1 0 0] /FontBBox [0 0 2 4] /Encoding enc /BuildGlyph {pop pop 3 0 setcharwidth 0 0 2 4 rectfill} >> definefont pop ';
+    const composite = type => type3+'/Comp << /FontType 0 /FontMatrix [1 0 0 1 0 0] /FMapType '+type+' /Encoding [0 1] /FDepVector [/F findfont /F findfont 2 scalefont] >> definefont setfont 1 2 moveto '+(type===3?'<41FF0141FF0041>':'<410E410F41>')+' show';
+    const cases = [progressive,hole,stroke,grid,mesh,calculator,patternedStroke,cff,ttc,coons,tensor,cmyk,hairline,orient,composite(3),composite(8)];
     const actualCases = cases.map(s => wasm.renderSvg(s,options));
     const pp = await pixels(actualCases[0], [[10,10]]);
     const hp = await pixels(actualCases[1], [[1,1],[10,10]]);
@@ -93,6 +105,15 @@ try {
     const mp = await pixels(actualCases[4], [[2,17],[17,2]]);
     const cp = await pixels(actualCases[5], [[1,18],[18,1]]);
     const tp = await pixels(actualCases[6], [[1,14],[3,14],[1,8]]);
+    const cffp = await pixels(actualCases[7], [[7,15],[17,2]]);
+    const ttcp = await pixels(actualCases[8], [[7,15],[17,2]]);
+    const coonp = await pixels(actualCases[9], [[1,18],[18,1]]);
+    const tensorp = await pixels(actualCases[10], [[1,18],[18,1]]);
+    const cmykp = await pixels(actualCases[11], [[1,10],[18,10]]);
+    const hairp = await pixels(actualCases[12], [[10,14],[10,10]]);
+    const orip = await pixels(actualCases[13], [[17,17],[2,2]]);
+    const switchp = await pixels(actualCases[14], [[1,16],[5,11],[11,16],[17,11]]);
+    const shiftp = await pixels(actualCases[15], [[1,16],[5,11],[11,16],[17,11]]);
     const newCases = actualCases.every((v,i)=>v===renderSvg(cases[i],options)) &&
       Math.abs(pp[0][0]-40)<=3 && Math.abs(pp[0][1]-160)<=3 && Math.abs(pp[0][2]-80)<=3 && pp[0][3]===255 &&
       hp[0][0]===255 && hp[0][3]===255 && hp[1][3]===0 &&
@@ -100,7 +121,11 @@ try {
       gp[0][0]<30 && gp[1][0]>220 &&
       mp[0][0]>160 && mp[0][3]===255 && mp[1][3]===0 &&
       cp[0][0]<30 && cp[1][0]>200 &&
-      tp[0][0]===255 && tp[0][3]===255 && tp[1][3]===0 && tp[2][3]===0;
+      tp[0][0]===255 && tp[0][3]===255 && tp[1][3]===0 && tp[2][3]===0 &&
+      cffp[0][3]===255 && cffp[1][3]===0 && ttcp[0][3]===255 && ttcp[1][3]===0 &&
+      coonp[0][0]<30 && coonp[1][0]>220 && tensorp[0][0]<30 && tensorp[1][0]>220 &&
+      cmykp[0][0]>220 && cmykp[1][0]<40 && cmykp[1][1]===255 &&
+      hairp[0][3]>0 && hairp[1][3]===0 && orip[0][0]===255 && orip[0][3]===255 && orip[1][3]===0 && switchp[0][3]===255 && switchp[1][3]===255 && switchp[2][3]===255 && switchp[3][3]===0 && JSON.stringify(switchp)===JSON.stringify(shiftp);
     let blocked = false;
     try { wasm.renderSvg('{} loop', { ...options, budget: 100 }); } catch { blocked = true; }
     const binary = new Uint8Array([...new TextEncoder().encode('2 1 8 [2 0 0 -1 0 1] currentfile image\n'), 0, 255]);
@@ -112,7 +137,7 @@ try {
   });
   assert.deepEqual(results, { newCases: true, matches: true, top: [255, 0, 0, 255], bottom: [0, 0, 255, 255], worker: true, blocked: true, shades: true, triangle: true, jpeg: true, clip: true, binary: true });
   assert.deepEqual(messages, []);
-  console.log('Chromium ' + browser.version() + ': JS, Wasm GC, worker, binary currentfile, budget, TrueType, baseline/progressive JPEG, analytic, calculator and mesh shading, clip holes, strokepath, pattern strokes and canvas pixels passed.');
+  console.log('Chromium ' + browser.version() + ': JS, Wasm GC, worker, binary currentfile, budget, TrueType, baseline/progressive JPEG, analytic, calculator and mesh shading, clip holes, strokepath, pattern strokes, CFF/TTC, Coons/tensor meshes, CMYK, hairlines, orientation, composite font shifts and canvas pixels passed.');
 } finally {
   if (browser) await browser.close();
   await new Promise(resolve => server.close(resolve));

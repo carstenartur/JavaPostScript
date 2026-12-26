@@ -5,7 +5,8 @@ import io.github.carstenartur.postscript.GraphicsModel.*;
 
 /** Analytic function-based, axial and radial shading, independent of the output renderer. */
 public record ContinuousShading(int type, String colorSpace, List<Double> coords,
-        List<Double> domain, boolean extendStart, boolean extendEnd, Function function, Matrix matrix) implements Shading {
+        List<Double> domain, boolean extendStart, boolean extendEnd, Function function, Matrix matrix,CmykColorTransform transform) implements Shading {
+    public ContinuousShading(int type,String colorSpace,List<Double> coords,List<Double> domain,boolean extendStart,boolean extendEnd,Function function,Matrix matrix){this(type,colorSpace,coords,domain,extendStart,extendEnd,function,matrix,null);}
     public ContinuousShading {
         coords=List.copyOf(coords);domain=List.copyOf(domain);
     }
@@ -111,11 +112,11 @@ public record ContinuousShading(int type, String colorSpace, List<Double> coords
     }
     public RasterImage raster(double x,double y,double width,double height,int columns,int rows,long maxPixels){
         if(columns<=0||rows<=0||(long)columns*rows>Math.min(maxPixels,Integer.MAX_VALUE/4))throw new IllegalArgumentException("limitcheck: shading raster");
-        if((long)columns*rows*(colorSpace.equals("DeviceGray")?1:3)*function.estimate()>256_000_000L)throw new IllegalArgumentException("limitcheck: shading function work");
+        if((long)columns*rows*Shading.channels(colorSpace)*function.estimate()>256_000_000L)throw new IllegalArgumentException("limitcheck: shading function work");
         double det=matrix.a()*matrix.d()-matrix.b()*matrix.c();
         var inverse=new Matrix(matrix.d()/det,-matrix.b()/det,-matrix.c()/det,matrix.a()/det,
             (matrix.c()*matrix.f()-matrix.d()*matrix.e())/det,(matrix.b()*matrix.e()-matrix.a()*matrix.f())/det);
-        byte[] rgba=new byte[columns*rows*4];
+        byte[] rgba=new byte[columns*rows*4];double[] values=new double[Shading.channels(colorSpace)];
         double sx=width/columns,sy=height/rows;
         for(int j=0;j<rows;j++)for(int i=0;i<columns;i++){
             Point p=inverse.apply(x+(i+.5)*sx,y+height-(j+.5)*sy);
@@ -127,11 +128,9 @@ public record ContinuousShading(int type, String colorSpace, List<Double> coords
                 v=domain.get(0)+Math.clamp(t,0,1)*(domain.get(1)-domain.get(0));
             }
             int at=(j*columns+i)*4;
-            if(colorSpace.equals("DeviceGray"))rgba[at]=rgba[at+1]=rgba[at+2]=sample(type==1?function.component(p.x(),p.y(),0):function.component(v,0));
-            else for(int k=0;k<3;k++)rgba[at+k]=sample(type==1?function.component(p.x(),p.y(),k):function.component(v,k));
-            rgba[at+3]=(byte)255;
+            for(int k=0;k<values.length;k++)values[k]=Math.clamp(type==1?function.component(p.x(),p.y(),k):function.component(v,k),0,1);
+            Shading.color(rgba,at,colorSpace,transform,values);
         }
         return RasterImage.takeOwnership(columns,rows,RasterImage.Format.RGBA8,rgba,new Matrix(sx,0,0,-sy,x,y+height),maxPixels);
     }
-    private static byte sample(double v){return (byte)Math.round(Math.clamp(v,0,1)*255);}
 }

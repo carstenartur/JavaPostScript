@@ -62,10 +62,10 @@ class DctDecodeTest {
         }
     }
     @Test void progressiveRestartAndCmyk() throws Exception {
-        for(String name:new String[]{"progressive-restart","progressive-cmyk"}){
+        for(String name:new String[]{"progressive-restart","progressive-cmyk","progressive-ycck"}){
             byte[] data;
             try(var source=getClass().getResourceAsStream("/portable-jpeg/"+name+".jpg")){assertNotNull(source);data=source.readAllBytes();}
-            int n=name.endsWith("cmyk")?4:3;
+            int n=name.endsWith("cmyk")||name.endsWith("ycck")?4:3;
             byte[] actual=new PortableJpegDecoder().decode(data,37,29,n,-1),reference=new Java2DDctDecoder().decode(data,37,29,n,-1);
             int error=0,max=0;
             for(int j=0;j<actual.length;j++){int d=Math.abs((actual[j]&255)-(reference[j]&255));error+=d;max=Math.max(max,d);}

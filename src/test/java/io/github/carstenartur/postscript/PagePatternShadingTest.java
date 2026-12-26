@@ -9,6 +9,24 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class PagePatternShadingTest {
     private final Interpreter i=new Interpreter(100000,(name,text)->new GraphicsModel.Point(0,0),100000,1000,1000,null,null,null,new Java2DClipPathResolver());
+    @Test void customCmykTransformPreserved() throws Exception {
+        CmykColorTransform transform=(c,m,y,k)->new GraphicsModel.Color(.25,.5,.75);
+        var interpreter=new Interpreter(100000,new PortableTrueType(),100000,1000,1000,null,transform,null,new PortablePathResolver());
+        var page=interpreter.render("<< /ShadingType 2 /ColorSpace /DeviceCMYK /Coords [0 0 20 0] /Function << /FunctionType 2 /Domain [0 1] /C0 [0 0 0 0] /C1 [1 0 0 0] /N 1 >> >> shfill");
+        var shade=page.drawings().getFirst().shading();
+        var sample=shade.raster(0,0,20,20,20,20,1000);
+        assertEquals(64,sample.sample(0,0,0));assertEquals(128,sample.sample(0,0,1));assertEquals(191,sample.sample(0,0,2));
+        String pdf=new String(new io.github.carstenartur.postscript.render.PdfRenderer().render(page,new io.github.carstenartur.postscript.render.Viewport(0,0,20,20)),java.nio.charset.StandardCharsets.ISO_8859_1);
+        assertTrue(pdf.contains("/Subtype /Image"));assertFalse(pdf.contains("/ColorSpace /DeviceCMYK"));
+    }
+    @Test void orientationAndInitMatrix(){
+        String setup="<< /PageSize [40 30] /Orientation 1 >> setpagedevice ";
+        assertEquals(List.of(0.,1.,-1.,0.,30.,0.),i.execute(setup+"5 6 translate initmatrix matrix currentmatrix aload pop"));
+        var p=i.render(setup+"0 0 moveto 10 0 lineto stroke");
+        assertEquals(new GraphicsModel.PageSize(30,40),p.pageSize());
+        assertEquals(new GraphicsModel.Point(30,0),((GraphicsModel.Move)p.drawings().getFirst().path().getFirst()).point());
+        assertThrows(IllegalArgumentException.class,()->i.execute("<< /Orientation 4 >> setpagedevice"));
+    }
     @Test void deviceAndClip(){
         var pages=i.renderPages("<< /PageSize [40 30] /NumCopies 2 >> setpagedevice 0 0 40 30 rectfill showpage << /PageSize [20 10] /NumCopies 1 >> setpagedevice 0 0 20 10 rectfill showpage");
         assertEquals(3,pages.size());assertEquals(new GraphicsModel.PageSize(40,30),pages.getFirst().pageSize());assertEquals(new GraphicsModel.PageSize(20,10),pages.getLast().pageSize());

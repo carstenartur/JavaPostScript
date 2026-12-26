@@ -50,7 +50,7 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
                 if(d.paint()==Paint.STROKE) {
                     var m=d.strokeMatrix();
                     var t=new AffineTransform(m.a(),m.b(),m.c(),m.d(),m.e(),m.f());
-                    if(d.lineWidth()==0||d.lineWidth()>Float.MAX_VALUE) throw new IllegalArgumentException("Unsupported stroke width");
+                    if(d.lineWidth()<0||d.lineWidth()>Float.MAX_VALUE) throw new IllegalArgumentException("Unsupported stroke width");
                     try {
                         boolean identity=t.isIdentity();
                         var local=identity?path:t.createInverse().createTransformedShape(path);
@@ -65,8 +65,11 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
                         stroke=new BasicStroke((float)d.lineWidth(),d.lineCap(),d.lineJoin(),(float)Math.min(Float.MAX_VALUE,d.miterLimit()),dash,phase);
                         previousStroke=d;
                         }
-                        var outline=stroke.createStrokedShape(local);
-                        g.fill(identity?outline:t.createTransformedShape(outline));
+                        if(d.lineWidth()==0){
+                            var old=g.getTransform();try{g.transform(t);g.setStroke(stroke);g.draw(local);}finally{g.setTransform(old);}
+                        }else{
+                            var outline=stroke.createStrokedShape(local);g.fill(identity?outline:t.createTransformedShape(outline));
+                        }
                     } catch(NoninvertibleTransformException e) {throw new IllegalArgumentException("Singular stroke",e);}
                 } else g.fill(path);
             }
