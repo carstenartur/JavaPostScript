@@ -76,3 +76,22 @@ JVM artifact. No Java2D dependency is reachable from the portable entry point.
 The npm wrapper validates the caller viewport, preserves raw bytes and exposes
 a module-worker integration. Browser package creation is manual rather than an
 automatic additional CI workflow.
+
+## Execution and output boundaries
+
+The state machine owns name lookup, access checks, restore and the work budget.
+BinaryObjectWriter traverses a graph with identity maps and emits records before
+file I/O. CieColor handles matrix arithmetic, white adaptation and table
+interpolation. The interpreter supplies access checks and charges each corner
+of a table lookup. Type 1 and embedded TrueType glyph entries share a job-local
+logical budget. Writing mode, glyph ID and the request for outlines distinguish
+cache entries. Changing font data or reclaiming caches invalidates both families.
+
+PdfArchive contains JVM-only ICC and metadata policy. PdfRenderer owns page
+objects, streams and cross references for both modes. No ICC file access or
+veraPDF dependency enters the portable core. The CLI stages archive files and
+the host chooses whether and when to validate them. See the [archive guide](docs/USER_GUIDE.md#archive-output-on-the-jvm).
+
+The largest remaining coupling is in Interpreter.State. Separate font resource
+resolution and binary decoding next, keeping save/restore, access checks and
+resource budgets explicit at each boundary.

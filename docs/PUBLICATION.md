@@ -44,3 +44,27 @@ Run `python3 scripts/check-distribution.py` from the root. This checks package
 contents against the checkout, including notices. It cannot determine copyright
 ownership or cover every transitive license obligation. Record exact versions,
 checksums, test evidence and known incompatibilities in release notes.
+
+## Pre-publication review on 2026-12-26
+
+The historical sample comprises 262 eps-corpus ZIPs, 110,873,953 bytes in
+total. Their SHA-256 values matched the recorded artifact digests. Inspection
+of 10,846 entries found 179 archives with both font and procedure declarations.
+Examples include Computer Modern fonts, tex.pro and l3backend-dvips.pro.
+Do not infer redistribution rights from the project license. Review historical
+uploads before making them accessible, or confirm expiry or authorized removal.
+The review did not delete artifacts. Current package checks compare actual
+JAR and npm payloads with the checkout.
+
+Run `python3 scripts/audit-publication.py --artifacts /path/to/zip-directory`
+for a read-only indicator scan. To inspect reachable Git objects from a full
+mirror, run `python3 /path/to/scripts/audit-publication.py --history` inside it.
+Confirm ref coverage separately. Patterns cover selected credential formats,
+home directories and DSC markers. They cannot establish that all secrets or
+third-party content have been found. The historical review above covers
+artifacts and repository metadata, with full remote object review outstanding.
+
+FontTools and veraPDF are external tools. The project does not ship their
+executables or an ICC profile. Check rights for each font instance and output
+profile before distributing generated documents. The embedded font permission
+flags checked by the helper are only a preliminary screen.

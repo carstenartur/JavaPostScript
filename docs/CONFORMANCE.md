@@ -139,15 +139,18 @@ been independently certified as fully conforming. The partial entries include:
   including nested arrays. Binary scalar tokens, homogeneous numeric arrays and
   standard indexed system names are supported; native real tokens choose the
   little-endian convention. Job-local user name indices, executable strings and shared or cyclic
-  literal arrays are supported. Cyclic executable arrays, exact bound-operator
-  encoding and full binary aliasing semantics remain open.
+  literal arrays are supported. Executable array cycles survive decoding and bind.
+  Shared strings with identical offsets and lengths preserve data aliasing.
+  Bound operators use immediate name lookup at decode time. A redefined name
+  at the receiver and overlapping string intervals can still change semantics.
 - Composefont supports multiple TrueType CIDFontType 2 descendants, Identity-H
   and Identity-V, explicit code spaces, CID char/range and notdef char/range,
   usefont and usecmap. TrueType vertical metrics use vhea/vmtx. A bounded
   CIDFontType 0 path accepts direct GlyphData Type 1 charstrings with FDArray
   and CIDMapOffset. Streaming Binary and Hex StartData and Private SubrMap
-  offsets are supported. Vertical Type 0 metrics, arbitrary external font
-  providers and variable-font instance selection remain open. CIDMap string, array or numeric offset mapping is
+  offsets are supported. Type 0 Identity-V uses explicit sbw displacement.
+  Other vertical metrics and direct runtime variation selection remain open.
+  A [preprocessing helper](USER_GUIDE.md#variable-truetype-fonts) pins glyf axes. CIDMap string, array or numeric offset mapping is
   supported for Type 2.
 - SubFileDecode supports bounded streaming byte counts and marker-delimited
   input (including repeated markers and overlaps), positional and dictionary
@@ -178,14 +181,30 @@ This check does not validate operand combinations or error behavior.
 
 ## Additional implementation boundaries
 
-- Type 1 cache counters use logical bytes per glyph and path segment. Limits
+- Type 1 and embedded TrueType cache counters use logical bytes per glyph and path segment. Limits
   and reclaim invalidate caches. They do not measure JVM heap usage.
 - HalftoneType 3 threshold matrices are preserved as PDF Type 6 halftones.
   Physical output depends on the viewer and printer. The preview stays contone.
 - Interpolate requests reach Java2D, SVG and PDF. ReusableStreamDecode
-  provides bounded seekable input without optional filter pipelines.
+  provides bounded seekable input with Filter and matching DecodeParms.
+  Chains may use the supported decoders. Nested reusable streams are rejected.
 - Browser tests sample actual pixels for streamed CID subroutines, executable
   strings and interpolated images in addition to the earlier cases.
+
+## Reference inventory and execution limits
+
+Run `python3 scripts/audit-plrm.py` for the section 8.1 transcription.
+338 of 343 distinct names have operator registrations, including partial
+implementations. The remaining five are dictionary entries. The bounded
+executive reads one host-provided virtual %stdin stream per invocation.
+It calls prompt once, supports echo on consumed input and writes only to
+authorized %stdout. Start dispatches to executive. This subset has no
+terminal editing, device boot sequence or interactive recovery after errors.
+
+Type 1 color rendering dictionaries with a matching WhitePoint support
+MatrixLMN, EncodeLMN, MatrixABC, EncodeABC, output ranges and a three-channel
+RenderTable with restricted calculator procedures. General PQR adaptation,
+non-default black points and four-channel render tables remain unsupported.
 
 ## Independent reference-inventory audit
 
@@ -193,8 +212,8 @@ Run `python3 scripts/audit-reference-operators.py` (optionally `--gs PATH`).
 It reports registry status and whether each name is a native operator in the
 installed Ghostscript system dictionary. On local Ghostscript 10.05.1, the
 non-dot native set contains 344 names. The formerly unclassified 28 names
-are recorded in `ghostscript-classification.tsv`: six now registered, the
-other 22 provisionally categorized as implementation, host/device, display,
+are recorded in `ghostscript-classification.tsv`: seven now registered, the
+other 21 provisionally categorized as implementation, host/device, display,
 application, or optional operators. The classification is a discovery audit,
 not an independently certified Adobe inventory; Ghostscript also implements
 some standard names as procedures. The script flags previously unseen names.

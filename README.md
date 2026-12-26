@@ -27,6 +27,8 @@ java -cp target/classes io.github.carstenartur.postscript.render.EpsPdfCli corpu
 Open the 120 × 40 pixel PNG or the one-page PDF. Both show three raster
 examples generated from the same small [EPS input](corpus/raster-operators.eps).
 
+For [PDF/A-2b export and veraPDF validation](docs/USER_GUIDE.md#archive-output-on-the-jvm), supply a host-owned sRGB ICC profile. The JVM archive mode is opt-in.
+
 ## Render SVG in Java
 
 ```java

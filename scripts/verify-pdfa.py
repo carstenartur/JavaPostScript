@@ -1,0 +1,69 @@
+"""Generate and independently validate JVM archive output after mvn compile."""
+import argparse
+from pathlib import Path
+import subprocess
+import tempfile
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--srgb", required=True, type=Path)
+parser.add_argument("--verapdf", default="verapdf")
+args = parser.parse_args()
+profile = args.srgb.resolve(strict=True)
+flags = ["-Dpostscript.pdf=2b", f"-Dpostscript.srgbProfile={profile}"]
+
+
+def export(source, output, options=flags, reject=False):
+    eps = source.suffix == ".eps"
+    cli = "io.github.carstenartur.postscript.render." + ("EpsPdfCli" if eps else "PsPdfCli")
+    command = ["java", *options, "-cp", "target/classes", cli, source, output]
+    if not eps:
+        command.extend(["120", "60"])
+    result = subprocess.run(command, timeout=60, capture_output=True)
+    if reject:
+        if result.returncode == 0 or b"IllegalArgumentException" not in result.stderr:
+            raise RuntimeError(f"Expected rejection of {source.name}: {result.stderr!r}")
+    else:
+        result.check_returncode()
+
+
+def validate(pdf, expected):
+    result = subprocess.run([args.verapdf, "--format", "text", "--flavour", "2b", pdf],
+                            timeout=120, capture_output=True, text=True)
+    lines = result.stdout.strip().splitlines()
+    if (len(lines) != 1 or lines[0].split() != [expected, str(pdf), "2b"]
+            or (expected == "PASS" and result.returncode)):
+        raise RuntimeError(result.stdout + result.stderr)
+    print(expected, pdf.name, "2b")
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    root = Path(tmp)
+    cases = {
+        "pages": "0 .4 .8 setrgbcolor 5 5 90 40 rectfill showpage\n"
+                 "10 10 moveto /Helvetica findfont 12 scalefont setfont (Hello) show showpage",
+        "mask": "40 40 scale 1 0 0 setrgbcolor 2 2 true [2 0 0 -2 0 2] <8040> imagemask showpage",
+        "vertical": Path("browser/vertical-fixture.ps").read_text() + " 10 40 moveto <00010001> show showpage",
+        "gradient": "<< /ShadingType 2 /ColorSpace /DeviceRGB /Coords [0 0 120 0] "
+                    "/Function << /FunctionType 2 /Domain [0 1] /C0 [1 0 0] /C1 [0 0 1] /N 1 >> >> shfill showpage",
+    }
+    for name, program in cases.items():
+        source = root / (name + ".ps")
+        source.write_text(program, encoding="ascii")
+        pdf = source.with_suffix(".pdf")
+        export(source, pdf)
+        validate(pdf, "PASS")
+    pdf = root / "raster.pdf"
+    export(Path("corpus/raster-operators.eps"), pdf)
+    validate(pdf, "PASS")
+    source = root / "pages.ps"
+    pdf = root / "ordinary.pdf"
+    export(source, pdf, [])
+    validate(pdf, "FAIL")
+    before = pdf.read_bytes()
+    export(source, pdf, flags[:1], reject=True)
+    source.write_text("showpage << /HalftoneType 3 /Width 1 /Height 1 /Thresholds <80> >> "
+                      "sethalftone 0 0 5 5 rectfill showpage")
+    export(source, pdf, reject=True)
+    if before != pdf.read_bytes() or list(root.glob(".archive-*")):
+        raise RuntimeError("Failed export modified the destination or left temporary files")
+    print("Both rejected exports preserved the existing file")
