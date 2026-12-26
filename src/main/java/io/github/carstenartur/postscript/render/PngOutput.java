@@ -73,8 +73,14 @@ public final class PngOutput {
     /** Stream one zlib stream across bounded IDAT chunks, independent of image size. */
     private static void writeArgb(BufferedImage image,DataOutputStream out)throws IOException{
         int width=image.getWidth(),height=image.getHeight();
-        boolean indexed=(long)width*height>=262144&&blackOnly(image);
-        if(indexed){
+        boolean large=(long)width*height>=262144;
+        boolean black=large&&blackOnly(image);
+        var palette=large&&!black?PngPalette.find(image):null;
+        boolean indexed=black||palette!=null;
+        if(palette!=null){
+            RasterPng.header(out,width,height,3);
+            palette.write(out);
+        }else if(black){
             RasterPng.header(out,width,height,3);
             // The palette index is the exact alpha. Every entry has RGB zero,
             // including the fully transparent entry, so hidden color is preserved.
@@ -98,7 +104,8 @@ public final class PngOutput {
                     // The raster accounts for offsets and scanline stride in subimages.
                     raster.getDataElements(x,y,count,1,pixels);
                     if(x==0)rgba[at++]=0; // PNG filter None, once per row
-                    if(indexed){
+                    if(palette!=null)palette.pack(pixels,count,rgba,at);
+                    else if(black){
                         for(int i=0;i<count;i++)rgba[at+i]=(byte)(pixels[i]>>>24);
                     }else pack(pixels,count,rgba,at);
                     at+=channels*count;

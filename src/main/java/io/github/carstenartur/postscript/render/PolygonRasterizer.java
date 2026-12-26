@@ -171,10 +171,19 @@ final class PolygonRasterizer {
             coverage=new int[width];
             data=buffer.getData();
         }
+        // For a rectangle the two crossings are constant. On complete
+        // rows only the boundary pixels can need alpha compositing.
+        boolean rectangle=!sampled&&n==4&&previous[0]==3
+                &&((x[0]==x[1]&&x[2]==x[3]&&y[0]==y[3]&&y[1]==y[2])
+                ||(y[0]==y[1]&&y[2]==y[3]&&x[0]==x[3]&&x[1]==x[2]))&&x[0]!=x[2];
         boolean sweep=!sampled&&n>=12&&end-first>=8;
         if(sweep)sortEdges(n);
         for(int row=first;row<end;row++){
             if(!window.row(row))continue;
+            if(rectangle&&row+.125>=low&&row+.875<high){
+                rectangleRow(row,rgb);
+                continue;
+            }
             int left=width,right=0;
             for(int sub=0;sub<4;sub++){
                 double sample=row+(sub+.5)*.25;
@@ -214,6 +223,24 @@ final class PolygonRasterizer {
             }
         }
         return true;
+    }
+
+    private void rectangleRow(int row,int rgb){
+        int a=Math.max(window.left*4,(int)Math.floor(Math.min(x[0],x[2])*4));
+        int b=Math.min(window.right*4,(int)Math.ceil(Math.max(x[0],x[2])*4));
+        if(a>=b)return;
+        int base=offset+row*stride;
+        if((a&3)!=0){
+            int end=Math.min(b,(a+3)&~3),i=base+(a>>2);
+            data[i]=over(data[i],rgb,((end-a)*255+2)/4);
+            a=end;
+        }
+        if(a>=b)return;
+        Arrays.fill(data,base+(a>>2),base+(b>>2),rgb);
+        if((b&3)!=0){
+            int i=base+(b>>2);
+            data[i]=over(data[i],rgb,((b&3)*255+2)/4);
+        }
     }
 
     // Project the part of each edge inside a quarter-pixel band onto x.

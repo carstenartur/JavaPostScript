@@ -61,7 +61,15 @@ For batch tests, report both a fresh JVM and steady state. Compare the
 same document order and include the first 100 pages separately. Keep the
 same heap, processor limit and compilation settings for each pair.
 
-FAST writes an indexed PNG for straight black ARGB images of at least
-262144 pixels. The index represents the original alpha byte. Any nonzero
-RGB component, even at alpha zero, selects the usual RGBA stream. Consumers
-should compare decoded pixels because PNG color type and bytes may change.
+FAST checks straight ARGB images of at least 262144 pixels for exact
+indexed output. Black images use the alpha byte as their palette index.
+For other images the bounded dictionary includes all four channels, even
+RGB hidden by zero alpha. Too many colors or a long collision chain selects
+RGBA before the header is written. Compare decoded samples across builds.
+
+The preview rasterizer fills complete rows of axis-aligned rectangles
+directly, retaining the four-by-four coverage rule at their edges. The
+extended sampling budget is reserved for graphics with few text marks.
+Repeated half-pixel origins in compact graphics can use a second glyph
+mask phase. Both phases share the same memory limit. These choices are
+heuristics. Report error changes for each page alongside pass counts.

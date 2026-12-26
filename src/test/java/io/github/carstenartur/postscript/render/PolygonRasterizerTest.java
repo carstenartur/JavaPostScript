@@ -23,6 +23,19 @@ class PolygonRasterizerTest {
         return result;
     }
 
+    @Test void rectangleRowsMatchGeneralScanConversion(){
+        var reference=new BufferedImage(32,32,BufferedImage.TYPE_INT_ARGB);
+        var general=new PolygonRasterizer(reference,1,0,32);
+        for(double a:new double[]{-1.25,0,3.125,7.75,31.25}){
+            for(double b:new double[]{a+.125,a+.5,a+1,a+12.75}){
+                assertTrue(raster.fill(path(a,.125,a,30.125,b,30.125,b,.125),RED));
+                // Split one edge to force the general five-vertex path.
+                assertTrue(general.fill(path(a,.125,a,15,a,30.125,b,30.125,b,.125),RED));
+                assertArrayEquals(reference.getRGB(0,0,32,32,null,0,32),image.getRGB(0,0,32,32,null,0,32));
+            }
+        }
+    }
+
     @Test void concavePolygonAndAlphaOverlap(){
         assertTrue(raster.fill(path(-4,0,16,0,16,8,8,8,8,16,-4,16),RED));
         assertEquals(RED,image.getRGB(0,20));

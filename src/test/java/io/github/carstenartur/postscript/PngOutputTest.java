@@ -53,6 +53,23 @@ class PngOutputTest {
         }
     }
 
+    @Test void exactPaletteHandlesRunsStrideAndHiddenColors() throws Exception {
+        int w=4099,h=66;
+        var parent=new BufferedImage(w+7,h+5,BufferedImage.TYPE_INT_ARGB);
+        var view=parent.getSubimage(3,2,w,h);
+        int[] pixels=new int[w*h];
+        for(int i=0;i<256;i++)pixels[i]=i<<24|0x123456;
+        java.util.Arrays.fill(pixels,256,w*h,0x00123456);
+        var path=directory.resolve("palette.png");
+        for(boolean indexed:new boolean[]{true,false}){
+            if(!indexed)pixels[pixels.length-1]=0x00123457;
+            view.setRGB(0,0,w,h,pixels,0,w);
+            PngOutput.write(view,path,PngOutput.Profile.FAST);
+            assertEquals(indexed?3:6,Files.readAllBytes(path)[25]);
+            assertArrayEquals(pixels,ImageIO.read(path.toFile()).getRGB(0,0,w,h,null,0,w));
+        }
+    }
+
     @Test void indexedBlackPreservesEveryAlphaAndRejectsLateHiddenColor() throws Exception {
         int w=2051,h=131;
         var parent=new BufferedImage(w+7,h+5,BufferedImage.TYPE_INT_ARGB);

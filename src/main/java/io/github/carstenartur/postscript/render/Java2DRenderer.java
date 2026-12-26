@@ -156,14 +156,19 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
             var path=new Path2D.Double();
             var scan=conversion==ScanConversion.POLYGON?new PolygonRasterizer(image,pixelsPerPoint,v.x(),top):null;
             var active=scan;
-            var glyphs=new GlyphMasks();
+            var glyphs=new GlyphMasks(page,pagePixels,v.x(),pixelsPerPoint);
             var stencils=new Stencils(w,h);
             // Only supersample compact graphics. Keep work and temporary storage bounded.
-            boolean dense=page.drawings().size()>=512;
-            // Larger pages qualify only for dense clusters of small marks.
-            boolean compact=pagePixels<=550000||pagePixels<=3000000&&pagePixels<=256L*page.drawings().size();
+            // Reserve the extended sampling budget for dense graphics.
+            // Text already has its own mask sampler and cache.
+            int marks=page.drawings().size();
+            boolean dense=edge!=null&&pagePixels<=3000000&&marks>=512&&marks<=24000
+                    &&glyphs.textMarks<=marks/4&&glyphs.textMarks<=256
+                    &&(marks<=12288||page.drawings().stream().limit(512)
+                    .filter(d->!d.path().isEmpty()&&d.path().getLast() instanceof Close).count()>=128);
+            boolean compact=pagePixels<=550000||dense&&pagePixels<=256L*page.drawings().size();
             var sampler=edge!=null&&compact&&page.drawings().size()<=24000
-                    ?new ShapeSampler((int)w,(int)h,dense?4194304:524288):null;
+                    ?new ShapeSampler((int)w,(int)h,dense,marks<=8&&page.drawings().stream().anyMatch(d->d.paint()!=Paint.STROKE)):null;
             // The sampler charges invisible marks against the page budget.
             // Only cull replays when no sampling decisions depend on them.
             boolean strip=sampler==null&&pagePixels>w*h;
@@ -233,7 +238,9 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
                     if(edge!=null&&!glyph.isEmpty()){
                         var m=d.strokeMatrix();
                         double x=(m.e()-v.x())*pixelsPerPoint,y=(top-m.f())*pixelsPerPoint;
-                        path.transform(AffineTransform.getTranslateInstance((Math.floor(x+.5+1e-7)-x)/pixelsPerPoint,(y-Math.floor(y+.5+1e-7))/pixelsPerPoint));
+                        double epsilon=(pagePixels<=550000&&GlyphMasks.onGrid(x,y)
+                                ||glyphs.large(m.a()*pixelsPerPoint))?1e-7:0;
+                        path.transform(AffineTransform.getTranslateInstance((Math.floor(x+.5+epsilon)-x)/pixelsPerPoint,(y-Math.floor(y+.5+epsilon))/pixelsPerPoint));
                     }
                     if(strip&&outside(path,bottom,top,guard))continue;
                     if(edge!=null&&!d.textOutline()&&sampler!=null&&sampler.draw(polygon,g,path,false,false,false))continue;
@@ -275,7 +282,6 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
                 boolean aligned=sampleStroke&&!hasSlopingEdge(d.path());
                 boolean thin=aligned&&d.lineWidth()>0&&scale>0&&deviceWidth<0.25;
                 if(!aligned&&sampleStroke)sampleStroke=(deviceWidth<0.5||d.path().isEmpty()||!(d.path().getLast() instanceof Close))&&sampler.fits(g,path);
-                var local=identity?path:t.createInverse().createTransformedShape(path);
                 if(sampler!=null||previousStroke==null||!StrokeStyle.matches(previousStroke,d)||coverage!=StrokeCoverage.GEOMETRIC&&!previousStroke.strokeMatrix().equals(m)) {
                     float[] dash=null;float phase=0;
                     if(!d.dash().isEmpty()) {
@@ -297,7 +303,8 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
                     stroke=new BasicStroke((float)width,d.lineCap(),d.lineJoin(),(float)Math.min(Float.MAX_VALUE,d.miterLimit()),dash,phase);
                     previousStroke=d;
                 }
-                if(polygon!=null&&sampler==null&&d.lineWidth()>0&&polygon.line(d,stroke,g.getColor().getRGB()))return;
+                if(polygon!=null&&sampler==null&&scale>0&&d.lineWidth()>0&&polygon.line(d,stroke,g.getColor().getRGB()))return;
+                var local=identity?path:t.createInverse().createTransformedShape(path);
                 if(coverage==StrokeCoverage.PREVIEW&&d.clip()!=null&&d.clip().stencilTile()&&deviceWidth>=1&&d.dash().isEmpty()){
                     // Uncoloured pattern cells have binary coverage. Include both edges.
 
@@ -327,7 +334,7 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
                         local=flattenWithTangents(local,scale);
                     }
                     if(sampleStroke&&!aligned&&scale>0&&deviceWidth<0.5&&d.path().size()<=64
-                            &&!d.path().isEmpty()&&d.path().getLast() instanceof Close){
+                            &&!d.path().isEmpty()&&d.path().getLast() instanceof Close&&sampler.flatten(d)){
                         // Flatten thin closed curves before offsetting the two edges.
                         var flat=new Path2D.Double();
                         flat.append(new java.awt.geom.FlatteningPathIterator(local.getPathIterator(null),0.5/scale,7),false);
@@ -402,8 +409,24 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
     }
     private static final class ShapeSampler {
         private final int width,height;
-        final int budget;
-        ShapeSampler(int width,int height,int budget){this.width=width;this.height=height;this.budget=budget;}
+        private final int budget;
+        private final boolean dense,icon;
+
+        ShapeSampler(int width,int height,boolean dense,boolean icon){
+            this.width=width;
+            this.height=height;
+            this.dense=dense;
+            this.icon=icon;
+            budget=dense?4194304:524288;
+        }
+
+        boolean flatten(Drawing d){
+            if(dense||d.lineJoin()==BasicStroke.JOIN_ROUND&&d.lineCap()==BasicStroke.CAP_ROUND)return true;
+            // Keep standalone strokes and mixed line/curve contours analytic.
+            var path=d.path();
+            return icon&&path.size()>=6&&path.subList(1,path.size()-1).stream().allMatch(Curve.class::isInstance);
+        }
+
         private int area,count;
         private BufferedImage scratch,output;
         boolean fits(java.awt.Graphics2D g,java.awt.Shape shape){
@@ -511,6 +534,35 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
         private final java.util.IdentityHashMap<java.util.List<Segment>,Tile> tiles=new java.util.IdentityHashMap<>();
         private final java.util.IdentityHashMap<java.util.List<Segment>,Tile> halfTiles=new java.util.IdentityHashMap<>();
         private int area,segments;
+        // Keep the extra mask phase for small grid-fitted graphics and
+        // continuous-position, normalized glyphs. Long text runs share tiles.
+        private final boolean usePhase,compact,shortRun;
+        boolean large(double sx){
+            return shortRun&&Math.abs(sx)>0.125;
+        }
+        static boolean onGrid(double x,double y){
+            return Math.abs(x*2-Math.rint(x*2))<1e-7&&Math.abs(y*2-Math.rint(y*2))<1e-7;
+        }
+        private final int textMarks;
+
+        GlyphMasks(Page page,long pixels,double left,double scale){
+            int marks=page.drawings().size();
+            int text=0,ties=0;
+            // Spend cache space on a second phase when half-pixel origins
+            // recur throughout a compact graphic. Bound the preflight pass.
+            if(pixels<=3000000&&marks<=24000){
+                for(var d:page.drawings()){
+                    if(d.glyphOutline().isEmpty())continue;
+                    text++;
+                    double x=(d.strokeMatrix().e()-left)*scale;
+                    if(Math.abs(x-Math.floor(x)-.5)<1e-7)ties++;
+                }
+            }
+            textMarks=text;
+            compact=pixels<=2000000;
+            usePhase=marks<=32&&pixels<=131072||compact&&text>=32&&ties*8>=text;
+            shortRun=marks<=1024;
+        }
         private io.github.carstenartur.postscript.GraphicsModel.Color lastPaint;
         private int rgb;
         private BufferedImage scratch;
@@ -545,7 +597,8 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
                 lastPaint=color;
             }
             // Retain the half-pixel phase when a glyph lands exactly between columns.
-            boolean half=Math.abs(ox-Math.floor(ox)-0.5)<1e-7;
+            boolean grid=onGrid(ox,oy);
+            boolean half=(usePhase||large(sx))&&Math.abs(ox-Math.floor(ox)-0.5)<1e-7;
             var cache=half?halfTiles:tiles;
             var tile=cache.get(glyph);
             if(tile==null||Double.compare(tile.sx(),sx)!=0||Double.compare(tile.sy(),sy)!=0||tile.rgb()!=rgb){
@@ -571,7 +624,9 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
                 tile=new Tile(sx,sy,rgb,image,left,top);
                 area+=w*h;cache.put(glyph,tile);
             }
-            blit(g,tile.image(),(int)Math.floor(ox+(half?0:0.5))+tile.left(),(int)Math.floor(oy+0.5+1e-7)+tile.top());
+            int left=(int)(half?Math.floor(ox):Math.ceil(ox-0.5));
+            double epsilon=(compact&&grid||usePhase||large(sx))?1e-7:0;
+            blit(g,tile.image(),left+tile.left(),(int)Math.floor(oy+0.5+epsilon)+tile.top());
             return true;
         }
     }

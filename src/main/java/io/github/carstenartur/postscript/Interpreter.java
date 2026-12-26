@@ -4300,6 +4300,12 @@ public final class Interpreter {
             var m=graphics.matrix();
             var t=toDevice(m);
             if(rasterDevice==null||m.b()!=0||m.c()!=0||m.a()==0||m.d()==0)return t;
+            // For a coarse grid retain whole-point translations, allowing
+            // a few rounding units from repeated matrix products. Subpixel
+            // prologs still need their device-space tie breaking.
+            if(Math.min(Math.abs(t.a()),Math.abs(t.d()))>=1
+                    &&Math.abs(m.e()-Math.rint(m.e()))<=4*Math.ulp(m.e())
+                    &&Math.abs(m.f()-Math.rint(m.f()))<=4*Math.ulp(m.f()))return t;
             float p=(float)rasterDevice.pixelsPerPoint();
             double x=p*(float)m.a()*(float)(m.e()/m.a())-p*(float)rasterDevice.x();
             double y=(rasterDevice.height()+p*(float)rasterDevice.y())-p*(float)m.d()*(float)(m.f()/m.d());
