@@ -21,12 +21,26 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
             import './runtime.js'
             const vm = await globalThis.TeaVM.wasmGC.load('https://test.invalid/ps.wasm')
             export const exportRaster = vm.exports.exportRaster
+            export const openFirstRaster = vm.exports.openFirstRaster
+            export const readRasterBand = vm.exports.readRasterBand
             export const clearRasterPage = vm.exports.clearRasterPage
             export const renderVectorPdf = vm.exports.renderVectorPdf
             export const renderRgbaBand = vm.exports.renderRgbaBand
             export const renderRgba = vm.exports.renderRgba
         """))
     page.goto("https://test.invalid/")
+    page.evaluate("""async ()=>{
+        const {openFirstRaster, readRasterBand, clearRasterPage}=await import('/ps.mjs')
+        openFirstRaster("1 0 0 setrgbcolor 0 0 12 12 rectfill showpage 0 0 12 12 rectfill showpage",
+            1000000,100,100,600)
+        const band=readRasterBand(100,100,64,36)
+        if(band.length!==14400 || band.charCodeAt(0)!==255 || band.charCodeAt(1)!==0)
+            throw Error('Wrong device or page')
+        clearRasterPage()
+        let invalid=false
+        try {readRasterBand(100,100,0,1)}catch(e){invalid=true}
+        if(!invalid)throw Error('Stale page')
+    }""")
     if os.getenv("RASTER_GS"):
         errors=[]
         for cap in range(3):

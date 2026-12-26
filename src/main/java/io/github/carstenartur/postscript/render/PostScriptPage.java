@@ -64,16 +64,24 @@ public record PostScriptPage(GraphicsModel.Page model, double width, double heig
         if (model.sides() != GraphicsModel.Sides.UNSPECIFIED)
             throw new IOException("Duplex requires native output");
         canvas.transform(1, 0, 0, -1, 0, height);
+        GraphicsModel.Clip active=null;
         for (var d : model.drawings()) {
-            if (d.threshold() != null
-                    || d.ink() != null && d.ink().requiresNativeOutput())
-                throw new IOException(
-                        "Use native PostScript output for print-specific inks or halftones");
-            canvas.save();
-            for (var clip = d.clip(); clip != null; clip = clip.parent()) {
-                if (clip.stencilTile()) throw new IOException("Stencil clip requires native output");
-                canvas.clip(shape(clip.path(), Matrix.identity()), clip.evenOdd());
+            if(d.clip()!=active){
+                if(active!=null)canvas.restore();
+                active=d.clip();
+                if(active!=null)canvas.save();
+                for(var clip=active;clip!=null;clip=clip.parent()){
+                    if(clip.stencilTile() && canvas.band()==null)
+                        throw new IOException("Stencil clip requires raster output");
+                    canvas.clip(shape(clip.path(),Matrix.identity()),clip.evenOdd());
+                }
             }
+            canvas.save();
+            var threshold=d.threshold();
+            var ink=d.ink();
+            if(threshold!=null || ink!=null && ink.requiresNativeOutput())
+                canvas.printPaint(ink!=null && ink.overprint(),threshold==null?null:
+                        new Screen(threshold.width(),threshold.height(),threshold.values()));
             var c = d.color();
             int rgb =
                     0xff000000
@@ -82,13 +90,24 @@ public record PostScriptPage(GraphicsModel.Page model, double width, double heig
                             | channel(c.blue());
             if(d.raster()!=null){
                 var r=d.raster();
-                if((long)r.width()*r.height()>1_000_000) throw new IOException("Portable raster limit");
-                int[] pixels=new int[r.width()*r.height()];
-                r.copyArgb(pixels,rgb);
                 var m=r.imageToPage();
                 canvas.transform(m.a(),m.b(),m.c(),m.d(),m.e(),m.f());
                 canvas.transform(r.width(),0,0,r.height(),0,0);
-                canvas.pixels(r.width(),r.height(),pixels,r.interpolate());
+                canvas.samples(r.width(),r.height(),i->r.argb(i,rgb),r.interpolate());
+            } else if(d.shading()!=null && canvas.band()!=null){
+                var band=canvas.band();
+                int cols=band.right()-band.left(),rows=band.end()-band.first();
+                if(cols<=0 || rows<=0){
+                    canvas.restore();
+                    continue;
+                }
+                double sx=width/band.width(),sy=height/band.height();
+                var r=d.shading().raster(band.left()*sx,height-(band.top()+band.end())*sy,
+                        cols*sx,rows*sy,cols,rows,4_000_000);
+                var m=r.imageToPage();
+                canvas.transform(m.a(),m.b(),m.c(),m.d(),m.e(),m.f());
+                canvas.transform(r.width(),0,0,r.height(),0,0);
+                canvas.samples(r.width(),r.height(),i->r.argb(i,rgb),false);
             } else if(d.shading()!=null){
                 if(!(d.shading() instanceof ContinuousShading shade)) throw new IOException("Mesh requires native output");
                 var m=shade.matrix();
@@ -118,6 +137,7 @@ public record PostScriptPage(GraphicsModel.Page model, double width, double heig
                         null);
             canvas.restore();
         }
+        if(active!=null)canvas.restore();
     }
 
 }

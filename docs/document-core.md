@@ -52,8 +52,10 @@ Call `clearRasterPage()` to release it early. `setRasterFonts(fonts)` accepts
 the packed host-font string used for SVG (name, colon, byte count, colon,
 binary string for each face). It invalidates the page. An empty string resets
 the worker to embedded fonts. Process one
-strip at a time and discard partial output on failure. The page limit is
-64 million pixels and the strip limit is four million. JVM callers can
+strip at a time and discard partial output on failure. A logical page can span
+100 million pixels (16,384 columns and 32,768 rows maximum). Strips are
+limited to four million pixels. The PNG and PDF encoders retain their
+64-million-pixel and 16,384-per-axis limits. JVM callers can
 reuse one PostScriptPage with RasterPage.renderBands.
 
 Use `exportRaster(source,budget,width,height,columns,rows,bandHeight,pdf,sink)`
@@ -79,14 +81,17 @@ From the corpus root run the following against a compiled Wasm target.
 The local input set, fonts and Ghostscript images are separate from this repository.
 
 ```sh
-python /path/to/scripts/check-raster-corpus.py /path/to/target/browser --fonts fonts > results.jsonl
+python /path/to/scripts/check-raster-corpus.py /path/to/target/browser --fonts fonts --cmyk cmyk21.bin > results.jsonl
 ```
 
 Use the original 1,000-row 72.tsv manifest with point extents and the gs98
 RGB references. The test subtracts the EPS origin and computes physical
 dimensions from rounded-up pixel extents at 0.12 pt per pixel. Each of three
 workers took every third entry with --start 0, 1 or 2 and --step 3.
-The test supplied Liberation Sans, Serif and Mono under Helvetica, Times
+
+### Initial measurements
+
+The original test supplied Liberation Sans, Serif and Mono under Helvetica, Times
 and Courier aliases with regular, bold, italic and bold-italic variants
 within the four-million-byte font budget. Missing faces can affect results.
 
@@ -110,3 +115,41 @@ and PNG, excluding quality checks. Wasm median wall time for completed pages
 was 66.0 ms including interpretation and RGBA transfer to JS, excluding PNG
 and reference comparisons. Do not rank the two engines by these different
 timings. Use separate processes for memory checks without loaded references.
+
+### First-page device profile
+
+Use `openFirstRaster(source,budget,columns,rows,dpi)` once per document, then
+`readRasterBand(columns,rows,top,count)` with the same dimensions, and
+`clearRasterPage()` in a finally block. The physical raster device is visible
+to the program. For strict single-page input use `openRaster` with page extents
+in points. Limit untrusted jobs separately with a worker deadline. The caller
+can allow up to 120 million interpreter operations and 10 million input bytes.
+Image capacity scales with input and device size up to 8 million pixels and
+25 million component samples. A higher execution ceiling can increase cost.
+
+The December 2026 run used the first page at 600 dpi, three Chromium workers
+with Wasm GC, up to 512 rows per strip and a new tab every 30 cases. Supply
+31 URW Base35 OTF files (omit URWGothic) via `--base35` or the equivalent
+`--fonts` pack. The full API permits 35 faces. The pack SHA-256 was
+`25838f76369b4276dd45add5d04f5e26b1c7189a4cdcb639b0e4399461550d72`.
+The supplied 21⁴ CMYK-to-RGB table SHA-256 was
+`9ca11fd57dde77add8c0b4f9033c6f6206a1f26df4f6951596f03295b0bdced7`.
+Call `setRasterCmyk(21,table)` with a binary string or reset with grid zero.
+Host resources are external. Spot colors use alternate display colors and
+overprint uses a multiplicative RGB approximation. Threshold screens use
+page coordinates. These previews cannot certify plate separations.
+
+Of 1,000 distinct inputs, 982 passed, including every one of the original
+561 passes. Fourteen were outside tolerance. Two hit the raster work limit,
+one required an unsupported fill and one requested native duplex output.
+All four count against the pass rate. Both original error bounds and the
+nonblank check remained fixed. Resource ceilings, fonts, color conversion
+and first-page handling changed, so the two runs do not isolate any one fix.
+
+For 996 completed images the unweighted mean RGB MAE was 0.2155% of
+full scale. Median and nearest-rank p95 for interpretation, rasterization
+and RGBA transfer were 148.25 and 1,569 ms, excluding PNG, source loading
+and reference comparison. Concurrent local tests can affect timings.
+Sampled peak PSS was 694.8–739.7 MiB per Chromium process tree with the
+streaming reference comparison active. See the AFP raster report for
+separate export measurements.

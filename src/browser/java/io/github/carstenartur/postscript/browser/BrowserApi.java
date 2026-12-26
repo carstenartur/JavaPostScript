@@ -49,18 +49,65 @@ public final class BrowserApi {
     private record Cached(String source,int budget,double width,double height,
                           io.github.carstenartur.document.Page page){}
     private static Cached cached;
+    private static io.github.carstenartur.postscript.CmykColorTransform rasterColors;
+
+    @JSExport public static void setRasterCmyk(int grid,String table){
+        if(grid!=0 && (grid<2 || grid>21 || table==null || table.length()!=3*grid*grid*grid*grid))
+            throw new IllegalArgumentException("CMYK table size");
+        rasterColors=grid==0?null:new io.github.carstenartur.postscript.SampledCmykTransform(grid,bytes(table,600000));
+        clearRasterPage();
+    }
+
+    /** Parse once and avoid moving the source across the Wasm boundary on every strip. */
+    @JSExport public static void openRaster(String source,int budget,double width,double height)
+            throws java.io.IOException {
+        clearRasterPage();
+        prepare(source,budget,width,height);
+    }
+
+    /** First-page preview on a concrete device. The caller specifies a hard operation ceiling. */
+    @JSExport public static void openFirstRaster(String source,int budget,int columns,int rows,double dpi){
+        clearRasterPage();
+        if(!(dpi>0 && dpi<=9600) || columns<1 || rows<1 || columns>16384 || rows>32768 ||
+                (long)columns*rows>100_000_000L || budget<1 || budget>120_000_000 || source.length()>10_000_000)
+            throw new IllegalArgumentException("Invalid device budget");
+        double scale=dpi/72;
+        var device=new io.github.carstenartur.postscript.Interpreter.RasterDevice(0,0,scale,columns,rows);
+        var vm=rasterInterpreter(budget,source.length(),(long)columns*rows,device);
+        var first=vm.renderFirstPageStreaming(new java.io.ByteArrayInputStream(bytes(source,10_000_000)));
+        var page=new io.github.carstenartur.postscript.render.PostScriptPage(first,columns/scale,rows/scale);
+        cached=new Cached(null,budget,columns/scale,rows/scale,page);
+    }
+
+    private static io.github.carstenartur.postscript.Interpreter rasterInterpreter(int budget,
+            int length,long outputPixels,io.github.carstenartur.postscript.Interpreter.RasterDevice device){
+        int pixels=(int)Math.min(8_000_000L,Math.max(1_000_000L,Math.max(4L*length,outputPixels)));
+        return new io.github.carstenartur.postscript.Interpreter(budget,rasterFonts,
+                10_000_000,Math.min(25_000_000,4*pixels),pixels,
+                new io.github.carstenartur.postscript.PortableJpegDecoder(),rasterColors,
+                new io.github.carstenartur.postscript.VirtualFileSystem(java.util.Map.of(),java.util.Set.of("%stdout"),1048576),
+                new io.github.carstenartur.postscript.PortablePathResolver(),MaskSampling.HONOR_HINT,device);
+    }
+
+    @JSExport public static String readRasterBand(int columns,int rows,int top,int count)
+            throws java.io.IOException {
+        if(cached==null)throw new IllegalStateException("No prepared page");
+        return io.github.carstenartur.document.raster.RasterPage.rgbaBand(
+                cached.page,columns,rows,top,count,null,null);
+    }
 
     @JSExport public static void clearRasterPage(){cached=null;}
 
     private static io.github.carstenartur.document.Page prepare(String source,int budget,double width,double height)
             throws java.io.IOException {
-        if(budget<=0 || budget>1_000_000 || source.length()>1_000_000 ||
+        if(budget<=0 || budget>120_000_000 || source.length()>10_000_000 ||
                 !(width>0 && width<=20000 && height>0 && height<=20000))
             throw new IllegalArgumentException("browser limits");
         if(cached!=null && cached.budget==budget && cached.width==width && cached.height==height
                 && source.equals(cached.source))return cached.page;
         cached=null;
-        var pages=interpreter(budget,rasterFonts).renderPagesStreaming(source);
+        var vm=rasterInterpreter(budget,source.length(),(long)(width*height*16),null);
+        var pages=vm.renderPagesStreaming(source);
         if(pages.size()!=1)throw new IllegalArgumentException("Expected one page");
         var page=new io.github.carstenartur.postscript.render.PostScriptPage(pages.getFirst(),width,height);
         cached=new Cached(source,budget,width,height,page);
@@ -132,11 +179,11 @@ public final class BrowserApi {
 
     private static io.github.carstenartur.postscript.FontMetricsProvider fontMap(String fonts){
         if(fonts==null)fonts="";
-        if(fonts.length()>4_003_000)throw new IllegalArgumentException("font limits");
+        if(fonts.length()>8_006_000)throw new IllegalArgumentException("font limits");
         var supplied=new java.util.HashMap<String,byte[]>();
         for(int at=0;at<fonts.length();){
             int end=fonts.indexOf(':',at);
-            if(end<=at||end-at>128||supplied.size()>=16)throw new IllegalArgumentException("font name");
+            if(end<=at||end-at>128||supplied.size()>=35)throw new IllegalArgumentException("font name");
             String name=fonts.substring(at,end);
             int next=fonts.indexOf(':',end+1);
             if(next<0||next-end>8)throw new IllegalArgumentException("font length");

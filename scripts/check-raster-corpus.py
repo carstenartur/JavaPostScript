@@ -3,8 +3,8 @@
 Run from the corpus directory with the path to target/browser as argument.
 72.tsv lists relative source paths and x, y, width, height in points. Reference
 files are gs98/600-<source basename>.zst. Optionally supply packed host fonts.
-Requires Python zstandard and Playwright with Chromium. Comparison keeps the
-reference bytes in Chromium, so measure renderer memory separately.
+Requires Python zstandard and Playwright with Chromium. Reference rows are streamed.
+Use separate export processes for measurements without the comparison harness.
 """
 import argparse
 import json
@@ -19,7 +19,11 @@ from playwright.sync_api import sync_playwright
 
 parser = argparse.ArgumentParser()
 parser.add_argument('modules', type=Path)
-parser.add_argument('--fonts', type=Path)
+faces = parser.add_mutually_exclusive_group()
+faces.add_argument('--fonts', type=Path)
+faces.add_argument('--base35', type=Path, help='local URW Base35 OTF directory')
+parser.add_argument('--cmyk', type=Path, help='optional 21^4 sampled CMYK table')
+parser.add_argument('--budget', type=int, default=120_000_000)
 parser.add_argument('--start', type=int, default=0)
 parser.add_argument('--step', type=int, default=1)
 args = parser.parse_args()
@@ -28,6 +32,34 @@ rows = [line.split() for line in Path('72.tsv').read_text().splitlines()]
 
 def extent(points):
     return (int(points)*25+2)//3
+
+
+def base_fonts(directory):
+    aliases = {'NimbusSansNarrow': 'Helvetica-Narrow', 'NimbusSans': 'Helvetica',
+               'NimbusRoman': 'Times', 'NimbusMonoPS': 'Courier', 'C059': 'NewCenturySchlbk',
+               'URWBookman': 'Bookman', 'StandardSymbolsPS': 'Symbol', 'D050000L': 'ZapfDingbats',
+               'Z003': 'ZapfChancery', 'P052': 'Palatino', 'URWGothic': 'AvantGarde'}
+    data = bytearray()
+    for path in sorted(directory.glob('*.otf')):
+        family, _, style = path.stem.partition('-')
+        if family not in aliases:
+            continue
+        name = aliases[family]
+        if name.startswith(('Courier', 'Helvetica')):
+            style = '' if style == 'Regular' else style.replace('Italic', 'Oblique')
+        elif name == 'Times' and style == 'Regular':
+            style = 'Roman'
+        if style:
+            name += '-' + style.replace('BdIta', 'BoldItalic')
+        font = path.read_bytes()
+        data.extend(f'{name}:{len(font)}:'.encode('ascii'))
+        data.extend(font)
+    return bytes(data)
+
+
+if args.step < 1 or args.start < 0:
+    parser.error('Invalid start or step')
+fonts = base_fonts(args.base35) if args.base35 else args.fonts.read_bytes() if args.fonts else b''
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -39,7 +71,9 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == '/':
             data, mime = b'<html></html>', 'text/html'
         elif self.path == '/fonts':
-            data = args.fonts.read_bytes() if args.fonts else b''
+            data = fonts
+        elif self.path == '/colors':
+            data = args.cmyk.read_bytes() if args.cmyk else b''
         elif self.path in ('/postscript.wasm', '/classes.wasm-runtime.js'):
             data = (args.modules / self.path[1:]).read_bytes()
             mime = 'application/wasm' if self.path.endswith('.wasm') else 'text/javascript'
@@ -52,10 +86,15 @@ class Handler(BaseHTTPRequestHandler):
                 size = 3*extent(width)*extent(height)
                 with open('gs98/600-'+source.name+'.zst', 'rb') as raw:
                     with zstandard.ZstdDecompressor().stream_reader(raw) as stream:
-                        data = stream.read(size+1)
-                if len(data) != size:
-                    self.send_error(422)
-                    return
+                        self.send_response(200)
+                        self.send_header('Content-Length', str(size))
+                        self.end_headers()
+                        try:
+                            while chunk := stream.read(262144):
+                                self.wfile.write(chunk)
+                        except (BrokenPipeError, ConnectionResetError):
+                            pass
+                        return
         else:
             self.send_error(404)
             return
@@ -69,47 +108,73 @@ class Handler(BaseHTTPRequestHandler):
 with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server, sync_playwright() as pw:
     Thread(target=server.serve_forever, daemon=True).start()
     browser = pw.chromium.launch(executable_path=os.getenv('CHROME_BIN'))
-    page = browser.new_page()
-    page.goto('http://127.0.0.1:%d/' % server.server_port)
-    page.evaluate("""async () => {
-        await import('/classes.wasm-runtime.js')
-        window.mod=(await TeaVM.wasmGC.load('/postscript.wasm')).exports
-        window.binary=async path=>{
-            const response=await fetch(path)
-            if(!response.ok) throw Error(path)
-            const a=new Uint8Array(await response.arrayBuffer())
-            let s=''
-            for(let i=0;i<a.length;i+=8192)s+=String.fromCharCode(...a.subarray(i,i+8192))
-            return s
-        }
-        mod.setRasterFonts(await binary('/fonts'))
-    }""")
-    for n in range(args.start, len(rows), args.step):
-        key, x, y, width, height = rows[n]
+    def fresh_page():
+        page = browser.new_page()
+        page.goto('http://127.0.0.1:%d/' % server.server_port)
+        page.evaluate("""async () => {
+            await import('/classes.wasm-runtime.js')
+            window.mod=(await TeaVM.wasmGC.load('/postscript.wasm')).exports
+            window.binary=async path=>{
+                const response=await fetch(path)
+                if(!response.ok) throw Error(path)
+                const a=new Uint8Array(await response.arrayBuffer())
+                let s=''
+                for(let i=0;i<a.length;i+=8192)s+=String.fromCharCode(...a.subarray(i,i+8192))
+                return s
+            }
+            mod.setRasterFonts(await binary('/fonts'))
+            const colors=await binary('/colors')
+            if(colors)mod.setRasterCmyk(21,colors)
+        }""")
+        return page
+
+    page = None
+    for ordinal, n in enumerate(range(args.start, len(rows), args.step)):
+        if page is None or ordinal % 30 == 0:
+            if page:
+                page.close()
+            page = fresh_page()
+        filename, x, y, width, height = rows[n]
         try:
-            result = page.evaluate(r"""async ([n,x,y,w,h])=>{
+            result = page.evaluate(r"""async ([n,x,y,w,h,budget])=>{
                 const source=((x||y)?(-x)+' '+(-y)+' translate\n':'')+await binary('/s'+n)
-                let ms=0,error=0,ink=0,mass=0,ref
-                for(let top=0;top<h;top+=256){
-                    const count=Math.min(256,h-top),start=performance.now()
-                    const raw=mod.renderRgbaBand(source,1000000,w*.12,h*.12,w,h,top,count)
-                    ms+=performance.now()-start
-                    if(!ref)ref=new Uint8Array(await (await fetch('/r'+n)).arrayBuffer())
-                    if(raw.length!==4*w*count || ref.length!==3*w*h)throw Error('Incorrect image size')
-                    for(let j=0,k=3*w*top;j<raw.length;j+=4){
-                        for(let c=0;c<3;c++){
-                            const a=raw.charCodeAt(j+c),b=ref[k++]
+                const start=performance.now()
+                mod.openFirstRaster(source,budget,w,h,600)
+                let ms=performance.now()-start,error=0,ink=0,mass=0,reader,chunk,offset=0
+                const band=Math.min(512,Math.floor(4000000/w))
+                for(let top=0;top<h;top+=band){
+                    const count=Math.min(band,h-top),before=performance.now()
+                    const raw=mod.readRasterBand(w,h,top,count)
+                    ms+=performance.now()-before
+                    if(raw.length!==4*w*count)throw Error('Incorrect image size')
+                    if(!reader)reader=(await fetch('/r'+n)).body.getReader()
+                    let j=0
+                    while(j<raw.length){
+                        if(!chunk || offset===chunk.length){
+                            chunk=(await reader.read()).value
+                            if(!chunk)throw Error('Truncated reference')
+                            offset=0
+                        }
+                        // A network chunk can end between any two channels.
+                        const end=Math.min(chunk.length,offset+3*w*count-j+Math.floor(j/4))
+                        while(offset<end){
+                            const a=raw.charCodeAt(j++),b=chunk[offset++]
                             error+=Math.abs(a-b)
                             mass+=255-a
                             ink+=255-b
+                            if((j&3)===3)j++
                         }
                     }
                 }
+                if(offset!==chunk.length || !(await reader.read()).done)throw Error('Extra reference data')
+                mod.clearRasterPage()
                 const mae=error/(w*h*3*255)
                 return {ms,mae,inkError:error/ink,pass:mae<=.02 && error<=ink*.2 && mass>0}
-            }""", [n, int(x), int(y), extent(width), extent(height)])
+            }""", [n, int(x), int(y), extent(width), extent(height), args.budget])
         except Exception as exc:
             result = {'pass': False, 'error': str(exc).splitlines()[0][:160]}
-        print(json.dumps({'index': n, 'file': key, **result}), flush=True)
+            if page.is_closed() or 'crashed' in str(exc):
+                page = None
+        print(json.dumps({'index': n, 'file': filename, **result}), flush=True)
     browser.close()
     server.shutdown()
