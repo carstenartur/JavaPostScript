@@ -2,6 +2,7 @@ package io.github.carstenartur.postscript.render;
 
 import io.github.carstenartur.document.Page;
 import io.github.carstenartur.postscript.GraphicsModel;
+import io.github.carstenartur.postscript.ContinuousShading;
 import io.github.carstenartur.postscript.GraphicsModel.Matrix;
 import java.io.IOException;
 import java.util.List;
@@ -42,19 +43,32 @@ public record PostScriptPage(GraphicsModel.Page model, double width, double heig
         return (int) Math.round(v * 255);
     }
 
+    private static Page.Stop stop(double t,List<Double> c) throws IOException {
+        if(c.size()!=3)throw new IOException("Expected RGB shading");
+        return new Page.Stop(t,c.get(0),c.get(1),c.get(2));
+    }
+
+    private static Page.Gradient gradient(ContinuousShading shade) throws IOException {
+        var unit=List.of(0.,1.);
+        if((shade.type()!=2 && shade.type()!=3) || !shade.colorSpace().equals("DeviceRGB")
+                || !unit.equals(shade.domain()) || !(shade.function() instanceof ContinuousShading.Exponential e)
+                || e.exponent()!=1 || !unit.equals(e.domain())
+                || !(e.range().isEmpty() || e.range().equals(List.of(0.,1.,0.,1.,0.,1.))))
+            throw new IOException("Shading requires native output");
+        return new Page.Gradient(shade.coords(),List.of(stop(0,e.c0()),stop(1,e.c1())),
+                shade.extendStart(),shade.extendEnd());
+    }
+
     @Override
     public void replay(Canvas canvas) throws IOException {
         if (model.sides() != GraphicsModel.Sides.UNSPECIFIED)
             throw new IOException("Duplex requires native output");
         canvas.transform(1, 0, 0, -1, 0, height);
         for (var d : model.drawings()) {
-            if (d.raster() != null
-                    || d.shading() != null
-                    || d.threshold() != null
+            if (d.threshold() != null
                     || d.ink() != null && d.ink().requiresNativeOutput())
                 throw new IOException(
-                        "Use native PostScript output for images, shadings and print-specific"
-                            + " inks");
+                        "Use native PostScript output for print-specific inks or halftones");
             canvas.save();
             for (var clip = d.clip(); clip != null; clip = clip.parent()) {
                 if (clip.stencilTile()) throw new IOException("Stencil clip requires native output");
@@ -66,7 +80,21 @@ public record PostScriptPage(GraphicsModel.Page model, double width, double heig
                             | channel(c.red()) << 16
                             | channel(c.green()) << 8
                             | channel(c.blue());
-            if (d.paint() == GraphicsModel.Paint.STROKE) {
+            if(d.raster()!=null){
+                var r=d.raster();
+                if((long)r.width()*r.height()>1_000_000) throw new IOException("Portable raster limit");
+                int[] pixels=new int[r.width()*r.height()];
+                r.copyArgb(pixels,rgb);
+                var m=r.imageToPage();
+                canvas.transform(m.a(),m.b(),m.c(),m.d(),m.e(),m.f());
+                canvas.transform(r.width(),0,0,r.height(),0,0);
+                canvas.pixels(r.width(),r.height(),pixels,r.interpolate());
+            } else if(d.shading()!=null){
+                if(!(d.shading() instanceof ContinuousShading shade)) throw new IOException("Mesh requires native output");
+                var m=shade.matrix();
+                canvas.transform(m.a(),m.b(),m.c(),m.d(),m.e(),m.f());
+                canvas.shade(gradient(shade));
+            } else if (d.paint() == GraphicsModel.Paint.STROKE) {
                 var m = d.strokeMatrix();
                 canvas.transform(m.a(), m.b(), m.c(), m.d(), m.e(), m.f());
                 canvas.path(

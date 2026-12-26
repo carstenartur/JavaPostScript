@@ -247,7 +247,10 @@ public final class PdfRenderer implements PageRenderer<byte[]> {
                     var shade=drawing.shading();String name="Sh"+(++shadeIndex);int object;
                     if(shade instanceof ContinuousShading continuous){
                         object=reserve();
-                        object(object,"<< /ShadingType "+continuous.type()+" /ColorSpace "+colorSpace(continuous)+(continuous.type()==1?" /Domain "+array(continuous.domain()):" /Coords "+array(continuous.coords())+" /Domain "+array(continuous.domain())+" /Extend ["+continuous.extendStart()+" "+continuous.extendEnd()+"]")+" /Function "+function(continuous.function())+" >>");
+                        object(object,io.github.carstenartur.document.pdf.PdfShading.dictionary(
+                                continuous.type(),colorSpace(continuous),array(continuous.coords()),
+                                array(continuous.domain()),continuous.extendStart(),continuous.extendEnd(),
+                                function(continuous.function())));
                     }else if(shade instanceof MeshShading mesh)object=mesh(mesh);
                     else if(shade instanceof PatchShading patch)object=patch(patch);
                     else throw new IllegalStateException("unknown shading");

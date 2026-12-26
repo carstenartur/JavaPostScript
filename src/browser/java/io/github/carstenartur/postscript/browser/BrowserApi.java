@@ -20,14 +20,32 @@ public final class BrowserApi {
         var out=new java.io.ByteArrayOutputStream();
         var pdf=new io.github.carstenartur.document.pdf.PdfDocument(out,null,
                 bytes(profile,1<<24),bytes(id,16),32L<<20);
-        var interpreter=new io.github.carstenartur.postscript.Interpreter(budget,
-                new io.github.carstenartur.postscript.PortableTrueType(),1000000,budget,budget,
-                new io.github.carstenartur.postscript.PortableJpegDecoder(),null,null,
-                new io.github.carstenartur.postscript.PortablePathResolver(),MaskSampling.HONOR_HINT);
+        var interpreter=interpreter(budget);
         for(var page:interpreter.renderPagesStreaming(source))
             pdf.accept(new io.github.carstenartur.postscript.render.PostScriptPage(page,width,height));
         pdf.finish();
         return out.toString(java.nio.charset.StandardCharsets.ISO_8859_1);
+    }
+
+    private static io.github.carstenartur.postscript.Interpreter interpreter(int budget) {
+        return new io.github.carstenartur.postscript.Interpreter(budget,
+                new io.github.carstenartur.postscript.PortableTrueType(),1000000,budget,budget,
+                new io.github.carstenartur.postscript.PortableJpegDecoder(),null,null,
+                new io.github.carstenartur.postscript.PortablePathResolver(),MaskSampling.HONOR_HINT);
+    }
+
+    /** One page, opaque white background, binary RGBA bytes in row-major order. */
+    @JSExport
+    public static String renderRgba(String source,int budget,double width,double height,
+                                    int columns,int rows) throws java.io.IOException {
+        if(budget<=0 || budget>1_000_000 || source.length()>1_000_000 ||
+                !(width>0 && width<=20000 && height>0 && height<=20000))
+            throw new IllegalArgumentException("browser limits");
+        var pages=interpreter(budget).renderPagesStreaming(source);
+        if(pages.size()!=1)throw new IllegalArgumentException("Expected one page");
+        return io.github.carstenartur.document.raster.RasterPage.rgba(
+                new io.github.carstenartur.postscript.render.PostScriptPage(pages.getFirst(),width,height),
+                columns,rows);
     }
 
     private static byte[] bytes(String s,int limit) {

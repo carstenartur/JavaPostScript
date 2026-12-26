@@ -15,20 +15,33 @@ python scripts/check-vector-pdf.py target/browser/postscript.wasm "$ICC" verapdf
 
 The Python checks need Playwright, Chromium and a trusted sRGB display profile.
 Set CHROME_BIN for a local Chromium executable. Both tests load local assets,
-render two pages and run the external PDF/A-2b validator.
+render four pages, sample image and gradient colors with PyMuPDF and run
+the external PDF/A-2b validator. They also check RGBA output directly.
 
 The JVM PdfRenderer still handles device inks, shading functions, rasters
 and print settings. PdfObjects writes the common PDF structure and PDF/A-2b
-metadata. PostScriptPage adapts basic vector drawings to the neutral Page
+metadata. PostScriptPage adapts paths, raster images and simple RGB gradients to the neutral Page
 contract. The raw TeaVM ES module and Wasm exports provide
 `renderVectorPdf(source, budget, width, height, profile, id)`. Width and height
 are points at origin (0,0). Pass two nulls for ordinary PDF. For PDF/A use a
 trusted sRGB ICC profile and fresh 16-byte identifier, each as a binary string.
 The return value is a binary string. Convert it with
 `Uint8Array.from(result, c => c.charCodeAt(0))`. The output limit is 32 MiB.
-This entry point retains interpreted pages and rejects images, shadings,
-stencil clips, duplex and unsupported inks. Run it in a worker for untrusted
-jobs and validate archival results. The npm convenience wrapper still exposes SVG.
+This entry point retains interpreted pages. Images up to one million pixels
+use straight ARGB with an optional soft mask. Interpolation is rejected for
+archival output. Axial and radial DeviceRGB shading with a unit domain and
+linear Type 2 function stays vector. Meshes, stencil clips, duplex and
+print-specific inks require the native renderer. Run the module in a worker
+and validate archival results. The npm convenience wrapper still exposes SVG.
+
+The JS and Wasm modules also export
+`renderRgba(source,budget,width,height,columns,rows)` for a single page.
+Convert the returned binary string with Uint8ClampedArray.from and charCodeAt(0).
+Output uses four bytes per pixel, RGBA, white background, top row first.
+The portable renderer handles filled contours, simple straight lines,
+rectangular clips, nearest-neighbor raster images, axial and concentric
+radial gradients. Unsupported operations fail explicitly. The limit is
+four million pixels and 16,384 per axis.
 
 PortableTrueType and CffOutline use the shared font primitives. The host decoder
 delegates JPEG and CCITT to the desktop package. The portable provider handles
