@@ -104,7 +104,7 @@ been independently certified as fully conforming. The partial entries include:
   implementation extension selects a bounded TTC face with /FontIndex and
   accepts OpenType CFF1 outlines (unhinted Type 2, local/global subroutines,
   CID-keyed CFF FDSelect 0/3 parsing). Full PostScript CID resource/CMap
-  composition (beyond the bounded horizontal CIDFontType 2 implementation described
+  composition (beyond the bounded CID implementations described
   below), nested stateful mappings, other FMapTypes, CFF2 and seac,
   nonstandard CFF FontMatrix, stroked glyph paths, variable fonts, sfnt
   padding variants, and full font-cache/device semantics remain open.
@@ -116,8 +116,8 @@ been independently certified as fully conforming. The partial entries include:
 - Explicit graphics-state objects, clip save/restore, bbox declarations, user
   paths in ordinary and bounded encoded forms, point/region hit testing, and
   FormType 1 painting are supported. Curves, stroke outlines, hit testing and
-  bounding geometry inherit approximation limits; user-path and form caching
-  are not implemented. Smoothness and stroke-adjust flags are recorded, not full
+  bounding geometry inherit approximation limits; bounded user-path caching now retains normalized paths; form caching
+  is not implemented. Smoothness and stroke-adjust flags are recorded, not full
   device rasterization algorithms. Null device suppresses marking.
 - Cache, VM, user, system and device parameter operators expose bounded logical
   subsets, not real PostScript VM/GC, job control, printer devices or cache eviction
@@ -126,24 +126,37 @@ been independently certified as fully conforming. The partial entries include:
 - Transfer/black generation/undercolor removal procedures are sampled on a bounded
   grid using the restricted calculator evaluator. Transfer affects contone path,
   image and shading output. Screen, halftone and color-rendering descriptors are
-  retained; physical halftone screening and general CIE color rendering are not
-  reproduced. Device CMYK overprint is retained for unprofiled native PDF vector
-  marks; SVG/Java2D and other paints do not emulate separation plates.
-- Binary object output supports short binary object sequences (up to 65535 bytes),
+  retained; physical halftone screening and general CRD execution are not
+  reproduced. Indexed palettes, Separation and DeviceN with bounded calculator
+  tint transforms, and CIEBasedA/ABC matrix conversion with white-point adaptation
+  are supported for vector marks and bounded ImageType 1 dictionary images. Native PDF can preserve vector spot names and tint
+  functions; SVG/Java2D use alternate contone colors, not physical plates.
+  Custom-space images are converted to contone RGB; native separation image
+  planes and arbitrary CIE decode procedures remain open.
+  Device CMYK overprint is retained for unprofiled native PDF vector marks.
+- Binary-object input and output support short and extended-length sequences,
   numeric/name/string/boolean/null/mark/array/procedure records in formats 1–4,
-  including nested arrays. Extended-length records, arbitrary binary token input,
-  indexed/system names and exact bound-operator encoding remain open.
-- Composefont supports one horizontal TrueType CIDFontType 2 descendant,
-  Identity-H and explicit CMap code-space, CID char and CID range definitions;
-  CIDMap string, array or numeric offset mapping. Vertical CMaps, CIDFontType 0,
-  multiple descendants, usecmap, notdef ranges and broader CMap composition
-  remain open.
+  including nested arrays. Binary scalar tokens, homogeneous numeric arrays and
+  standard indexed system names are supported; native real tokens choose the
+  little-endian convention. User-defined name tables, cyclic sequences and
+  exact bound-operator encoding remain open.
+- Composefont supports multiple TrueType CIDFontType 2 descendants, Identity-H
+  and Identity-V, explicit code spaces, CID char/range and notdef char/range,
+  usefont and usecmap. TrueType vertical metrics use vhea/vmtx. A bounded
+  CIDFontType 0 path accepts direct GlyphData Type 1 charstrings with FDArray
+  and CIDMapOffset; external StartData, SubrMap and broader CIDFontType 0
+  semantics remain open. CIDMap string, array or numeric offset mapping is
+  supported for Type 2.
+- SubFileDecode supports bounded streaming byte counts and marker-delimited
+  input (including repeated markers and overlaps), positional and dictionary
+  parameters. Other filter and image special cases remain tracked.
 - Portable JS and Wasm GC output shares the core and SVG model. Actual Chromium
   tests cover JavaScript/Wasm/worker, canvas pixels, binary input, TrueType,
   function and mesh shading, clip holes, strokepath, pattern strokes, and
   baseline/progressive JPEG, CFF/TTC, CMYK, Coons/tensor meshes, hairlines
   and page orientation. Extended user-path, graphics-state, transfer and CID
-  rendering are included in the Chromium regression suite. Desktop standard-font metrics, ICC color
+  rendering are included in the Chromium regression suite, including vertical
+  CID metrics, Separation marks, binary numeric tokens, and Indexed images. Desktop standard-font metrics, ICC color
   management and full curve/stroke precision remain open for the portable
   browser entry point. Browser worker termination is recommended for
   untrusted jobs.
@@ -156,9 +169,17 @@ Level 3 compliance.
 Run `python3 scripts/audit-reference-operators.py` (optionally `--gs PATH`).
 It reports registry status and whether each name is a native operator in the
 installed Ghostscript system dictionary. On local Ghostscript 10.05.1, the
-non-dot native set contains 344 names, 316 intersect the 342 registered
-names, and 28 remain reference-only/unclassified. Ghostscript also implements some standard operators as
-procedures, and some native names are vendor extensions. These numbers must
-not be interpreted as a compliance percentage. A complete independently
-reviewed Adobe edition inventory and per-operator semantic certification
-remain necessary.
+non-dot native set contains 344 names. The formerly unclassified 28 names
+are recorded in `ghostscript-classification.tsv`: five now registered, the
+other 23 provisionally categorized as implementation, host/device, display,
+application, or optional operators. The classification is a discovery audit,
+not an independently certified Adobe inventory; Ghostscript also implements
+some standard names as procedures. The script flags previously unseen names.
+A complete independently reviewed Adobe edition inventory and per-operator
+semantic certification remain necessary.
+
+References:
+- Adobe PostScript Language Reference, third edition, sections 3.14 and 4.8
+  (binary encoding and graphics); operator reference in chapter 8.
+- Adobe Technical Note 5014, *Adobe CMap and CIDFont Files Specification*.
+- Adobe Technical Note 5012, *The Type 42 Font Format Specification*.

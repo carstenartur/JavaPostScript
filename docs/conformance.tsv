@@ -341,3 +341,14 @@ begincidchar	partial
 endcidchar	partial
 begincidrange	partial
 endcidrange	partial
+beginnotdefchar	partial
+endnotdefchar	partial
+beginnotdefrange	partial
+endnotdefrange	partial
+usecmap	partial
+usefont	partial
+ucachestatus	partial
+setucacheparams	partial
+findcolorrendering	partial
+currentshared	partial
+setshared	partial

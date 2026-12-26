@@ -12,6 +12,7 @@ const product = new Map([
   ['/progressive-fixture.ps', 'text/plain'],
   ['/cff-fixture.ps', 'text/plain'],
   ['/ttc-fixture.ps', 'text/plain'],
+  ['/vertical-fixture.ps', 'text/plain'],
   ['/worker.js', 'text/javascript'],
   ['/dist/postscript.js', 'text/javascript'],
   ['/dist/classes.wasm-runtime.js', 'text/javascript'],
@@ -99,7 +100,11 @@ try {
     const userPath = '/p {0 0 20 20 setbbox 0 0 moveto 10 0 lineto 10 10 lineto 0 10 lineto closepath} def /g gstate def {1 exch sub} settransfer 0 setgray /p load ufill g setgstate 1 0 0 setrgbcolor 10 0 10 10 rectfill';
     // CIDFont uses the same original synthetic TrueType fixture as the Type42 test.
     const cid = triangle.substring(0,triangle.indexOf('definefont')+'definefont'.length)+' pop /CID << /CIDFontType 2 /CIDCount 2 /CIDMap <0001> /GDBytes 1 /FontMatrix [1 0 0 1 0 0] /sfnts /Triangle findfont /sfnts get >> /CIDFont defineresource pop /Comp /Identity-H [/CID] composefont 10 scalefont setfont 2 2 moveto <0001> show';
-    const cases = [progressive,hole,stroke,grid,mesh,calculator,patternedStroke,cff,ttc,coons,tensor,cmyk,hairline,orient,composite(3),composite(8),userPath,cid];
+    const vertical = (await (await fetch('/vertical-fixture.ps')).text())+' 10 18 moveto <00010001> show';
+    const spot = '[/Separation /Spot /DeviceRGB {1 exch sub 0 0}] setcolorspace .25 setcolor 0 0 10 10 rectfill';
+    const binaryTokens = new Uint8Array([0x88,0,0x88,0,0x88,10,0x88,10,...new TextEncoder().encode(' rectfill')]);
+    const indexedImage = '[/Indexed /DeviceRGB 1 <FF000000FF00>] setcolorspace << /ImageType 1 /Width 2 /Height 1 /BitsPerComponent 1 /Decode [0 1] /ImageMatrix [.1 0 0 -.05 0 1] /DataSource <40> >> image';
+    const cases = [progressive,hole,stroke,grid,mesh,calculator,patternedStroke,cff,ttc,coons,tensor,cmyk,hairline,orient,composite(3),composite(8),userPath,cid,vertical,spot,binaryTokens,indexedImage];
     const actualCases = cases.map(s => wasm.renderSvg(s,options));
     const pp = await pixels(actualCases[0], [[10,10]]);
     const hp = await pixels(actualCases[1], [[1,1],[10,10]]);
@@ -119,7 +124,12 @@ try {
     const shiftp = await pixels(actualCases[15], [[1,16],[5,11],[11,16],[17,11]]);
     const userp = await pixels(actualCases[16], [[5,15],[15,15],[5,5]]);
     const cidp = await pixels(actualCases[17], [[4,15],[17,2]]);
-    const newCases = userp[0][0]===255 && userp[0][1]===255 && userp[0][3]===255 && userp[1][0]===255 && userp[1][1]===0 && userp[2][3]===0 && cidp[0][3]===255 && cidp[1][3]===0 && actualCases.every((v,i)=>v===renderSvg(cases[i],options)) &&
+    const vp = await pixels(actualCases[18], [[9,7],[9,17],[17,2]]);
+    const spotp = await pixels(actualCases[19], [[5,15],[15,5]]);
+    const btp = await pixels(actualCases[20], [[5,15],[15,5]]);
+    const ip = await pixels(actualCases[21], [[5,10],[15,10]]);
+    const extended = ip[0][0]===255 && ip[0][1]===0 && ip[1][0]===0 && ip[1][1]===255 && vp[0][3]>0 && vp[1][3]>0 && vp[2][3]===0 && Math.abs(spotp[0][0]-191)<=1 && spotp[0][1]===0 && spotp[0][3]===255 && spotp[1][3]===0 && btp[0][3]===255 && btp[1][3]===0;
+    const newCases = extended && userp[0][0]===255 && userp[0][1]===255 && userp[0][3]===255 && userp[1][0]===255 && userp[1][1]===0 && userp[2][3]===0 && cidp[0][3]===255 && cidp[1][3]===0 && actualCases.every((v,i)=>v===renderSvg(cases[i],options)) &&
       Math.abs(pp[0][0]-40)<=3 && Math.abs(pp[0][1]-160)<=3 && Math.abs(pp[0][2]-80)<=3 && pp[0][3]===255 &&
       hp[0][0]===255 && hp[0][3]===255 && hp[1][3]===0 &&
       sp[0][0]===255 && sp[0][3]===255 && sp[1][3]===0 &&
@@ -142,7 +152,7 @@ try {
   });
   assert.deepEqual(results, { newCases: true, matches: true, top: [255, 0, 0, 255], bottom: [0, 0, 255, 255], worker: true, blocked: true, shades: true, triangle: true, jpeg: true, clip: true, binary: true });
   assert.deepEqual(messages, []);
-  console.log('Chromium ' + browser.version() + ': JS, Wasm GC, worker, binary currentfile, budget, TrueType, baseline/progressive JPEG, analytic, calculator and mesh shading, clip holes, strokepath, pattern strokes, CFF/TTC, Coons/tensor meshes, CMYK, hairlines, orientation, composite font shifts, user paths, transfer, graphics states, CID font composition and canvas pixels passed.');
+  console.log('Chromium ' + browser.version() + ': JS, Wasm GC, worker, binary currentfile, budget, TrueType, baseline/progressive JPEG, analytic, calculator and mesh shading, clip holes, strokepath, pattern strokes, CFF/TTC, Coons/tensor meshes, CMYK, hairlines, orientation, composite font shifts, user paths, transfer, graphics states, CID font composition, vertical CID, spot colors, binary tokens, Indexed image and canvas pixels passed.');
 } finally {
   if (browser) await browser.close();
   await new Promise(resolve => server.close(resolve));

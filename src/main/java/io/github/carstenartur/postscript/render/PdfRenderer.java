@@ -155,9 +155,14 @@ public final class PdfRenderer implements PageRenderer<byte[]> {
             return stream("/Type /XObject /Subtype /Image /Width "+raster.width()+" /Height "+raster.height()+" /BitsPerComponent 8 /ColorSpace "+(gray?"/DeviceGray":"/DeviceRGB")+" /Filter /FlateDecode"+mask,bytes.toByteArray());
         }
         private int color(Color color){return ((int)Math.round(color.red()*255)<<16)|((int)Math.round(color.green()*255)<<8)|(int)Math.round(color.blue()*255);}
+        private String pdfName(String name){
+            var out=new StringBuilder("/");String hex="0123456789ABCDEF";
+            for(int i=0;i<name.length();i++){int b=name.charAt(i)&255;if(b>=33&&b<=126&&"()<>[]{}/%#".indexOf(b)<0)out.append((char)b);else out.append('#').append(hex.charAt(b>>>4)).append(hex.charAt(b&15));}
+            return out.toString();
+        }
         public void addPage(Page page,Viewport viewport)throws IOException{
             if(finished)throw new IllegalStateException("PDF finished");Objects.requireNonNull(page);Objects.requireNonNull(viewport);
-            var data=new ByteArrayOutputStream();var content=new Limited(data,maxBytes-out.count);var resources=new StringBuilder();var shades=new StringBuilder();var states=new StringBuilder();int imageIndex=0,shadeIndex=0,stateIndex=0;
+            var data=new ByteArrayOutputStream();var content=new Limited(data,maxBytes-out.count);var resources=new StringBuilder();var shades=new StringBuilder();var states=new StringBuilder();var colorSpaces=new StringBuilder();int imageIndex=0,shadeIndex=0,stateIndex=0,colorIndex=0;
             content.ascii("q\n"+matrix(new Matrix(1,0,0,1,-viewport.x(),-viewport.y())));
             for(var drawing:page.drawings()){
                 content.ascii("q\n");
@@ -193,8 +198,16 @@ public final class PdfRenderer implements PageRenderer<byte[]> {
                     boolean stroke=drawing.paint()==Paint.STROKE;var c=drawing.color();
                     if(drawing.ink()!=null){
                         var ink=drawing.ink();String name="GS"+(++stateIndex);int state=reserve();
-                        object(state,"<< /Type /ExtGState /OP true /op true /OPM "+(ink.mode()?1:0)+" >>");states.append("/").append(name).append(" ").append(state).append(" 0 R ");
-                        content.ascii("/"+name+" gs\n"+numbers(ink.cyan(),ink.magenta(),ink.yellow(),ink.black())+(stroke?"K\n":"k\n"));
+                        object(state,"<< /Type /ExtGState /OP "+ink.overprint()+" /op "+ink.overprint()+" /OPM "+(ink.mode()?1:0)+" >>");states.append("/").append(name).append(" ").append(state).append(" 0 R ");
+                        content.ascii("/"+name+" gs\n");
+                        if(ink.spot()!=null){
+                            var spot=ink.spot();String resource="CS"+(++colorIndex);
+                            StringBuilder names=new StringBuilder();for(String colorant:spot.names())names.append(pdfName(colorant)).append(' ');
+                            colorSpaces.append('/').append(resource).append(" [").append(spot.separation()?"/Separation "+names:"/DeviceN ["+names+"] ").append('/').append(spot.alternate()).append(' ').append(function(spot.transform())).append("] ");
+                            content.ascii("/"+resource+(stroke?" CS\n":" cs\n"));
+                            for(double tint:spot.tints())content.ascii(num(tint)+" ");
+                            content.ascii(stroke?"SCN\n":"scn\n");
+                        }else content.ascii(numbers(ink.cyan(),ink.magenta(),ink.yellow(),ink.black())+(stroke?"K\n":"k\n"));
                     }else content.ascii(numbers(c.red(),c.green(),c.blue())+(stroke?"RG\n":"rg\n"));
                     Matrix transform=Matrix.identity();
                     if(stroke){
@@ -208,7 +221,7 @@ public final class PdfRenderer implements PageRenderer<byte[]> {
                 content.ascii("Q\n");
             }
             content.ascii("Q\n");int contents=stream("",data.toByteArray());int id=reserve();
-            object(id,"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 "+numbers(viewport.width(),viewport.height())+"] /Resources << /XObject << "+resources+" >> /Shading << "+shades+" >> /ExtGState << "+states+" >> >> /Contents "+contents+" 0 R >>");pages.add(id);
+            object(id,"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 "+numbers(viewport.width(),viewport.height())+"] /Resources << /XObject << "+resources+" >> /Shading << "+shades+" >> /ExtGState << "+states+" >> /ColorSpace << "+colorSpaces+" >> >> /Contents "+contents+" 0 R >>");pages.add(id);
         }
         public void finish()throws IOException{
             if(finished)throw new IllegalStateException("PDF finished");

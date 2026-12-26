@@ -33,14 +33,17 @@ final class GraphicsState {
         boolean overprint,overprintMode;
         record Screen(double frequency,double angle,Interpreter.Procedure spot){}
         List<Screen> screens=List.of();
-        Object halftone,rendering;
-        ColorSetup copy(){var c=new ColorSetup();c.transfer=transfer;c.black=black;c.under=under;c.overprint=overprint;c.overprintMode=overprintMode;c.screens=screens;c.halftone=halftone;c.rendering=rendering;return c;}
+        Object halftone,rendering,customSpace;
+        List<Double> customComponents=List.of();
+        Spot spot;boolean noInk;
+        ColorSetup copy(){var c=new ColorSetup();c.transfer=transfer;c.black=black;c.under=under;c.overprint=overprint;c.overprintMode=overprintMode;c.screens=screens;c.halftone=halftone;c.rendering=rendering;c.customSpace=customSpace;c.customComponents=customComponents;c.spot=spot;c.noInk=noInk;return c;}
     }
     private ColorSetup colors=new ColorSetup();
     ColorSetup colors(){return colors;}
     Color paintColor(){return colors.transfer.isIdentity()?color:colors.transfer.color(color,space==Space.DeviceGray);}
     private Ink paintInk(){
         // Native process CMYK overprint is retained only when no host/profile conversion or transfer changes the display color.
+        if(colors.spot!=null&&colors.transfer.isIdentity()&&cmykTransform==null)return new Ink(0,0,0,0,colors.overprintMode,colors.overprint,colors.spot);
         return space==Space.DeviceCMYK&&colors.overprint&&cmykTransform==null&&colors.transfer.isIdentity()?new Ink(cyan,magenta,yellow,black,colors.overprintMode):null;
     }
     private PageSize pageSize;
@@ -69,7 +72,7 @@ final class GraphicsState {
     boolean patternSpace(){return patternSpace;}
     Space patternBase(){return patternBase;}
     Interpreter.PatternPaint pattern(){return pattern;}
-    void setPatternSpace(Space base){patternSpace=true;patternBase=base;pattern=null;}
+    void setPatternSpace(Space base){clearCustomSpace();patternSpace=true;patternBase=base;pattern=null;}
     void setPattern(Interpreter.PatternPaint value){patternSpace=true;pattern=value;}
     void clearPattern(){pattern=null;patternSpace=false;patternBase=null;}
     Clip clip(){return clip;}
@@ -315,7 +318,7 @@ final class GraphicsState {
     void rectClip(double[] values) {clipPath(rectangles(values),false);clear();}
     void rectPaint(double[] values,Paint paint) {
         var segments=rectangles(values);
-        if(!nullDevice&&suppressPaint==0&&!segments.isEmpty()){drawings.add(new Drawing(segments,paint,paintColor(),width,matrix,miterLimit,lineCap,lineJoin,dash,dashOffset,clip,null,null,paintInk()));copiedUnchanged=false;}
+        if(!nullDevice&&!colors.noInk&&suppressPaint==0&&!segments.isEmpty()){drawings.add(new Drawing(segments,paint,paintColor(),width,matrix,miterLimit,lineCap,lineJoin,dash,dashOffset,clip,null,null,paintInk()));copiedUnchanged=false;}
     }
     void clipSave(){if(clipSaves.size()>=128)throw new IllegalArgumentException("limitcheck: clip stack");clipSaves.add(new ClipSlot(clip));}
     void clipRestore(){if(!clipSaves.isEmpty())clip=clipSaves.removeLast().value();}
@@ -336,10 +339,10 @@ final class GraphicsState {
         clip=new Clip(segments,evenOdd,clip);
     }
     void shade(Shading shade){if(!nullDevice&&suppressPaint==0){drawings.add(Drawing.shade(colors.transfer.isIdentity()?shade:new TransferredShading(shade,colors.transfer),clip));copiedUnchanged=false;}}
-    void image(RasterImage raster){if(!nullDevice&&suppressPaint==0){drawings.add(Drawing.image(colors.transfer.raster(raster),paintColor(),clip));copiedUnchanged=false;}}
+    void image(RasterImage raster){if(!nullDevice&&(!colors.noInk||raster.format()!=RasterImage.Format.MASK8)&&suppressPaint==0){drawings.add(Drawing.image(colors.transfer.raster(raster),paintColor(),clip));copiedUnchanged=false;}}
     void paint(Paint paint) {
         for(int i=0;i<pathSize();i++) tick.run();
-        if(!nullDevice&&suppressPaint==0&&pathSize()!=0){drawings.add(new Drawing(packed==null?path:packed.snapshot(),paint,paintColor(),width,matrix,miterLimit,lineCap,lineJoin,dash,dashOffset,clip,null,null,paintInk()));copiedUnchanged=false;}
+        if(!nullDevice&&!colors.noInk&&suppressPaint==0&&pathSize()!=0){drawings.add(new Drawing(packed==null?path:packed.snapshot(),paint,paintColor(),width,matrix,miterLimit,lineCap,lineJoin,dash,dashOffset,clip,null,null,paintInk()));copiedUnchanged=false;}
         clear();
     }
     private static int lineStyle(double value) {
@@ -363,10 +366,11 @@ final class GraphicsState {
     void lineJoin(double value) {lineJoin=lineStyle(value);}
     void miterLimit(double value) {if(value<1) throw new IllegalArgumentException("rangecheck");miterLimit=value;}
     void width(double w) { if(w<0) throw new IllegalArgumentException("rangecheck");width=w; }
-    void rgb(double r,double g,double b) {clearPattern();space=Space.DeviceRGB;color=new Color(clamp(r),clamp(g),clamp(b));}
-    void gray(double value){clearPattern();space=Space.DeviceGray;double g=clamp(value);color=new Color(g,g,g);}
+    void clearCustomSpace(){colors.customSpace=null;colors.customComponents=List.of();colors.spot=null;colors.noInk=false;}
+    void rgb(double r,double g,double b) {clearCustomSpace();clearPattern();space=Space.DeviceRGB;color=new Color(clamp(r),clamp(g),clamp(b));}
+    void gray(double value){clearCustomSpace();clearPattern();space=Space.DeviceGray;double g=clamp(value);color=new Color(g,g,g);}
     void cmyk(double c,double m,double y,double k){
-        clearPattern();space=Space.DeviceCMYK;cyan=clamp(c);magenta=clamp(m);yellow=clamp(y);black=clamp(k);
+        clearCustomSpace();clearPattern();space=Space.DeviceCMYK;cyan=clamp(c);magenta=clamp(m);yellow=clamp(y);black=clamp(k);
         color=cmykTransform==null?Color.fromCmyk(cyan,magenta,yellow,black):CmykColorTransform.convert(cmykTransform,cyan,magenta,yellow,black);
     }
     Space space(){return space;}
