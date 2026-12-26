@@ -144,7 +144,21 @@ public record ContinuousShading(int type, String colorSpace, List<Double> coords
         return valid(t0)?t0:valid(t1)?t1:Double.NaN;
     }
     public RasterImage raster(double x,double y,double width,double height,int columns,int rows,long maxPixels){
+        return rasterWindow(x,y,width,height,columns,rows,maxPixels,0,0,columns,rows);
+    }
+
+    /** Evaluate a half-open pixel window on the original sampling grid. The
+     * transparent exterior must be clipped by the caller. Charge full work
+     * and retain full evaluation for calculators and host color transforms. */
+    public RasterImage rasterWindow(double x,double y,double width,double height,int columns,int rows,long maxPixels,
+                                    int left,int top,int right,int bottom){
         RasterImage.checkRasterSize(columns,rows,maxPixels,"shading");
+        java.util.Objects.checkFromToIndex(left,right,columns);
+        java.util.Objects.checkFromToIndex(top,bottom,rows);
+        if((left!=0||top!=0||right!=columns||bottom!=rows)
+                &&(transform!=null&&!(transform instanceof SampledCmykTransform)||!canSkip(function))){
+            left=top=0;right=columns;bottom=rows;
+        }
         if((long)columns*rows*Shading.channels(colorSpace)*function.estimate()>256_000_000L)throw new IllegalArgumentException("limitcheck: shading function work");
         double det=matrix.a()*matrix.d()-matrix.b()*matrix.c();
         var inverse=new Matrix(matrix.d()/det,-matrix.b()/det,-matrix.c()/det,matrix.a()/det,
@@ -156,7 +170,7 @@ public record ContinuousShading(int type, String colorSpace, List<Double> coords
         boolean reuse=type!=1&&(transform==null||transform instanceof SampledCmykTransform);
         double previous=Double.NaN;
         int source=-1;
-        for(int j=0;j<rows;j++)for(int i=0;i<columns;i++){
+        for(int j=top;j<bottom;j++)for(int i=left;i<right;i++){
             Point p=inverse.apply(x+(i+.5)*sx,y+height-(j+.5)*sy);
             double v=0;
             if(type==1){
@@ -178,5 +192,12 @@ public record ContinuousShading(int type, String colorSpace, List<Double> coords
             Shading.color(rgba,at,colorSpace,transform,values);
         }
         return RasterImage.takeOwnership(columns,rows,RasterImage.Format.RGBA8,rgba,new Matrix(sx,0,0,-sy,x,y+height),maxPixels);
+    }
+    private static boolean canSkip(Function f){
+        if(f instanceof Channels channels){
+            for(var component:channels.functions())if(!canSkip(component))return false;
+            return true;
+        }
+        return f instanceof Sampled||f instanceof SampledGrid;
     }
 }

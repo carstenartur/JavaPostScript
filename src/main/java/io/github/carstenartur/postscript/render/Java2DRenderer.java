@@ -2,6 +2,7 @@ package io.github.carstenartur.postscript.render;
 
 import io.github.carstenartur.postscript.GraphicsModel.*;
 import io.github.carstenartur.postscript.RasterImage;
+import io.github.carstenartur.postscript.ContinuousShading;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.RenderingHints;
@@ -122,6 +123,7 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
             throw new IllegalArgumentException("Expected a matching ARGB surface");
         var image=destination!=null?destination:new BufferedImage((int)w,(int)h,BufferedImage.TYPE_INT_ARGB);
         var g=image.createGraphics();
+        java.awt.Graphics2D contour=null;
         try {
             if(destination!=null){
                 g.setBackground(new Color(0,true));
@@ -143,13 +145,25 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
             var stencils=new Stencils(w,h);
             // Only supersample compact graphics. Keep work and temporary storage bounded.
             var sampler=edge!=null&&pagePixels<=550000&&page.drawings().size()<=24000?new ShapeSampler((int)w,(int)h):null;
+            // The sampler charges invisible marks against the page budget.
+            // Only cull replays when no sampling decisions depend on them.
+            boolean strip=sampler==null&&pagePixels>w*h;
+            double bottom=top-h/pixelsPerPoint;
+            double guard=2/pixelsPerPoint;
             for(var d:page.drawings()) {
                 if(d.clip()!=previousClip){
                     g.setClip(originalClip);
                     for(var c=d.clip();c!=null;c=c.parent()) g.clip(path(c.path(),c.evenOdd()));
+                    if(contour!=null){contour.dispose();contour=null;}
                     previousClip=d.clip();
                 }
-                if(d.shading()!=null){if((shadingPixels+=(long)image.getWidth()*image.getHeight())>Math.max(maxPixels,8000000L))throw new IllegalArgumentException("limitcheck: shading pixels");drawRaster(stencils,g,Drawing.image(d.shading().raster(v.x(),v.y(),v.width(),v.height(),image.getWidth(),image.getHeight(),maxPixels),d.color(),d.clip()));continue;}
+                if(d.shading()!=null){
+                    if((shadingPixels+=(long)image.getWidth()*image.getHeight())>Math.max(maxPixels,8000000L))
+                        throw new IllegalArgumentException("limitcheck: shading pixels");
+                    var raster=shade(d,g,v,image.getWidth(),image.getHeight());
+                    drawRaster(stencils,g,Drawing.image(raster,d.color(),d.clip()));
+                    continue;
+                }
                 if(d.raster()!=null){drawRaster(stencils,g,d);continue;}
                 var glyph=d.glyphOutline();
                 if(edge!=null&&!glyph.isEmpty()&&glyphs.draw(g,d,glyph))continue;
@@ -218,6 +232,12 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
                                 var old=g.getTransform();try{g.transform(t);g.setStroke(stroke);g.draw(local);}finally{g.setTransform(old);}
                             }
                         }else{
+                            if(strip&&m.b()==0&&m.c()==0&&Math.abs(m.f())<1e7){
+                                // Full width bounds square caps. Include even the longest
+                                // permitted miter, after applying the vertical scale.
+                                double reach=Math.abs(m.d())*stroke.getLineWidth()*Math.max(1,stroke.getMiterLimit());
+                                if(outside(path,bottom,top,guard+reach))continue;
+                            }
                             if(sampleStroke&&scale>0&&d.path().size()==2&&d.path().getLast() instanceof Curve
                                     &&d.lineCap()==BasicStroke.CAP_ROUND&&d.dash().isEmpty()){
                                 local=flattenWithTangents(local,scale);
@@ -233,20 +253,46 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
                         double x=(m.e()-v.x())*pixelsPerPoint,y=(top-m.f())*pixelsPerPoint;
                         path.transform(AffineTransform.getTranslateInstance((Math.floor(x+.5)-x)/pixelsPerPoint,(y-Math.floor(y+.5))/pixelsPerPoint));
                     }
+                    if(strip&&outside(path,bottom,top,guard))continue;
                     if(edge!=null&&!d.textOutline()&&sampler!=null&&sampler.draw(g,path,false,false,false))continue;
                     g.fill(path);
                     if(edge!=null&&!d.textOutline()&&hasSlopingEdge(d.path())){
                         // Approximate conservative subpixel coverage only on graphic contours.
                         // Preserve axis-aligned bars, text hinting boundaries and hairline settings.
-                        g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL,RenderingHints.VALUE_STROKE_PURE);
-                        g.setStroke(edge);
-                        g.draw(path);
-                        g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL,RenderingHints.VALUE_STROKE_DEFAULT);
+                        if(contour==null){
+                            contour=(java.awt.Graphics2D)g.create();
+                            contour.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL,RenderingHints.VALUE_STROKE_PURE);
+                            contour.setStroke(edge);
+                        }
+                        contour.setColor(g.getColor());
+                        contour.draw(path);
                     }
                 }
             }
-        } finally {g.dispose();}
+        } finally {if(contour!=null)contour.dispose();g.dispose();}
         return image;
+    }
+    private static boolean outside(Path2D.Double path,double bottom,double top,double margin){
+        var bounds=path.getBounds2D();
+        return bounds.getMaxY()<bottom-margin||bounds.getMinY()>top+margin;
+    }
+    private RasterImage shade(Drawing d,java.awt.Graphics2D g,Viewport v,int width,int height){
+        if(d.shading() instanceof ContinuousShading gradient&&d.clip()!=null){
+            var clip=g.getClip();
+            if(clip!=null){
+                // The shading grid spans the viewport even when its device size
+                // rounds up. Include neighbours for rounding and edge coverage.
+                var bounds=clip.getBounds2D();
+                double sx=width/v.width(),sy=height/v.height();
+                double top=v.y()+v.height();
+                int x0=(int)Math.clamp(Math.floor((bounds.getMinX()-v.x())*sx)-2,0,width);
+                int y0=(int)Math.clamp(Math.floor((top-bounds.getMaxY())*sy)-2,0,height);
+                int x1=(int)Math.clamp(Math.ceil((bounds.getMaxX()-v.x())*sx)+2,0,width);
+                int y1=(int)Math.clamp(Math.ceil((top-bounds.getMinY())*sy)+2,0,height);
+                return gradient.rasterWindow(v.x(),v.y(),v.width(),v.height(),width,height,maxPixels,x0,y0,x1,y1);
+            }
+        }
+        return d.shading().raster(v.x(),v.y(),v.width(),v.height(),width,height,maxPixels);
     }
     // Flatten in device units but retain the end tangents. The first and last
     // chords alone can tilt a cap significantly on a tightly curved stroke.
@@ -289,7 +335,7 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
         private final int width,height;
         ShapeSampler(int width,int height){this.width=width;this.height=height;}
         private int area,count;
-        private BufferedImage scratch;
+        private BufferedImage scratch,output;
         boolean fits(java.awt.Graphics2D g,java.awt.Shape shape){
             var bounds=g.getTransform().createTransformedShape(shape).getBounds2D();
             return fitsTile(bounds,750)&&area+(bounds.getWidth()+6)*(bounds.getHeight()+6)<524288;
@@ -310,7 +356,10 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
             if(left>=width||top>=height||left+w<=0||top+h<=0)return true;
             // Sample large marks in bounded tiles.
             final int tile=64;
-            if(scratch==null)scratch=new BufferedImage(tile*4,tile*4,BufferedImage.TYPE_INT_ARGB);
+            if(scratch==null){
+                scratch=new BufferedImage(tile*4,tile*4,BufferedImage.TYPE_INT_ARGB);
+                output=new BufferedImage(tile,tile,BufferedImage.TYPE_INT_ARGB);
+            }
             double x=bounds.getCenterX();
             boolean shiftLeft=rectangle&&(x<Math.rint(x)||x>Math.floor(x)&&x-Math.floor(x)<0.5);
             double dx=shiftLeft?-epsilon:epsilon,dy=rectangle?-epsilon:epsilon;
@@ -320,7 +369,7 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
                 var segments=shape.getPathIterator(null);
                 for(int n=0;n<1024&&!segments.isDone();n++)segments.next();
                 if(!segments.isDone()){
-                    blit(g,sample(null,shape,old,w,h,dx-left,dy-top,thin?128:1,rgb),left,top);
+                    blit(g,sample(null,null,shape,old,w,h,dx-left,dy-top,thin?128:1,rgb),left,top);
                     return true;
                 }
             }
@@ -328,8 +377,8 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
                 for(int col=0;col<w;col+=tile){
                     int tw=Math.min(tile,w-col),th=Math.min(tile,h-y);
                     if(left+col>=width||top+y>=height||left+col+tw<=0||top+y+th<=0)continue;
-                    var image=sample(scratch,shape,old,tw,th,dx-left-col,dy-top-y,thin?128:1,rgb);
-                    blit(g,image,left+col,top+y);
+                    var image=sample(scratch,output,shape,old,tw,th,dx-left-col,dy-top-y,thin?128:1,rgb);
+                    blit(g,image,left+col,top+y,tw,th);
                 }
             }
             return true;
@@ -337,7 +386,7 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
     }
     // Four samples per axis and 16 output opacity levels. Graphics retain touched
     // subpixels, while text uses a near-half coverage threshold to preserve counters.
-    private static BufferedImage sample(BufferedImage scratch,java.awt.Shape shape,AffineTransform transform,int w,int h,
+    private static BufferedImage sample(BufferedImage scratch,BufferedImage output,java.awt.Shape shape,AffineTransform transform,int w,int h,
                                         double tx,double ty,int threshold,int rgb){
         var high=scratch!=null?scratch:new BufferedImage(w*4,h*4,BufferedImage.TYPE_INT_ARGB);
         var paint=high.createGraphics();
@@ -352,7 +401,7 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
             if(transform!=null)paint.transform(transform);
             paint.fill(shape);
         }finally{paint.dispose();}
-        var image=new BufferedImage(w,h,BufferedImage.TYPE_INT_ARGB);
+        var image=output!=null?output:new BufferedImage(w,h,BufferedImage.TYPE_INT_ARGB);
         int[] raw=((java.awt.image.DataBufferInt)high.getRaster().getDataBuffer()).getData();
         int[] out=((java.awt.image.DataBufferInt)image.getRaster().getDataBuffer()).getData();
         int stride=high.getWidth();
@@ -361,7 +410,7 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
                 int i=4*(y*stride+x);
                 int count=covered(raw,i,threshold)+covered(raw,i+stride,threshold)
                         +covered(raw,i+2*stride,threshold)+covered(raw,i+3*stride,threshold);
-                out[y*w+x]=(opacity(count)<<24)|rgb;
+                out[y*image.getWidth()+x]=(opacity(count)<<24)|rgb;
             }
         }
         return image;
@@ -375,8 +424,15 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
                 +((c>>>24)>=threshold?1:0)+((d>>>24)>=threshold?1:0);
     }
     private static void blit(java.awt.Graphics2D g,BufferedImage image,int x,int y){
+        blit(g,image,x,y,image.getWidth(),image.getHeight());
+    }
+    private static void blit(java.awt.Graphics2D g,BufferedImage image,int x,int y,int w,int h){
         var old=g.getTransform();
-        try{g.setTransform(new AffineTransform());g.drawImage(image,x,y,null);}
+        try{
+            g.setTransform(new AffineTransform());
+            if(w==image.getWidth()&&h==image.getHeight())g.drawImage(image,x,y,null);
+            else g.drawImage(image,x,y,x+w,y+h,0,0,w,h,null);
+        }
         finally{g.setTransform(old);}
     }
     private static final class GlyphMasks {
@@ -408,7 +464,7 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
                     int height=Math.max(4*h,scratch==null?64:scratch.getHeight());
                     scratch=new BufferedImage(width,height,BufferedImage.TYPE_INT_ARGB);
                 }
-                var image=sample(scratch,outline,null,w,h,-left,-top,112,rgb);
+                var image=sample(scratch,null,outline,null,w,h,-left,-top,112,rgb);
                 tile=new Tile(sx,sy,rgb,image,left,top);
                 area+=w*h;tiles.put(glyph,tile);
             }
