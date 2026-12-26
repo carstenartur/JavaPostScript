@@ -26,6 +26,25 @@ class CompositeAndType42Test {
             assertEquals(List.of(5.0,0.0),i.execute(ps+"0 0 moveto "+data[j]+" [2 3] xshow currentpoint"));
         }
     }
+    @Test void nestedCompositeAndPortableFont(){
+        String nested=composite(2)+"/Outer << /FontType 0 /FontMatrix [1 0 0 1 0 0] /FMapType 2 /Encoding [0] /FDepVector [/Comp findfont] >> definefont 10 scalefont setfont ";
+        var width=i.execute(nested+"<000041000142> stringwidth");assertEquals(12,width.getFirst(),.1);assertEquals(0,width.getLast());
+        assertEquals(2,i.render(nested+"0 0 moveto <000041000142> show").drawings().size());
+        var portable=new Interpreter(100000,new PortableTrueType());
+        assertEquals(12,portable.execute(type42()+"(AA) stringwidth").getFirst(),.001);
+        assertFalse(portable.render(type42()+"0 0 moveto (A) show").drawings().getFirst().path().isEmpty());
+        assertThrows(IllegalArgumentException.class,()->new PortableTrueType().embeddedTrueType(new byte[8]));
+    }
+    static String verticalFont(){
+        return "/enc 256 array def 0 1 255 { enc exch /.notdef put } for enc 65 /A put /F << /FontType 3 /FontMatrix [.1 0 0 .1 0 0] /FontBBox [0 0 10 10] /Encoding enc /WMode 1 /BuildGlyph {pop pop 10 0 0 0 8 8 0 -12 3 4 setcachedevice2 0 0 8 8 rectfill} >> definefont setfont ";
+    }
+    @Test void verticalCacheDevice(){
+        var width=i.execute(verticalFont()+"(AA) stringwidth");
+        assertEquals(0,width.getFirst());assertEquals(-2.4,width.getLast(),.00001);
+        var page=i.render(verticalFont()+"10 10 moveto (A) show");
+        var first=(GraphicsModel.Move)page.drawings().getFirst().path().getFirst();
+        assertEquals(9.7,first.point().x(),.00001);assertEquals(9.6,first.point().y(),.00001);
+    }
     @Test void embeddedTrueType(){
         var width=i.execute(type42()+"(AA) stringwidth");assertEquals(12,width.getFirst(),.05);assertEquals(0,width.getLast());
         var page=i.render(type42()+"0 0 moveto (A) show");

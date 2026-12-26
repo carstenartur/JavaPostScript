@@ -32,12 +32,14 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
             Drawing previousStroke=null;
             BasicStroke stroke=null;
             io.github.carstenartur.postscript.GraphicsModel.Color previousColor=null;
+            long shadingPixels=0;
             for(var d:page.drawings()) {
                 if(d.clip()!=previousClip){
                     g.setClip(originalClip);
                     for(var c=d.clip();c!=null;c=c.parent()) g.clip(path(c.path(),c.evenOdd()));
                     previousClip=d.clip();
                 }
+                if(d.shading()!=null){if((shadingPixels+=(long)image.getWidth()*image.getHeight())>Math.max(maxPixels,8000000L))throw new IllegalArgumentException("limitcheck: shading pixels");drawRaster(g,Drawing.image(d.shading().raster(v.x(),v.y(),v.width(),v.height(),image.getWidth(),image.getHeight(),maxPixels),d.color(),d.clip()));continue;}
                 if(d.raster()!=null){drawRaster(g,d);continue;}
                 var path=path(d.path(),d.paint()==Paint.EVEN_ODD_FILL);
                 var c=d.color();
@@ -83,6 +85,7 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
             int first=raster.sample(x,y,0);
             pixels[y*raster.width()+x]=switch(raster.format()){
                 case GRAY8 -> 0xff000000|first*0x010101;
+                case RGBA8 -> (raster.sample(x,y,3)<<24)|raster.rgb(x,y);
                 case RGB8 -> 0xff000000|(first<<16)|(raster.sample(x,y,1)<<8)|raster.sample(x,y,2);
                 case CMYK8 -> 0xff000000|raster.rgb(x,y);
                 case MASK8 -> (first<<24)|maskColor;

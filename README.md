@@ -61,11 +61,14 @@ verification inventory](docs/CONFORMANCE.md).
   to host paths. Output is bounded; explicitly close or flush an output file
   before reading it from the host.
 - Composite Type 0 FMapType 2/4/5 and host-decoded Type 42 TrueType outlines
-  support show, stringwidth and filled charpath. Other mappings and nested
-  composite fonts are not yet supported.
+  support show, stringwidth and filled charpath, including nested descendants
+  in these mappings. A portable unhinted TrueType provider handles glyf outlines.
 - PageSize / NumCopies, colored and uncolored tiling fills, and Type 2/3
-  exponential-function shadings are implemented. Shading uses bounded vector
-  tessellation, not native continuous PDF shading.
+  shadings are implemented, including 1/2-dimensional sampled and calculator
+  functions and Type 4/5 Gouraud meshes. Gray/RGB uses native PDF shading and
+  bounded analytic raster output for SVG/Java2D; CMYK retains tessellation.
+  Pattern masks, non-hairline pattern strokes and strokepath are supported
+  with desktop or bounded approximate portable geometry.
 - The [browser/npm package](browser/README.md) compiles the same portable
   interpreter to both JavaScript and WebAssembly GC using an optional Maven
   profile. Desktop-only services are not implicitly available in the browser.

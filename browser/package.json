@@ -31,7 +31,11 @@
     "build": "node build.mjs",
     "copy": "node build.mjs --copy-only",
     "test": "node --test test.mjs",
+    "test:browser": "node test-browser.mjs",
     "prepack": "node --test test.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.62.1"
   },
   "engines": {
     "node": ">=22"

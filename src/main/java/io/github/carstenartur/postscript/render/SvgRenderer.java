@@ -12,7 +12,15 @@ public final class SvgRenderer implements PageRenderer<String> {
         out.append("0 0 ").append(v.width()).append(' ').append(v.height()).append("\">");
         out.append("<g transform=\"matrix(1 0 0 -1 ").append(-v.x()).append(' ').append(v.y()+v.height()).append(")\">");
         var clips=new java.util.IdentityHashMap<Clip,Integer>();
-        for(var d:page.drawings()) {
+        long shadePixels=0;
+        for(var original:page.drawings()) {
+            var d=original;
+            if(d.shading()!=null){
+                double scale=Math.min(2,Math.sqrt(1000000.0/v.width()/v.height()));
+                int columns=Math.max(1,(int)Math.min(1000000,Math.ceil(v.width()*scale))),rows=Math.max(1,(int)Math.min(1000000,Math.ceil(v.height()*scale)));
+                if((shadePixels+=(long)columns*rows)>8000000)throw new IllegalArgumentException("limitcheck: SVG shading pixels");
+                d=Drawing.image(d.shading().raster(v.x(),v.y(),v.width(),v.height(),columns,rows,1004000),d.color(),d.clip());
+            }
             int groups=0;
             for(var c=d.clip();c!=null;c=c.parent()) {
                 Integer id=clips.get(c);

@@ -19,8 +19,11 @@ jobs:
       - run: mvn -B -Pbrowser -DskipTests package
       - working-directory: browser
         run: |
+          npm ci
           npm run copy
           npm test
+          npx playwright install --with-deps chromium
+          npm run test:browser
           npm pack
       - uses: actions/upload-artifact@v4
         with:
