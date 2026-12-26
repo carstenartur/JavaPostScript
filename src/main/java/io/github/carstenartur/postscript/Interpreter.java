@@ -463,9 +463,26 @@ public final class Interpreter {
             }
             throw error("typecheck");
         }
+        void registerFilter(DecodeFilter filter,Object source,boolean closeSource){
+            filters.add(filter);
+            if(closeSource){
+                if(source instanceof VirtualFile file){
+                    if(file.isOutput())throw error("invalidaccess");
+                    filter.closeSourceWithFilter(file::close);
+                }else if(source instanceof DecodeFilter upstream){
+                    filter.closeSourceWithFilter(()->{filterCursors.remove(upstream);upstream.close();});
+                }else if(source instanceof Lexer.Cursor)throw error("invalidaccess: currentfile");
+            }
+            push(filter);
+        }
         void filter(){
             if(!(pop() instanceof Name name))throw error("typecheck");
             Object source=pop();
+            boolean closeSource=false;
+            if(source instanceof Dictionary parameters){
+                readable(parameters);
+                closeSource=bool(parameters.getOrDefault("CloseSource",false));
+            }
             if(name.text().equals("SubFileDecode")){
                 int count;String marker;
                 if(source instanceof Dictionary params){
@@ -473,7 +490,7 @@ public final class Interpreter {
                     marker=textOperand(params.getOrDefault("EODString",""));source=pop();
                 }else{marker=textOperand(source);count=parameterInt(pop(),0,limit);source=pop();}
                 if(marker.length()>Math.min(65535,limit)||filters.size()>=128)throw error("limitcheck: SubFileDecode");
-                var f=new DecodeFilter(filterSource(source),this::tick,count,marker);filters.add(f);push(f);return;
+                var f=new DecodeFilter(filterSource(source),this::tick,count,marker);registerFilter(f,source,closeSource);return;
             }
             if(name.text().equals("ReusableStreamDecode")){
                 if(source instanceof Dictionary params){
@@ -509,7 +526,9 @@ public final class Interpreter {
             if(source instanceof Dictionary params){
                 readable(params);boolean compression=name.text().equals("LZWDecode")||name.text().equals("FlateDecode");
                 for(var entry:params.entrySet()){
-                    tick();String key=entry.getKey();int value=integer(entry.getValue());
+                    tick();String key=entry.getKey();
+                    if(key.equals("CloseSource"))continue;
+                    int value=integer(entry.getValue());
                     switch(key){
                         case "EarlyChange" -> {if(!name.text().equals("LZWDecode"))throw error("unsupported filter parameter: "+key);earlyChange=value;}
                         case "Predictor" -> {if(!compression)throw error("unsupported filter parameter: "+key);predictor=value;}
@@ -525,7 +544,7 @@ public final class Interpreter {
             if(filters.size()>=128)throw error("limitcheck");
             var options=new DecodeFilter.Options(earlyChange,predictor,colors,bits,columns,transform);
             var filter=new DecodeFilter(name.text(),filterSource(source),this::tick,options,dctDecoder,maxSourceChars,maxImageSamples,maxImagePixels);
-            filters.add(filter);push(filter);
+            registerFilter(filter,source,closeSource);
         }
         int loopDepth;
         void looping(Runnable action) {
@@ -1012,8 +1031,14 @@ public final class Interpreter {
             if(!isWritable(owner))readOnlyObjects.add(view);
             return view;
         }
+        static PsArray arrayCells(Object value){
+            if(value instanceof Procedure proc)return proc.sharedCells();
+            if(value instanceof PackedArray packed)return packed.cells();
+            return value instanceof PsArray array?array:null;
+        }
         Procedure executableView(Object owner,PsArray cells){
             var p=new Procedure(List.of());
+            p.packed=owner instanceof PackedArray||owner instanceof Procedure proc&&proc.packed;
             p.replaceBody(cells);
             runtimeProcedures.put(p,p);
             return viewOf(owner,p);
@@ -2431,11 +2456,8 @@ public final class Interpreter {
                 case EQ, NE -> {
                     Object b=pop(),a=pop();
                     boolean equal;
-                    if((a instanceof PsArray||a instanceof Procedure)&&(b instanceof PsArray||b instanceof Procedure)){
-                        var left=a instanceof Procedure proc?proc.sharedCells():(PsArray)a;
-                        var right=b instanceof Procedure proc?proc.sharedCells():(PsArray)b;
-                        equal=left.sameInterval(right);
-                    }
+                    var left=arrayCells(a);var right=arrayCells(b);
+                    if(left!=null&&right!=null)equal=left.sameInterval(right);
                     else if(a instanceof Dictionary||a instanceof List<?>||a instanceof Procedure||
                        b instanceof Dictionary||b instanceof List<?>||b instanceof Procedure) equal=a==b;
                     else if(a instanceof Double x && b instanceof Double y) equal=PsNumbers.equal(x,y);
@@ -3345,7 +3367,8 @@ public final class Interpreter {
                     if(value instanceof PsString str)push(stringAccess(str,true));
                     else if(value instanceof Name n)push(new Command(n.text()));
                     else if(value instanceof PsArray a){readable(a);push(executableView(a,a));}
-                    else if(value instanceof List<?> a){readable(a);var p=allocated(new Procedure(new ArrayList<>(a)));p.packed=a instanceof PackedArray;push(p);}
+                    else if(value instanceof PackedArray a){readable(a);push(executableView(a,a.cells()));}
+                    else if(value instanceof List<?> a){readable(a);push(allocated(new Procedure(new ArrayList<>(a))));}
                     else push(value);
                 }
                 case CVLIT -> {
@@ -3353,7 +3376,8 @@ public final class Interpreter {
                     if(value instanceof PsString str)push(stringAccess(str,false));
                     else if(value instanceof Command cmd)push(new Name(cmd.text()));
                     else if(value instanceof Procedure p){
-                        readable(p);var cells=p.sharedCells();push(viewOf(p,cells.subList(0,cells.size())));
+                        readable(p);var cells=p.sharedCells();
+                        push(viewOf(p,p.packed?new PackedArray(cells):cells.subList(0,cells.size())));
                     }
                     else push(value);
                 }

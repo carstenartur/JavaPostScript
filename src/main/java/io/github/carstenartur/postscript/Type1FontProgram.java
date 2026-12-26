@@ -57,7 +57,7 @@ final class Type1FontProgram {
         if(data==null)throw new IllegalArgumentException("undefined glyph: "+name);
         var cached=cache.get(name);
         if(cached!=null)return cached;
-        var glyph=Type1Outline.decode(data,subrs,limit);
+        var glyph=Type1Outline.decode(data,subrs,limit,glyphs);
         if(cacheEnabled&&cache.size()<MAX_CACHED_GLYPHS&&glyph.path().size()<=limit-cachedSegments&&(budget==null||budget.reserve(glyph.path().size()))){cache.put(name,glyph);cachedSegments+=glyph.path().size();}
         return glyph;
     }

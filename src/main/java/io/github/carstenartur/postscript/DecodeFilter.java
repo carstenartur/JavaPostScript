@@ -14,6 +14,8 @@ final class DecodeFilter implements AutoCloseable {
     private final Runnable charge;
     private int next=-2;
     private boolean closed;
+    private Runnable closeSource;
+    void closeSourceWithFilter(Runnable action){closeSource=action;}
     record Options(int earlyChange,int predictor,int colors,int bits,int columns,int colorTransform){
         Options {
             if(earlyChange!=0&&earlyChange!=1||predictor!=1&&predictor!=2&&(predictor<10||predictor>15)||colors<=0||columns<=0||
@@ -77,7 +79,12 @@ final class DecodeFilter implements AutoCloseable {
         if(value<0)close();
         return value;
     }
-    @Override public void close(){if(!closed){closed=true;decoder.close();}}
+    @Override public void close(){
+        if(closed)return;
+        closed=true;
+        try{decoder.close();}
+        finally{if(closeSource!=null)closeSource.run();}
+    }
     private static IllegalArgumentException malformed(){return new IllegalArgumentException("ioerror: malformed or truncated filter data");}
     private static boolean space(int c){return c==0||c==9||c==10||c==12||c==13||c==32;}
     private static int nonSpace(IntSupplier input){int c;do{c=input.getAsInt();}while(space(c));return c;}

@@ -2,6 +2,7 @@ package io.github.carstenartur.postscript;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import static io.github.carstenartur.postscript.GraphicsModel.*;
 
 /** Basic Type 1 outline interpreter; unsupported operators fail explicitly. */
@@ -9,7 +10,7 @@ final class Type1Outline {
     record Glyph(Point advance,List<Segment> path) {Glyph {path=List.copyOf(path);}}
     private final double[] stack=new double[24];
     private int size;
-    private double x,y,sx,sy,wx,wy;
+    private double x,y,sx,sy,wx,wy,originX,originY;
     private boolean metrics,open;
     private final List<Segment> path=new ArrayList<>();
     private int remaining;
@@ -18,13 +19,18 @@ final class Type1Outline {
     private final List<Point> flexPoints=new ArrayList<>();
     private boolean flex;
     private final List<byte[]> subrs;
-    private Type1Outline(List<byte[]> subrs,int limit){
+    private final Map<String,byte[]> components;
+    private Type1Outline(List<byte[]> subrs,int limit,Map<String,byte[]> components){
+        this.components=components;
         this.subrs=List.copyOf(subrs);
         remaining=limit;
     }
     static Glyph decode(byte[] bytes,int limit){return decode(bytes,List.of(),limit);}
     static Glyph decode(byte[] bytes,List<byte[]> subrs,int limit){
-        var interpreter=new Type1Outline(subrs,limit);
+        return decode(bytes,subrs,limit,Map.of());
+    }
+    static Glyph decode(byte[] bytes,List<byte[]> subrs,int limit,Map<String,byte[]> components){
+        var interpreter=new Type1Outline(subrs,limit,components);
         interpreter.run(bytes,0);
         return new Glyph(new Point(interpreter.wx,interpreter.wy),interpreter.path);
     }
@@ -36,6 +42,22 @@ final class Type1Outline {
         if(!open)throw new IllegalArgumentException("charstring path");
         x+=a;y+=b;Point first=point();x+=c;y+=d;Point second=point();x+=e;y+=f;path.add(new Curve(first,second,point()));
     }
+    private void component(double code,double dx,double dy){
+        byte[] bytes=components.get(StandardEncoding.component(code));
+        if(bytes==null)throw new IllegalArgumentException("invalidfont: missing seac component");
+        // Type 1 components must be simple glyphs. Do not recurse into other seac programs.
+        var part=new Type1Outline(subrs,remaining,Map.of());
+        part.run(bytes,0);
+        remaining=part.remaining;
+        var shift=new Matrix(1,0,0,1,dx,dy);
+        for(var segment:part.path)path.add(switch(segment){
+            case Move m -> new Move(shift.apply(m.point().x(),m.point().y()));
+            case Line l -> new Line(shift.apply(l.point().x(),l.point().y()));
+            case Curve c -> new Curve(shift.apply(c.first().x(),c.first().y()),
+                shift.apply(c.second().x(),c.second().y()),shift.apply(c.end().x(),c.end().y()));
+            case Close c -> c;
+        });
+    }
     private void run(byte[] bytes,int depth){
         if(depth>=10||bytes.length>remaining)throw new IllegalArgumentException("charstring limit");
         remaining-=bytes.length;
@@ -43,8 +65,8 @@ final class Type1Outline {
         while(reader.advance()){
             if(reader.number()){if(size==stack.length)throw new IllegalArgumentException("charstring stack");stack[size++]=reader.value();continue;}
             switch(reader.value()){
-                case 13 -> {require(2);x=stack[0];y=0;wx=stack[1];metrics=true;}
-                case 0x0c07 -> {require(4);x=stack[0];y=stack[1];wx=stack[2];wy=stack[3];metrics=true;}
+                case 13 -> {require(2);originX=x=stack[0];originY=y=0;wx=stack[1];metrics=true;}
+                case 0x0c07 -> {require(4);originX=x=stack[0];originY=y=stack[1];wx=stack[2];wy=stack[3];metrics=true;}
                 case 21 -> {require(2);move(stack[0],stack[1]);}
                 case 22 -> {require(1);move(stack[0],0);}
                 case 4 -> {require(1);move(0,stack[0]);}
@@ -63,6 +85,13 @@ final class Type1Outline {
                     run(subrs.get((int)index),depth+1);continue;
                 }
                 case 11 -> {if(depth==0)throw new IllegalArgumentException("charstring return");return;}
+                case 0x0c06 -> {
+                    require(5);
+                    if(depth!=0||!metrics||!path.isEmpty()||flex)throw new IllegalArgumentException("invalidfont: seac");
+                    component(stack[3],0,0);
+                    component(stack[4],originX+stack[1]-stack[0],originY+stack[2]);
+                    return;
+                }
                 case 0x0c10 -> {
                     if(size<2)throw new IllegalArgumentException("charstring othersubr operands");
                     double sub=stack[--size],count=stack[--size];

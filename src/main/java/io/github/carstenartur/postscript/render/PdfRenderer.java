@@ -140,6 +140,15 @@ public final class PdfRenderer implements PageRenderer<byte[]> {
             }
             return stream("/ShadingType 4 /ColorSpace "+colorSpace(mesh)+" /BitsPerCoordinate 32 /BitsPerComponent 16 /BitsPerFlag 8 /Decode "+array(decode)+(mesh.function()==null?"":" /Function "+function(mesh.function())),data.toByteArray());
         }
+        private int stencilImage(RasterImage raster)throws IOException{
+            var data=new ByteArrayOutputStream();
+            try(var zip=new DeflaterOutputStream(new Limited(data,maxBytes-out.count))){
+                PdfStencil.write(raster,zip);
+            }
+            return stream("/Type /XObject /Subtype /Image /ImageMask true /BitsPerComponent 1 /Decode [1 0] "+
+                    (raster.interpolate()?"/Interpolate true ":"")+"/Width "+raster.width()+
+                    " /Height "+raster.height()+" /Filter /FlateDecode",data.toByteArray());
+        }
         private int image(Drawing drawing,boolean alpha)throws IOException{
             var raster=drawing.raster();
             boolean cmyk=archive==null&&raster.format()==RasterImage.Format.CMYK8;
@@ -182,11 +191,25 @@ public final class PdfRenderer implements PageRenderer<byte[]> {
             for(var drawing:page.drawings()){
                 content.ascii("q\n");
                 var ink=drawing.ink();
-                if(ink!=null&&ink.requiresNativeOutput()&&
-                        (drawing.raster()==null||drawing.raster().format()==RasterImage.Format.CMYK8)){
+                boolean stencil=archive==null&&ink!=null&&drawing.raster()!=null&&drawing.raster().format()==RasterImage.Format.MASK8;
+                if(ink!=null&&ink.requiresNativeOutput()){
                     String name="GS"+(++stateIndex);int state=reserve();
                     object(state,"<< /Type /ExtGState /OP "+ink.overprint()+" /op "+ink.overprint()+" /OPM "+(ink.mode()?1:0)+" >>");states.append("/").append(name).append(" ").append(state).append(" 0 R ");
                     content.ascii("/"+name+" gs\n");
+                }
+                boolean stroke=drawing.paint()==Paint.STROKE;
+                if(stencil||drawing.raster()==null&&drawing.shading()==null){
+                    var c=drawing.color();
+                    if(ink!=null&&(stencil||ink.requiresNativeOutput())){
+                        if(ink.spot()!=null){
+                            var spot=ink.spot();String resource="CS"+(++colorIndex);
+                            StringBuilder names=new StringBuilder();for(String colorant:spot.names())names.append(pdfName(colorant)).append(' ');
+                            colorSpaces.append('/').append(resource).append(" [").append(spot.separation()?"/Separation "+names:"/DeviceN ["+names+"] ").append('/').append(spot.alternate()).append(' ').append(function(spot.transform())).append("] ");
+                            content.ascii("/"+resource+(stroke?" CS\n":" cs\n"));
+                            for(double tint:spot.tints())content.ascii(num(tint)+" ");
+                            content.ascii(stroke?"SCN\n":"scn\n");
+                        }else content.ascii(numbers(ink.cyan(),ink.magenta(),ink.yellow(),ink.black())+(stroke?"K\n":"k\n"));
+                    }else content.ascii(numbers(c.red(),c.green(),c.blue())+(stroke?"RG\n":"rg\n"));
                 }
                 if(drawing.threshold()!=null){
                     var t=drawing.threshold();String resource=thresholds.get(t);
@@ -222,22 +245,11 @@ public final class PdfRenderer implements PageRenderer<byte[]> {
                     shades.append("/").append(name).append(" ").append(object).append(" 0 R ");
                     content.ascii(matrix(shade.matrix())+"/"+name+" sh\n");
                 }else if(drawing.raster()!=null){
-                    var raster=drawing.raster();String name="Im"+(++imageIndex);int image=image(drawing,false);
+                    var raster=drawing.raster();String name="Im"+(++imageIndex);int image=stencil?stencilImage(raster):image(drawing,false);
                     resources.append('/').append(name).append(' ').append(image).append(" 0 R ");
                     var m=raster.imageToPage().concat(new Matrix(raster.width(),0,0,-raster.height(),0,raster.height()));
                     content.ascii(matrix(m)+"/"+name+" Do\n");
                 }else{
-                    boolean stroke=drawing.paint()==Paint.STROKE;var c=drawing.color();
-                    if(ink!=null&&ink.requiresNativeOutput()){
-                        if(ink.spot()!=null){
-                            var spot=ink.spot();String resource="CS"+(++colorIndex);
-                            StringBuilder names=new StringBuilder();for(String colorant:spot.names())names.append(pdfName(colorant)).append(' ');
-                            colorSpaces.append('/').append(resource).append(" [").append(spot.separation()?"/Separation "+names:"/DeviceN ["+names+"] ").append('/').append(spot.alternate()).append(' ').append(function(spot.transform())).append("] ");
-                            content.ascii("/"+resource+(stroke?" CS\n":" cs\n"));
-                            for(double tint:spot.tints())content.ascii(num(tint)+" ");
-                            content.ascii(stroke?"SCN\n":"scn\n");
-                        }else content.ascii(numbers(ink.cyan(),ink.magenta(),ink.yellow(),ink.black())+(stroke?"K\n":"k\n"));
-                    }else content.ascii(numbers(c.red(),c.green(),c.blue())+(stroke?"RG\n":"rg\n"));
                     Matrix transform=Matrix.identity();
                     if(stroke){
                         transform=inverse(drawing.strokeMatrix());content.ascii(matrix(drawing.strokeMatrix()));

@@ -21,7 +21,35 @@ class PdfDifferentialIT {
         assertEquals(0,process.exitValue(),Files.readString(log));
     }
     @Test void nativeProcessChannels() throws Exception {
-        String body="40 40 scale 2 2 8 [2 0 0 -2 0 2] <ff00000000ff00000000ff00000000ff> false 4 colorimage showpage";
+        compareChannels("40 40 scale 2 2 8 [2 0 0 -2 0 2] <ff00000000ff00000000ff00000000ff> false 4 colorimage showpage");
+    }
+    @Test void spotStencilDoesNotLeakIntoProcessPlates() throws Exception {
+        String body="[/Separation /Varnish /DeviceGray {1 exch sub}] setcolorspace "+
+                ".75 setcolor true setoverprint 40 40 scale 3 2 true [3 0 0 -2 0 2] <a040> imagemask showpage";
+        var ps=temp.resolve("spot.ps");
+        var pdf=temp.resolve("spot.pdf");
+        Files.writeString(ps,"%!PS\n"+body);
+        Files.write(pdf,new PdfRenderer().render(new Interpreter(10000).render(body),new Viewport(0,0,40,40)));
+        raster(ps,temp.resolve("source.tif"),"tiffsep");
+        raster(pdf,temp.resolve("export.tif"),"tiffsep");
+        for(String ink:java.util.List.of("Varnish","Cyan","Magenta","Yellow","Black")){
+            String suffix="("+ink+").tif";
+            var a=ImageIO.read(temp.resolve("source"+suffix).toFile()).getRaster();
+            var b=ImageIO.read(temp.resolve("export"+suffix).toFile()).getRaster();
+            int min=255,max=0;
+            for(int y=0;y<40;y++)for(int x=0;x<40;x++){
+                int sample=a.getSample(x,y,0);
+                assertEquals(sample,b.getSample(x,y,0),ink);
+                min=Math.min(min,sample);max=Math.max(max,sample);
+            }
+            if(ink.equals("Varnish"))assertTrue(max>min);
+            else assertEquals(255,min,ink);
+        }
+    }
+    @Test void nativeStencilChannels() throws Exception {
+        compareChannels("1 0 0 0 setcmykcolor 40 40 scale 5 2 true [5 0 0 -2 0 2] <a850> imagemask showpage");
+    }
+    private void compareChannels(String body) throws Exception {
         var ps=temp.resolve("process.ps");
         Files.writeString(ps,"%!PS\n"+body);
         var pdf=temp.resolve("process.pdf");

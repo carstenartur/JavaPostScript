@@ -144,3 +144,14 @@ The interpreter validates dictionary entries before installing a new device.
 GraphicsState resets the transform and clipping only on a geometry change
 or when returning from the null device. SubsVector handles unsigned Type 0
 range decoding separately from font selection and matrix composition.
+
+PackedArray exposes a read-only PsArray interval. An executable packed view
+shares the same cells and revision while retaining its packed attribute.
+BinaryObjectWriter groups repeated name bytes separately from string slices
+so a mutable string never shares storage with a name.
+
+Type1FontProgram passes a snapshot of named glyph programs to Type1Outline.
+Component decoders share the remaining byte budget and have no component
+lookup table, which bounds composite depth. PdfStencil packs the coverage
+bits for ordinary PDF. PdfRenderer uses the same native color resources for
+paths and stencils. The archive renderer keeps the resolved RGB path.

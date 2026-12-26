@@ -63,6 +63,12 @@ with tempfile.TemporaryDirectory() as tmp:
     cases["cmyk-image"] = "40 40 scale 2 1 8 [2 0 0 -1 0 1] <ff000000000000ff> false 4 colorimage showpage"
     cases["mask-rows-fine"] = (cases["mask-fine"].replace("InterleaveType 3", "InterleaveType 2")
                                .replace(" /DataSource <50>", "").replace("<0040>", "<500040>"))
+    cases["accent"] = (Path(__file__).resolve().parents[1] / "browser/seac-fixture.ps").read_text() + " showpage"
+    cases["cmyk-stencil"] = "0 0 0 1 setcmykcolor 40 40 scale 2 2 true [2 0 0 -2 0 2] <8040> imagemask showpage"
+    cases["mask-rows-coarse"] = (cases["stencil"].replace("InterleaveType 3", "InterleaveType 2")
+                                 .replace("Height 1 /BitsPerComponent 8", "Height 2 /BitsPerComponent 8")
+                                 .replace("[2 0 0 -1 0 1]", "[2 0 0 -2 0 2]", 1)
+                                 .replace(" /DataSource <40>", "").replace("<0040>", "<4000408040>"))
     cases["offset"] = "<< /PageOffset [3 4] >> setpagedevice 1 7 10 5 rectfill showpage"
     cases["mutation"] = "/p { /p load 7 9 put 2 3 4 5 rectfill } def p showpage"
     shared = cases["stencil"].replace(" /DataSource <40>", "")
