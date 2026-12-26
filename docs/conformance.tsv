@@ -357,3 +357,7 @@ defineusername	partial
 scheck	partial
 stack	partial
 pstack	partial
+echo	partial
+prompt	partial
+executive	partial
+start	partial

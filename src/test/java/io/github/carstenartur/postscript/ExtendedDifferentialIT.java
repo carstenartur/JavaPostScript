@@ -27,6 +27,12 @@ class ExtendedDifferentialIT {
         assertEquals(0,process.exitValue(),Files.readString(log)+Files.readString(result));
         return Files.readString(result).strip();
     }
+    @Test void stringOrderingAndReusableInput() throws Exception {
+        for(String ps:new String[]{"<80> <7f> gt","(ab) (abc) lt","(a) (a) ge","() () le",
+                "(4142>) << /Filter /ASCIIHexDecode >> /ReusableStreamDecode filter read pop 65 eq"}){
+            assertEquals(evaluate(ps+" ="),i.executeObjects(ps).getFirst().toString(),ps);
+        }
+    }
     @Test void fourComponentDct() throws Exception {
         for(String fixture:new String[]{FourComponentJpegTest.CMYK,FourComponentJpegTest.YCCK}){
             String ps="<"+HexFormat.of().formatHex(Base64.getDecoder().decode(fixture))+"> /DCTDecode filter 256 string readstring pop";

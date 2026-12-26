@@ -12,11 +12,12 @@ public final class EpsPdfCli {
         if(args.length!=2)throw new IllegalArgumentException("Usage: EpsPdfCli input.eps output.pdf");
         Path source=Path.of(args[0]),destination=Path.of(args[1]);
         if(Files.exists(destination)&&Files.isSameFile(source,destination))throw new IllegalArgumentException("input and output must differ");
+        var config=PdfArchive.configured();
         int input=Integer.getInteger("postscript.maxInputBytes",1_000_000),steps=Integer.getInteger("postscript.maxSteps",1_000_000);
         int samples=Integer.getInteger("postscript.maxImageSamples",1_000_000),pixels=Integer.getInteger("postscript.maxImagePixels",1_000_000);
         var interpreter=new Interpreter(steps,new Java2DFontMetrics(),input,samples,pixels,new Java2DDctDecoder(),Java2DCmykColorTransform.configured(),null,new Java2DClipPathResolver());
         var doc=new EpsReader(interpreter,input).readStreaming(source);
         var page=doc.interpret(interpreter);
-        try(var out=Files.newOutputStream(destination)){var pdf=new PdfRenderer().open(out);pdf.addPage(page,doc.viewport());pdf.finish();}
+        config.export(destination,out->{var pdf=config.renderer().open(out);pdf.addPage(page,doc.viewport());pdf.finish();});
     }
 }

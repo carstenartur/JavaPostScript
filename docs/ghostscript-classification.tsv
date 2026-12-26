@@ -10,7 +10,6 @@ currentdistillerparams	application-extension	Distiller-specific configuration
 currentshared	registered	Legacy alias for currentglobal
 devforall	host-device-extension	Host device enumeration
 devstatus	host-device-extension	Host device status
-echo	optional-not-supported	Executive-mode operator, Adobe PLRM third edition
 findcolorrendering	registered	Bounded rendering dictionary resource lookup
 findlibfile	host-device-extension	Host library lookup outside virtual file model
 flushpage	legacy-display-extension	Display/device flushing

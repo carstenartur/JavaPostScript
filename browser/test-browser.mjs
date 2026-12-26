@@ -40,7 +40,8 @@ try {
   const messages = [];
   page.on('pageerror', error => messages.push(error.message));
   await page.goto('http://127.0.0.1:' + server.address().port);
-  const results = await page.evaluate(async () => {
+  const instance = process.env.POSTSCRIPT_TEST_INSTANCE ? await readFile(process.env.POSTSCRIPT_TEST_INSTANCE, 'utf8') : null;
+  const results = await page.evaluate(async (instance) => {
     const { renderSvg, createWasmRenderer } = await import('/index.js');
     const wasm = await createWasmRenderer();
     const options = { width: 20, height: 20, budget: 20000 };
@@ -107,7 +108,14 @@ try {
     const streamFont = '/CIDInit /ProcSet findresource begin 12 dict begin /CIDFontName /C def /CIDFontType 0 def /CIDCount 1 def /FDBytes 0 def /GDBytes 1 def /FDArray [<< /Private << /lenIV -1 /SubrCount 1 /SubrMapOffset 2 /SDBytes 1 >> >>] def (Hex) 12 StartData\n0407070c8b0a0e8bf8880d0b>\n/F /Identity-H [/C] composefont 10 scalefont setfont 0 0 <0000> stringwidth pop 10 rectfill';
     const executable = '(0 0 10 10 rectfill) cvx exec';
     const interpolated = indexedImage.replace('/ImageType 1','/ImageType 1 /Interpolate true');
-    const cases = [progressive,hole,stroke,grid,mesh,calculator,patternedStroke,cff,ttc,coons,tensor,cmyk,hairline,orient,composite(3),composite(8),userPath,cid,vertical,spot,binaryTokens,indexedImage,streamFont,executable,interpolated];
+    const verticalType1 = '/C0 << /CIDFontType 0 /CIDCount 1 /FDBytes 0 /GDBytes 1 /FDArray [<< /Private << /lenIV -1 >> >>] /GlyphData <020a8b8b8bfe7c0c070e> >> /CIDFont defineresource pop /F /Identity-V [/C0] composefont 10 scalefont setfont 0 0 10 <0000> stringwidth neg exch pop rectfill';
+    const filtered = '(34313E>) << /Filter [/ASCIIHexDecode /ASCIIHexDecode] >> /ReusableStreamDecode filter read pop 65 eq <80> <7f> gt and {0 0 10 10 rectfill} if';
+    const cases = [progressive,hole,stroke,grid,mesh,calculator,patternedStroke,cff,ttc,coons,tensor,cmyk,hairline,orient,composite(3),composite(8),userPath,cid,vertical,spot,binaryTokens,indexedImage,streamFont,executable,interpolated,verticalType1,filtered];
+    if (instance) {
+      const rendered = wasm.renderSvg(instance,options);
+      const [edge, outside] = await pixels(rendered,[[15,9],[18,9]]);
+      if (rendered !== renderSvg(instance,options) || !edge[3] || outside[3]) throw Error('Static variable instance mismatch');
+    }
     const actualCases = cases.map(s => wasm.renderSvg(s,options));
     const pp = await pixels(actualCases[0], [[10,10]]);
     const hp = await pixels(actualCases[1], [[1,1],[10,10]]);
@@ -134,7 +142,8 @@ try {
     const fontBox = await pixels(actualCases[22], [[2,15],[7,15]]);
     const stringBox = await pixels(actualCases[23], [[5,15],[15,5]]);
     const smooth = await pixels(actualCases[24], [[10,10]]);
-    const extended = fontBox[0][3]===255 && fontBox[1][3]===0 && stringBox[0][3]===255 && stringBox[1][3]===0 &&
+    const [verticalBox, filteredBox] = await Promise.all(actualCases.slice(25).map(svg=>pixels(svg,[[5,15],[15,5]])));
+    const extended = [verticalBox,filteredBox].every(([inside,outside])=>inside[3]===255 && outside[3]===0) && fontBox[0][3]===255 && fontBox[1][3]===0 && stringBox[0][3]===255 && stringBox[1][3]===0 &&
       smooth[0][0]>0 && smooth[0][1]>0 && ip[0][0]===255 && ip[0][1]===0 && ip[1][0]===0 && ip[1][1]===255 && vp[0][3]>0 && vp[1][3]>0 && vp[2][3]===0 && Math.abs(spotp[0][0]-191)<=1 && spotp[0][1]===0 && spotp[0][3]===255 && spotp[1][3]===0 && btp[0][3]===255 && btp[1][3]===0;
     const newCases = extended && userp[0][0]===255 && userp[0][1]===255 && userp[0][3]===255 && userp[1][0]===255 && userp[1][1]===0 && userp[2][3]===0 && cidp[0][3]===255 && cidp[1][3]===0 && actualCases.every((v,i)=>v===renderSvg(cases[i],options)) &&
       Math.abs(pp[0][0]-40)<=3 && Math.abs(pp[0][1]-160)<=3 && Math.abs(pp[0][2]-80)<=3 && pp[0][3]===255 &&
@@ -156,7 +165,7 @@ try {
       triangle: triangleSvg === renderSvg(triangle, options) && trianglePixels[0][3] > 0 && trianglePixels[1][3] === 0,
       jpeg: jpegSvg === renderSvg(jpeg, options) && jpegPixels[0][0] === 0 && jpegPixels[0][1] === 25 && jpegPixels[0][2] === 95 && jpegPixels[0][3] === 255,
       clip: clipPixels[0][0] === 255 && clipPixels[0][3] === 255 && clipPixels[1][3] === 0, binary: renderSvg(binary, options) === wasm.renderSvg(binary, options) };
-  });
+  }, instance);
   assert.deepEqual(results, { newCases: true, matches: true, top: [255, 0, 0, 255], bottom: [0, 0, 255, 255], worker: true, blocked: true, shades: true, triangle: true, jpeg: true, clip: true, binary: true });
   assert.deepEqual(messages, []);
   console.log('Chromium ' + browser.version() + ': JS, Wasm GC, worker, binary currentfile, budget, TrueType, baseline/progressive JPEG, analytic, calculator and mesh shading, clip holes, strokepath, pattern strokes, CFF/TTC, Coons/tensor meshes, CMYK, hairlines, orientation, composite font shifts, user paths, transfer, graphics states, CID font composition, vertical CID, spot colors, binary tokens, Indexed image, streamed CID subroutines, executable strings, interpolation and canvas pixels passed.');

@@ -107,3 +107,59 @@ verification inventory](CONFORMANCE.md).
 - The [browser/npm package](../browser/README.md) compiles the same portable
   interpreter to both JavaScript and WebAssembly GC using an optional Maven
   profile. Desktop-only services are not implicitly available in the browser.
+
+## Archive output on the JVM
+
+After `mvn compile`, set SRGB to an sRGB display profile you have permission to
+embed. The CLI accepts ICC versions 2 and 4 up to 16 MiB. It samples a small
+RGB grid to reject obviously incompatible profiles. This check cannot establish
+the profile's provenance or guarantee color fidelity.
+
+```sh
+SRGB=/usr/share/color/icc/sRGB.icc
+java -Dpostscript.pdf=2b -Dpostscript.srgbProfile="$SRGB" -cp target/classes \
+  io.github.carstenartur.postscript.render.EpsPdfCli corpus/raster-operators.eps target/example-2b.pdf
+verapdf --format text --flavour 2b target/example-2b.pdf
+```
+
+For multiple pages use the same JVM options with `PsPdfCli input.ps output.pdf 595 842`.
+The last two arguments specify fallback page dimensions in points. The Java API
+is `PdfRenderer.pdfA2b(Files.readAllBytes(profile)).render(page, viewport)`.
+The default constructor continues to produce ordinary PDF 1.4.
+The archival renderer emits PDF 1.7 with XMP identification, a document ID
+and an embedded RGB output intent. Glyphs become outlines. Do not expect
+searchable text, tagging, a faithful substitute for missing fonts or PDF/A-2u.
+
+The archive policy rejects unresolved ink and threshold descriptors, unprofiled
+CMYK shadings and page extents over 14,400 points. Use a suitable source profile
+for CMYK. The CLI stages archive output beside the destination and requires
+atomic replacement support. Library users writing to streams should discard
+incomplete output on failure. Validate every finished file before archival
+ingestion and visually compare it with an approved rendering. A passing file
+can still contain the wrong glyphs or colors. Browser builds produce SVG.
+
+Run `python3 scripts/verify-pdfa.py --srgb "$SRGB" --verapdf verapdf` from the root.
+The script checks five positive files, a deliberately ordinary PDF and two
+export errors. The validator and ICC profile are external inputs.
+
+## Variable TrueType fonts
+
+For trusted fonts with suitable embedding and modification rights, use the
+optional Python helper with FontTools (tested with 4.61.1). Pin coordinates
+before interpretation. Omitted axes use their defaults. Unknown, repeated,
+non-finite and out-of-range values are rejected.
+
+```sh
+python3 scripts/instance-font.py font.ttf wght=650 > target/instance.ps
+```
+
+Append PostScript such as `/F /Identity-H [/Instance] composefont 10 scalefont setfont`
+and draw two-byte glyph IDs from that font. Identity-V requires vertical metrics.
+The resource contains the entire static font. Check its size against the input
+budget, including hex expansion. The helper accepts glyf outlines and an instance
+up to 1,000,000 bytes. It does not interpret axes at runtime, perform shaping,
+or implement CFF2. The helper has no access to the interpreter's virtual files.
+
+Run `python3 scripts/verify-instance.py` after compilation. Add `--browser`
+after preparing the [browser build](../browser/README.md) to check the synthetic
+heavy triangle in Chromium. No third-party font is needed for these tests.

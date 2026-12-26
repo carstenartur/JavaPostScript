@@ -22,10 +22,16 @@ import java.util.zip.DeflaterOutputStream;
 
 /** PDF 1.4 adapter: vector paths, clipping, affine strokes, raster XObjects and soft masks. */
 public final class PdfRenderer implements PageRenderer<byte[]> {
+    private final PdfArchive archive;
+    public static PdfRenderer pdfA2b(byte[] srgbProfile){
+        return new PdfRenderer(128L*1024*1024,100_000,new PdfArchive(srgbProfile));
+    }
     private final long maxBytes;
     private final int maxObjects;
     public PdfRenderer(){this(128L*1024*1024,100_000);}
-    public PdfRenderer(long maxBytes,int maxObjects){
+    public PdfRenderer(long maxBytes,int maxObjects){this(maxBytes,maxObjects,null);}
+    private PdfRenderer(long maxBytes,int maxObjects,PdfArchive archive){
+        this.archive=archive;
         if(maxBytes<=0||maxBytes>9_999_999_999L||maxObjects<5)throw new IllegalArgumentException("PDF limits");
         this.maxBytes=maxBytes;this.maxObjects=maxObjects;
     }
@@ -78,7 +84,7 @@ public final class PdfRenderer implements PageRenderer<byte[]> {
         private Document(OutputStream destination)throws IOException{
             out=new Limited(destination,maxBytes);
             offsets.add(0L);reserve();reserve(); // catalog and page tree
-            out.ascii("%PDF-1.4\n%");out.write(new byte[]{(byte)0xe2,(byte)0xe3,(byte)0xcf,(byte)0xd3,10});
+            out.ascii(archive==null?"%PDF-1.4\n%":"%PDF-1.7\n%");out.write(new byte[]{(byte)0xe2,(byte)0xe3,(byte)0xcf,(byte)0xd3,10});
         }
         private int reserve(){if(offsets.size()>maxObjects)throw new IllegalArgumentException("limitcheck: PDF objects");offsets.add(-1L);return offsets.size()-1;}
         private void start(int id)throws IOException{if(offsets.get(id)!=-1)throw new IllegalStateException("duplicate PDF object");offsets.set(id,out.count);out.ascii(id+" 0 obj\n");}
@@ -162,6 +168,7 @@ public final class PdfRenderer implements PageRenderer<byte[]> {
         }
         public void addPage(Page page,Viewport viewport)throws IOException{
             if(finished)throw new IllegalStateException("PDF finished");Objects.requireNonNull(page);Objects.requireNonNull(viewport);
+            if(archive!=null)archive.check(page,viewport);
             var data=new ByteArrayOutputStream();var content=new Limited(data,maxBytes-out.count);var resources=new StringBuilder();var shades=new StringBuilder();var states=new StringBuilder();var colorSpaces=new StringBuilder();int imageIndex=0,shadeIndex=0,stateIndex=0,colorIndex=0;
             content.ascii("q\n"+matrix(new Matrix(1,0,0,1,-viewport.x(),-viewport.y())));
             var thresholds=new java.util.IdentityHashMap<Threshold,String>();
@@ -238,10 +245,19 @@ public final class PdfRenderer implements PageRenderer<byte[]> {
             if(finished)throw new IllegalStateException("PDF finished");
             if(pages.isEmpty())throw new IllegalStateException("PDF without pages");finished=true;
             var kids=new StringBuilder();for(int id:pages)kids.append(id).append(" 0 R ");
-            object(2,"<< /Type /Pages /Count "+pages.size()+" /Kids ["+kids+"] >>");object(1,"<< /Type /Catalog /Pages 2 0 R >>");
+            object(2,"<< /Type /Pages /Count "+pages.size()+" /Kids ["+kids+"] >>");
+            String catalog="";
+            if(archive!=null){
+                int metadata=stream("/Type /Metadata /Subtype /XML",PdfArchive.metadata());
+                int profile=stream("/N 3",archive.profile());
+                int intent=reserve();
+                object(intent,"<< /Type /OutputIntent /S /GTS_PDFA1 /OutputConditionIdentifier (sRGB) /DestOutputProfile "+profile+" 0 R >>");
+                catalog=" /Metadata "+metadata+" 0 R /OutputIntents ["+intent+" 0 R]";
+            }
+            object(1,"<< /Type /Catalog /Pages 2 0 R"+catalog+" >>");
             long xref=out.count;out.ascii("xref\n0 "+offsets.size()+"\n0000000000 65535 f \n");
             for(int i=1;i<offsets.size();i++){long offset=offsets.get(i);if(offset<0)throw new IllegalStateException("missing PDF object");out.ascii(String.format(Locale.ROOT,"%010d 00000 n \n",offset));}
-            out.ascii("trailer\n<< /Size "+offsets.size()+" /Root 1 0 R >>\nstartxref\n"+xref+"\n%%EOF\n");out.flush();
+            out.ascii("trailer\n<< /Size "+offsets.size()+" /Root 1 0 R"+(archive==null?"":PdfArchive.trailerId())+" >>\nstartxref\n"+xref+"\n%%EOF\n");out.flush();
         }
     }
 }
