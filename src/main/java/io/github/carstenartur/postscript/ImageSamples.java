@@ -16,6 +16,18 @@ final class ImageSamples {
         return true;
     }
 
+    /** Apply an 8-bit Decode array after copying the packed input once. */
+    static void remap(byte[] samples,double[] decode,int components){
+        for(int channel=0;channel<components;channel++){
+            double low=decode[2*channel],high=decode[2*channel+1];
+            if(low==0&&high==1)continue;
+            for(int i=channel;i<samples.length;i+=components){
+                double fraction=(samples[i]&255)/255d;
+                samples[i]=(byte)Math.round(Math.clamp((1-fraction)*low+fraction*high,0,1)*255);
+            }
+        }
+    }
+
     static void validate(int bits){
         if(bits!=1&&bits!=2&&bits!=4&&bits!=8&&bits!=12&&bits!=16)
             throw new IllegalArgumentException("rangecheck: image sample depth");

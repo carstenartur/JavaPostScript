@@ -74,6 +74,43 @@ final class DecodeFilter implements AutoCloseable {
         if(next<0)return -1;
         int value=next;next=advance();return value;
     }
+    /** Copy only already decoded data. Keep one byte in lookahead so an
+     * exact-length image consumes its end marker through the normal read path.
+     * The image reader charges for every byte returned here. */
+    int copyBuffered(byte[] target,int offset,int limit){
+        if(limit<=0||next<0||closed)return 0;
+        if(decoder instanceof RunLength run&&run.repeat&&run.remaining>0){
+            int n=Math.min(limit,run.remaining);
+            java.util.Arrays.fill(target,offset,offset+n,(byte)next);
+            run.remaining-=n;
+            return n;
+        }
+        if(decoder instanceof Flate flate&&flate.position<flate.length){
+            int n=Math.min(limit,flate.length-flate.position);
+            target[offset]=(byte)next;
+            System.arraycopy(flate.output,flate.position,target,offset+1,n-1);
+            flate.position+=n;
+            next=flate.output[flate.position-1]&255;
+            return n;
+        }
+        if(decoder instanceof Lzw lzw&&lzw.position>0){
+            int n=Math.min(limit,lzw.position);
+            for(int i=0;i<n;i++){
+                target[offset+i]=(byte)next;
+                next=lzw.output[--lzw.position]&255;
+            }
+            return n;
+        }
+        if(decoder instanceof Ascii85 ascii&&ascii.remaining>0){
+            int n=Math.min(limit,ascii.remaining);
+            for(int i=0;i<n;i++){
+                target[offset+i]=(byte)next;
+                next=ascii.emit();
+            }
+            return n;
+        }
+        return 0;
+    }
     private int advance(){
         charge.run();int value=decoder.read();
         if(value<0)close();

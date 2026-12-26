@@ -111,8 +111,46 @@ public final class Interpreter {
     static Procedure zeroToneProcedure(){return new Procedure(List.of(Opcode.POP,0d));}
     enum Mark { ARRAY }
     public enum NullValue { INSTANCE }
-    private static final class Dictionary extends HashMap<String,Object> {
+    /** Job-local positive lookups. A stack change invalidates all names. A
+     * dictionary write (including undo) invalidates only its own hash slot. */
+    private static final class CommandCache {
+        private final String[] names=new String[256];
+        private final Object[] values=new Object[256];
+        private final byte[] occupied=new byte[256];
+        private int size;
+        private int slot(String name){
+            int hash=name.hashCode();
+            return (hash^(hash>>>16))&255;
+        }
+        void invalidate(Object key){
+            if(key instanceof String name)values[slot(name)]=null;
+        }
+        void remember(int index,String name,Object value){
+            if(names[index]==null)occupied[size++]=(byte)index;
+            names[index]=name;
+            values[index]=value;
+        }
+        void clear(){
+            // Short-lived dictionaries tend to resolve only a handful of names.
+            // Release cached composites immediately on end or restore.
+            while(size>0){
+                int index=occupied[--size]&255;
+                names[index]=null;
+                values[index]=null;
+            }
+        }
+    }
+    private static class Dictionary extends HashMap<String,Object> {
         private static final long serialVersionUID = 1L;
+        private transient CommandCache commands;
+        @Override public Object put(String key,Object value){
+            if(commands!=null)commands.invalidate(key);
+            return super.put(key,value);
+        }
+        @Override public Object remove(Object key){
+            if(commands!=null)commands.invalidate(key);
+            return super.remove(key);
+        }
         final int declaredCapacity;
         Dictionary(){super();declaredCapacity=0;}
         Dictionary(int expectedSize){super(Math.min(4096,(int)Math.ceil(expectedSize/0.75)));declaredCapacity=expectedSize;}
@@ -278,13 +316,18 @@ public final class Interpreter {
         var frames=new ArrayDeque<List<Object>>();
         frames.push(new ArrayList<>());
         for(Lexer.Token token;state.input==cursor&&(token=cursor.next(state.objectFormat!=0))!=null;) {
-            parseToken(frames,token);
-            if(frames.size()==1&&!frames.peek().isEmpty()) {
-                cursor.consumeTokenSeparator();
-                try {state.runSingle(frames.peek().getFirst(),depth);}
-                catch(IllegalArgumentException e){throw new IllegalArgumentException(e.getMessage()+" [source offset "+token.offset()+", token "+token.kind()+"]",e); }
-                frames.peek().clear();
+            Object item;
+            if(frames.size()==1&&token.kind()==Lexer.Kind.NAME)item=Command.of(token.text());
+            else if(frames.size()==1&&token.kind()==Lexer.Kind.NUMBER)
+                item=PsNumbers.literal(token.text(),finite(PsNumbers.parse(token.text())));
+            else{
+                parseToken(frames,token);
+                if(frames.size()!=1||frames.peek().isEmpty())continue;
+                item=frames.peek().removeLast();
             }
+            cursor.consumeTokenSeparator();
+            try {state.runSingle(item,depth);}
+            catch(IllegalArgumentException e){throw new IllegalArgumentException(e.getMessage()+" [source offset "+token.offset()+", token "+token.kind()+"]",e);}
         }
         if(frames.size()!=1) throw error("unclosed procedure");
     }
@@ -447,10 +490,18 @@ public final class Interpreter {
             clearNativeFonts();
             for(int i=0;i<text.length();i++){tick();target.set(start+i,text.charAt(i)&255);}
         }
+        private void copyString(PsString source,PsString target,int index){
+            if(index<0||index>target.length()-source.length())throw error("rangecheck");
+            clearNativeFonts();
+            if(source.length()>remaining)throw error("execution limit");
+            remaining-=source.length();
+            source.copyTo(0,(byte[])target.storageIdentity(),target.storageOffset()+index,source.length());
+        }
         PsString prefix(PsString s,int n){return stringView(s,0,n);}
         PsString stringView(PsString s,int start,int n){
             var result=s.view(start,n);
-            if(result!=s){if(globalObject(s))globalObjects.add(result);else if(undoLog.active())lifetime.view(result,s);}
+            if(result==s)return s;
+            if(globalObject(s))globalObjects.add(result);else if(undoLog.active())lifetime.view(result,s);
             if(executableStrings.contains(s))executableStrings.add(result);
             if(!isWritable(s))readOnlyObjects.add(result);
             return result;
@@ -511,12 +562,16 @@ public final class Interpreter {
         boolean isFile(Object file){return file instanceof ExecutableFilter||file instanceof VirtualFile||file instanceof DecodeFilter||file instanceof Lexer.Cursor&&file==input;}
         int readFile(Object file){
             if(file instanceof VirtualFile virtual)return virtual.read();
-            if(file instanceof DecodeFilter filter){var cursor=filterCursors.get(filter);return cursor==null?filter.readByte():cursor.readByte();}
+            if(file instanceof DecodeFilter filter){if(filterCursors.isEmpty())return filter.readByte();var cursor=filterCursors.get(filter);return cursor==null?filter.readByte():cursor.readByte();}
             if(file instanceof Lexer.Cursor cursor&&(cursor==input||runInputs.contains(cursor)))return cursor.readByte();
             throw error("typecheck");
         }
         java.util.function.IntSupplier filterSource(Object source){
             readable(source);
+            if(source instanceof DecodeFilter upstream)return ()->{
+                var cursor=filterCursors.isEmpty()?null:filterCursors.get(upstream);
+                return cursor==null?upstream.readByte():cursor.readByte();
+            };
             if(isFile(source))return ()->readFile(source);
             if(source instanceof String||source instanceof PsString){
                 int[] offset={0};
@@ -661,11 +716,30 @@ public final class Interpreter {
         }
         final OperandStack stack = new OperandStack(limit);
         final ArrayList<Dictionary> dictionaries = new ArrayList<>();
+        private final CommandCache commands=new CommandCache();
+        private void enter(Dictionary dictionary){
+            commands.clear();
+            dictionary.commands=commands;
+            dictionaries.add(dictionary);
+        }
+        private void leave(){
+            commands.clear();
+            dictionaries.removeLast();
+        }
+        private Object resolve(String name){
+            int index=commands.slot(name);
+            Object cached=commands.values[index];
+            if(cached!=null&&name.equals(commands.names[index]))return cached;
+            Object value=lookup(name);
+            if(value!=null&&name.length()<=64)commands.remember(index,name,value);
+            return value;
+        }
         final ArrayList<Procedure> executionFrames=new ArrayList<>(16);
         final Dictionary system=new Dictionary(Opcode.BY_NAME.size()+8),global=new Dictionary(),user=new Dictionary();
         final Dictionary fonts=new Dictionary(),globalFonts=new Dictionary();
         final Dictionary status=new Dictionary();
-        final Dictionary errorDictionary=new Dictionary(),errorHandlers=new Dictionary(),resources=new Dictionary(),globalResources=new Dictionary();
+        final HandlerDictionary errorHandlers=new HandlerDictionary();
+        final Dictionary errorDictionary=new Dictionary(),resources=new Dictionary(),globalResources=new Dictionary();
         boolean handlingError;
         int stoppedDepth;
         boolean packing;
@@ -738,12 +812,24 @@ public final class Interpreter {
         private static final Set<String> CATCHABLE=Set.of("typecheck","rangecheck","stackunderflow","stackoverflow","undefined","undefinedresult","invalidaccess","invalidrestore","invalidfont","invalidexit","nocurrentpoint","unmatchedmark","syntaxerror","ioerror","undefinedfilename","invalidfileaccess","undefinedresource","dictstackunderflow","dictstackoverflow");
         final Procedure defaultReport=new Procedure(List.of());
         final Procedure defaultStop=new Procedure(List.of(Opcode.STOP));
-        private boolean defaultHandlers(){
-            return errorHandlers.size()==3&&errorHandlers.containsKey("handleerror")
-                    &&errorHandlers.get("nocurrentpoint")==defaultStop&&errorHandlers.get("rangecheck")==defaultStop;
+        // PostScript dictionary writes and VM undo both use put/remove. Recheck
+        // the handler identities only after a change, never cache a stack snapshot.
+        private static final class HandlerDictionary extends Dictionary {
+            private static final long serialVersionUID=1L;
+            private boolean dirty=true,defaults;
+            @Override public Object put(String key,Object value){dirty=true;return super.put(key,value);}
+            @Override public Object remove(Object key){dirty=true;return super.remove(key);}
+            boolean usesDefaults(Procedure stop){
+                if(dirty){
+                    defaults=isEmpty()||size()==3&&containsKey("handleerror")
+                            &&get("nocurrentpoint")==stop&&get("rangecheck")==stop;
+                    dirty=false;
+                }
+                return defaults;
+            }
         }
         void protectedOperator(Opcode op,int depth){
-            if(handlingError||stoppedDepth==0&&(errorHandlers.isEmpty()||defaultHandlers())){operatorBody(op,depth);return;}
+            if(handlingError||stoppedDepth==0&&errorHandlers.usesDefaults(defaultStop)){operatorBody(op,depth);return;}
             for(int j=0;j<stack.size();j++)tick();
             var before=stack.snapshot();
             try{operatorBody(op,depth);}
@@ -1084,6 +1170,8 @@ public final class Interpreter {
             readOnlyObjects.add(startProcedure);system.put("start",startProcedure);
             system.put("systemdict",system);system.put("globaldict",global);system.put("userdict",user);
             system.readOnly=true;
+            global.commands=commands;
+            user.commands=commands;
             dictionaries.add(system);dictionaries.add(global);dictionaries.add(user);
         }
         Dictionary containing(String name) {
@@ -1299,6 +1387,7 @@ public final class Interpreter {
             lifetime.validate(save.epoch(),dictionaries,this::tick);
             restoreLimits(save.limits());
             undoLog.restore(save.token());
+            commands.clear();
             if(glyphMetrics==null)clearStencils();
             clearNativeFonts();clearPathCache();
             graphics.restoreCheckpoint(save.graphics());
@@ -1327,7 +1416,7 @@ public final class Interpreter {
         private final VmMutations mutations=new VmMutations(undoLog);
         void command(Command command,int depth) {
             String name=command.text();
-            Object value=lookup(name);
+            Object value=resolve(name);
             if (value != null) {
                 if (value instanceof Procedure p) {if(noAccessObjects.contains(p))throw error("invalidaccess");runProcedure(p,depth+1);}
                 else if(value instanceof ExecutableFilter)executeValue(value,depth);
@@ -1555,8 +1644,24 @@ public final class Interpreter {
             if(encodedLength>maxImageSamples)throw error("limitcheck");
             var placement=graphics.matrix().concat(m.inverse());
             byte[] samples=new byte[(int)count];
-            if(bits==8&&!multiple&&identity){
+            if(bits==8&&!multiple){
                 new ImageInput(sources.getFirst(),depth).copy8(samples);
+                if(!identity)ImageSamples.remap(samples,decode,components);
+            }else if(bits==1&&!multiple&&components==1){
+                var input=new ImageInput(sources.getFirst(),depth);
+                int zero=identity?0:(int)Math.round(Math.clamp(decode[0],0,1)*255);
+                int one=identity?255:(int)Math.round(Math.clamp(decode[1],0,1)*255);
+                for(int y=0,at=0;y<height;y++){
+                    for(int x=0;x<width;){
+                        tick();
+                        int packed=input.next();
+                        int n=Math.min(8,width-x);
+                        if(remaining<n-1)throw error("execution limit");
+                        remaining-=n-1;
+                        for(int j=0;j<n;j++)samples[at++]=(byte)((packed&(128>>j))==0?zero:one);
+                        x+=n;
+                    }
+                }
             }else{
                 var inputs=new ArrayList<ImageSamples>(sources.size());
                 for(var source:sources)inputs.add(new ImageSamples(new ImageInput(source,depth)::next,bits));
@@ -1604,6 +1709,19 @@ public final class Interpreter {
                 paintPattern(target,GraphicsModel.Paint.FILL,depth);
             }else graphics.image(RasterImage.takeOwnership(width,height,format,samples,placement,maxImagePixels).withInterpolation(interpolate));
         }
+        private int readDecoded(DecodeFilter filter,byte[] target,int start,int length){
+            int i=0;
+            while(i<length){
+                // Each additional buffered byte costs a consumer and a decoder step.
+                int n=filter.copyBuffered(target,start+i,Math.min(length-i,remaining/2));
+                if(n>0){remaining-=2*n;i+=n;continue;}
+                tick();
+                int value=filter.readByte();
+                if(value<0)break;
+                target[start+i++]=(byte)value;
+            }
+            return i;
+        }
         final class ImageInput {
             private final Object source;
             private final int depth;
@@ -1632,6 +1750,10 @@ public final class Interpreter {
                 ensureChunk();tick();return chunk instanceof PsString s?s.get(offset++):((String)chunk).charAt(offset++)&255;
             }
             void copy8(byte[] target){
+                if(source instanceof DecodeFilter filter&&!filterCursors.containsKey(filter)){
+                    if(readDecoded(filter,target,0,target.length)!=target.length)throw error("rangecheck");
+                    return;
+                }
                 if(isFile(source)){for(int i=0;i<target.length;i++)target[i]=(byte)next();return;}
                 int position=0;
                 while(position<target.length){
@@ -1891,7 +2013,7 @@ public final class Interpreter {
                 if(input.peekByte()=='>')input.readByte();
             }
             putDictionary(font,"GlyphData",bytes);putDictionary(category("CIDFont",true,globalAllocation),key,font);
-            dictionaries.removeLast();dictionaries.removeLast();
+            leave();leave();
         }
         int cidHexDigit(){
             int b;do{tick();b=input.readByte();}while(b>=0&&b<=32);
@@ -3245,11 +3367,11 @@ public final class Interpreter {
                 case BEGIN -> {
                     if (!(pop() instanceof Dictionary d)) throw error("typecheck");
                     if (dictionaries.size() >= maxDictStack) throw error("dictstackoverflow");
-                    readable(d);dictionaries.add(d);
+                    readable(d);enter(d);
                 }
                 case END -> {
                     if (dictionaries.size() == 3) throw error("dictstackunderflow");
-                    dictionaries.removeLast();
+                    leave();
                 }
                 case COUNTDICTSTACK -> push((double)dictionaries.size());
                 case COUNTEXECSTACK -> push((double)executionFrames.size());
@@ -3273,7 +3395,7 @@ public final class Interpreter {
                     }
                 }
                 case CLEARDICTSTACK -> {
-                    for(int n=dictionaries.size()-3;n>0;n--){tick();dictionaries.removeLast();}
+                    for(int n=dictionaries.size()-3;n>0;n--){tick();leave();}
                 }
                 case CURRENTDICT -> push(dictionaries.getLast());
                 default -> throw new AssertionError(opcode);
@@ -3542,13 +3664,14 @@ public final class Interpreter {
             var filtered=new Lexer.Cursor(decoder::read,limit,maxSourceChars);
             var previous=input;
             var saved=new ArrayList<>(dictionaries);
-            dictionaries.add(system);
+            enter(system);
             encryptedInput=filtered;
             input=filtered;
             try{executeCursor(this,filtered,depth+1);}
             finally{
                 input=previous;
                 encryptedInput=null;
+                commands.clear();
                 dictionaries.clear();
                 dictionaries.addAll(saved);
             }
@@ -3578,7 +3701,9 @@ public final class Interpreter {
                     boolean hex=opcode==Opcode.READHEXSTRING;
                     if(!hex&&s.length()==0)throw error("rangecheck");
                     int n=0;
-                    if(hex&&file instanceof Lexer.Cursor cursor)n=cursor.readHexInto(s,this::tick);
+                    if(!hex&&file instanceof DecodeFilter filter&&!filterCursors.containsKey(filter))
+                        n=readDecoded(filter,(byte[])s.storageIdentity(),s.storageOffset(),s.length());
+                    else if(hex&&file instanceof Lexer.Cursor cursor)n=cursor.readHexInto(s,this::tick);
                     else{
                         int high=-1;
                         while(n<s.length()){
@@ -3813,7 +3938,12 @@ public final class Interpreter {
                 case PUTINTERVAL -> {
                     Object source=pop();int index=size(pop());Object target=pop();
                     if(target instanceof PsString str){
-                        String data=textOperand(source);writable(str);writeText(str,index,data);break;
+                        if(source instanceof PsString bytes){
+                            readable(bytes);writable(str);copyString(bytes,str,index);
+                        }else{
+                            String data=textOperand(source);writable(str);writeText(str,index,data);
+                        }
+                        break;
                     }
                     if(source instanceof Procedure proc){readable(proc);source=proc.body();}
                     if(target instanceof Procedure proc&&source instanceof List<?> values){

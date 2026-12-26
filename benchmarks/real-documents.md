@@ -190,3 +190,26 @@ the affected stage only. The raster + PNG row adds stages 2 and 3. RGB already
 includes rasterization. These times exclude JVM startup, GC worker and compiler
 threads and I/O waits. Report per-document medians alongside totals because
 a single complex page can dominate the sum.
+
+### Isolating interpretation
+
+Compile benchmarks/InterpretProbe.java alongside the two classes above and
+append `--interpreter` after the order argument. Each line contains the
+build index, input path, main-thread CPU nanoseconds, elapsed nanoseconds,
+main-thread allocated bytes and drawing count. The interval starts before
+constructing the interpreter and ends at the first page. It includes
+decoding, operator execution and construction of the display list. Input
+file reads, rendering and encoding are outside this interval. Use JDK 25
+with thread CPU and allocation counters enabled. Compare identical JARs as
+a noise control and run both orders with unchanged limits and heap size.
+
+For correctness run the regular format comparison separately. A drawing
+count alone cannot establish equivalence. A source containing an ASCII85,
+Flate, LZW or RunLength filter name can include a dormant fallback branch.
+Use separate known workloads to measure the effect on individual decoders.
+
+To investigate tails, rank documents separately by change in interpretation
+and rasterization CPU time. Repeat the largest regressions in alternating
+order using the same device, heap and input. Record the two stage medians
+separately. A 600 dpi subset limited by pixel area is not interchangeable
+with the 72 dpi corpus. The former selects smaller page bounds.

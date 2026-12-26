@@ -19,7 +19,7 @@ final class PsNumbers {
     /** Radix tokens are unsigned magnitudes. Keep exact integer values within the double mantissa. */
     static double parse(String word){
         int hash=word.indexOf('#');
-        if(hash<0)return Double.parseDouble(word);
+        if(hash<0)return decimal(word);
         int radix=0;
         for(int i=0;i<hash;i++){
             int digit=word.charAt(i)-'0';
@@ -36,6 +36,27 @@ final class PsNumbers {
             result=result*radix+digit;
         }
         return result;
+    }
+    // The numerator and denominator of a short fixed-point token are exact
+    // doubles. One division gives the same rounding as the general parser.
+    private static double decimal(String token){
+        int n=token.length();
+        if(n==0||n>15)return Double.parseDouble(token);
+        boolean negative=token.charAt(0)=='-';
+        int i=negative||token.charAt(0)=='+'?1:0;
+        long value=0,scale=1;
+        boolean dot=false,digit=false;
+        for(;i<n;i++){
+            char c=token.charAt(i);
+            if(c=='.'&&!dot){dot=true;continue;}
+            if(c<'0'||c>'9')return Double.parseDouble(token);
+            digit=true;
+            value=value*10+(c-'0');
+            if(dot)scale*=10;
+        }
+        if(!digit)return Double.parseDouble(token);
+        double result=(double)value/scale;
+        return negative?-result:result;
     }
     static boolean equal(double left, double right) {
         return !Double.isNaN(left) && Double.compare(left + 0.0, right + 0.0) == 0;
