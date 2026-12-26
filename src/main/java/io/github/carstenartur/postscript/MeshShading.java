@@ -31,21 +31,20 @@ public record MeshShading(String colorSpace,List<Triangle> triangles,ContinuousS
     }
     private double inputMinimum(){return function==null?0:function.domain().getFirst();}
     private double inputMaximum(){return function==null?1:function.domain().get(1);}
-    private static double cross(Point a,Point b,Point p){return (b.x()-a.x())*(p.y()-a.y())-(b.y()-a.y())*(p.x()-a.x());}
     private Point pixel(Vertex v,double x,double y,double sx,double sy,int rows){
         var p=matrix.apply(v.x,v.y);return new Point((p.x()-x)/sx,rows-(p.y()-y)/sy);
     }
     @Override public RasterImage raster(double x,double y,double width,double height,int columns,int rows,long maxPixels){
-        if(columns<=0||rows<=0||(long)columns*rows>Math.min(maxPixels,Integer.MAX_VALUE/4))throw new IllegalArgumentException("limitcheck: mesh raster");
+        RasterImage.checkRasterSize(columns,rows,maxPixels,"mesh");
         double sx=width/columns,sy=height/rows;byte[] rgba=new byte[columns*rows*4];long work=0;double[] values=new double[Shading.channels(colorSpace)];
         for(var t:triangles){
             Point a=pixel(t.a,x,y,sx,sy,rows),b=pixel(t.b,x,y,sx,sy,rows),c=pixel(t.c,x,y,sx,sy,rows);
-            double det=cross(a,b,c);if(det==0||!Double.isFinite(det))continue;
+            double det=GraphicsModel.cross(a,b,c);if(det==0||!Double.isFinite(det))continue;
             int x0=(int)Math.clamp(Math.floor(Math.min(a.x(),Math.min(b.x(),c.x()))),0,columns),x1=(int)Math.clamp(Math.ceil(Math.max(a.x(),Math.max(b.x(),c.x()))),0,columns);
             int y0=(int)Math.clamp(Math.floor(Math.min(a.y(),Math.min(b.y(),c.y()))),0,rows),y1=(int)Math.clamp(Math.ceil(Math.max(a.y(),Math.max(b.y(),c.y()))),0,rows);
             work+=(long)(x1-x0)*(y1-y0);if(work>32_000_000||function!=null&&work*function.estimate()*Shading.channels(colorSpace)>256_000_000L)throw new IllegalArgumentException("limitcheck: mesh raster work");
             for(int j=y0;j<y1;j++)for(int i=x0;i<x1;i++){
-                var p=new Point(i+.5,j+.5);double wa=cross(b,c,p)/det,wb=cross(c,a,p)/det,wc=1-wa-wb;
+                var p=new Point(i+.5,j+.5);double wa=GraphicsModel.cross(b,c,p)/det,wb=GraphicsModel.cross(c,a,p)/det,wc=1-wa-wb;
                 if(wa< -1e-10||wb< -1e-10||wc< -1e-10)continue;
                 int at=(j*columns+i)*4;
                 int channels=values.length;

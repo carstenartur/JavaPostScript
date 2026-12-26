@@ -59,3 +59,39 @@ writes `target/jmh-results.json`. See [development options](DEVELOPMENT.md)
 and [charts](benchmarks/CHARTS.md). Separate parser, execution, graphics,
 raster, PNG and whole-document costs. Use matched baselines and report
 uncertainty and allocation rates. Retain dated reports with their revisions.
+
+## Isolating Java changes
+
+To compare two local JARs without native compilation, use the same five
+fixtures, JDK 25 and Python with Pillow. Keep builds and other CPU-intensive
+work out of the measurement window.
+
+```sh
+python3 benchmarks/compare_local.py "$NEXT" --java-only --baseline-jar "$BASE" \
+  --warmup 400 --samples 300 > target/java-paired.json
+```
+
+Each document runs in eight fresh JVMs with a fixed 256 MiB heap. The order
+is ABBA then BAAB, where A is the baseline. This yields 1,200 timed conversions
+per build for the settings above. The driver requires byte-identical final
+PNGs across all eight processes, including transparency. Compare median and
+p95 across the pooled measurements and inspect per-process variation.
+The JSON already contains both orders. Use `pool_reversed.py` only for
+the separate native comparison protocol.
+
+## Comparing PNG profiles
+
+Use the native driver and corpus above with two JARs supporting the
+`postscript.pngProfile` property.
+
+```sh
+python3 benchmarks/compare_local.py "$NEXT" target/libgs_persistent \
+  --baseline-jar "$BASE" --png-study --warmup 300 --samples 200 > target/png-study.json
+```
+
+For each fixture the driver runs candidate DEFAULT (`default`), previous FAST
+(`baseline`), candidate FAST (`java`) and Ghostscript (`gs`), then repeats in
+reverse order. Each Java process has a fixed 256 MiB heap. All final Java
+pages must have identical decoded RGBA, including color under transparent
+pixels. The JSON records file sizes and hashes for each round. Compare sizes
+as well as times. Ghostscript uses a separate rasterizer and RGB output.

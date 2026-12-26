@@ -27,6 +27,9 @@ final class PdfArchive {
         }
         profile=icc.getData();
     }
+    static void checkDestination(Path source,Path destination)throws IOException{
+        if(Files.exists(destination)&&Files.isSameFile(source,destination))throw new IllegalArgumentException("input and output must differ");
+    }
     static Configuration configured() throws IOException {
         String mode=System.getProperty("postscript.pdf","standard");
         if(mode.equals("standard"))return new Configuration(new PdfRenderer(),null);

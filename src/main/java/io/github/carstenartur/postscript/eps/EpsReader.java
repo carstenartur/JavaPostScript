@@ -6,7 +6,7 @@ import io.github.carstenartur.postscript.render.Viewport;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.io.BufferedInputStream;
+import java.io.FilterInputStream;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -55,7 +55,7 @@ public final class EpsReader {
             return new FileDocument(source,inspect(in),maxBytes);
         }
     }
-    private static final class LimitedInput extends BufferedInputStream {
+    private static final class LimitedInput extends FilterInputStream {
         private int remaining;
         LimitedInput(InputStream source,int limit){super(source);remaining=limit;}
         @Override public synchronized int read() throws IOException {
@@ -85,8 +85,8 @@ public final class EpsReader {
         }
         String next(boolean first) throws IOException {
             int c=read();if(c<0)return null;
-            var line=new StringBuilder();
             boolean keep=first||c=='%';
+            var line=keep?new StringBuilder():null;
             while(c>=0&&c!='\r'&&c!='\n'){
                 if(keep){
                     if(line.length()==65536)throw new IllegalArgumentException("DSC line limit");
@@ -97,7 +97,7 @@ public final class EpsReader {
                 c=read();
             }
             if(c=='\r'){pending=read();if(pending=='\n')pending=-2;}
-            return line.toString();
+            return line==null?"":line.toString();
         }
     }
     private static Viewport inspect(InputStream input) throws IOException {

@@ -42,6 +42,10 @@ public final class RasterImage {
             throw new IllegalArgumentException("undefinedresult");
         this.interpolate=false;this.width=width;this.height=height;this.samples=owned?samples:samples.clone();
     }
+    static void checkRasterSize(int columns,int rows,long maxPixels,String kind){
+        if(columns<=0||rows<=0||(long)columns*rows>Math.min(maxPixels,Integer.MAX_VALUE/4))
+            throw new IllegalArgumentException("limitcheck: "+kind+" raster");
+    }
     public int width(){return width;}
     public int height(){return height;}
     public Format format(){return format;}
@@ -49,6 +53,32 @@ public final class RasterImage {
     public int sample(int x,int y,int component){
         Objects.checkIndex(x,width);Objects.checkIndex(y,height);Objects.checkIndex(component,format.components);
         return Byte.toUnsignedInt(samples[(y*width+x)*format.components+component]);
+    }
+    /** Expand into a caller-owned ARGB buffer. The low 24 bits of maskRgb color stencil pixels. */
+    public void copyArgb(int[] target,int maskRgb){
+        int count=width*height;
+        Objects.checkFromIndexSize(0,count,target.length);
+        // Keep the format decision outside the inner loops and access consecutive samples.
+        switch(format){
+            case GRAY8 -> {
+                for(int i=0;i<count;i++)target[i]=0xff000000|(samples[i]&255)*0x010101;
+            }
+            case MASK8 -> {
+                int rgb=maskRgb&0xffffff;
+                for(int i=0;i<count;i++)target[i]=(samples[i]<<24)|rgb;
+            }
+            case RGB8 -> {
+                for(int i=0,j=0;i<count;i++,j+=3)
+                    target[i]=0xff000000|((samples[j]&255)<<16)|((samples[j+1]&255)<<8)|(samples[j+2]&255);
+            }
+            case RGBA8 -> {
+                for(int i=0,j=0;i<count;i++,j+=4)
+                    target[i]=(samples[j+3]<<24)|((samples[j]&255)<<16)|((samples[j+1]&255)<<8)|(samples[j+2]&255);
+            }
+            case CMYK8 -> {
+                for(int y=0;y<height;y++)for(int x=0;x<width;x++)target[y*width+x]=0xff000000|rgb(x,y);
+            }
+        }
     }
     /** Packed RGB in the same unprofiled fallback color space as vector colors. */
     public int rgb(int x,int y){

@@ -16,12 +16,7 @@ final class RasterPng {
         try{
             var bytes=new ByteArrayOutputStream();
             var out=new DataOutputStream(bytes);
-            out.writeLong(0x89504e470d0a1a0aL);
-            var header=new ByteArrayOutputStream();
-            var h=new DataOutputStream(header);
-            h.writeInt(raster.width());h.writeInt(raster.height());
-            h.write(new byte[]{8,6,0,0,0});
-            chunk(out,"IHDR",header.toByteArray());
+            header(out,raster.width(),raster.height());
             var compressed=new ByteArrayOutputStream();
             try(var z=new DeflaterOutputStream(compressed)){
                 var c=drawing.color();
@@ -44,9 +39,20 @@ final class RasterPng {
             return bytes.toByteArray();
         }catch(IOException e){throw new UncheckedIOException(e);}
     }
-    private static void chunk(DataOutputStream out,String name,byte[] data)throws IOException{
+    static void header(DataOutputStream out,int width,int height)throws IOException{
+        out.writeLong(0x89504e470d0a1a0aL);
+        var header=new ByteArrayOutputStream();
+        var h=new DataOutputStream(header);
+        h.writeInt(width);h.writeInt(height);
+        h.write(new byte[]{8,6,0,0,0});
+        chunk(out,"IHDR",header.toByteArray());
+    }
+    static void chunk(DataOutputStream out,String name,byte[] data)throws IOException{
+        chunk(out,name,data,data.length);
+    }
+    static void chunk(DataOutputStream out,String name,byte[] data,int length)throws IOException{
         byte[] type=name.getBytes(java.nio.charset.StandardCharsets.US_ASCII);
-        var crc=new CRC32();crc.update(type);crc.update(data);
-        out.writeInt(data.length);out.write(type);out.write(data);out.writeInt((int)crc.getValue());
+        var crc=new CRC32();crc.update(type);crc.update(data,0,length);
+        out.writeInt(length);out.write(type);out.write(data,0,length);out.writeInt((int)crc.getValue());
     }
 }

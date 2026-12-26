@@ -58,6 +58,7 @@ public record PatchShading(int type,String colorSpace,List<Patch> patches,Contin
     @Override public RasterImage raster(double x,double y,double width,double height,int columns,int rows,long maxPixels){
         // A common mesh step keeps shared boundaries identical. Bound triangle allocation.
         if(patches.size()>1024)throw new IllegalArgumentException("limitcheck: patch raster count");
+        RasterImage.checkRasterSize(columns,rows,maxPixels,"mesh");
         int n=Math.min(64,Math.max(8,Math.max(columns,rows)/8));
         n=Math.min(n,(int)Math.sqrt(131072.0/(2*patches.size())));
         if(n<4)throw new IllegalArgumentException("limitcheck: patch raster triangles");

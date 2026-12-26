@@ -21,16 +21,17 @@ public final class Java2DDctDecoder implements DctDecoder {
             if(components==4||components==1||colorTransform==0||colorTransform==1){
                 var raster=reader.readRaster(0,null);
                 if(raster.getNumBands()!=components)throw new IllegalArgumentException("ioerror: JPEG component mismatch");
+                boolean ycck=components==4&&(adobe==2||adobe<0&&colorTransform==1);
+                boolean convert=ycck||components==3&&colorTransform==1;
+                // Inverting all eight bits maps the rounded channel to its ink complement.
+                int mask=ycck?255:0;
                 for(int y=0;y<height;y++)for(int x=0;x<width;x++){
-                    if(components==4&&(adobe==2||adobe<0&&colorTransform==1)){
+                    if(convert){
                         int luma=raster.getSample(x,y,0),cb=raster.getSample(x,y,1)-128,cr=raster.getSample(x,y,2)-128;
-                        out[pos++]=(byte)(255-Byte.toUnsignedInt(sample(luma+1.402*cr)));
-                        out[pos++]=(byte)(255-Byte.toUnsignedInt(sample(luma-0.344136*cb-0.714136*cr)));
-                        out[pos++]=(byte)(255-Byte.toUnsignedInt(sample(luma+1.772*cb)));
-                        out[pos++]=(byte)raster.getSample(x,y,3);
-                    }else if(components==3&&colorTransform==1){
-                        int luma=raster.getSample(x,y,0),cb=raster.getSample(x,y,1)-128,cr=raster.getSample(x,y,2)-128;
-                        out[pos++]=sample(luma+1.402*cr);out[pos++]=sample(luma-0.344136*cb-0.714136*cr);out[pos++]=sample(luma+1.772*cb);
+                        out[pos++]=(byte)(mask^sample(luma+1.402*cr));
+                        out[pos++]=(byte)(mask^sample(luma-0.344136*cb-0.714136*cr));
+                        out[pos++]=(byte)(mask^sample(luma+1.772*cb));
+                        if(ycck)out[pos++]=(byte)raster.getSample(x,y,3);
                     }else for(int c=0;c<components;c++)out[pos++]=(byte)raster.getSample(x,y,c);
                 }
             }else{
