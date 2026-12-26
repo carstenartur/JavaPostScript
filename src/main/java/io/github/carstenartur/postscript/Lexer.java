@@ -25,6 +25,7 @@ public final class Lexer {
         if(first=='+'||first=='-')p++;
         int digits=0;
         while(p<n&&digit(word.charAt(p))){p++;digits++;}
+        if(p<n&&word.charAt(p)=='#')return !Double.isNaN(PsNumbers.parse(word));
         if(p<n&&word.charAt(p)=='.'){
             p++;
             while(p<n&&digit(word.charAt(p))){p++;digits++;}

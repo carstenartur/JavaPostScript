@@ -21,6 +21,10 @@ python3 benchmarks/compare_local.py target/java-postscript-0.1.0-SNAPSHOT.jar \
 The driver runs Java, libgs, libgs and Java in separate processes for each
 fixture. Each process warms up for 200 conversions and times 100 more by
 default. Set `--warmup` and `--samples` to change both engines together.
+Add `--baseline-jar /path/to/previous.jar` to run a prior Java build
+before and after the four rounds. The driver requires identical final
+pixels for the Java builds after compositing over white. Use an earlier
+binary that accepts the same JavaBatch entry point and arguments.
 Keep the JSON with raw times, SHA-256 digests, dimensions, final-page RGB
 differences and summary statistics. Record the revision, OS, CPU, JDK,
 Ghostscript version, font setup and machine load separately.

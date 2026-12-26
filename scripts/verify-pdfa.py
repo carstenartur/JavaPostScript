@@ -82,6 +82,11 @@ with tempfile.TemporaryDirectory() as tmp:
     cases["name-length"] = "/ABCDE length /abc cvx length add 2 3 4 rectfill showpage"
     cases["user-restore"] = "save 123456 setvmthreshold restore currentuserparams /VMThreshold get 8000000 eq {1 2 7 9 rectfill} if showpage"
     cases["odd-hex"] = "(ABC) /ReusableStreamDecode filter 2 string readhexstring not exch length 1 eq and {2 3 4 5 rectfill} if showpage"
+    cases["radix"] = "16#A (2#11 rest) cvi 8#6 36#B rectfill showpage"
+    cases["globalProc"] = "save true setglobal { 2 3 6 8 rectfill } false setglobal exch restore dup gcheck {exec} {pop} ifelse showpage"
+    cases["gray16"] = "20 20 scale 4 1 16 [4 0 0 -1 0 1] <00005555aaaaffff> image showpage"
+    cases["color16"] = "20 20 scale 2 1 16 [2 0 0 -1 0 1] <ffff000000000000ffff0000> false 3 colorimage showpage"
+    cases["patternComponents"] = "/p << /PatternType 1 /PaintType 2 /TilingType 1 /BBox [0 0 4 4] /XStep 4 /YStep 4 /PaintProc {pop 0 0 2 4 rectfill} >> matrix makepattern def [/Pattern /DeviceRGB] setcolorspace 0 1 0 p setcolor currentcolor pop pop 1 eq exch 0 eq and {0 0 12 8 rectfill} if showpage"
     cases["copies"] = "<< /NumCopies 2 >> setpagedevice 1 1 2 2 rectfill copypage 2 2 3 3 rectfill showpage"
     for name, program in cases.items():
         source = root / (name + ".ps")

@@ -9,31 +9,37 @@ They do not measure browser performance, PDF export or cold command startup.
 The [local protocol](BENCHMARKS.md#local-eps-comparison) used Temurin
 25.0.5+8 and Ghostscript 10.05.1 on Linux x86-64, AMD EPYC 9V74, in a shared
 environment. The native harness linked against the installed libgs.so.10.
-Each engine ran two independent rounds per document with 200 warmups and
-100 timed conversions per round, in Java, GS, GS, Java order. Each table
-entry pools 200 timed conversions. The final RGB error is normalized to
-0–1 after compositing over white. Inputs came from corpus artifact 17894227006.
+For each EPS the process order was #212, candidate, Ghostscript,
+Ghostscript, candidate, #212. Each process used 200 warmups and 100 timed
+conversions. Times are medians across the two rounds except for the p95
+column. Change measures candidate latency relative to the #212 JAR in
+the same run. Negative values mean shorter waits. The final RGB error
+is normalized to 0–1 against Ghostscript after compositing over white.
+Inputs came from corpus artifact 17894227006.
 
-| EPS | Java median ms | GS median ms | Java p95 ms | GS p95 ms | RGB MAE |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| dvips-typesetting | 12.674 | 5.281 | 15.097 | 6.328 | 0.017549 |
-| gnuplot-lines | 3.651 | 3.389 | 4.544 | 10.181 | 0.010212 |
-| graphviz-graph | 2.365 | 2.950 | 4.630 | 7.923 | 0.018947 |
-| inkscape-shapes | 1.444 | 1.505 | 2.326 | 1.727 | 0.006884 |
-| matplotlib-lines | 2.207 | 1.747 | 4.080 | 1.944 | 0.007958 |
+| EPS | #212 ms | Candidate ms | Change | GS ms | Candidate p95 ms | RGB MAE |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| dvips-typesetting | 13.054 | 6.636 | -49.2% | 5.364 | 7.857 | 0.017549 |
+| gnuplot-lines | 3.793 | 3.002 | -20.9% | 3.374 | 7.596 | 0.010212 |
+| graphviz-graph | 2.404 | 2.276 | -5.3% | 2.878 | 3.273 | 0.018947 |
+| inkscape-shapes | 1.472 | 1.470 | -0.1% | 1.444 | 2.576 | 0.006884 |
+| matplotlib-lines | 2.081 | 1.992 | -4.3% | 1.803 | 3.294 | 0.007958 |
 
-Graphviz had a lower median on Java in both rounds. Inkscape was close
-and the order changed between rounds. Java took about 2.4 times as long
-for dvips. Some native p95 times were much higher than their medians.
-See the [raw timings and input hashes](benchmarks/eps-paired-2026-12-26.json)
-and the [binary digest](docs/RELEASE-NOTES.md#build-evidence).
+Both rounds show lower Java latency for dvips and Gnuplot. Ghostscript
+still finished dvips about 1.27 ms sooner at the median. Gnuplot had a
+lower Java median but a longer tail. Inkscape and Matplotlib changed order
+between Java builds across rounds. Their pooled medians are weak evidence.
 
-Each implementation produced identical final images in its own two rounds.
-The engines differ in rasterization, font handling and PNG output policy.
-A latency difference does not establish equivalent output or statistical
-superiority. Compare the [browser measurements](docs/RELEASE-NOTES.md)
-separately. This run measures the release candidate as a whole. It does
-not isolate any one optimization.
+The final Java outputs matched the baseline pixel for pixel on white for all
+five documents. Both final pages within each engine also matched. These are
+two rounds on a shared machine. Small differences can reflect scheduling.
+Java and Ghostscript differ in font handling, rasterization, compression
+and output naming. These results do not isolate the effect of one code change.
+
+The [raw timings](benchmarks/eps-dispatch-2026-12-26.json) include both JAR
+digests and fixture hashes. The [earlier run](benchmarks/eps-paired-2026-12-26.json)
+measured #212 separately. Browser results and package digests appear in
+the [release notes](docs/RELEASE-NOTES.md#build-evidence).
 
 ## Other workloads
 
@@ -57,7 +63,9 @@ page sinks and per-job glyph caches reduce retained work in supported paths.
 Disjoint CID ranges use binary search. Exact CMYK table nodes bypass
 interpolation. No end-to-end speedup is attributed to these changes.
 
-For dvips, measure parsing, execution, glyph construction, rasterization
-and PNG separately. For raster-heavy jobs, track allocation, peak resident
+A diagnostic dvips phase run placed most baseline time in interpretation.
+The candidate separates dispatch into 18 groups and skips redundant
+font-cache clears. Further work should distinguish glyph construction from
+other execution costs. For raster-heavy jobs, track allocation, peak resident
 memory, latency and output size. Check generated pixels and PostScript errors
 on the same inputs before changing defaults.

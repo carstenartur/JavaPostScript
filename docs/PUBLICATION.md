@@ -135,6 +135,16 @@ outside the release inventory. The release checker runs the Node tests
 from the actual package, without installing npm dependencies in the test
 directory.
 
+## Release evidence
+
+After updating the two runtime digests in [release notes](RELEASE-NOTES.md),
+run `python3 scripts/check-release-evidence.py`. Add
+`--timings /path/to/paired.json` when reporting local measurements.
+The check compares each staged binary with its documented SHA-256 and
+CycloneDX component. It also checks the candidate JAR identity in the
+optional report. The full distribution verification remains necessary
+for the other files, package contents and tests.
+
 ## Software bills of materials
 
 The staging command creates two CycloneDX 1.6 JSON sidecars. Each root
