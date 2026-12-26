@@ -22,6 +22,8 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
             const vm = await globalThis.TeaVM.wasmGC.load('https://test.invalid/ps.wasm')
             export const exportRaster = vm.exports.exportRaster
             export const openFirstRaster = vm.exports.openFirstRaster
+            export const openRasterPage = vm.exports.openRasterPage
+            export const copyRasterBand = vm.exports.copyRasterBand
             export const readRasterBand = vm.exports.readRasterBand
             export const streamRasterBand = vm.exports.streamRasterBand
             export const clearRasterPage = vm.exports.clearRasterPage
@@ -31,7 +33,7 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
         """))
     page.goto("https://test.invalid/")
     page.evaluate("""async ()=>{
-        const {openFirstRaster, readRasterBand, streamRasterBand, clearRasterPage}=await import('/ps.mjs')
+        const {openFirstRaster, openRasterPage, copyRasterBand, readRasterBand, streamRasterBand, clearRasterPage}=await import('/ps.mjs')
         openFirstRaster("1 0 0 setrgbcolor 0 0 12 12 rectfill showpage 0 0 12 12 rectfill showpage",
             1000000,100,100,600)
         const band=readRasterBand(100,100,64,36)
@@ -40,6 +42,22 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
         const chunks=[]
         streamRasterBand(100,100,64,36,s=>chunks.push(s))
         if(chunks.join('')!==band)throw Error('Incorrect pixel transfer')
+        const job='/box {0 0 20 20 rectfill} def 1 0 0 setrgbcolor box showpage '+
+                  '0 0 1 setrgbcolor box showpage 0 1 0 setrgbcolor box showpage'
+        for(const number of [1,3,2,1]){
+            openRasterPage(job,1000000,101,101,600,number)
+            const expected=readRasterBand(101,101,98,3)
+            const bytes=new Uint8Array(4*101*3)
+            const view=new DataView(bytes.buffer)
+            let written=0
+            copyRasterBand(101,101,98,3,(offset,n,...words)=>{
+                if(offset!==written || n!==Math.min(8,303-offset))throw Error('Incorrect block')
+                for(let j=0;j<n;j++)view.setUint32(4*written++,words[j],true)
+            })
+            if(written!==303 || bytes.some((v,i)=>v!==expected.charCodeAt(i)) ||
+               bytes[[0,0,2,1][number]]!==255 || bytes[3]!==255)
+                throw Error('Wrong page or packed pixel')
+        }
         clearRasterPage()
         let invalid=false
         try {readRasterBand(100,100,0,1)}catch(e){invalid=true}

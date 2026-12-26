@@ -3,6 +3,7 @@ package io.github.carstenartur.postscript.browser;
 import io.github.carstenartur.postscript.render.PortableSvg;
 import io.github.carstenartur.postscript.Interpreter.MaskSampling;
 import org.teavm.jso.JSExport;
+import io.github.carstenartur.document.raster.RasterPage;
 
 /** Same core as the JVM; browser adapter has no filesystem or desktop codec capabilities. */
 public final class BrowserApi {
@@ -68,6 +69,10 @@ public final class BrowserApi {
 
     /** First-page preview on a concrete device. The caller specifies a hard operation ceiling. */
     @JSExport public static void openFirstRaster(String source,int budget,int columns,int rows,double dpi){
+        openRasterPage(source,budget,columns,rows,dpi,1);
+    }
+
+    @JSExport public static void openRasterPage(String source,int budget,int columns,int rows,double dpi,int number){
         clearRasterPage();
         if(!(dpi>0 && dpi<=9600) || columns<1 || rows<1 || columns>16384 || rows>32768 ||
                 (long)columns*rows>100_000_000L || budget<1 || budget>120_000_000 || source.length()>10_000_000)
@@ -75,7 +80,7 @@ public final class BrowserApi {
         double scale=dpi/72;
         var device=new io.github.carstenartur.postscript.Interpreter.RasterDevice(0,0,scale,columns,rows);
         var vm=rasterInterpreter(budget,source.length(),(long)columns*rows,device);
-        var first=vm.renderFirstPageStreaming(new java.io.ByteArrayInputStream(bytes(source,10_000_000)));
+        var first=vm.renderPageStreaming(new java.io.ByteArrayInputStream(bytes(source,10_000_000)),number);
         var page=new io.github.carstenartur.postscript.render.PostScriptPage(first,columns/scale,rows/scale);
         cached=new Cached(null,budget,columns/scale,rows/scale,page);
     }
@@ -99,6 +104,24 @@ public final class BrowserApi {
             throws java.io.IOException {
         if(sink==null)throw new IllegalArgumentException("Expected a pixel sink");
         band(columns,rows,top,count,sink);
+    }
+
+    /** Receives opaque little-endian RGBA words. Only the first n are valid. */
+    @org.teavm.jso.JSFunctor
+    public interface Pixels extends org.teavm.jso.JSObject {
+        void put(int offset,int n,int a,int b,int c,int d,int e,int f,int g,int h);
+    }
+
+    @JSExport public static void copyRasterBand(int columns,int rows,int top,int count,Pixels out)
+            throws java.io.IOException {
+        if(cached==null)throw new IllegalStateException("No prepared page");
+        if(reader==null || !reader.fits(columns,rows,count))
+            reader=new RasterPage.BandReader(cached.page,columns,rows,count);
+        var active=reader;
+        reader=null;
+        var page=cached;
+        active.packed(top,count,out::put);
+        if(cached==page)reader=active;
     }
 
     private static String band(int columns,int rows,int top,int count,Chunks sink)throws java.io.IOException{

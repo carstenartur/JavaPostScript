@@ -27,11 +27,21 @@ parser.add_argument('--budget', type=int, default=120_000_000)
 parser.add_argument('--rows', type=int, default=192)
 parser.add_argument('--runtime', choices=['js','wasm'], default='wasm')
 parser.add_argument('--measure', action='store_true', help='use AFP tools/measure_process.py on PYTHONPATH')
-parser.add_argument('--indices', type=int, nargs='+')
+selection = parser.add_mutually_exclusive_group()
+selection.add_argument('--indices', type=int, nargs='+')
+selection.add_argument('--cases', type=Path, help='two columns: zero-based document index and one-based page')
 parser.add_argument('--start', type=int, default=0)
 parser.add_argument('--step', type=int, default=1)
 args = parser.parse_args()
 rows = [line.split() for line in Path('72.tsv').read_text().splitlines()]
+
+
+if args.cases:
+    jobs = [tuple(map(int, line.split())) for line in args.cases.read_text().splitlines() if line.strip()]
+    if not jobs or any(len(job)!=2 or not 0<=job[0]<len(rows) or job[1]<1 for job in jobs):
+        parser.error('Invalid document or page')
+else:
+    jobs = [(i,1) for i in args.indices or range(args.start,len(rows),args.step)]
 
 
 def extent(points):
@@ -83,14 +93,20 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path in ('/postscript.js', '/postscript.wasm', '/classes.wasm-runtime.js'):
             data = (args.modules / self.path[1:]).read_bytes()
             mime = 'application/wasm' if self.path.endswith('.wasm') else 'text/javascript'
-        elif self.path[:2] in ('/s', '/r') and self.path[2:].isdigit() and int(self.path[2:]) < len(rows):
-            filename, _, _, width, height = rows[int(self.path[2:])]
+        elif self.path[:2] in ('/s', '/r') and self.path[2:].isdigit() and int(self.path[2:]) < len(jobs):
+            index, number = jobs[int(self.path[2:])]
+            filename, _, _, width, height = rows[index]
             source = Path(filename)
             if self.path[1] == 's':
                 data = source.read_bytes()
             else:
                 size = 3*extent(width)*extent(height)
-                with open('gs98/600-'+source.name+'.zst', 'rb') as raw:
+                suffix = '' if number==1 else f'-p{number}'
+                reference = Path('gs98', '600-'+source.name+suffix+'.zst')
+                if not reference.is_file():
+                    self.send_error(404)
+                    return
+                with reference.open('rb') as raw:
                     with zstandard.ZstdDecompressor().stream_reader(raw) as stream:
                         self.send_response(200)
                         self.send_header('Content-Length', str(size))
@@ -146,18 +162,20 @@ with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server, sync_playwright()
         return page
 
     page = None
-    for ordinal, n in enumerate(args.indices or range(args.start, len(rows), args.step)):
+    for ordinal, (n, number) in enumerate(jobs):
         if page is None or ordinal % 30 == 0:
             if page:
                 page.close()
             page = fresh_page()
         filename, x, y, width, height = rows[n]
         try:
-            result = page.evaluate(r"""async ([n,x,y,w,h,budget,rows])=>{
+            result = page.evaluate(r"""async ([n,x,y,w,h,budget,rows,number])=>{
                 const source=((x||y)?(-x)+' '+(-y)+' translate\n':'')+await binary('/s'+n)
                 const start=performance.now()
-                mod.openFirstRaster(source,budget,w,h,600)
+                if(number===1)mod.openFirstRaster(source,budget,w,h,600)
+                else mod.openRasterPage(source,budget,w,h,600,number)
                 let ms=performance.now()-start,error=0,ink=0,mass=0,reader,chunk,offset=0
+                const openMs=ms
                 const band=Math.min(rows,Math.floor(4000000/w))
                 const buffer=new Uint8Array(4*w*Math.min(h,band))
                 for(let top=0;top<h;top+=band){
@@ -166,13 +184,24 @@ with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server, sync_playwright()
                     const add=s=>{
                         for(let i=0;i<s.length;i++)buffer[written++]=s.charCodeAt(i)
                     }
-                    if(mod.streamRasterBand)mod.streamRasterBand(w,h,top,count,add)
+                    if(mod.copyRasterBand && new Uint8Array(new Uint32Array([1]).buffer)[0]===1){
+                        const words=new Uint32Array(buffer.buffer,0,w*count)
+                        mod.copyRasterBand(w,h,top,count,(i,len,a,b,c,d,e,f,g,h)=>{
+                            words[i]=a;words[i+1]=b;words[i+2]=c;words[i+3]=d
+                            words[i+4]=e;words[i+5]=f;words[i+6]=g;words[i+7]=h
+                            written+=4*len
+                        })
+                    }else if(mod.streamRasterBand)mod.streamRasterBand(w,h,top,count,add)
                     else add(mod.readRasterBand(w,h,top,count))
                     if(written!==4*w*count)throw Error('Incorrect transfer size')
                     const raw=buffer.subarray(0,written)
                     ms+=performance.now()-before
                     if(raw.length!==4*w*count)throw Error('Incorrect image size')
-                    if(!reader)reader=(await fetch('/r'+n)).body.getReader()
+                    if(!reader){
+                        const ref=await fetch('/r'+n)
+                        if(!ref.ok)throw Error('Missing reference')
+                        reader=ref.body.getReader()
+                    }
                     let j=0
                     while(j<raw.length){
                         if(!chunk || offset===chunk.length){
@@ -194,13 +223,15 @@ with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server, sync_playwright()
                 if(offset!==chunk.length || !(await reader.read()).done)throw Error('Extra reference data')
                 mod.clearRasterPage()
                 const mae=error/(w*h*3*255)
-                return {ms,mae,inkError:error/ink,mass,pass:mae<=.02 && error<=ink*.2 && mass>0}
-            }""", [n, int(x), int(y), extent(width), extent(height), args.budget, args.rows])
+                // Relative error is undefined on blank references. Keep the nonblank gate.
+                if(ink===0)return {ms,openMs,bandMs:ms-openMs,mae,inkError:null,mass,blankReference:true,pass:false}
+                return {ms,openMs,bandMs:ms-openMs,mae,inkError:error/ink,mass,pass:mae<=.02 && error<=ink*.2 && mass>0}
+            }""", [ordinal, int(x), int(y), extent(width), extent(height), args.budget, args.rows, number])
         except Exception as exc:
             result = {'pass': False, 'error': str(exc).splitlines()[0][:160]}
             if page.is_closed() or 'crashed' in str(exc):
                 page = None
-        print(json.dumps({'index': n, 'file': filename, **result}), flush=True)
+        print(json.dumps({'index': n, 'file': filename, 'page': number, **result}), flush=True)
     if args.measure:
         peaks.__exit__()
     browser.close()

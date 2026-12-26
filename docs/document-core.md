@@ -308,3 +308,103 @@ on this sample.
 | 2 | streamed | 24.830 | 526.7 |
 | 3 | streamed | 25.658 | 540.6 |
 | 4 | baseline | 22.095 | 555.2 |
+
+### Packed browser delivery and selected pages
+
+The browser API retains readRasterBand and streamRasterBand. For opaque
+RGBA output, copyRasterBand sends groups of up to eight 32-bit words
+directly to a synchronous sink. Offsets and counts are in pixels.
+The first byte is red in little-endian memory. Use the actual count for
+the last group, or use an exact-length Uint32Array view as in
+scripts/check-raster-corpus.py. Big-endian clients can keep the byte
+stream API. Reuse an output buffer only after consuming the previous
+band.
+
+openRasterPage(source, budget, columns, rows, dpi, number) accepts a
+one-based page number. It starts at the beginning of the job on each
+call, executes prior definitions and page operations, discards completed
+earlier pages and stops at the selected boundary. It is not a seek index.
+Later pages can exhaust the same 120 million operation ceiling that
+applies to the first page. Clear the page when finished.
+
+For trusted local inputs, create a two-column cases file with a zero-based
+manifest index followed by a one-based page number. Run these commands
+from the directory containing 72.tsv, the source files and the sampled
+colour table. Use absolute paths for the script and browser directories.
+
+```sh
+python "$scripts/reference-raster-pages.py" cases.tsv
+for runtime in wasm js; do
+    python "$scripts/check-raster-corpus.py" "$modules" --runtime "$runtime" \
+        --base35 "$faces" --cmyk cmyk21.bin --cases cases.tsv > "selected-$runtime.jsonl"
+done
+```
+
+The helper uses Ghostscript with fixed media at 600 dpi, four-bit text
+and graphics antialiasing and equal FirstPage and LastPage. First-page
+references retain their original names. A later page N adds -pN before
+.zst. The helper requires Linux prlimit and Python zstandard and leaves
+existing references untouched.
+
+To enforce all 1,250 first-page checks, pass the extra manifest directory
+and its separate result shards. The verifier checks input digests across
+both collections. Missing pages, duplicates and later pages cannot count
+toward first-page coverage.
+
+```sh
+python "$scripts/verify-raster-results.py" results*.jsonl \
+    --extra "$extra" --extra-shards "$extra"/results*.jsonl
+```
+
+#### Local 600 dpi results with packed transfer
+
+An initial concurrent run with JVM and long-job tests lost Chromium
+tabs after 439 results. It was discarded in full. A fresh run used two
+browser processes for the original 1,000 files, followed by one process
+for the additional 250. All 1,250 passed in Chromium Wasm with the same
+two limits and nonblank condition. MAE, relative error and output ink
+mass matched the previous run on every input. Mean RGB MAE was 0.084336%,
+maximum MAE 1.359064%, maximum relative error 15.215363%. Peak sampled
+process tree PSS was 542.5 MiB including comparison. Parallelism differs
+from the older three-shard run.
+
+The separate JS and Wasm runs used the following cases. Input numbers
+are zero-based manifest indices. Page numbers start at one.
+
+| Corpus | Input | Selected pages |
+| --- | ---: | --- |
+| Original | 160 | 1, 82, 164 |
+| Original | 165 | 1, 37, 74 |
+| Original | 195 | 1, 26, 52 |
+| Original | 352 | 1, 3, 5 |
+| Original | 703 | 1, 2, 4 |
+| Additional | 0 | 1, 2, 10, 50, 151, 300 |
+
+Each runtime passed 20 of the 21 checks. Additional input 0 page 2
+was entirely white in Ghostscript and both renderers, with zero absolute
+error. It fails the nonblank gate and has no defined relative ink error.
+The reporter now emits null for that ratio. All 21 selected pages had
+matching MAE in the two runtimes. This is a sample, not a whole-job scan.
+
+A separate cold run of input 195 page 26 spent 38.563 s in JS and
+3.276 s in Wasm opening the document and executing through the target
+page. Rendering and delivering all strips took 0.200 s in JS and 0.574 s
+in Wasm. The runner reports these phases as openMs and bandMs.
+
+For the paired 40-page sample (indices 0 through 975 in steps of 25),
+fresh Chromium Wasm processes ran serially in baseline, packed, packed,
+baseline order. The baseline uses 1412f3d8 with AFP 2e1b94dc. Both
+versions populated a typed destination with 192-row strips. All 160
+checks passed with identical quality metrics per input.
+
+| Metric across two runs per build | Baseline | Packed |
+| --- | ---: | ---: |
+| Total measured time | 47.528 s | 33.240 s |
+| Open and execute | 3.455 s | 3.155 s |
+| Render strips and transfer | 44.073 s | 30.084 s |
+| Pooled median per page | 245.80 ms | 192.75 ms |
+| Maximum sampled Chromium tree PSS | 549.0 MiB | 524.8 MiB |
+
+Total time fell by 30.1% and strip rendering plus transfer by 31.7%.
+Summed over both repetitions, 36 of 40 pages improved in total time.
+The sample is too small to extrapolate the speedup to the full corpus.
