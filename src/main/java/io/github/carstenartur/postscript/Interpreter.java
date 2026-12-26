@@ -1647,6 +1647,11 @@ public final class Interpreter {
             if(bits==8&&!multiple){
                 new ImageInput(sources.getFirst(),depth).copy8(samples);
                 if(!identity)ImageSamples.remap(samples,decode,components);
+            }else if(bits==8&&multiple&&identity){
+                var planes=new ImageInput[components];
+                for(int c=0;c<components;c++)planes[c]=new ImageInput(sources.get(c),depth);
+                for(int y=0;y<height;y++)for(int c=0;c<components;c++)
+                    planes[c].copyPlane(samples,y*width*components+c,width,components);
             }else if(bits==1&&!multiple&&components==1){
                 var input=new ImageInput(sources.getFirst(),depth);
                 int zero=identity?0:(int)Math.round(Math.clamp(decode[0],0,1)*255);
@@ -1749,23 +1754,41 @@ public final class Interpreter {
                 if(isFile(source)){tick();int value=readFile(source);if(value<0)throw error("rangecheck");return value;}
                 ensureChunk();tick();return chunk instanceof PsString s?s.get(offset++):((String)chunk).charAt(offset++)&255;
             }
+            // Keep component procedures in row order. Consume only the
+            // available chunk and charge the same two ticks per sample.
+            void copyPlane(byte[] target,int at,int count,int stride){
+                if(isFile(source)){
+                    for(int i=0;i<count;i++,at+=stride){tick();target[at]=(byte)next();}
+                    return;
+                }
+                copyChunks(target,at,count,stride);
+            }
+            private void copyChunks(byte[] target,int at,int count,int stride){
+                while(count>0){
+                    tick();ensureChunk();
+                    int n=Math.min(length-offset,count);
+                    long charge=2L*n-1;
+                    if(charge>remaining)throw error("execution limit");
+                    remaining-=(int)charge;
+                    if(chunk instanceof PsString s){
+                        if(stride==1){
+                            s.copyTo(offset,target,at,n);
+                            at+=n;
+                        }else for(int i=0;i<n;i++,at+=stride)target[at]=(byte)s.get(offset+i);
+                    }else{
+                        String s=(String)chunk;
+                        for(int i=0;i<n;i++,at+=stride)target[at]=(byte)s.charAt(offset+i);
+                    }
+                    offset+=n;count-=n;
+                }
+            }
             void copy8(byte[] target){
                 if(source instanceof DecodeFilter filter&&!filterCursors.containsKey(filter)){
                     if(readDecoded(filter,target,0,target.length)!=target.length)throw error("rangecheck");
                     return;
                 }
                 if(isFile(source)){for(int i=0;i<target.length;i++)target[i]=(byte)next();return;}
-                int position=0;
-                while(position<target.length){
-                    tick();ensureChunk();
-                    int n=Math.min(length-offset,target.length-position);
-                    long charge=2L*n-1;
-                    if(charge>remaining)throw error("execution limit");
-                    remaining-=(int)charge;
-                    if(chunk instanceof PsString s)s.copyTo(offset,target,position,n);
-                    else {String s=(String)chunk;for(int i=0;i<n;i++)target[position+i]=(byte)s.charAt(offset+i);}
-                    offset+=n;position+=n;
-                }
+                copyChunks(target,0,target.length,1);
             }
         }
         double[] rectangleOperands() {

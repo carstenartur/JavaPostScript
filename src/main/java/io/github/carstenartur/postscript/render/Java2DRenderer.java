@@ -301,12 +301,19 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
     private final class StrokePainter {
         private Drawing previousStroke;
         private BasicStroke stroke;
+        private Matrix matrix;
+        private AffineTransform transform,inverseTransform;
 
         void draw(Drawing d,java.awt.Graphics2D g,Path2D.Double path,PolygonRasterizer polygon,
                   ShapeSampler sampler,boolean strip,double bottom,double top,double guard){
             boolean sampleStroke=sampler!=null&&(d.clip()==null||!d.clip().evenOdd());
             var m=d.strokeMatrix();
-            var t=new AffineTransform(m.a(),m.b(),m.c(),m.d(),m.e(),m.f());
+            if(!m.equals(matrix)){
+                matrix=m;
+                transform=new AffineTransform(m.a(),m.b(),m.c(),m.d(),m.e(),m.f());
+                inverseTransform=null;
+            }
+            var t=transform;
             if(d.lineWidth()<0||d.lineWidth()>Float.MAX_VALUE) throw new IllegalArgumentException("Unsupported stroke width");
             try {
                 boolean identity=t.isIdentity();
@@ -339,7 +346,10 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
                     previousStroke=d;
                 }
                 if(polygon!=null&&sampler==null&&scale>0&&d.lineWidth()>0&&polygon.line(d,stroke,g.getColor().getRGB()))return;
-                var local=identity?path:t.createInverse().createTransformedShape(path);
+                // This path belongs to the current mark. Keep page coordinates
+                // for clipping, hairlines and stencil cells until they are used.
+                if(!identity&&inverseTransform==null)inverseTransform=t.createInverse();
+                var inverse=inverseTransform;
                 if(coverage==StrokeCoverage.PREVIEW&&d.clip()!=null&&d.clip().stencilTile()&&deviceWidth>=1&&d.dash().isEmpty()){
                     // Uncoloured pattern cells have binary coverage. Include both edges.
 
@@ -355,7 +365,8 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
                         g.draw(path);
                         g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL,RenderingHints.VALUE_STROKE_DEFAULT);
                     }else{
-                        var old=g.getTransform();try{g.transform(t);g.setStroke(stroke);g.draw(local);}finally{g.setTransform(old);}
+                        if(inverse!=null)path.transform(inverse);
+                        var old=g.getTransform();try{g.transform(t);g.setStroke(stroke);g.draw(path);}finally{g.setTransform(old);}
                     }
                 }else{
                     if(strip&&m.b()==0&&m.c()==0&&Math.abs(m.f())<1e7){
@@ -364,6 +375,8 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
                         double reach=Math.abs(m.d())*stroke.getLineWidth()*Math.max(1,stroke.getMiterLimit());
                         if(outside(path,bottom,top,guard+reach))return;
                     }
+                    if(inverse!=null)path.transform(inverse);
+                    java.awt.Shape local=path;
                     if(sampleStroke&&scale>0&&d.path().size()==2&&d.path().getLast() instanceof Curve
                             &&d.lineCap()==BasicStroke.CAP_ROUND&&d.dash().isEmpty()){
                         local=flattenWithTangents(local,scale);
@@ -382,8 +395,9 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
                         local=flat;
                     }
                     var outline=stroke.createStrokedShape(local);
-                    var deviceShape=identity?outline:t.createTransformedShape(outline);
-                    if(!sampleStroke||!sampler.draw(polygon,g,deviceShape,true,thin,aligned&&deviceWidth>0.5&&d.path().size()<=6&&d.path().size()>=5&&d.path().getLast() instanceof Close))g.fill(deviceShape);
+                    if(!identity&&outline instanceof Path2D.Double transformed)transformed.transform(t);
+                    else if(!identity)outline=t.createTransformedShape(outline);
+                    if(!sampleStroke||!sampler.draw(polygon,g,outline,true,thin,aligned&&deviceWidth>0.5&&d.path().size()<=6&&d.path().size()>=5&&d.path().getLast() instanceof Close))g.fill(outline);
                 }
             } catch(NoninvertibleTransformException e) {throw new IllegalArgumentException("Singular stroke",e);}
         }

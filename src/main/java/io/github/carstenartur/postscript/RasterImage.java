@@ -95,9 +95,16 @@ public final class RasterImage {
                     target[i]=(samples[j+3]<<24)|((samples[j]&255)<<16)|((samples[j+1]&255)<<8)|(samples[j+2]&255);
             }
             case CMYK8 -> {
-                for(int y=0;y<height;y++)for(int x=0;x<width;x++)target[y*width+x]=0xff000000|rgb(x,y);
+                for(int i=0,j=0;i<count;i++,j+=4)
+                    target[i]=0xff000000|cmyk(j);
             }
         }
+    }
+    private int cmyk(int at){
+        int k=samples[at+3]&255;
+        return (255-Math.min(255,(samples[at]&255)+k))<<16
+                |(255-Math.min(255,(samples[at+1]&255)+k))<<8
+                |(255-Math.min(255,(samples[at+2]&255)+k));
     }
     /** Packed RGB in the same unprofiled fallback color space as vector colors. */
     public int rgb(int x,int y){
@@ -105,7 +112,7 @@ public final class RasterImage {
         return switch(format){
             case GRAY8,MASK8 -> first*0x010101;
             case RGB8,RGBA8 -> first<<16|sample(x,y,1)<<8|sample(x,y,2);
-            case CMYK8 -> {int k=sample(x,y,3);yield (255-Math.min(255,first+k))<<16|(255-Math.min(255,sample(x,y,1)+k))<<8|(255-Math.min(255,sample(x,y,2)+k));}
+            case CMYK8 -> cmyk(4*(y*width+x));
         };
     }
     /** Grayscale proof of a native CMYK channel. An absent spot knocks out to paper. */

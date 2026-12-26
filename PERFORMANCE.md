@@ -110,3 +110,20 @@ for asynchronous processing. Use render for independent images.
 Pages above the retention limit still allocate their own image under
 the renderer's page limit. Allow heap space for both buffers. For a
 fixed size, renderInto with a caller-owned image is also available.
+
+## Per-drawing and image conversion work
+
+Stroke rendering transforms the current reusable path in place once
+page-space clipping decisions are complete. AWT stroke outlines can also
+be transformed in place when they are double-precision paths. The original
+glyph cache is never modified. Gradient projection and quadratic coefficients
+are prepared once per sampled window. The discriminant, root selection and
+color evaluation still use double precision at each sample.
+
+For 8-bit identity-decoded planar images, string chunks are interleaved
+within the current row. Source procedures keep their original evaluation
+order and each component retains its execution charge.
+Unprofiled CMYK fallback conversion reads four consecutive components
+per pixel. Profiled images still use the configured color transform.
+The stroke painter retains the most recent affine transform and its
+inverse for the duration of a single page or strip.
