@@ -10,12 +10,19 @@ public final class Java2DFontMetrics implements FontMetricsProvider {
     private record Key(String name,String text){}
     private final java.util.Map<Key,java.util.List<io.github.carstenartur.postscript.GraphicsModel.Segment>> outlines=new java.util.LinkedHashMap<>();
     private int cachedSegments;
+    // Three logical families, four styles. Never retain caller-supplied names.
+    private static final java.util.concurrent.atomic.AtomicReferenceArray<Font> FONTS=
+            new java.util.concurrent.atomic.AtomicReferenceArray<>(12);
     private static Font font(String name) {
         String family=name.startsWith("Courier")?Font.MONOSPACED:name.startsWith("Helvetica")?Font.SANS_SERIF:
             name.startsWith("Times")||name.startsWith("Palatino")||name.startsWith("Bookman")||name.startsWith("NewCentury")?Font.SERIF:null;
         if(family==null) throw new IllegalArgumentException("unsupported font metrics: "+name);
         int style=(name.contains("Bold")||name.contains("Demi")?Font.BOLD:0)|(name.contains("Italic")||name.contains("Oblique")?Font.ITALIC:0);
-        return new Font(family,style,1000);
+        int slot=(family.equals(Font.MONOSPACED)?0:family.equals(Font.SANS_SERIF)?4:8)+style;
+        Font cached=FONTS.get(slot);
+        if(cached!=null)return cached;
+        FONTS.compareAndSet(slot,null,new Font(family,style,1000));
+        return FONTS.get(slot);
     }
     @Override public Point advance(String name,String text) {
         return new Point(font(name).getStringBounds(text,CONTEXT).getWidth(),0);

@@ -144,6 +144,11 @@ This check uses local archives and does not query a registry.
 
 ## Release evidence
 
+A successful rehearsal refreshes `target/rehearsal.md` with the Git tree,
+tool versions, optional checks and verified runtime digests. It leaves edited
+release notes untouched. Copy the draft into a new report or update an existing
+one after checking the versions and coverage.
+
 After recording runtime digests in `target/release-evidence.md` as described in the [release notes](RELEASE-NOTES.md),
 run `python3 scripts/check-release-evidence.py`. Add
 `--timings /path/to/paired.json` when reporting local measurements.

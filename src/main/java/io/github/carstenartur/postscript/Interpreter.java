@@ -2,7 +2,6 @@ package io.github.carstenartur.postscript;
 
 import java.util.*;
 import java.io.InputStream;
-import java.io.BufferedInputStream;
 import java.util.function.DoubleBinaryOperator;
 
 /** Bounded experimental interpreter. Each execution starts with fresh state. */
@@ -74,16 +73,23 @@ public final class Interpreter {
         final Object[] operands;
         Instructions(List<Object> body) {
             int n=body.size();
-            kinds=new byte[n];numbers=new double[n];operands=new Object[n];
+            kinds=new byte[n];
+            // Pure numeric and operator-only bodies need just one payload array.
+            double[] values=null;
+            Object[] items=null;
             for(int i=0;i<n;i++) {
                 Object item=body.get(i);
                 if(item instanceof Double value) {
-                    kinds[i]=NUMBER;numbers[i]=value;
+                    if(values==null)values=new double[n];
+                    kinds[i]=NUMBER;values[i]=value;
                 } else {
                     kinds[i]=item instanceof Command?COMMAND:item instanceof Opcode?BOUND:OBJECT;
-                    operands[i]=item;
+                    if(items==null)items=new Object[n];
+                    items[i]=item;
                 }
             }
+            numbers=values;
+            operands=items;
         }
     }
     /** Immutable parsed program, reusable across independent executions. */
@@ -202,7 +208,7 @@ public final class Interpreter {
         evaluateStreaming(streamCursor(source),Objects.requireNonNull(sink)).graphics.finishPages();
     }
     private Lexer.Cursor streamCursor(InputStream source){
-        return Lexer.Cursor.fromStream(source instanceof BufferedInputStream?source:new BufferedInputStream(Objects.requireNonNull(source)),limit,maxSourceChars);
+        return Lexer.Cursor.fromStream(source,limit,maxSourceChars);
     }
     private State evaluateStreaming(String source) {return evaluateStreaming(new Lexer.Cursor(source,limit,maxSourceChars));}
     private State evaluateStreaming(Lexer.Cursor cursor) {return evaluateStreaming(cursor,null);}

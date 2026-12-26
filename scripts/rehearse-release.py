@@ -1,5 +1,6 @@
 """Rebuild the Git index twice, compare unsigned packages and test the staged products."""
 import argparse
+import hashlib
 import os
 from pathlib import Path
 import shutil
@@ -69,6 +70,31 @@ def build(folder, validate):
     run(folder, sys.executable, "scripts/prepare-distribution.py")
 
 
+def write_evidence(folder, tree):
+    distribution = folder / "target/distribution"
+    jar, = (path for path in distribution.glob("*.jar")
+            if not path.name.endswith(("-sources.jar", "-javadoc.jar")))
+    package, = distribution.glob("*.tgz")
+    lines = ["# Unsigned release rehearsal", "", f"Source tree `{tree}`", "",
+             "| Product | SHA-256 |", "| --- | --- |"]
+    for label, path in (("Java JAR", jar), ("npm tarball", package)):
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        lines.append(f"| {label} | `{digest}` |")
+    lines.extend(["", "Two independent builds compared. Browser and PDF/A checks passed.",
+                  "Strict EPS corpus " + ("passed." if args.corpus else "not requested."),
+                  "CMYK table " + ("tested." if args.rgb else "not requested."), "",
+                  "## Build environment", ""])
+    for command in (["java", "-version"], ["mvn", "-version"], ["node", "--version"],
+                    ["npm", "--version"], ["gs", "--version"], [sys.executable, "--version"]):
+        result = subprocess.run(command, env=env, capture_output=True, text=True, check=True)
+        version = (result.stdout or result.stderr).splitlines()[0]
+        lines.append(f"- {Path(command[0]).name} `{version}`")
+    notes = folder / "target/rehearsal.md"
+    notes.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    run(folder, sys.executable, "scripts/check-release-evidence.py", "--notes", notes)
+    return notes
+
+
 run(root, "git", "diff", "--quiet", "--")
 tree = snapshot()
 print("Rehearsing Git tree", tree, flush=True)
@@ -87,7 +113,9 @@ with tempfile.TemporaryDirectory(dir=target) as tmp:
         env["POSTSCRIPT_EPS_CORPUS"] = "1"
     run(primary, sys.executable, "scripts/verify-distribution.py", "--browser", "--srgb", profile,
         "--compare-with", repeat / "target/distribution")
+    notes = write_evidence(primary, tree)
     if snapshot() != tree or destination.exists():
         raise SystemExit("Source index or output directory changed during release checks")
     (primary / "target/distribution").rename(destination)
+    notes.replace(target / "rehearsal.md")
 print("Verified unsigned distribution", destination, "from", tree)

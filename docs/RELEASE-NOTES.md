@@ -2,12 +2,18 @@
 
 ## Compatibility changes
 
+- Java2DRenderer.renderPages supports bounded parallel rendering with ordered
+  delivery. RasterImage.copyArgb expands pixels into caller-provided storage.
+  See [performance guidance](../PERFORMANCE.md) for memory limits.
+
+- Streaming input now fills the lexer window directly. Token lookahead and raw
+  image reads share a bounded buffer. DSC inspection skips allocating builders
+  for non-comment body lines.
 - Managed CMYK now preserves fractional Decode endpoints even for packed
   and 8-bit sources. Unmasked interleaved high-precision CMYK converts
   one pixel at a time.
 - Type 1 eexec can read a PostScript string interval without copying the
   whole interval to text. Procedures compile on first execution.
-
 - Type 1 eexec starts in read-only systemdict. Direct definitions there
   now fail with invalidaccess. Use an explicit writable dictionary.
   Both binary and hexadecimal inputs have positive rendering tests.
@@ -30,7 +36,8 @@ and [conformance](CONFORMANCE.md) for remaining implementation limits.
 ## Build evidence
 
 Generate fresh evidence for each release following the [publication checklist](PUBLICATION.md).
-Keep the evidence outside version control. In `target/release-evidence.md`,
+Keep the evidence outside version control. Start with the generated
+`target/rehearsal.md` and add the reviewed results and limitations. In `target/release-evidence.md`,
 record the two SHA-256 values as Markdown rows, replacing HASH below with the
 corresponding 64 lowercase hexadecimal digits.
 

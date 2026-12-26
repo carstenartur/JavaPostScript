@@ -17,6 +17,28 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
         if(!Double.isFinite(pixelsPerPoint)||pixelsPerPoint<=0||maxPixels<=0) throw new IllegalArgumentException("Invalid raster limits");
         this.pixelsPerPoint=pixelsPerPoint;this.maxPixels=maxPixels;
     }
+    /**
+     * Render independent pages concurrently and deliver them in input order on the caller thread.
+     * The pixel limit applies per page. At most parallelism images are in flight.
+     */
+    public void renderPages(Iterable<Page> pages,Viewport viewport,int parallelism,
+                            java.util.function.Consumer<BufferedImage> sink)
+            throws InterruptedException,java.util.concurrent.ExecutionException {
+        if(parallelism<1)throw new IllegalArgumentException("Invalid parallelism");
+        java.util.Objects.requireNonNull(sink);
+        var pending=new java.util.ArrayDeque<java.util.concurrent.Future<BufferedImage>>();
+        try(var pool=java.util.concurrent.Executors.newFixedThreadPool(parallelism)){
+            try{
+                for(Page page:pages){
+                    pending.addLast(pool.submit(()->render(page,viewport)));
+                    if(pending.size()==parallelism)sink.accept(pending.removeFirst().get());
+                }
+                while(!pending.isEmpty())sink.accept(pending.removeFirst().get());
+            }finally{
+                for(var future:pending)future.cancel(true);
+            }
+        }
+    }
     @Override public BufferedImage render(Page page,Viewport v) {
         double w=Math.ceil(v.width()*pixelsPerPoint),h=Math.ceil(v.height()*pixelsPerPoint);
         if(w>Integer.MAX_VALUE||h>Integer.MAX_VALUE||w*h>Math.min(maxPixels,Integer.MAX_VALUE/4)||w<1||h<1)
@@ -84,16 +106,7 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
         int[] pixels=((java.awt.image.DataBufferInt)image.getRaster().getDataBuffer()).getData();
         var c=drawing.color();
         int maskColor=new Color((float)c.red(),(float)c.green(),(float)c.blue()).getRGB()&0xffffff;
-        for(int y=0;y<raster.height();y++)for(int x=0;x<raster.width();x++){
-            int first=raster.sample(x,y,0);
-            pixels[y*raster.width()+x]=switch(raster.format()){
-                case GRAY8 -> 0xff000000|first*0x010101;
-                case RGBA8 -> (raster.sample(x,y,3)<<24)|raster.rgb(x,y);
-                case RGB8 -> 0xff000000|(first<<16)|(raster.sample(x,y,1)<<8)|raster.sample(x,y,2);
-                case CMYK8 -> 0xff000000|raster.rgb(x,y);
-                case MASK8 -> (first<<24)|maskColor;
-            };
-        }
+        raster.copyArgb(pixels,maskColor);
         var m=raster.imageToPage();
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,raster.interpolate()?RenderingHints.VALUE_INTERPOLATION_BILINEAR:RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
         g.drawImage(image,new AffineTransform(m.a(),m.b(),m.c(),m.d(),m.e(),m.f()),null);
