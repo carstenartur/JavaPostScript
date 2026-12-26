@@ -95,6 +95,7 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
             };
         }
         var m=raster.imageToPage();
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,raster.interpolate()?RenderingHints.VALUE_INTERPOLATION_BILINEAR:RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
         g.drawImage(image,new AffineTransform(m.a(),m.b(),m.c(),m.d(),m.e(),m.f()),null);
     }
     private static boolean sameStroke(Drawing a,Drawing b){

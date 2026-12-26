@@ -183,7 +183,7 @@ public final class Lexer {
                     if(length<header)throw BinaryTokens.syntax();
                 }
                 case 132,133,138,139,140 -> length=5;
-                case 134,135,145,146 -> length=type>=145?2:3;
+                case 134,135,145,146,147,148 -> length=type>=145?2:3;
                 case 136,141 -> length=2;
                 case 137 -> length=2+BinaryTokens.width(binaryByte(start+1),false);
                 case 142 -> length=2+binaryByte(start+1);

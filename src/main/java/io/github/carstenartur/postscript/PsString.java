@@ -5,6 +5,7 @@ final class PsString {
     private final int offset,length;
     PsString(int length){bytes=new byte[length];offset=0;this.length=length;}
     private PsString(byte[] bytes,int offset,int length){this.bytes=bytes;this.offset=offset;this.length=length;}
+    PsString alias(){return new PsString(bytes,offset,length);}
     PsString prefix(int count){return view(0,count);}
     PsString view(int start,int count){
         if(start<0||count<0||start>length||count>length-start)throw new IllegalArgumentException("rangecheck");

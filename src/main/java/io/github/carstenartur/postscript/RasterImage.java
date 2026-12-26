@@ -11,6 +11,13 @@ public final class RasterImage {
         Format(int components){this.components=components;}
         public int components(){return components;}
     }
+    private final boolean interpolate;
+    public boolean interpolate(){return interpolate;}
+    private RasterImage(RasterImage image,boolean interpolate){
+        this.width=image.width;this.height=image.height;this.samples=image.samples;
+        this.format=image.format;this.imageToPage=image.imageToPage;this.interpolate=interpolate;
+    }
+    RasterImage withInterpolation(boolean enabled){return enabled==interpolate?this:new RasterImage(this,enabled);}
     private final int width,height;
     private final Format format;
     private final byte[] samples;
@@ -33,7 +40,7 @@ public final class RasterImage {
            !Double.isFinite(imageToPage.c())||!Double.isFinite(imageToPage.d())||
            !Double.isFinite(imageToPage.e())||!Double.isFinite(imageToPage.f()))
             throw new IllegalArgumentException("undefinedresult");
-        this.width=width;this.height=height;this.samples=owned?samples:samples.clone();
+        this.interpolate=false;this.width=width;this.height=height;this.samples=owned?samples:samples.clone();
     }
     public int width(){return width;}
     public int height(){return height;}
@@ -54,8 +61,8 @@ public final class RasterImage {
     }
     public byte[] samples(){return samples.clone();}
     @Override public boolean equals(Object other){
-        return other instanceof RasterImage image&&width==image.width&&height==image.height&&
+        return other instanceof RasterImage image&&interpolate==image.interpolate&&width==image.width&&height==image.height&&
             format==image.format&&imageToPage.equals(image.imageToPage)&&Arrays.equals(samples,image.samples);
     }
-    @Override public int hashCode(){return 31*Objects.hash(width,height,format,imageToPage)+Arrays.hashCode(samples);}
+    @Override public int hashCode(){return 31*Objects.hash(width,height,format,imageToPage,interpolate)+Arrays.hashCode(samples);}
 }

@@ -55,7 +55,14 @@ public final class GraphicsModel {
     public record Ink(double cyan,double magenta,double yellow,double black,boolean mode,boolean overprint,Spot spot){
         public Ink(double cyan,double magenta,double yellow,double black,boolean mode){this(cyan,magenta,yellow,black,mode,true,null);}
     }
-    public record Drawing(List<Segment> path,Paint paint,Color color,double lineWidth,Matrix strokeMatrix,double miterLimit,int lineCap,int lineJoin,List<Double> dash,double dashOffset,Clip clip,RasterImage raster,Shading shading,Ink ink) {
+    public record Threshold(int width,int height,String values) {}
+    public record Drawing(List<Segment> path,Paint paint,Color color,double lineWidth,Matrix strokeMatrix,double miterLimit,int lineCap,int lineJoin,List<Double> dash,double dashOffset,Clip clip,RasterImage raster,Shading shading,Ink ink,Threshold threshold) {
+        public Drawing(List<Segment> path,Paint paint,Color color,double lineWidth,Matrix strokeMatrix,double miterLimit,int lineCap,int lineJoin,List<Double> dash,double dashOffset,Clip clip,RasterImage raster,Shading shading,Ink ink){
+            this(path,paint,color,lineWidth,strokeMatrix,miterLimit,lineCap,lineJoin,dash,dashOffset,clip,raster,shading,ink,null);
+        }
+        Drawing withThreshold(Threshold value){
+            return value==null?this:new Drawing(path,paint,color,lineWidth,strokeMatrix,miterLimit,lineCap,lineJoin,dash,dashOffset,clip,raster,shading,ink,value);
+        }
         public Drawing(List<Segment> path,Paint paint,Color color,double lineWidth,Matrix strokeMatrix,double miterLimit,int lineCap,int lineJoin,List<Double> dash,double dashOffset,Clip clip,RasterImage raster,Shading shading){this(path,paint,color,lineWidth,strokeMatrix,miterLimit,lineCap,lineJoin,dash,dashOffset,clip,raster,shading,null);}
         public Drawing(List<Segment> path,Paint paint,Color color,double lineWidth,Matrix strokeMatrix,double miterLimit,int lineCap,int lineJoin,List<Double> dash,double dashOffset,Clip clip,RasterImage raster) {
             this(path,paint,color,lineWidth,strokeMatrix,miterLimit,lineCap,lineJoin,dash,dashOffset,clip,raster,null);

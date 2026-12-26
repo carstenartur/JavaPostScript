@@ -128,7 +128,7 @@ been independently certified as fully conforming. The partial entries include:
   image and shading output. Screen, halftone and color-rendering descriptors are
   retained; physical halftone screening and general CRD execution are not
   reproduced. Indexed palettes, Separation and DeviceN with bounded calculator
-  tint transforms, and CIEBasedA/ABC matrix conversion with white-point adaptation
+  tint transforms, and CIEBasedA/ABC matrix conversion and CIEBasedDEF/DEFG table interpolation with white-point adaptation
   are supported for vector marks and bounded ImageType 1 dictionary images. Native PDF can preserve vector spot names and tint
   functions; SVG/Java2D use alternate contone colors, not physical plates.
   Custom-space images are converted to contone RGB; native separation image
@@ -138,14 +138,16 @@ been independently certified as fully conforming. The partial entries include:
   numeric/name/string/boolean/null/mark/array/procedure records in formats 1–4,
   including nested arrays. Binary scalar tokens, homogeneous numeric arrays and
   standard indexed system names are supported; native real tokens choose the
-  little-endian convention. User-defined name tables, cyclic sequences and
-  exact bound-operator encoding remain open.
+  little-endian convention. Job-local user name indices, executable strings and shared or cyclic
+  literal arrays are supported. Cyclic executable arrays, exact bound-operator
+  encoding and full binary aliasing semantics remain open.
 - Composefont supports multiple TrueType CIDFontType 2 descendants, Identity-H
   and Identity-V, explicit code spaces, CID char/range and notdef char/range,
   usefont and usecmap. TrueType vertical metrics use vhea/vmtx. A bounded
   CIDFontType 0 path accepts direct GlyphData Type 1 charstrings with FDArray
-  and CIDMapOffset; external StartData, SubrMap and broader CIDFontType 0
-  semantics remain open. CIDMap string, array or numeric offset mapping is
+  and CIDMapOffset. Streaming Binary and Hex StartData and Private SubrMap
+  offsets are supported. Vertical Type 0 metrics, arbitrary external font
+  providers and variable-font instance selection remain open. CIDMap string, array or numeric offset mapping is
   supported for Type 2.
 - SubFileDecode supports bounded streaming byte counts and marker-delimited
   input (including repeated markers and overlaps), positional and dictionary
@@ -164,14 +166,35 @@ been independently certified as fully conforming. The partial entries include:
 The inventory is not exhaustive. Do not equate name coverage with Adobe
 Level 3 compliance.
 
+## Adobe summary cross-check
+
+Run `python3 scripts/audit-plrm.py`. The [transcription](plrm-8.1.txt)
+covers distinct names in the [third edition, section 8.1](https://www.adobe.com/jp/print/postscript/pdfs/PLRM.pdf#page=519).
+It groups repeated signatures, excludes error identifiers and includes
+inustroke from the insideness tests. It distinguishes dictionary entries
+from opcode dispatch and identifies the four startup/interactive names
+outside this batch interpreter. Section 8.1 omits some procedure sets.
+This check does not validate operand combinations or error behavior.
+
+## Additional implementation boundaries
+
+- Type 1 cache counters use logical bytes per glyph and path segment. Limits
+  and reclaim invalidate caches. They do not measure JVM heap usage.
+- HalftoneType 3 threshold matrices are preserved as PDF Type 6 halftones.
+  Physical output depends on the viewer and printer. The preview stays contone.
+- Interpolate requests reach Java2D, SVG and PDF. ReusableStreamDecode
+  provides bounded seekable input without optional filter pipelines.
+- Browser tests sample actual pixels for streamed CID subroutines, executable
+  strings and interpolated images in addition to the earlier cases.
+
 ## Independent reference-inventory audit
 
 Run `python3 scripts/audit-reference-operators.py` (optionally `--gs PATH`).
 It reports registry status and whether each name is a native operator in the
 installed Ghostscript system dictionary. On local Ghostscript 10.05.1, the
 non-dot native set contains 344 names. The formerly unclassified 28 names
-are recorded in `ghostscript-classification.tsv`: five now registered, the
-other 23 provisionally categorized as implementation, host/device, display,
+are recorded in `ghostscript-classification.tsv`: six now registered, the
+other 22 provisionally categorized as implementation, host/device, display,
 application, or optional operators. The classification is a discovery audit,
 not an independently certified Adobe inventory; Ghostscript also implements
 some standard names as procedures. The script flags previously unseen names.

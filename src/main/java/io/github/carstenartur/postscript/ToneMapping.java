@@ -35,7 +35,7 @@ final class ToneMapping {
                 if(!grayImage){data[at+1]=(byte)Math.round(c.green()*255);data[at+2]=(byte)Math.round(c.blue()*255);}
                 if(alpha)data[at+3]=(byte)image.sample(x,y,3);
             }
-            return RasterImage.takeOwnership(image.width(),image.height(),format,data,image.imageToPage(),(long)image.width()*image.height());
+            return RasterImage.takeOwnership(image.width(),image.height(),format,data,image.imageToPage(),(long)image.width()*image.height()).withInterpolation(image.interpolate());
         }
     }
 }
