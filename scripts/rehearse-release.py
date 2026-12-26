@@ -48,7 +48,7 @@ def build(folder, validate):
     run(folder, "git", "init", "-q")
     run(folder, "git", "add", "-f", ".")
     if validate:
-        run(folder, *maven, "-Pquality", "verify")
+        run(folder, *maven, "-Pquality", "verify", "pmd:cpd-check")
         tests = "IndexedNamesIT,NumericDifferentialIT,ErrorDifferentialIT,DecoderDifferentialIT,PdfDifferentialIT,ExtendedDifferentialIT"
         flags = []
         if args.cmyk:

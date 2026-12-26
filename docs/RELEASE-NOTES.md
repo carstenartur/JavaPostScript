@@ -2,6 +2,11 @@
 
 ## Compatibility changes
 
+- The Java constructors for `ContinuousShading.Sampled` and `SampledGrid`
+  reject unsupported precision, inconsistent dimensions or channel counts
+  and truncated sample buffers with `IllegalArgumentException`. Extra trailing
+  bytes are accepted. Patch rendering checks pixel limits before tessellation.
+
 - Java2DRenderer.renderPages supports bounded parallel rendering with ordered
   delivery. RasterImage.copyArgb expands pixels into caller-provided storage.
   See [performance guidance](../PERFORMANCE.md) for memory limits.

@@ -6,6 +6,7 @@ import java.util.List;
 public final class GraphicsModel {
     private GraphicsModel() {}
     public record Point(double x,double y) {}
+    static double cross(Point a,Point b,Point p){return (b.x()-a.x())*(p.y()-a.y())-(b.y()-a.y())*(p.x()-a.x());}
     public record Color(double red,double green,double blue) {
         /** Unprofiled DeviceCMYK fallback; not a color-managed conversion. */
         public static Color fromCmyk(double c,double m,double y,double k){

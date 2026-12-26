@@ -245,9 +245,8 @@ final class GraphicsState {
         return bounds;
     }
     private void include(double[] bounds,Point p,double det) {
-        double x=p.x()-matrix.e(),y=p.y()-matrix.f();
-        double u=(matrix.d()*x-matrix.c()*y)/det,v=(matrix.a()*y-matrix.b()*x)/det;
-        if(!Double.isFinite(u)||!Double.isFinite(v)) throw new IllegalArgumentException("undefinedresult");
+        var point=toUserSpace(p,det);
+        double u=point.x(),v=point.y();
         bounds[0]=Math.min(bounds[0],u);bounds[1]=Math.min(bounds[1],v);
         bounds[2]=Math.max(bounds[2],u);bounds[3]=Math.max(bounds[3],v);
     }
@@ -255,7 +254,10 @@ final class GraphicsState {
         requireCurrent();
         double det=matrix.a()*matrix.d()-matrix.b()*matrix.c();
         if(det==0||!Double.isFinite(det)) throw new IllegalArgumentException("undefinedresult");
-        double x=current.x()-matrix.e(),y=current.y()-matrix.f();
+        return toUserSpace(current,det);
+    }
+    private Point toUserSpace(Point p,double det){
+        double x=p.x()-matrix.e(),y=p.y()-matrix.f();
         double u=(matrix.d()*x-matrix.c()*y)/det,v=(matrix.a()*y-matrix.b()*x)/det;
         if(!Double.isFinite(u)||!Double.isFinite(v)) throw new IllegalArgumentException("undefinedresult");
         return new Point(u,v);

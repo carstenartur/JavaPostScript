@@ -38,6 +38,17 @@ public record ContinuousShading(int type, String colorSpace, List<Double> coords
             return bounded(functions.get(i).component(encode.get(2*i)+f*(encode.get(2*i+1)-encode.get(2*i)),channel),channel);
         }
     }
+    static boolean samplePrecision(int bits){
+        return switch(bits){case 1,2,4,8,12,16,24,32 -> true;default -> false;};
+    }
+    private static byte[] checkedSamples(byte[] data,int bits,long points,List<Double> range,List<Double> decode){
+        if(!samplePrecision(bits)||range.isEmpty()||range.size()%2!=0||decode.size()!=range.size())
+            throw new IllegalArgumentException("rangecheck: sampled function channels or precision");
+        // Divide the available bits first so even very large grids cannot overflow.
+        if(points>(8L*data.length)/bits/(range.size()/2))
+            throw new IllegalArgumentException("rangecheck: truncated samples");
+        return data.clone();
+    }
     private static double normalizedSample(byte[] data,long index,int bits){
         long offset=index*bits;
         if(bits==8)return (data[(int)index]&255)/255.0;
@@ -50,7 +61,15 @@ public record ContinuousShading(int type, String colorSpace, List<Double> coords
     }
     /** One-dimensional, linearly interpolated sampled function. */
     public record Sampled(List<Double> domain,List<Double> range,int size,int bits,List<Double> encode,List<Double> decode,byte[] data) implements Function {
-        public Sampled {domain=List.copyOf(domain);range=List.copyOf(range);encode=List.copyOf(encode);decode=List.copyOf(decode);data=data.clone();}
+        public Sampled {
+            domain=List.copyOf(domain);
+            encode=List.copyOf(encode);
+            if(size<=0||domain.size()!=2||encode.size()!=2)
+                throw new IllegalArgumentException("rangecheck: sampled function dimensions");
+            range=List.copyOf(range);
+            decode=List.copyOf(decode);
+            data=checkedSamples(data,bits,size,range,decode);
+        }
         @Override public byte[] data(){return data.clone();}
         private double sample(int index,int channel){
             int channels=range.size()/2;
@@ -74,7 +93,15 @@ public record ContinuousShading(int type, String colorSpace, List<Double> coords
     }
     /** Two-dimensional, bilinearly interpolated sampled function. First input varies fastest. */
     public record SampledGrid(List<Double> domain,List<Double> range,int width,int height,int bits,List<Double> encode,List<Double> decode,byte[] data) implements Function {
-        public SampledGrid {domain=List.copyOf(domain);range=List.copyOf(range);encode=List.copyOf(encode);decode=List.copyOf(decode);data=data.clone();}
+        public SampledGrid {
+            domain=List.copyOf(domain);
+            encode=List.copyOf(encode);
+            if(width<=0||height<=0||domain.size()!=4||encode.size()!=4)
+                throw new IllegalArgumentException("rangecheck: sampled function dimensions");
+            range=List.copyOf(range);
+            decode=List.copyOf(decode);
+            data=checkedSamples(data,bits,(long)width*height,range,decode);
+        }
         @Override public byte[] data(){return data.clone();}
         private double sample(int x,int y,int channel){
             int channels=range.size()/2;
@@ -117,7 +144,7 @@ public record ContinuousShading(int type, String colorSpace, List<Double> coords
         return valid(t0)?t0:valid(t1)?t1:Double.NaN;
     }
     public RasterImage raster(double x,double y,double width,double height,int columns,int rows,long maxPixels){
-        if(columns<=0||rows<=0||(long)columns*rows>Math.min(maxPixels,Integer.MAX_VALUE/4))throw new IllegalArgumentException("limitcheck: shading raster");
+        RasterImage.checkRasterSize(columns,rows,maxPixels,"shading");
         if((long)columns*rows*Shading.channels(colorSpace)*function.estimate()>256_000_000L)throw new IllegalArgumentException("limitcheck: shading function work");
         double det=matrix.a()*matrix.d()-matrix.b()*matrix.c();
         var inverse=new Matrix(matrix.d()/det,-matrix.b()/det,-matrix.c()/det,matrix.a()/det,

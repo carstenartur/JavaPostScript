@@ -42,6 +42,10 @@ public final class RasterImage {
             throw new IllegalArgumentException("undefinedresult");
         this.interpolate=false;this.width=width;this.height=height;this.samples=owned?samples:samples.clone();
     }
+    static void checkRasterSize(int columns,int rows,long maxPixels,String kind){
+        if(columns<=0||rows<=0||(long)columns*rows>Math.min(maxPixels,Integer.MAX_VALUE/4))
+            throw new IllegalArgumentException("limitcheck: "+kind+" raster");
+    }
     public int width(){return width;}
     public int height(){return height;}
     public Format format(){return format;}

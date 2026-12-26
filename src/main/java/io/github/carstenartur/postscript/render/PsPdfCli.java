@@ -11,7 +11,7 @@ public final class PsPdfCli {
     public static void main(String[] args)throws java.io.IOException{
         if(args.length!=4)throw new IllegalArgumentException("Usage: PsPdfCli input.ps output.pdf width-points height-points");
         Path source=Path.of(args[0]),destination=Path.of(args[1]);
-        if(Files.exists(destination)&&Files.isSameFile(source,destination))throw new IllegalArgumentException("input and output must differ");
+        PdfArchive.checkDestination(source,destination);
         var viewport=new Viewport(0,0,Double.parseDouble(args[2]),Double.parseDouble(args[3]));
         var config=PdfArchive.configured();
         int steps=Integer.getInteger("postscript.maxSteps",1_000_000),input=Integer.getInteger("postscript.maxInputBytes",1_000_000);

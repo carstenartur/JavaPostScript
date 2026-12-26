@@ -11,7 +11,7 @@ Reports:
 
 The quality profile runs SpotBugs check once at verify and fails on
 findings at Low priority or above. Analysis effort is Max. No exclusion
-filter is configured. JaCoCo and CPD still produce reports. To enforce
+filter is configured. JaCoCo and CPD still produce reports. The local release rehearsal also fails on CPD findings. To enforce
 the duplication check separately, use the following command.
 
     mvn -Pquality verify pmd:cpd-check
