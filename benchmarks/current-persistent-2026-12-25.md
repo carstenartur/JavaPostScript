@@ -1,4 +1,4 @@
-# Current initialized Ghostscript comparison
+# Initialized Ghostscript comparison
 
 [Run 51848607568](https://github.com/carstenartur/JavaPostScript/actions/runs/51848607568), revision 8baf2ec84a638fedd34c3d7397a94639717be7e5. All 1000 native output comparisons passed. Warm Java JMH and persistent libgs, same runner, different sampling protocols.
 

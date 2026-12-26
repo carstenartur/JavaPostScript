@@ -18,6 +18,13 @@ public final class SampledCmykTransform implements CmykColorTransform {
     }
     @Override public Color toRgb(double cyan,double magenta,double yellow,double black){
         double c=coordinate(cyan),m=coordinate(magenta),y=coordinate(yellow),k=coordinate(black);
+        // Only exact grid nodes may bypass interpolation.
+        if(Double.compare(c,(int)c)==0&&Double.compare(m,(int)m)==0&&
+                Double.compare(y,(int)y)==0&&Double.compare(k,(int)k)==0){
+            int grid=steps+1;
+            int offset=3*((((int)c*grid+(int)m)*grid+(int)y)*grid+(int)k);
+            return new Color((rgb[offset]&255)/255d,(rgb[offset+1]&255)/255d,(rgb[offset+2]&255)/255d);
+        }
         int ci=Math.min((int)c,steps-1),mi=Math.min((int)m,steps-1);
         int yi=Math.min((int)y,steps-1),ki=Math.min((int)k,steps-1);
         c-=ci;m-=mi;y-=yi;k-=ki;
