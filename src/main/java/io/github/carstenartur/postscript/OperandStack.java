@@ -6,15 +6,18 @@ import java.util.List;
 
 /** Null reference denotes a numeric slot. All other slots hold non-null objects. */
 final class OperandStack {
-    private final int limit;
+    private final int hardLimit;
+    private int limit;
     private double[] numbers;
     private Object[] references;
     private int size;
     OperandStack(int limit) {
-        this.limit=limit;
+        this.limit=limit;hardLimit=limit;
         int capacity=Math.min(32,limit);
         numbers=new double[capacity];references=new Object[capacity];
     }
+    int limit(){return limit;}
+    void limit(int value){if(value<1||value>hardLimit||value<size)throw new IllegalArgumentException("rangecheck");limit=value;}
     int size() {return size;}
     boolean isEmpty() {return size==0;}
     private void reserve() {

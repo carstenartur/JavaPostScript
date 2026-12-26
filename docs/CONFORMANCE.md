@@ -3,7 +3,7 @@
 Reference: Adobe PostScript Language Reference, third edition (1999).
 The TSV is an implementation and known-missing inventory, NOT an exhaustive Adobe operator
 list or a conformance percentage. Registered names include constants and delimiters.
-No entry is certified verified yet. Missing entries are an initial backlog.
+No entry is certified verified yet. The initial known-missing backlog is now registered, with its new implementations classified as partial.
 
 Statuses: missing, partial, implemented-unverified, verified.
 Verification requires documented specification semantics, operand variants,
@@ -46,9 +46,11 @@ equivalent output and controlled comparisons, not smoke measurements.
 
 ## Extended operators and limits
 
-246 operator names are registered (127 partial, 119 implemented-unverified);
-88 additional names are explicitly tracked as missing. None has been
-independently certified as fully conforming. The partial entries include:
+342 operator names are registered (223 partial, 119 implemented-unverified).
+All 88 formerly missing names now have an implementation, plus eight CMap construction
+operators. Zero names in this inventory are classified as missing. This is **not**
+complete Level 3 conformance: partial marks limitations, not certification. None has
+been independently certified as fully conforming. The partial entries include:
 
 - Resource categories use execution-local registration and VM undo, named
   keys, status and glob iteration. Non-Font global registrations survive local
@@ -65,8 +67,9 @@ independently certified as fully conforming. The partial entries include:
   remain partial.
 - Virtual named read/write/append files, run, readline, token, status and
   flushing are host-allowlisted and memory-bounded. No implicit OS filesystem,
-  standard device handling, full filter file-position/reset or external
-  resource policy. Virtual reads and writes support seek/position within the
+  unrestricted standard device handling, full filter file-position/reset or external
+  resource policy. File names, glob enumeration, rename/delete, stdout and hex writes
+  use the same host-authorized virtual namespace; input files cannot be changed. Virtual reads and writes support seek/position within the
   current extent (append remains append-only); output is committed
   at explicit flush/close.
 - Page device PageSize, NumCopies and Orientation (0–3), including multi-page PDF using explicit
@@ -101,14 +104,46 @@ independently certified as fully conforming. The partial entries include:
   implementation extension selects a bounded TTC face with /FontIndex and
   accepts OpenType CFF1 outlines (unhinted Type 2, local/global subroutines,
   CID-keyed CFF FDSelect 0/3 parsing). Full PostScript CID resource/CMap
-  composition, nested stateful mappings, other FMapTypes, CFF2 and seac,
+  composition (beyond the bounded horizontal CIDFontType 2 implementation described
+  below), nested stateful mappings, other FMapTypes, CFF2 and seac,
   nonstandard CFF FontMatrix, stroked glyph paths, variable fonts, sfnt
   padding variants, and full font-cache/device semantics remain open.
+- Literal strings now materialize as independent mutable execution objects, with
+  shared views for search/anchorsearch/getinterval, overlap-safe putinterval, and
+  local VM undo. The public top-level execution result represents strings as Java
+  String values. Diagnostic output, user objects, isolated quit, and controlled
+  job entry are supported; privileged startjob always returns false.
+- Explicit graphics-state objects, clip save/restore, bbox declarations, user
+  paths in ordinary and bounded encoded forms, point/region hit testing, and
+  FormType 1 painting are supported. Curves, stroke outlines, hit testing and
+  bounding geometry inherit approximation limits; user-path and form caching
+  are not implemented. Smoothness and stroke-adjust flags are recorded, not full
+  device rasterization algorithms. Null device suppresses marking.
+- Cache, VM, user, system and device parameter operators expose bounded logical
+  subsets, not real PostScript VM/GC, job control, printer devices or cache eviction
+  policy. Languagelevel reports the intended Level 3 dialect, not certification;
+  elapsed user/realtime are job-relative approximations.
+- Transfer/black generation/undercolor removal procedures are sampled on a bounded
+  grid using the restricted calculator evaluator. Transfer affects contone path,
+  image and shading output. Screen, halftone and color-rendering descriptors are
+  retained; physical halftone screening and general CIE color rendering are not
+  reproduced. Device CMYK overprint is retained for unprofiled native PDF vector
+  marks; SVG/Java2D and other paints do not emulate separation plates.
+- Binary object output supports short binary object sequences (up to 65535 bytes),
+  numeric/name/string/boolean/null/mark/array/procedure records in formats 1–4,
+  including nested arrays. Extended-length records, arbitrary binary token input,
+  indexed/system names and exact bound-operator encoding remain open.
+- Composefont supports one horizontal TrueType CIDFontType 2 descendant,
+  Identity-H and explicit CMap code-space, CID char and CID range definitions;
+  CIDMap string, array or numeric offset mapping. Vertical CMaps, CIDFontType 0,
+  multiple descendants, usecmap, notdef ranges and broader CMap composition
+  remain open.
 - Portable JS and Wasm GC output shares the core and SVG model. Actual Chromium
   tests cover JavaScript/Wasm/worker, canvas pixels, binary input, TrueType,
   function and mesh shading, clip holes, strokepath, pattern strokes, and
   baseline/progressive JPEG, CFF/TTC, CMYK, Coons/tensor meshes, hairlines
-  and page orientation. Desktop standard-font metrics, ICC color
+  and page orientation. Extended user-path, graphics-state, transfer and CID
+  rendering are included in the Chromium regression suite. Desktop standard-font metrics, ICC color
   management and full curve/stroke precision remain open for the portable
   browser entry point. Browser worker termination is recommended for
   untrusted jobs.
@@ -121,9 +156,8 @@ Level 3 compliance.
 Run `python3 scripts/audit-reference-operators.py` (optionally `--gs PATH`).
 It reports registry status and whether each name is a native operator in the
 installed Ghostscript system dictionary. On local Ghostscript 10.05.1, the
-non-dot native set contains 344 names, 236 intersect the 246 registered
-names, and 28 remain reference-only/unclassified after the 88 known missing
-names are tracked. Ghostscript also implements some standard operators as
+non-dot native set contains 344 names, 316 intersect the 342 registered
+names, and 28 remain reference-only/unclassified. Ghostscript also implements some standard operators as
 procedures, and some native names are vendor extensions. These numbers must
 not be interpreted as a compliance percentage. A complete independently
 reviewed Adobe edition inventory and per-operator semantic certification
