@@ -56,16 +56,18 @@ final class GlyphVariations {
         }
     }
     private final double[] coords;
-    VariationAdvance metrics(byte[] table){return new VariationAdvance(table,coords);}
     private final int[] offsets;
     private final byte[] data;
     private final int shared,sharedCount;
     GlyphVariations(byte[] fvar,byte[] avar,byte[] gvar,int glyphCount,Map<String,Double> settings){
+        this(normalize(fvar,avar,settings),gvar,glyphCount);
+    }
+    static double[] normalize(byte[] fvar,byte[] avar,Map<String,Double> settings){
         Cursor f=new Cursor(fvar,0,fvar.length);
         if(f.i32()!=0x10000)throw invalid();
         int start=f.u16();f.u16();int axes=f.u16(),stride=f.u16();
         if(axes<1||axes>32||stride<20||start<16)throw invalid();
-        coords=new double[axes];var tags=new HashSet<String>();
+        double[] coords=new double[axes];var tags=new HashSet<String>();
         f=new Cursor(fvar,start,fvar.length);
         for(int i=0;i<axes;i++){
             Cursor axis=f.take(stride);
@@ -76,7 +78,12 @@ final class GlyphVariations {
             coords[i]=Double.compare(v,def)==0||v==0&&def==0?0:(v-def)/(v<def?def-min:max-def);
         }
         if(!tags.containsAll(settings.keySet()))throw invalid();
-        if(avar!=null)remap(new Cursor(avar,0,avar.length));
+        if(avar!=null)remap(coords,new Cursor(avar,0,avar.length));
+        return coords;
+    }
+    GlyphVariations(double[] normalized,byte[] gvar,int glyphCount){
+        coords=normalized.clone();
+        int axes=coords.length;
         data=gvar;
         Cursor g=new Cursor(data,0,data.length);
         if(g.i32()!=0x10000||g.u16()!=axes)throw invalid();
@@ -91,7 +98,7 @@ final class GlyphVariations {
             offsets[i]=base+off;
         }
     }
-    private void remap(Cursor a){
+    private static void remap(double[] coords,Cursor a){
         if(a.i32()!=0x10000||a.u16()!=0||a.u16()!=coords.length)throw invalid();
         for(int i=0;i<coords.length;i++){
             int n=a.u16();double x=coords[i],prev=-2,to=-2;boolean zero=false;

@@ -114,9 +114,10 @@ mvn -B -Pghostscript -Dit.test=NumericDifferentialIT,ErrorDifferentialIT,Decoder
 mvn -B -Pbrowser -DskipTests package
 (cd browser && npm run copy && npm test && POSTSCRIPT_GS_REFERENCE=1 npm run test:browser && npm pack)
 python3 scripts/verify-instance.py --raster --browser
+python3 scripts/verify-cff2.py --browser
 python3 scripts/verify-pdfa.py --srgb "$SRGB_PROFILE"
 python3 scripts/prepare-distribution.py
-(cd target/distribution && sha256sum --check SHA256SUMS)
+python3 scripts/verify-distribution.py --srgb "$SRGB_PROFILE"
 mvn -B -Pquality verify
 ```
 
@@ -126,3 +127,17 @@ JAR and npm archive, and records checksums. It refuses to overwrite a previous
 bundle. The output is an unsigned snapshot for inspection. Select a release
 version, rerun on the intended revision, review the historical items above
 and sign the final Maven artifacts before any registry publication.
+
+The verification command needs Python 3.12 or later. It checks all five
+checksums, recompiles the source JAR with JDK 25, compares the class name
+inventory with the binary and checks the Javadoc ZIP. It runs the Node
+suite against the unpacked tarball and the veraPDF suite against the
+staged binary JAR in a temporary directory. Class name equality does
+not establish byte-for-byte reproducibility. Use only locally built inputs.
+
+For the optional browser EPS corpus run, use the
+[host font test instructions](../browser/README.md#supply-a-host-font).
+Keep reference EPS documents, system fonts, temporary profiles and recordings
+outside the release inventory. The release checker runs the Node tests
+from the actual package, without installing npm dependencies in the test
+directory.

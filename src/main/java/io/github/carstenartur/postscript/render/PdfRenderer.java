@@ -108,7 +108,7 @@ public final class PdfRenderer implements PageRenderer<byte[]> {
         private String colorSpace(Shading shade)throws IOException{
             if(!shade.colorSpace().equals("DeviceCMYK")||shade.transform()==null)return "/"+shade.colorSpace();
             byte[] profile=shade.transform().profile();
-            if(profile==null)throw new IllegalArgumentException("unsupported: custom CMYK conversion has no ICC profile for PDF shading");
+            if(profile.length==0)throw new IllegalArgumentException("unsupported: custom CMYK conversion has no ICC profile for PDF shading");
             if(profile.length>16*1024*1024)throw new IllegalArgumentException("limitcheck: ICC profile");
             return "[/ICCBased "+stream("/N 4 /Alternate /DeviceCMYK",profile)+" 0 R]";
         }
@@ -190,7 +190,7 @@ public final class PdfRenderer implements PageRenderer<byte[]> {
                 for(var clip=drawing.clip();clip!=null;clip=clip.parent()){
                     path(content,clip.path(),Matrix.identity());content.ascii(clip.evenOdd()?"W* n\n":"W n\n");
                 }
-                if(drawing.shading() instanceof io.github.carstenartur.postscript.TransferredShading||drawing.shading()!=null&&drawing.shading().colorSpace().equals("DeviceCMYK")&&drawing.shading().transform()!=null&&drawing.shading().transform().profile()==null){
+                if(drawing.shading() instanceof io.github.carstenartur.postscript.TransferredShading||drawing.shading()!=null&&drawing.shading().colorSpace().equals("DeviceCMYK")&&drawing.shading().transform()!=null&&!drawing.shading().transform().hasProfile()){
                     // Explicit host conversion without a serializable ICC profile: do not silently discard it.
                     double scale=Math.min(1,Math.min(1000/viewport.width(),1000/viewport.height()));
                     int columns=Math.max(1,(int)Math.ceil(viewport.width()*scale)),rows=Math.max(1,(int)Math.ceil(viewport.height()*scale));
@@ -268,7 +268,7 @@ public final class PdfRenderer implements PageRenderer<byte[]> {
             }
             object(1,"<< /Type /Catalog /Pages 2 0 R"+catalog+" >>");
             long xref=out.count;out.ascii("xref\n0 "+offsets.size()+"\n0000000000 65535 f \n");
-            for(int i=1;i<offsets.size();i++){long offset=offsets.get(i);if(offset<0)throw new IllegalStateException("missing PDF object");out.ascii(String.format(Locale.ROOT,"%010d 00000 n \n",offset));}
+            for(int i=1;i<offsets.size();i++){long offset=offsets.get(i);if(offset<0)throw new IllegalStateException("missing PDF object");out.ascii(String.format(Locale.ROOT,"%010d 00000 n ",offset)+"\n");}
             out.ascii("trailer\n<< /Size "+offsets.size()+" /Root 1 0 R"+(archive==null?"":PdfArchive.trailerId())+" >>\nstartxref\n"+xref+"\n%%EOF\n");out.flush();
         }
     }

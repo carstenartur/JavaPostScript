@@ -111,6 +111,20 @@ consistency. These components can be tested independently of operator dispatch.
 BinaryArrayLayout assigns shared cells after object discovery and relocates
 references before serialization. It never follows Java list equality through
 cyclic graphs. ExplicitImageMask reads one packed row per image row without
-building a second full raster. VariationAdvance evaluates the per-instance
+building a second full raster. VariationStore evaluates the per-instance
 region weights once, then selects the metric row by glyph ID. The interpreter
 retains access checks and delegates all three formats to portable code.
+
+VariationStore supplies CFF2 blend weights and OpenType advance deltas.
+PsArray views share a revision counter. Writes and undo operations increment
+that counter so the next procedure invocation refreshes cached instructions.
+The VM owns access and save lifetimes. VirtualFileSystem exposes copies of
+host output while the interpreter works with its synchronized store.
+ColorAdaptation isolates the PQR matrix and reference points from the
+interpreter. Only the transform calculator can read its reference arrays.
+
+HostFontMap provides job-local glyph caches for explicitly supplied fonts.
+ByteCmap handles the Unicode mapping separately from portable outline decoding.
+The worker and main-thread wrappers pass font bytes as a length-delimited
+argument separate from the PostScript source. They share the same bounds
+and do not modify currentfile offsets or add font bytes to the document.

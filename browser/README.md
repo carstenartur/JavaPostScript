@@ -60,7 +60,7 @@ worker.onmessage = ({ data }) => console.log(data.svg ?? data.error);
 ```
 
 SVG is generated from the same drawing model. The portable entry point
-uses portable sequential/progressive Huffman JPEG decoding, embedded glyf/CFF1
+uses portable sequential/progressive Huffman JPEG decoding, embedded glyf/CFF1/CFF2
 unhinted outlines and TTC face selection, polygon intersection (concave contours and holes,
 flattened curves), bounded stroke outlines and nominal hairlines, and analytic function,
 axial/radial, Gouraud and Coons/tensor mesh shading rasterization (including CMYK approximation). Desktop host standard-font
@@ -75,7 +75,35 @@ See the repository conformance inventory for the supported PostScript subset.
 
 For a direct raster comparison, install Ghostscript on PATH and run
 `POSTSCRIPT_GS_REFERENCE=1 npm run test:browser` after building both engines.
-The test renders nine small programs on white paper at 72 dpi. It compares
+The test renders fourteen small programs on white paper at 72 dpi. It compares
 every RGB channel in each 20 × 20 canvas with Ghostscript's raw PPM output.
 The fixtures use integer-aligned geometry. They do not measure text hinting,
 curved-edge antialiasing or production print fidelity.
+
+## Supply a host font
+
+Pass a local sfnt as a Uint8Array under its exact PostScript name. The
+renderer uses the same bytes in JavaScript, WebAssembly and workers.
+No request for a font is made by the document. For example, given an
+authorized local font file selected in an HTML file input:
+
+```js
+const fonts = { Helvetica: new Uint8Array(await file.arrayBuffer()) };
+const svg = renderSvg('/Helvetica findfont 14 scalefont setfont 2 6 moveto (Hello) show',
+  { width: 80, height: 24, fonts });
+```
+
+Names accept up to 128 ASCII letters, digits and characters from `._+-`.
+Use up to 16 fonts, each at most 1,000,000 bytes and 4,000,000 bytes in
+total. The host provider reads Unicode cmap formats 4 and 12 and maps byte
+values to U+0000 through U+00FF. It does not implement arbitrary font
+re-encoding, shaping, kerning or hinting. Substitutes can change text
+metrics. No system font is distributed with this package.
+
+For a second, document-level browser test, use the five EPS files generated
+by the JVM corpus profiles in target/corpus. Set POSTSCRIPT_SANS and
+POSTSCRIPT_SERIF to local font paths for Helvetica and Times-Roman.
+Run `POSTSCRIPT_EPS_CORPUS=1 npm run test:browser` in browser/. The reference
+uses Ghostscript at 72 dpi with 4-bit text and graphics antialiasing and
+the normalized RGB error limits from GhostscriptIT. The local rehearsal
+used Liberation Sans Regular and Liberation Serif Regular.

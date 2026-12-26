@@ -6,7 +6,16 @@ import java.util.Locale;
 /** Isolated, bounded PDF/PostScript Type 4 calculator, with no dictionaries,
  * files, graphics, arbitrary name lookup or looping operators. */
 public record CalculatorFunction(List<Double> domain,List<Double> range,Block body) implements ContinuousShading.Function {
-    public sealed interface Instruction permits Literal,Block,Operator {}
+    public sealed interface Instruction permits Literal,Block,Operator,PointAccess {}
+    enum PointAccess implements Instruction { GET }
+    static double adapt(Block block,double[][] points,double value){
+        var stack=new Stack();
+        for(double[] point:points)stack.push(point);
+        stack.push(value);
+        stack.run(block,0);
+        if(stack.size!=1)throw new IllegalArgumentException("rangecheck: TransformPQR output");
+        return stack.num();
+    }
     public record Literal(double value) implements Instruction {}
     public record Block(List<Instruction> instructions) implements Instruction {
         public Block {instructions=List.copyOf(instructions);}
@@ -43,13 +52,14 @@ public record CalculatorFunction(List<Double> domain,List<Double> range,Block bo
         out.append("{ ");
         for(var instruction:block.instructions)switch(instruction){
             case Literal n->out.append(java.math.BigDecimal.valueOf(n.value).stripTrailingZeros().toPlainString()).append(' ');
+            case PointAccess ignored->throw new IllegalArgumentException("PQR access outside color adaptation");
             case Operator op->out.append(op.name().toLowerCase(Locale.ROOT)).append(' ');
             case Block child->{write(child,out);out.append(' ');}
         }
         out.append('}');
     }
     private static double number(Object o){if(o instanceof Double d)return d;throw new IllegalArgumentException("typecheck: calculator");}
-    private static int integer(Object o){double d=number(o);if(d!=Math.rint(d)||d<Integer.MIN_VALUE||d>Integer.MAX_VALUE)throw new IllegalArgumentException("rangecheck: calculator integer");return (int)d;}
+    private static int integer(Object o){double d=number(o);if(!PsNumbers.integral(d)||d<Integer.MIN_VALUE||d>Integer.MAX_VALUE)throw new IllegalArgumentException("rangecheck: calculator integer");return (int)d;}
     private static boolean bool(Object o){if(o instanceof Boolean b)return b;throw new IllegalArgumentException("typecheck: calculator boolean");}
     private static Block block(Object o){if(o instanceof Block b)return b;throw new IllegalArgumentException("typecheck: calculator procedure");}
     private static final class Stack {
@@ -70,6 +80,12 @@ public record CalculatorFunction(List<Double> domain,List<Double> range,Block bo
                 switch(instruction){
                     case Literal n->push(n.value);
                     case Block b->push(b);
+                    case PointAccess ignored->{
+                        int index=intValue();
+                        if(!(pop() instanceof double[] point))throw new IllegalArgumentException("typecheck: PQR point");
+                        if(index<0||index>=point.length)throw new IllegalArgumentException("rangecheck: PQR point");
+                        push(point[index]);
+                    }
                     case Operator op->execute(op,depth);
                 }
             }
@@ -87,7 +103,7 @@ public record CalculatorFunction(List<Double> domain,List<Double> range,Block bo
                 case IDIV,MOD->{int b=intValue(),a=intValue();if(b==0||a==Integer.MIN_VALUE&&b==-1&&op==Operator.IDIV)throw new IllegalArgumentException("undefinedresult: calculator division");push((double)(op==Operator.IDIV?a/b:a%b));}
                 case BITSHIFT->{int b=intValue(),a=intValue();push((double)(b>=32||b<=-32?0:b>=0?a<<b:a>>>-b));}
                 case TRUE->push(true);case FALSE->push(false);
-                case EQ,NE->{Object b=pop(),a=pop();boolean equal=a instanceof Double x&&b instanceof Double y?x.doubleValue()==y.doubleValue():a.equals(b);push(op==Operator.EQ?equal:!equal);}
+                case EQ,NE->{Object b=pop(),a=pop();boolean equal=a instanceof Double x&&b instanceof Double y?PsNumbers.equal(x,y):a.equals(b);push(op==Operator.EQ?equal:!equal);}
                 case GE,GT,LE,LT->{double b=num(),a=num();push(switch(op){case GE->a>=b;case GT->a>b;case LE->a<=b;case LT->a<b;default->throw new IllegalStateException();});}
                 case NOT->{Object a=pop();if(a instanceof Boolean b)push(!b);else push((double)~integer(a));}
                 case AND,OR,XOR->{Object b=pop(),a=pop();if(a instanceof Boolean x&&b instanceof Boolean y)push(op==Operator.AND?x&&y:op==Operator.OR?x||y:x^y);else {int x=integer(a),y=integer(b);push((double)(op==Operator.AND?x&y:op==Operator.OR?x|y:x^y));}}

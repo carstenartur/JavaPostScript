@@ -9,8 +9,14 @@ const mask = `20 20 scale << /ImageType 3 /InterleaveType 3
     /ImageMatrix [2 0 0 -1 0 1] /Decode [0 1] /DataSource <40> >> >> image`;
 const cases = {
   stencil: mask,
+  rows: mask.replace('InterleaveType 3', 'InterleaveType 2').replace(' /DataSource <40>', '').replace('<0040>', '<400040>'),
+  samples: mask.replace('InterleaveType 3', 'InterleaveType 1').replace(' /DataSource <40>', '')
+    .replace('Component 1', 'Component 8').replace('<0040>', '<00000140>'),
   inverted: mask.replace('/Decode [0 1] /DataSource <40>', '/Decode [1 0] /DataSource <40>'),
   colorKey: '20 20 scale << /ImageType 4 /Width 2 /Height 1 /BitsPerComponent 8 /ImageMatrix [2 0 0 -1 0 1] /Decode [1 0] /MaskColor [0 40] /DataSource <20ff> >> image',
+  procView: '/a [1 2 /add cvx] def /p a cvx def p pop a 0 8 put 2 3 p 6 rectfill',
+  intervalExec: '/p {1 2 3} def /q /p load 1 2 getinterval def /q load 1 8 put 2 3 q rectfill',
+  restore: '/a [1 2 /add cvx] def /p a cvx def save a 0 9 put p pop restore 1 1 p 6 rectfill',
   clip: '3 6 8 12 rectclip 1 0 0 setrgbcolor 0 0 20 20 rectfill',
   matrix: '10 4 translate 90 rotate 0 0 1 setrgbcolor 0 0 8 4 rectfill',
   hole: '0 0 moveto 20 0 lineto 20 20 lineto 0 20 lineto closepath 4 5 moveto 15 5 lineto 15 10 lineto 4 10 lineto closepath eofill',

@@ -93,7 +93,7 @@ final class GraphicsState {
         List<Segment> result;
         if(clip==null)result=devicePath();
         else if(resolver!=null){
-            for(var c=clip;c!=null;c=c.parent())for(var seg:c.path())tick.run();
+            for(var c=clip;c!=null;c=c.parent())for(int n=c.path().size();n>0;n--)tick.run();
             result=resolver.resolve(clip,devicePath(),Math.min(limit,4096));
         }else if(clip.parent()==null&&!clip.evenOdd())result=clip.path();
         else throw new IllegalArgumentException("unsupported: clip intersection requires a geometry provider");
@@ -143,14 +143,15 @@ final class GraphicsState {
         return List.copyOf(result);
     }
     private void emitPage(){
-        for(var drawing:drawings)tick.run();
+        for(int n=drawings.size();n>0;n--)tick.run();
         var page=new Page(drawings,pageSize==null?null:physicalPageSize(),sides());
         if(pageSink==null)pages.add(page);else pageSink.accept(page);
         emitted++;
     }
     void finishPages(){if(pageSink!=null&&(!drawings.isEmpty()&&!copiedUnchanged||emitted==0)){emitPage();drawings.clear();}}
-    void showPage(){if(nullDevice){erasePage();initGraphics();return;}for(int i=0;i<copies;i++){tick.run();emitPage();}erasePage();initGraphics();}
-    void copyPage(){if(nullDevice)return;emitPage();copiedUnchanged=true;}
+    private void emitCopies(){for(int i=0;i<copies;i++){tick.run();emitPage();}}
+    void showPage(){if(!nullDevice)emitCopies();erasePage();initGraphics();}
+    void copyPage(){if(nullDevice)return;emitCopies();copiedUnchanged=true;}
     void erasePage(){drawings.clear();copiedUnchanged=false;}
     void initClip(){clip=pageSize==null?null:new Clip(devicePath(),false,null);}
     void initGraphics(){
@@ -167,7 +168,7 @@ final class GraphicsState {
         return new Saved(matrix,color,space,cyan,magenta,yellow,black,width,flatness,miterLimit,lineCap,lineJoin,dash,dashOffset,clip,pageSize,copies,orientation,duplex,tumble,pattern,patternSpace,patternBase,pathSnapshot(),current,start,List.copyOf(clipSaves),declaredBounds,nullDevice,strokeAdjust,smoothness,colors.copy());
     }
     Checkpoint checkpoint() {
-        for(var entry:saved) tick.run();
+        for(int n=saved.size();n>0;n--) tick.run();
         return new Checkpoint(snapshot(),List.copyOf(saved));
     }
     void restoreCheckpoint(Checkpoint checkpoint) {
@@ -344,7 +345,7 @@ final class GraphicsState {
     void clipPath(List<Segment> segments,boolean evenOdd) {
         int depth=0;
         for(var c=clip;c!=null;c=c.parent()) {tick.run();if(++depth>=128) throw new IllegalArgumentException("limitcheck");}
-        for(var segment:segments) tick.run();
+        for(int n=segments.size();n>0;n--) tick.run();
         clip=new Clip(segments,evenOdd,clip);
     }
     void shade(Shading shade){if(!nullDevice&&suppressPaint==0){drawings.add(Drawing.shade(colors.transfer.isIdentity()?shade:new TransferredShading(shade,colors.transfer),clip).withThreshold(colors.threshold));copiedUnchanged=false;}}

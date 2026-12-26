@@ -1,0 +1,63 @@
+"""Verify staged release candidates in a temporary directory, without registry access."""
+import argparse
+import hashlib
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+import zipfile
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--srgb", type=Path, required=True)
+parser.add_argument("--verapdf", default="verapdf")
+options = parser.parse_args()
+root = Path(__file__).resolve().parents[1]
+stage = root / "target/distribution"
+pom, = stage.glob("*.pom")
+npm, = stage.glob("*.tgz")
+binary = pom.with_suffix(".jar")
+sources = stage / f"{pom.stem}-sources.jar"
+docs = stage / f"{pom.stem}-javadoc.jar"
+files = sorted([pom, npm, binary, sources, docs])
+if sorted(stage.iterdir()) != sorted(files + [stage / "SHA256SUMS"]) or any(p.is_symlink() for p in stage.iterdir()):
+    raise SystemExit("Unexpected release inventory")
+expected = "".join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n" for p in files)
+if expected != (stage / "SHA256SUMS").read_text(encoding="ascii"):
+    raise SystemExit("Release checksum mismatch")
+if pom.read_bytes() != (root / "pom.xml").read_bytes():
+    raise SystemExit("Release POM differs from checkout")
+for package in (binary, npm):
+    built = (root / ("browser" if package == npm else "target") / package.name)
+    if built.read_bytes() != package.read_bytes():
+        raise SystemExit("Staged package differs from build")
+subprocess.run([sys.executable, root / "scripts/check-distribution.py"], check=True)
+with tempfile.TemporaryDirectory() as folder:
+    tmp = Path(folder)
+    with zipfile.ZipFile(sources) as archive:
+        source_files = []
+        for member in archive.namelist():
+            if member == "META-INF/LICENSE":
+                continue
+            if not member.startswith("io/github/carstenartur/postscript/") or ".." in member.split("/") or not member.endswith(".java"):
+                raise SystemExit("Unexpected source entry")
+            if archive.read(member) != (root / "src/main/java" / member).read_bytes():
+                raise SystemExit("Source differs from checkout")
+            source_files.append(archive.extract(member, tmp))
+    subprocess.run(["javac", "-proc:none", "-encoding", "UTF-8", "--release", "25", "-d", "classes", *source_files],
+                   check=True, cwd=tmp, timeout=120)
+    with zipfile.ZipFile(binary) as archive:
+        classes = {file.relative_to(tmp / "classes").as_posix() for file in (tmp / "classes").rglob("*.class")}
+        if classes != {name for name in archive.namelist() if name.endswith(".class")}:
+            raise SystemExit("Compiled class inventory differs from binary JAR")
+    with zipfile.ZipFile(docs) as archive:
+        if "index.html" not in archive.namelist() or archive.testzip() is not None:
+            raise SystemExit("Invalid API archive")
+    print("Verified", len(source_files), "sources and", len(classes), "class names", flush=True)
+    with tarfile.open(npm, "r:gz") as archive:
+        archive.extractall(tmp, filter="data")
+    shutil.copyfile(root / "browser/test.mjs", tmp / "package/test.mjs")
+    subprocess.run(["node", "--test", "test.mjs"], cwd=tmp / "package", check=True, timeout=120)
+    subprocess.run([sys.executable, root / "scripts/verify-pdfa.py", "--srgb", options.srgb.resolve(strict=True),
+                    "--verapdf", options.verapdf, "--classpath", binary], cwd=tmp, check=True, timeout=300)

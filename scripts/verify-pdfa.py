@@ -7,6 +7,7 @@ import tempfile
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--srgb", required=True, type=Path)
 parser.add_argument("--verapdf", default="verapdf")
+parser.add_argument("--classpath", type=Path, default=Path("target/classes"))
 args = parser.parse_args()
 profile = args.srgb.resolve(strict=True)
 flags = ["-Dpostscript.pdf=2b", f"-Dpostscript.srgbProfile={profile}"]
@@ -15,7 +16,7 @@ flags = ["-Dpostscript.pdf=2b", f"-Dpostscript.srgbProfile={profile}"]
 def export(source, output, options=flags, reject=False):
     eps = source.suffix == ".eps"
     cli = "io.github.carstenartur.postscript.render." + ("EpsPdfCli" if eps else "PsPdfCli")
-    command = ["java", *options, "-cp", "target/classes", cli, source, output]
+    command = ["java", *options, "-cp", args.classpath.resolve(strict=True), cli, source, output]
     if not eps:
         command.extend(["120", "60"])
     result = subprocess.run(command, timeout=60, capture_output=True)
@@ -51,10 +52,15 @@ with tempfile.TemporaryDirectory() as tmp:
                    "/MaskDict << /ImageType 1 /Width 2 /Height 1 /BitsPerComponent 1 "
                    "/ImageMatrix [2 0 0 -1 0 1] /Decode [0 1] /DataSource <40> >> >> image showpage",
         "mask": "40 40 scale 1 0 0 setrgbcolor 2 2 true [2 0 0 -2 0 2] <8040> imagemask showpage",
-        "vertical": Path("browser/vertical-fixture.ps").read_text() + " 10 40 moveto <00010001> show showpage",
+        "vertical": (Path(__file__).resolve().parents[1] / "browser/vertical-fixture.ps").read_text() + " 10 40 moveto <00010001> show showpage",
         "gradient": "<< /ShadingType 2 /ColorSpace /DeviceRGB /Coords [0 0 120 0] "
                     "/Function << /FunctionType 2 /Domain [0 1] /C0 [1 0 0] /C1 [0 0 1] /N 1 >> >> shfill showpage",
     }
+    shared = cases["stencil"].replace(" /DataSource <40>", "")
+    cases["mask-rows"] = shared.replace("InterleaveType 3", "InterleaveType 2").replace("<0040>", "<400040>")
+    cases["mask-pixels"] = (shared.replace("InterleaveType 3", "InterleaveType 1")
+                            .replace("Component 1", "Component 8").replace("<0040>", "<00000140>"))
+    cases["copies"] = "<< /NumCopies 2 >> setpagedevice 1 1 2 2 rectfill copypage 2 2 3 3 rectfill showpage"
     for name, program in cases.items():
         source = root / (name + ".ps")
         source.write_text(program, encoding="ascii")
@@ -62,7 +68,7 @@ with tempfile.TemporaryDirectory() as tmp:
         export(source, pdf)
         validate(pdf, "PASS")
     pdf = root / "raster.pdf"
-    export(Path("corpus/raster-operators.eps"), pdf)
+    export(Path(__file__).resolve().parents[1] / "corpus/raster-operators.eps", pdf)
     validate(pdf, "PASS")
     source = root / "pages.ps"
     pdf = root / "ordinary.pdf"

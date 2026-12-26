@@ -10,6 +10,8 @@ import static io.github.carstenartur.postscript.GraphicsModel.*;
  * Coordinates are unhinted. Charstrings cannot invoke the PostScript VM. */
 final class CffOutline {
     private final byte[] data;
+    private final boolean cff2;
+    private final VariationStore store;
     private final Index chars,global;
     private final Index[] local;
     private final int[] fd;
@@ -17,20 +19,50 @@ final class CffOutline {
     private record Index(int[] offsets,int end){
         int size(){return offsets.length-1;}
     }
-    CffOutline(byte[] sfnt,int offset,int size,int glyphCount,int units){
+    CffOutline(byte[] sfnt,int offset,int size,int glyphCount,int units,boolean cff2,double[] coordinates){
+        this.cff2=cff2;
         data=java.util.Arrays.copyOfRange(sfnt,offset,offset+size);
-        if(data.length<4||u(0)!=1||u(2)<4||u(2)>data.length)throw invalid();
-        Index names=index(u(2)),top=index(names.end),strings=index(top.end);global=index(strings.end);
-        if(top.size()!=1)throw invalid();
-        var dict=dict(top.offsets[0],top.offsets[1]);validateMatrix(dict,1.0/units);chars=index(required(dict,17));
+        Map<Integer,List<Double>> dict;
+        if(cff2){
+            if(u(0)!=2||u(1)!=0||u(2)!=5)throw invalid();
+            int end=5+u16(3);
+            dict=dict(5,end);
+            global=index(end);
+            if(dict.containsKey(24)){
+                int at=required(dict,24),length=u16(at);
+                if(length>data.length-at-2)throw invalid();
+                store=new VariationStore(java.util.Arrays.copyOfRange(data,at+2,at+2+length),coordinates,false);
+            }else store=null;
+        }else{
+            if(data.length<4||u(0)!=1||u(2)<4||u(2)>data.length)throw invalid();
+            Index names=index(u(2)),top=index(names.end),strings=index(top.end);global=index(strings.end);
+            if(top.size()!=1)throw invalid();
+            dict=dict(top.offsets[0],top.offsets[1]);
+            store=null;
+        }
+        validateMatrix(dict,1.0/units);
+        chars=index(required(dict,17));
         if(chars.size()!=glyphCount)throw invalid();
         fd=new int[glyphCount];
         if(dict.containsKey(1236)||dict.containsKey(1237)){
             Index fonts=index(required(dict,1236));if(fonts.size()<1||fonts.size()>256)throw invalid();
             local=new Index[fonts.size()];
             for(int i=0;i<local.length;i++){var face=dict(fonts.offsets[i],fonts.offsets[i+1]);validateMatrix(face,1);local[i]=local(face);}
+            if(cff2&&fonts.size()==1&&!dict.containsKey(1237))return;
             int at=required(dict,1237),format=u(at++);
             if(format==0){for(int i=0;i<fd.length;i++)fd[i]=u(at++);}
+            else if(cff2&&format==4){
+                int ranges=i32(at);at+=4;
+                if(ranges<1||ranges>glyphCount||i32(at)!=0)throw invalid();
+                at+=4;
+                int start=0;
+                for(int r=0;r<ranges;r++){
+                    int face=u16(at),end=i32(at+2);at+=6;
+                    if(end<=start||end>glyphCount)throw invalid();
+                    java.util.Arrays.fill(fd,start,end,face);start=end;
+                }
+                if(start!=glyphCount)throw invalid();
+            }
             else if(format==3){
                 int ranges=u16(at);at+=2;if(ranges<1||ranges>glyphCount)throw invalid();
                 int start=u16(at);at+=2;if(start!=0)throw invalid();
@@ -43,9 +75,9 @@ final class CffOutline {
     private int u(int at){if(at<0||at>=data.length)throw invalid();return data[at]&255;}
     private int u16(int at){return u(at)*256+u(at+1);}
     private int i32(int at){return u(at)*0x1000000+u(at+1)*0x10000+u(at+2)*256+u(at+3);}
-    private int integer(double value){if(!Double.isFinite(value)||value!=Math.rint(value)||value<Integer.MIN_VALUE||value>Integer.MAX_VALUE)throw invalid();return (int)value;}
+    private int integer(double value){if(!Double.isFinite(value)||!PsNumbers.integral(value)||value<Integer.MIN_VALUE||value>Integer.MAX_VALUE)throw invalid();return (int)value;}
     private Index index(int pos){
-        int count=u16(pos);pos+=2;if(count==0)return new Index(new int[]{pos},pos);
+        int count=cff2?i32(pos):u16(pos);pos+=cff2?4:2;if(count<0||count>65535)throw invalid();if(count==0)return new Index(new int[]{pos},pos);
         int width=u(pos++);if(width<1||width>4||pos+(long)(count+1)*width>data.length)throw invalid();
         int base=pos+(count+1)*width-1;int[] offsets=new int[count+1];
         for(int i=0;i<=count;i++){long v=0;for(int j=0;j<width;j++)v=v*256+u(pos++);if(v<1||v+base>data.length||i==0&&v!=1)throw invalid();offsets[i]=(int)(v+base);if(i>0&&offsets[i]<offsets[i-1])throw invalid();}
@@ -99,12 +131,31 @@ final class CffOutline {
         private boolean open,widthSeen,ended;
         private int stems,work=100000;
         private final double[] transientValues=new double[32];
-        Program(int units,Index subrs){this.units=units;this.subrs=subrs;}
-        List<Segment> outline(int glyph){run(chars,glyph,0);if(!ended)throw invalid();close();return List.copyOf(path);}
+        private int variationIndex;
+        private boolean selected,blended;
+        private double[] weights;
+        Program(int units,Index subrs){this.units=units;this.subrs=subrs;widthSeen=cff2;}
+        void blend(){
+            if(!cff2||store==null)throw invalid();
+            if(weights==null)weights=store.blendWeights(variationIndex);
+            blended=true;
+            int count=integer(pop());
+            if(count<=0||count>stack.size()/(weights.length+1))throw invalid();
+            int start=stack.size()-count*(weights.length+1);
+            int next=start+count;
+            for(int i=0;i<count;i++){
+                double v=get(start+i);
+                for(double weight:weights){tick();v+=weight*get(next++);}
+                if(!Double.isFinite(v)||Math.abs(v)>1e12)throw invalid();
+                stack.set(start+i,v);
+            }
+            stack.subList(start+count,stack.size()).clear();
+        }
+        List<Segment> outline(int glyph){run(chars,glyph,0);if(cff2?!stack.isEmpty():!ended)throw invalid();close();return List.copyOf(path);}
         void tick(){if(--work<0||path.size()>20000)throw new IllegalArgumentException("limitcheck: CFF outline");}
         double get(int i){if(i<0||i>=stack.size())throw invalid();return stack.get(i);}
         double pop(){if(stack.isEmpty())throw invalid();return stack.removeLast();}
-        void push(double v){if(!Double.isFinite(v)||Math.abs(v)>1e12||stack.size()>=48)throw invalid();stack.add(v);}
+        void push(double v){if(!Double.isFinite(v)||Math.abs(v)>1e12||stack.size()>=(cff2?513:48))throw invalid();stack.add(v);}
         void width(int expected){if(!widthSeen){if(stack.size()==expected+1)stack.removeFirst();widthSeen=true;}if(stack.size()!=expected)throw invalid();}
         void hints(){if(!widthSeen){if(stack.size()%2!=0)stack.removeFirst();widthSeen=true;}if(stack.size()%2!=0)throw invalid();stems+=stack.size()/2;if(stems>2048)throw invalid();stack.clear();}
         Point pt(double a,double b){if(!Double.isFinite(a)||!Double.isFinite(b)||Math.abs(a)>1e12||Math.abs(b)>1e12)throw invalid();return new Point(a/units,b/units);}
@@ -139,8 +190,13 @@ final class CffOutline {
                     case 30,31->{if(n<4||n%4>1)throw invalid();boolean horizontal=op==31;for(int i=0;i+3<n;i+=4){double extra=i+5==n?get(i+4):0;if(horizontal)curve(get(i),0,get(i+1),get(i+2),extra,get(i+3));else curve(0,get(i),get(i+1),get(i+2),get(i+3),extra);horizontal=!horizontal;}stack.clear();}
                     case 10->call(subrs,depth);
                     case 29->call(global,depth);
-                    case 11->{if(depth==0)throw invalid();return;}
-                    case 14->{width(0);ended=true;close();if(at!=end)throw invalid();}
+                    case 15->{
+                        if(!cff2||store==null||selected||blended||n!=1)throw invalid();
+                        selected=true;variationIndex=integer(pop());weights=store.blendWeights(variationIndex);
+                    }
+                    case 16->blend();
+                    case 11->{if(cff2||depth==0)throw invalid();return;}
+                    case 14->{if(cff2)throw invalid();width(0);ended=true;close();if(at!=end)throw invalid();}
                     case 12->{if(at>=end)throw invalid();escape(u(at++));}
                     default->throw invalid();
                 }
@@ -157,7 +213,7 @@ final class CffOutline {
                 case 11->{b=pop();push(pop()-b);}
                 case 12->{b=pop();push(pop()/b);}
                 case 14->push(-pop());
-                case 15->{b=pop();push(pop()==b?1:0);}
+                case 15->{b=pop();push(PsNumbers.equal(pop(),b)?1:0);}
                 case 18->pop();
                 case 20->{int i=integer(pop());if(i<0||i>=32)throw invalid();transientValues[i]=pop();}
                 case 21->{int i=integer(pop());if(i<0||i>=32)throw invalid();push(transientValues[i]);}

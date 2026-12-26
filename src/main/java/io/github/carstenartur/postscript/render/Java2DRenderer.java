@@ -99,8 +99,8 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
         g.drawImage(image,new AffineTransform(m.a(),m.b(),m.c(),m.d(),m.e(),m.f()),null);
     }
     private static boolean sameStroke(Drawing a,Drawing b){
-        return a.lineWidth()==b.lineWidth()&&a.lineCap()==b.lineCap()&&a.lineJoin()==b.lineJoin()
-            &&a.miterLimit()==b.miterLimit()&&a.dashOffset()==b.dashOffset()&&a.dash().equals(b.dash());
+        return Double.compare(a.lineWidth(),b.lineWidth())==0&&a.lineCap()==b.lineCap()&&a.lineJoin()==b.lineJoin()
+            &&Double.compare(a.miterLimit(),b.miterLimit())==0&&Double.compare(a.dashOffset(),b.dashOffset())==0&&a.dash().equals(b.dash());
     }
     private static Path2D path(java.util.List<Segment> segments,boolean evenOdd) {
         var path=new Path2D.Double(evenOdd?Path2D.WIND_EVEN_ODD:Path2D.WIND_NON_ZERO,segments.size());
