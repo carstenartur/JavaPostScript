@@ -14,8 +14,10 @@ import java.util.Arrays;
 final class PolygonRasterizer {
     private static final int LIMIT=64;
     private final double[] x=new double[LIMIT],y=new double[LIMIT],cross=new double[LIMIT],point=new double[6];
-    private final int[] direction=new int[LIMIT];
-    private final int[] data;
+    private final int[] direction=new int[LIMIT],previous=new int[LIMIT];
+    private final DataBufferInt buffer;
+    private int[] data;
+    private final ClipWindow window=new ClipWindow();
     private final int width,height,offset,stride;
     private final double scale,tx,ty;
     private int[] coverage=new int[0];
@@ -24,11 +26,15 @@ final class PolygonRasterizer {
         this.scale=scale;tx=-left*scale;ty=top*scale;
         width=image.getWidth();height=image.getHeight();
         var raster=image.getRaster();
-        var buffer=(DataBufferInt)raster.getDataBuffer();
+        buffer=(DataBufferInt)raster.getDataBuffer();
         var model=(SinglePixelPackedSampleModel)raster.getSampleModel();
-        data=buffer.getData();
+        window.reset(width,height);
         stride=model.getScanlineStride();
         offset=buffer.getOffset()+model.getOffset(-raster.getSampleModelTranslateX(),-raster.getSampleModelTranslateY());
+    }
+
+    boolean clip(Clip clip){
+        return window.set(clip,width,height,scale,tx,ty);
     }
 
     // Drop exact duplicates only. Treat the two signed zeros as one
@@ -55,9 +61,60 @@ final class PolygonRasterizer {
         return n;
     }
 
+    // Each contour closes on itself. Crossings are sorted together so holes
+    // and overlapping contours obey the original winding rule.
     boolean fill(Path2D.Double path,int rgb){
-        int n=vertices(path,0,0);
+        int n=0,start=-1;
+        boolean curved=false;
+        for(var it=path.getPathIterator(null);!it.isDone();it.next()){
+            int kind=it.currentSegment(point);
+            if(kind==PathIterator.SEG_CLOSE){
+                if(start<0||n-start<3)return false;
+                previous[start]=n-1;
+                start=-1;
+                continue;
+            }
+            if(n>=LIMIT)return false;
+            if(kind==PathIterator.SEG_MOVETO){
+                if(start>=0){
+                    if(curved||n-start<3)return false;
+                    previous[start]=n-1;
+                }
+                start=n;
+            }else if(start<0)return false;
+            else if(kind==PathIterator.SEG_CUBICTO){
+                curved=true;
+                n=cubic(n,x[n-1],y[n-1],point[0]*scale+tx,ty-point[1]*scale,
+                        point[2]*scale+tx,ty-point[3]*scale,point[4]*scale+tx,ty-point[5]*scale,0);
+                if(n<0)return false;
+                continue;
+            }else if(kind!=PathIterator.SEG_LINETO)return false;
+            x[n]=point[0]*scale+tx;y[n]=ty-point[1]*scale;
+            if(n!=start&&sameVertex(n,n-1))continue;
+            previous[n]=n-1;
+            n++;
+        }
+        if(start>=0){
+            if(curved||n-start<3)return false;
+            previous[start]=n-1;
+        }
         return n>=3&&paint(n,path.getWindingRule()==PathIterator.WIND_EVEN_ODD,rgb,false);
+    }
+
+    // De Casteljau subdivision in device space. Never accept a coarser
+    // approximation just because the depth or vertex budget is exhausted.
+    private int cubic(int n,double ax,double ay,double bx,double by,double cx,double cy,double dx,double dy,int depth){
+        if(n>=LIMIT)return -1;
+        if(java.awt.geom.CubicCurve2D.getFlatnessSq(ax,ay,bx,by,cx,cy,dx,dy)<=1.0/256){
+            x[n]=dx;y[n]=dy;previous[n]=n-1;
+            return n+1;
+        }
+        if(depth>=8)return -1;
+        double ex=(ax+bx)*.5,ey=(ay+by)*.5,fx=(bx+cx)*.5,fy=(by+cy)*.5;
+        double gx=(cx+dx)*.5,gy=(cy+dy)*.5,hx=(ex+fx)*.5,hy=(ey+fy)*.5;
+        double ix=(fx+gx)*.5,iy=(fy+gy)*.5,mx=(hx+ix)*.5,my=(hy+iy)*.5;
+        int next=cubic(n,ax,ay,ex,ey,hx,hy,mx,my,depth+1);
+        return next<0?-1:cubic(next,mx,my,ix,iy,gx,gy,dx,dy,depth+1);
     }
 
     /** In small previews count touched subpixels, including shallow edges.
@@ -87,10 +144,13 @@ final class PolygonRasterizer {
         double dx=bx-ax,dy=by-ay,length=Math.hypot(dx,dy);
         if(!(length>0))return false;
         double half=Math.max(0.25,stroke.getLineWidth()*Math.abs(m.a())*scale)*0.5;
+        // Quarter-pixel ties can change the darkness of a thin axis by a full sample.
+        if(d.clip()!=null&&half<1.5&&(dx==0||dy==0))return false;
         double u=dx/length*half,v=dy/length*half;
         if(d.lineCap()==BasicStroke.CAP_SQUARE){ax-=u;ay-=v;bx+=u;by+=v;}
         x[0]=ax-v;y[0]=ay+u;x[1]=bx-v;y[1]=by+u;
         x[2]=bx+v;y[2]=by-u;x[3]=ax+v;y[3]=ay-u;
+        previous[0]=3;previous[1]=0;previous[2]=1;previous[3]=2;
         return paint(4,false,rgb,false);
     }
 
@@ -102,22 +162,26 @@ final class PolygonRasterizer {
         }
         // A very thin filled mark can fall between all four sample centres.
         if(!sampled&&high-low<.25)return false;
-        int first=Math.max(0,(int)Math.floor(low)),end=Math.min(height,(int)Math.ceil(high));
+        int first=Math.max(window.top,(int)Math.floor(low)),end=Math.min(window.bottom,(int)Math.ceil(high));
         if(first>=end)return true;
         if(width>65536||(long)n*n*(end-first)>32_000_000L)return false;
-        if(coverage.length==0)coverage=new int[width];
+        if(coverage.length==0){
+            coverage=new int[width];
+            data=buffer.getData();
+        }
         for(int row=first;row<end;row++){
+            if(!window.row(row))continue;
             int left=width,right=0;
             for(int sub=0;sub<4;sub++){
                 int count=sampled?band(n,row+sub*.25):intersections(n,row+(sub+.5)*.25);
-                int winding=0,start=0,last=0;
+                int winding=0,start=0,last=window.left*4;
                 for(int k=0;k<count;k++){
                     int before=winding;
                     winding=(sampled||evenOdd)?winding^1:winding+direction[k];
                     if(before==0)start=k;
                     if(winding!=0||cross[k]<=cross[start])continue;
                     int a=Math.max(last,(int)Math.floor(cross[start]*4));
-                    int b=Math.min(width*4,(int)Math.ceil(cross[k]*4));
+                    int b=Math.min(window.right*4,(int)Math.ceil(cross[k]*4));
                     if(a>=b)continue;
                     last=b;
                     left=Math.min(left,a>>2);right=Math.max(right,(b+3)>>2);
@@ -167,7 +231,8 @@ final class PolygonRasterizer {
     // together with their direction for nonzero winding and self-intersections.
     private int intersections(int n,double sample){
         int count=0;
-        for(int i=0,j=n-1;i<n;j=i++){
+        for(int i=0;i<n;i++){
+            int j=previous[i];
             if((y[j]>sample)==(y[i]>sample))continue;
             double at=x[j]+(sample-y[j])*(x[i]-x[j])/(y[i]-y[j]);
             int k=count++;

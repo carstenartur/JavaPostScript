@@ -76,9 +76,9 @@ class PolygonRasterizerTest {
         assertEquals(0,image.getRGB(22,8));
     }
 
-    @Test void clippedFillsAndCurvesUseJava2D(){
+    @Test void nonConvexClipsAndOpenCurvesUseJava2D(){
         var clip=new Clip(List.of(new Move(new Point(1,2)),new Line(new Point(24,1)),
-                new Line(new Point(17,21)),new Close()),false,null);
+                new Line(new Point(8,7)),new Line(new Point(17,21)),new Close()),false,null);
         var fill=new Drawing(List.of(new Move(new Point(1,1)),new Line(new Point(29,2)),
                 new Line(new Point(5,30))),Paint.FILL,INK,1,Matrix.identity(),10,0,0,List.of(),0,clip);
         var curve=new Drawing(List.of(new Move(new Point(5,5)),new Curve(new Point(30,2),
@@ -89,5 +89,97 @@ class PolygonRasterizerTest {
         var b=new Java2DRenderer(1,1024,StrokeCoverage.PREVIEW,ScanConversion.POLYGON).render(page,v);
         assertArrayEquals(a.getRGB(0,0,32,32,null,0,32),b.getRGB(0,0,32,32,null,0,32));
         assertThrows(IllegalArgumentException.class,()->new Java2DRenderer(1,1024,StrokeCoverage.GEOMETRIC,ScanConversion.POLYGON));
+    }
+
+    private static Clip clip(Clip parent,double... points){
+        var segments=new java.util.ArrayList<Segment>();
+        segments.add(new Move(new Point(points[0],points[1])));
+        for(int i=2;i<points.length;i+=2)segments.add(new Line(new Point(points[i],points[i+1])));
+        segments.add(new Close());
+        return new Clip(segments,true,parent);
+    }
+
+    @Test void nestedClipsApplyToBothSamplersAndReset(){
+        var box=clip(null,4,4,28,4,28,28,4,28,4,4);
+        var triangle=clip(box,0,0,32,0,0,32);
+        var square=path(0,0,32,0,32,32,0,32);
+        assertTrue(raster.clip(triangle));
+        assertTrue(raster.fill(square,RED));
+        assertTrue(raster.sampled(square,0,0,BLUE));
+        for(int y=0;y<32;y++)for(int x=0;x<32;x++){
+            boolean inside=x>=4&&x<28&&y>=4&&y<28&&x<y;
+            assertEquals(inside?BLUE:0,image.getRGB(x,y));
+        }
+        assertTrue(raster.clip(null));
+        assertTrue(raster.fill(square,RED));
+        assertEquals(RED,image.getRGB(31,0));
+    }
+
+    @Test void invalidAndExcessiveClipsFallBack(){
+        assertFalse(raster.clip(clip(null,0,0,20,20,0,20,20,0)));
+        assertFalse(raster.clip(clip(null,0,0,20,0,5,5,0,20)));
+        var c=clip(null,0,0,20,0,20,20,0,20);
+        assertFalse(raster.clip(new Clip(c.path(),false,null,true)));
+        for(int i=0;i<8;i++)c=new Clip(c.path(),false,c);
+        assertFalse(raster.clip(c));
+    }
+
+    @Test void closedCubicAndHoleUseOneWindingSweep(){
+        var shape=path(2,2,30,2,30,16);
+        shape.curveTo(30,30,2,30,2,16);
+        shape.closePath();
+        shape.append(path(10,6,10,14,20,14,20,6),false);
+        shape.closePath();
+        assertTrue(raster.fill(shape,BLUE));
+        assertEquals(BLUE,image.getRGB(16,10));
+        assertEquals(0,image.getRGB(16,22));
+        assertEquals(0,image.getRGB(16,1));
+        shape.moveTo(5,5);
+        shape.curveTo(1e6,1e6,0,1e6,20,20);
+        shape.closePath();
+        assertFalse(raster.fill(shape,RED));
+        assertEquals(BLUE,image.getRGB(16,10));
+    }
+
+    @Test void switchingBetweenDirectAndAwtClipsDoesNotLeak(){
+        var left=clip(null,0,0,400,0,400,800,0,800);
+        var right=clip(null,400,0,800,0,800,800,400,800);
+        var square=clip(null,0,0,800,0,800,800,0,800).path();
+        var red=new Drawing(square,Paint.FILL,INK,1,Matrix.identity(),10,0,0,List.of(),0,left);
+        var curve=List.<Segment>of(new Move(new Point(0,0)),new Line(new Point(800,0)),
+                new Curve(new Point(800,800),new Point(400,800),new Point(0,800)));
+        var blue=new Drawing(curve,Paint.FILL,new Color(0,0,1),1,Matrix.identity(),10,0,0,List.of(),0,right);
+        var renderer=new Java2DRenderer(1,640000,StrokeCoverage.PREVIEW,ScanConversion.POLYGON);
+        var result=renderer.render(new Page(List.of(blue,red,blue)),new Viewport(0,0,800,800));
+        assertEquals(RED,result.getRGB(100,700));
+        assertEquals(BLUE,result.getRGB(500,700));
+        assertEquals(0,result.getRGB(799,0));
+    }
+
+    @Test void narrowClippedAxisPreservesJava2DCoverage(){
+        var c=clip(null,0,0,30,0,30,30,0,30);
+        var axis=new Drawing(List.of(new Move(new Point(2,8)),new Line(new Point(29,8))),
+                Paint.STROKE,INK,2,Matrix.identity(),10,0,0,List.of(),0,c);
+        assertTrue(raster.clip(c));
+        assertFalse(raster.line(axis,new BasicStroke(2.25f,0,0),RED));
+        assertEquals(0,image.getRGB(10,24));
+    }
+
+    @Test void repeatedRasterTilesOverwriteAllChannels(){
+        var drawings=new java.util.ArrayList<Drawing>();
+        for(int i=0;i<3;i++){
+            byte[] data=new byte[16];
+            for(int j=0;j<data.length;j+=4){
+                data[j+i]=(byte)255;
+                data[j+3]=(byte)(i==2?0:255);
+            }
+            var tile=new io.github.carstenartur.postscript.RasterImage(2,2,
+                    io.github.carstenartur.postscript.RasterImage.Format.RGBA8,data,new Matrix(1,0,0,-1,i*2,2),4);
+            drawings.add(Drawing.image(tile,INK,null));
+        }
+        var result=new Java2DRenderer(1,12).render(new Page(drawings),new Viewport(0,0,6,2));
+        assertEquals(RED,result.getRGB(0,0));
+        assertEquals(0xff00ff00,result.getRGB(2,0));
+        assertEquals(0,result.getRGB(4,0));
     }
 }

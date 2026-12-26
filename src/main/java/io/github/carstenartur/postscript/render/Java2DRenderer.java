@@ -144,13 +144,14 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
             g.translate(-v.x(),-top);
             var edge=coverage==StrokeCoverage.PREVIEW?new BasicStroke((float)(0.25/pixelsPerPoint),0,1):null;
             var originalClip=g.getClip();
-            Clip previousClip=null;
+            Clip previousClip=null,scanClip=null;
             Drawing previousStroke=null;
             BasicStroke stroke=null;
             io.github.carstenartur.postscript.GraphicsModel.Color previousColor=null;
             long shadingPixels=0;
             var path=new Path2D.Double();
             var scan=conversion==ScanConversion.POLYGON?new PolygonRasterizer(image,pixelsPerPoint,v.x(),top):null;
+            var active=scan;
             var glyphs=new GlyphMasks();
             var stencils=new Stencils(w,h);
             // Only supersample compact graphics. Keep work and temporary storage bounded.
@@ -161,6 +162,24 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
             double bottom=top-h/pixelsPerPoint;
             double guard=2/pixelsPerPoint;
             for(var d:page.drawings()) {
+                // Keep the installed Java2D clip separate from the direct writer.
+                // A run of clipped vector fills may never need an AWT clip.
+                if(scan!=null&&scanClip!=d.clip()){
+                    scanClip=d.clip();
+                    active=scan.clip(scanClip)?scan:null;
+                }
+                boolean prepared=active!=null&&sampler==null&&d.shading()==null&&d.raster()==null
+                        &&d.paint()!=Paint.STROKE&&!d.textOutline()&&d.glyphOutline().isEmpty();
+                if(prepared){
+                    append(path,d.path(),d.paint()==Paint.EVEN_ODD_FILL);
+                    if(strip&&outside(path,bottom,top,guard))continue;
+                    var ink=d.color();
+                    if(!ink.equals(previousColor)){
+                        g.setColor(new Color((float)ink.red(),(float)ink.green(),(float)ink.blue()));
+                        previousColor=ink;
+                    }
+                    if(active.fill(path,g.getColor().getRGB()))continue;
+                }
                 if(d.clip()!=previousClip){
                     g.setClip(originalClip);
                     for(var c=d.clip();c!=null;c=c.parent()) g.clip(path(c.path(),c.evenOdd()));
@@ -177,7 +196,7 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
                 if(d.raster()!=null){drawRaster(stencils,g,d);continue;}
                 var glyph=d.glyphOutline();
                 if(edge!=null&&!glyph.isEmpty()&&glyphs.draw(g,d,glyph))continue;
-                if(glyph.isEmpty())append(path,d.path(),d.paint()==Paint.EVEN_ODD_FILL);
+                if(glyph.isEmpty()){if(!prepared)append(path,d.path(),d.paint()==Paint.EVEN_ODD_FILL);}
                 else{
                     append(path,glyph,false);
                     var m=d.strokeMatrix();
@@ -188,7 +207,7 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
                     g.setColor(new Color((float)c.red(),(float)c.green(),(float)c.blue()));
                     previousColor=c;
                 }
-                var polygon=scan!=null&&d.clip()==null&&!d.textOutline()&&glyph.isEmpty()?scan:null;
+                var polygon=!d.textOutline()&&glyph.isEmpty()?active:null;
                 if(d.paint()==Paint.STROKE) {
                     boolean sampleStroke=sampler!=null&&(d.clip()==null||!d.clip().evenOdd());
                     var m=d.strokeMatrix();
@@ -266,7 +285,6 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
                         path.transform(AffineTransform.getTranslateInstance((Math.floor(x+.5)-x)/pixelsPerPoint,(y-Math.floor(y+.5))/pixelsPerPoint));
                     }
                     if(strip&&outside(path,bottom,top,guard))continue;
-                    if(polygon!=null&&sampler==null&&polygon.fill(path,g.getColor().getRGB()))continue;
                     if(edge!=null&&!d.textOutline()&&sampler!=null&&sampler.draw(polygon,g,path,false,false,false))continue;
                     g.fill(path);
                     if(edge!=null&&!d.textOutline()&&hasSlopingEdge(d.path())){
@@ -510,7 +528,7 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
         if(coverage==StrokeCoverage.PREVIEW&&!raster.interpolate()
                 &&raster.format()==io.github.carstenartur.postscript.RasterImage.Format.MASK8
                 &&(stencils.draw(g,raster,placement,maskColor)||drawSmallStencil(g,raster,placement,maskColor)))return;
-        var image=new BufferedImage(raster.width(),raster.height(),BufferedImage.TYPE_INT_ARGB);
+        var image=stencils.scratch(raster.width(),raster.height());
         int[] pixels=((java.awt.image.DataBufferInt)image.getRaster().getDataBuffer()).getData();
         raster.copyArgb(pixels,maskColor);
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,raster.interpolate()?RenderingHints.VALUE_INTERPOLATION_BILINEAR:RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
@@ -523,6 +541,15 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
     private final class Stencils {
         private final double width,height;
         Stencils(double width,double height){this.width=width;this.height=height;}
+        // BufferedImage destinations consume draws synchronously. Reuse one
+        // fully overwritten expansion buffer for repeated tiles on this surface.
+        private BufferedImage expansion;
+        BufferedImage scratch(int w,int h){
+            if(expansion!=null&&expansion.getWidth()==w&&expansion.getHeight()==h)return expansion;
+            var image=new BufferedImage(w,h,BufferedImage.TYPE_INT_ARGB);
+            if((long)w*h<=1048576)expansion=image;
+            return image;
+        }
         private record Key(Object source,int phase,int rgb){}
         private record Tile(BufferedImage image,int left,int top){}
         private final java.util.Map<Key,Tile> tiles=new java.util.HashMap<>();

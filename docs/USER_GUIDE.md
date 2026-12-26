@@ -84,9 +84,13 @@ scan converter for straight-edged artwork.
 Java callers can pass `Java2DRenderer.ScanConversion.POLYGON` as the fourth
 constructor argument with `Java2DRenderer.StrokeCoverage.PREVIEW`. The
 default remains `JAVA2D`. The polygon option uses quarter-pixel sampling for
-eligible line segments and solid polygon fills. It shares the existing
-preview budget and delegates unsupported shapes, text, curves and clips to
-the existing renderer. Edge pixels can differ. This is most useful for
+eligible line segments and solid fills. It intersects up to eight nested
+rectangles, triangles or convex quadrilaterals at pixel centres. Stencil
+tiles and more complex clips stay with Java2D. Outside the compact preview
+sampler, multiple contours share a winding sweep. Closed cubic fills can
+use up to 64 vertices in total, with a flatness target of 1/16 device pixel
+and at most eight subdivision levels. Text, unsupported paths and shapes
+exceeding those limits use Java2D. Edge pixels can differ. This is most useful for
 documents with many straight edges. Compare representative pages before
 using it in a production workflow.
 
