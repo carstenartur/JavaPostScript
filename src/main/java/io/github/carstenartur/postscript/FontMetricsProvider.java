@@ -9,6 +9,8 @@ public interface FontMetricsProvider {
     GraphicsModel.Point advance(String fontName,String text);
     /** Host-specific decoder for bounded Type 42 sfnt data. Glyph coordinates are em-normalized. */
     default EmbeddedFont embeddedTrueType(byte[] sfnt){throw new IllegalArgumentException("unsupported: embedded TrueType provider");}
+    /** Select a face in an explicitly supplied TrueType collection. */
+    default EmbeddedFont embeddedTrueType(byte[] sfnt,int face){if(face!=0)throw new IllegalArgumentException("invalidfont: collection face index");return embeddedTrueType(sfnt);}
     @FunctionalInterface interface EmbeddedFont {
         Glyph glyph(int index,boolean outline);
     }

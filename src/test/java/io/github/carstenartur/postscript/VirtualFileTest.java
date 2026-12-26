@@ -19,6 +19,13 @@ class VirtualFileTest {
         assertEquals(List.of(0.0,97.0,true,1.0,102.0,true,8.0),i.executeObjects("/f (lines) (r) file def f fileposition f read f fileposition f 7 setfileposition f read f fileposition"));
         assertThrows(IllegalArgumentException.class,()->i.executeObjects("(lines) (r) file 99 setfileposition"));
     }
+    @Test void outputSeek(){
+        assertEquals(List.of(3.0,2.0),i.executeObjects("/f (output) (w) file def f (abc) writestring f fileposition f 1 setfileposition f 88 write f fileposition f closefile"));
+        assertArrayEquals(bytes("aXc"),files.output("output"));
+        i.executeObjects("/f (output) (a) file def f 0 setfileposition f 90 write f closefile");
+        assertArrayEquals(bytes("aXcZ"),files.output("output"));
+        assertThrows(IllegalArgumentException.class,()->i.executeObjects("(output) (w) file 99 setfileposition"));
+    }
     @Test void writesAreAuthorizedAndBounded(){
         i.executeObjects("/f (output) (w) file def f (abc) writestring f 10 write f closefile (hello) print flush");
         assertArrayEquals(bytes("abc\n"),files.output("output"));

@@ -11,6 +11,11 @@ class PortablePathResolverTest {
     private Interpreter interpreter(ClipPathResolver resolver){
         return new Interpreter(100000,new PortableTrueType(),1000000,100000,100000,null,null,null,resolver);
     }
+    @Test void nominalHairline(){
+        var i=new Interpreter(100000,new PortableTrueType(),100000,1000,1000,null,null,null,new PortablePathResolver());
+        assertEquals(List.of(2.,4.5,18.,5.5),i.execute("0 setlinewidth 2 5 moveto 18 5 lineto strokepath pathbbox"));
+        assertEquals(List.of(1.,2.25,9.,2.75),i.execute("2 2 scale 0 setlinewidth 1 2.5 moveto 9 2.5 lineto strokepath pathbbox"));
+    }
     @Test void complexClips(){
         String[] cases={
             "0 0 10 10 rectclip 5 5 10 10 rectclip",

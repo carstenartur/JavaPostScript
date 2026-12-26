@@ -18,6 +18,7 @@ public final class Java2DCmykColorTransform implements CmykColorTransform {
         if(profile.getColorSpaceType()!=ColorSpace.TYPE_CMYK)throw new IllegalArgumentException("CMYK profile required");
         source=new ICC_ColorSpace(profile);
     }
+    @Override public byte[] profile(){return source.getProfile().getData();}
     @Override public GraphicsModel.Color toRgb(double c,double m,double y,double k){
         float[] rgb=source.toRGB(new float[]{(float)c,(float)m,(float)y,(float)k});
         return new GraphicsModel.Color(rgb[0],rgb[1],rgb[2]);

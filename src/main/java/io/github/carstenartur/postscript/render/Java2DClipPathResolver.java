@@ -28,7 +28,8 @@ public final class Java2DClipPathResolver implements ClipPathResolver {
         return segments(area.getPathIterator(null),maxSegments);
     }
     @Override public List<GraphicsModel.Segment> stroke(GraphicsModel.Drawing drawing,int maxSegments){
-        if(drawing.path().size()>maxSegments||drawing.lineWidth()<=0||drawing.lineWidth()>Float.MAX_VALUE)throw new IllegalArgumentException("limitcheck: stroke outline");
+        if(drawing.lineWidth()==0)return new io.github.carstenartur.postscript.PortablePathResolver().stroke(drawing,maxSegments);
+        if(drawing.path().size()>maxSegments||drawing.lineWidth()<0||drawing.lineWidth()>Float.MAX_VALUE)throw new IllegalArgumentException("limitcheck: stroke outline");
         var m=drawing.strokeMatrix();var tx=new AffineTransform(m.a(),m.b(),m.c(),m.d(),m.e(),m.f());
         float[] dash=null;float phase=0;
         if(!drawing.dash().isEmpty()){dash=new float[drawing.dash().size()];double period=0;for(int i=0;i<dash.length;i++){dash[i]=drawing.dash().get(i).floatValue();period+=dash[i];}if(dash.length%2!=0)period*=2;phase=(float)((drawing.dashOffset()%period+period)%period);}

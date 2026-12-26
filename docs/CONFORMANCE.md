@@ -1,7 +1,7 @@
 # PostScript Level 3 conformance
 
 Reference: Adobe PostScript Language Reference, third edition (1999).
-The TSV is an initial implementation inventory, NOT an exhaustive Adobe operator
+The TSV is an implementation and known-missing inventory, NOT an exhaustive Adobe operator
 list or a conformance percentage. Registered names include constants and delimiters.
 No entry is certified verified yet. Missing entries are an initial backlog.
 
@@ -23,8 +23,8 @@ equivalent output and controlled comparisons, not smoke measurements.
   decoder supports 8-bit sequential/interleaved and progressive Huffman scans,
   including DC/AC first and refinement passes, EOB runs and restart parsing.
   Baseline and progressive Gray/RGB were compared with the JDK decoder;
-  baseline CMYK/YCCK and progressive RGB/CMYK with restart markers were
-  also tested. Progressive YCCK still requires independent comparison. Arithmetic coding and lossless JPEG
+  baseline CMYK/YCCK, progressive RGB/CMYK with restart markers, and progressive
+  YCCK were also compared independently. Arithmetic coding and lossless JPEG
   are unsupported; chroma interpolation and IDCT rounding can differ.
 - Flate/LZW prediction: TIFF Predictor 2 and PNG Predictors 10–15, with
   supported packed samples and bounded row state. The remaining filter
@@ -39,13 +39,15 @@ equivalent output and controlled comparisons, not smoke measurements.
   advance and vertical origin displacement.
 - PDF 1.4 is an output adapter, not a PostScript operator or PDF interpreter.
   It emits path outlines, device-RGB raster images and masks, and native
-  Gray/RGB Types 1–5 shadings; no embedded
-  fonts, PDF/X, separation preservation or automatic page-device support.
+  Gray/RGB/CMYK Types 1–7 shadings (Type 5 converted to Type 4). Explicit
+  host CMYK ICC profiles are embedded for native shadings; a custom conversion
+  without profile bytes uses a bounded raster. No embedded fonts, PDF/X, general
+  separation preservation or automatic page-device support.
 
 ## Extended operators and limits
 
-All 240 initial inventory names plus the two file-position operators and
-strokepath are registered (243 tracked names, 124 partial), but none has been
+246 operator names are registered (127 partial, 119 implemented-unverified);
+88 additional names are explicitly tracked as missing. None has been
 independently certified as fully conforming. The partial entries include:
 
 - Resource categories use execution-local registration and VM undo, named
@@ -55,48 +57,74 @@ independently certified as fully conforming. The partial entries include:
 - Stop/stopped handles explicit stop and a defined subset of language errors,
   retaining operands at the failing operator and reporting `$error`. Hard
   interpreter limits are not catchable. Explicit custom errordict handlers
-  and opt-in operand/dictionary stack snapshots are supported; default handler
-  inventory, execution stack snapshots and full standardized semantics remain open.
+  and opt-in operand/dictionary/procedure stack snapshots are supported.
+  countexecstack and execstack report active user procedures, not the full
+  reference VM continuation stack. Default handler inventory and full semantics remain open.
 - VM status reports bounded logical allocations, not JVM heap usage or full
   PostScript GC accounting. Packed arrays and deterministic random state
   remain partial.
 - Virtual named read/write/append files, run, readline, token, status and
   flushing are host-allowlisted and memory-bounded. No implicit OS filesystem,
   standard device handling, full filter file-position/reset or external
-  resource policy. Virtual read files support seek/position; output is committed
+  resource policy. Virtual reads and writes support seek/position within the
+  current extent (append remains append-only); output is committed
   at explicit flush/close.
-- Page device PageSize and NumCopies, including multi-page PDF using explicit
-  device sizes; other keys and device policies are rejected. Clippath uses an
+- Page device PageSize, NumCopies and Orientation (0–3), including multi-page PDF using explicit
+  device sizes, rotated physical pages and initmatrix; other keys and device
+  policies are rejected. Clippath uses an
   optional Java2D intersection provider and a portable bounded polygon
   arrangement supporting concave/self-intersecting paths, multiple contours,
   nonzero/even-odd winding and holes; curves are flattened at 0.05 page points.
   Strokepath builds the boundary of the stroke union using either provider.
-  Portable non-hairline stroke expansion supports miter/round/bevel joins,
+  Portable stroke expansion supports miter/round/bevel joins,
   butt/round/square caps and dash patterns, with curve/round approximations.
+  Hairline strokepath uses a nominal 1-point device width; normal SVG strokes
+  use a one-pixel non-scaling stroke, Java2D uses its zero-width device stroke.
 - Colored/uncolored tiling-pattern fills, binary pattern image masks and
-  pattern strokes with desktop or portable non-hairline stroke providers.
-  Gray/RGB Type 1 function-based, Type 2 axial, Type 3 radial and Type 4/5
-  triangle meshes use native PDF shadings and bounded analytic raster fallback
-  for Java2D/SVG. Type 5 lattices are emitted as native Type 4 triangles.
+  pattern strokes with desktop or portable stroke providers.
+  Gray/RGB/CMYK Type 1 function-based, Type 2 axial, Type 3 radial, Type 4/5
+  triangle meshes and Type 6/7 Coons/tensor patches use native PDF shadings.
+  Java2D/SVG use bounded analytic function/triangle rasterization and bounded
+  patch tessellation with shared edge steps. Type 5 becomes native Type 4.
   FunctionTypes 0 (one- and two-dimensional linear sampling), 2, 3 and
   bounded 4 calculators (restricted arithmetic/stack/conditional operators)
   and arrays of scalar functions are implemented. Mesh sources can be arrays,
   byte strings or bounded file streams with packed fields.
-  CMYK still uses the profiled nested/axial tessellation fallback; Type 6/7
-  patch meshes, other function variants, complete boundary cases, hairline
-  outlines and exact stroke-adjustment semantics remain open.
-- Composite Type 0 FMapTypes 2, 4 and 5 including nesting, Type 42 embedded
-  glyf-based TrueType (portable unhinted outlines and desktop host provider),
-  filled charpath, and vertical Type 3 cache-device metrics. Other FMapTypes,
-  CID/CFF, font collections, stroked glyph paths, variable fonts, some sfnt
+  CMYK native PDF uses DeviceCMYK or explicitly supplied ICCBased color;
+  portable display conversion without profile uses the core CMYK approximation.
+  Folded/degenerate patches, exact raster tessellation, broader function variants,
+  and exact stroke-adjustment and hairline outline semantics remain open.
+- Composite Type 0 FMapTypes 2, 4 and 5 including nesting, root FMapTypes 3/8
+  (escape/shift state within each string), Type 42 embedded glyf-based TrueType
+  (portable unhinted outlines and desktop host provider),
+  filled charpath, and vertical Type 3 cache-device metrics. An explicit
+  implementation extension selects a bounded TTC face with /FontIndex and
+  accepts OpenType CFF1 outlines (unhinted Type 2, local/global subroutines,
+  CID-keyed CFF FDSelect 0/3 parsing). Full PostScript CID resource/CMap
+  composition, nested stateful mappings, other FMapTypes, CFF2 and seac,
+  nonstandard CFF FontMatrix, stroked glyph paths, variable fonts, sfnt
   padding variants, and full font-cache/device semantics remain open.
 - Portable JS and Wasm GC output shares the core and SVG model. Actual Chromium
   tests cover JavaScript/Wasm/worker, canvas pixels, binary input, TrueType,
   function and mesh shading, clip holes, strokepath, pattern strokes, and
-  baseline/progressive JPEG. Desktop standard-font metrics, ICC color
+  baseline/progressive JPEG, CFF/TTC, CMYK, Coons/tensor meshes, hairlines
+  and page orientation. Desktop standard-font metrics, ICC color
   management and full curve/stroke precision remain open for the portable
   browser entry point. Browser worker termination is recommended for
   untrusted jobs.
 
 The inventory is not exhaustive. Do not equate name coverage with Adobe
 Level 3 compliance.
+
+## Independent reference-inventory audit
+
+Run `python3 scripts/audit-reference-operators.py` (optionally `--gs PATH`).
+It reports registry status and whether each name is a native operator in the
+installed Ghostscript system dictionary. On local Ghostscript 10.05.1, the
+non-dot native set contains 344 names, 236 intersect the 246 registered
+names, and 28 remain reference-only/unclassified after the 88 known missing
+names are tracked. Ghostscript also implements some standard operators as
+procedures, and some native names are vendor extensions. These numbers must
+not be interpreted as a compliance percentage. A complete independently
+reviewed Adobe edition inventory and per-operator semantic certification
+remain necessary.

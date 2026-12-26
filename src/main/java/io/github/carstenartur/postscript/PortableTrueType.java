@@ -7,32 +7,40 @@ import java.util.Map;
 import io.github.carstenartur.postscript.GraphicsModel.*;
 
 /** Bounded, AWT-free outline reader for glyf-based TrueType sfnt fonts.
- *  Hinting, variations and CFF are intentionally not interpreted. */
+ *  Also supports unhinted OpenType CFF1 outlines; hinting and variations are not interpreted. */
 public final class PortableTrueType implements FontMetricsProvider {
     @Override public Point advance(String fontName,String text){throw new IllegalArgumentException("unsupported font metrics: "+fontName);}
-    @Override public EmbeddedFont embeddedTrueType(byte[] sfnt){return new Face(sfnt);}
+    @Override public EmbeddedFont embeddedTrueType(byte[] sfnt){return embeddedTrueType(sfnt,0);}
+    @Override public EmbeddedFont embeddedTrueType(byte[] sfnt,int face){return new Face(sfnt,face);}
     private record Table(int offset,int size){}
     private record Vertex(double x,double y,boolean on){}
     private static IllegalArgumentException invalid(){return new IllegalArgumentException("invalidfont: TrueType data");}
     private static final class Face implements EmbeddedFont {
         private final byte[] bytes;
         private final Table glyf,hmtx,loca;
+        private final CffOutline cff;
         private final int units,glyphs,metrics,locationFormat;
-        Face(byte[] sfnt){
+        Face(byte[] sfnt,int face){
             if(sfnt.length>1_000_000)throw new IllegalArgumentException("limitcheck: sfnt bytes");
-            bytes=sfnt;check(0,12,bytes.length);if(u32(0)!=0x10000)throw invalid();
-            int number=u16(4);if(number>128)throw invalid();check(12,number*16,bytes.length);
+            bytes=sfnt;check(0,12,bytes.length);int directory=0;
+            if(u32(0)==0x74746366L){
+                long version=u32(4),count=u32(8);if((version!=0x10000&&version!=0x20000)||count<1||count>128||face<0||face>=count)throw invalid();
+                check(12,(int)count*4,bytes.length);long offset=u32(12+4*face);if(offset>Integer.MAX_VALUE)throw invalid();directory=(int)offset;
+            }else if(face!=0)throw invalid();
+            check(directory,12,bytes.length);long signature=u32(directory);if(signature!=0x10000&&signature!=0x4f54544fL)throw invalid();
+            int number=u16(directory+4);if(number>128)throw invalid();check(directory+12,number*16,bytes.length);
             Map<String,Table> tables=new HashMap<>();
             for(int i=0;i<number;i++){
-                int pos=12+16*i;String tag=new String(bytes,pos,4,java.nio.charset.StandardCharsets.ISO_8859_1);
+                int pos=directory+12+16*i;String tag=new String(bytes,pos,4,java.nio.charset.StandardCharsets.ISO_8859_1);
                 long offset=u32(pos+8),length=u32(pos+12);
                 if(offset>bytes.length||length>bytes.length-offset||tables.put(tag,new Table((int)offset,(int)length))!=null)throw invalid();
             }
             Table head=table(tables,"head",54),maxp=table(tables,"maxp",6),hhea=table(tables,"hhea",36);
             units=u16(head.offset+18);locationFormat=s16(head.offset+50);glyphs=u16(maxp.offset+4);metrics=u16(hhea.offset+34);
             if(units<16||units>16384||glyphs<1||metrics<1||metrics>glyphs||locationFormat<0||locationFormat>1)throw invalid();
-            glyf=table(tables,"glyf",0);hmtx=table(tables,"hmtx",metrics*4+(glyphs-metrics)*2);
-            loca=table(tables,"loca",(glyphs+1)*(locationFormat==0?2:4));
+            hmtx=table(tables,"hmtx",metrics*4+(glyphs-metrics)*2);
+            if(signature==0x4f54544fL){Table c=table(tables,"CFF ",4);cff=new CffOutline(bytes,c.offset,c.size,glyphs,units);glyf=null;loca=null;}
+            else {cff=null;glyf=table(tables,"glyf",0);loca=table(tables,"loca",(glyphs+1)*(locationFormat==0?2:4));}
         }
         private Table table(Map<String,Table> tables,String name,int min){Table t=tables.get(name);if(t==null||t.size<min)throw invalid();return t;}
         private static void check(int p,int n,int end){if(p<0||n<0||p>end||n>end-p)throw invalid();}
@@ -48,6 +56,7 @@ public final class PortableTrueType implements FontMetricsProvider {
             if(index<0||index>=glyphs)throw invalid();
             var advance=new Point((double)u16(hmtx.offset+Math.min(index,metrics-1)*4)/units,0);
             if(!outline)return new Glyph(advance,List.of());
+            if(cff!=null)return new Glyph(advance,cff.glyph(index,units));
             var contours=read(index,0,new int[]{100000});
             var path=new ArrayList<Segment>();
             for(var contour:contours)append(contour,path);

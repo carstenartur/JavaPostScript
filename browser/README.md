@@ -60,10 +60,10 @@ worker.onmessage = ({ data }) => console.log(data.svg ?? data.error);
 ```
 
 SVG is generated from the same drawing model. The portable entry point
-uses portable sequential/progressive Huffman JPEG decoding, embedded glyf-based
-unhinted TrueType outlines, polygon intersection (concave contours and holes,
-flattened curves), bounded non-hairline stroke outlines, and analytic function,
-axial/radial and Gouraud mesh shading rasterization. Desktop host standard-font
+uses portable sequential/progressive Huffman JPEG decoding, embedded glyf/CFF1
+unhinted outlines and TTC face selection, polygon intersection (concave contours and holes,
+flattened curves), bounded stroke outlines and nominal hairlines, and analytic function,
+axial/radial, Gouraud and Coons/tensor mesh shading rasterization (including CMYK approximation). Desktop host standard-font
 metrics, ICC conversion, exact curve/stroke precision and unsupported JPEG
 coding modes require additional providers. Embedded native Type 1 and supported Type 3 glyphs, paths, color,
 images and filters available in the portable core can be used. The result is a single explicit

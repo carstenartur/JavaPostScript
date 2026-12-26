@@ -37,9 +37,14 @@ public final class Java2DFontMetrics implements FontMetricsProvider {
         }
         return result;
     }
-    @Override public EmbeddedFont embeddedTrueType(byte[] sfnt){
+    @Override public EmbeddedFont embeddedTrueType(byte[] sfnt){return embeddedTrueType(sfnt,0);}
+    @Override public EmbeddedFont embeddedTrueType(byte[] sfnt,int face){
         final Font embedded;
-        try{embedded=Font.createFont(Font.TRUETYPE_FONT,new java.io.ByteArrayInputStream(sfnt)).deriveFont(1f);}
+        try{
+            if(sfnt.length>1_000_000||face<0||face>=128)throw new IllegalArgumentException("limitcheck: embedded font face");
+            var faces=Font.createFonts(new java.io.ByteArrayInputStream(sfnt));if(face>=faces.length||faces.length>128)throw new IllegalArgumentException("invalidfont: collection face");
+            embedded=faces[face].deriveFont(1f);
+        }
         catch(java.io.IOException|java.awt.FontFormatException ex){throw new IllegalArgumentException("invalidfont: embedded TrueType",ex);}
         return (index,outline)->{
             if(index<0||index>=embedded.getNumGlyphs())throw new IllegalArgumentException("invalidfont: glyph index");
