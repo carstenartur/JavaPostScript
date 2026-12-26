@@ -15,15 +15,16 @@ import javax.imageio.IIOImage;
 
 /** Lossless PNG output with explicit compression policy. */
 public final class PngOutput {
-    public enum Profile { DEFAULT, COMPACT, BALANCED, FAST, UNCOMPRESSED }
+    public enum Profile { DEFAULT, COMPACT, BALANCED, FAST, UNCOMPRESSED, SPARSE }
     private PngOutput(){}
     private static final java.lang.invoke.VarHandle RGBA=java.lang.invoke.MethodHandles
             .byteArrayViewVarHandle(int[].class,java.nio.ByteOrder.BIG_ENDIAN);
     public static void write(BufferedImage image,Path path,Profile profile) throws IOException {
         java.util.Objects.requireNonNull(profile);
-        if(profile==Profile.FAST&&image.getType()==BufferedImage.TYPE_INT_ARGB && !image.isAlphaPremultiplied()){
+        if((profile==Profile.FAST||profile==Profile.SPARSE)&&image.getType()==BufferedImage.TYPE_INT_ARGB && !image.isAlphaPremultiplied()){
             try(var out=new DataOutputStream(new BufferedOutputStream(Files.newOutputStream(path)))){
-                writeArgb(image,out);
+                if(profile==Profile.SPARSE&&SparsePng.suitable(image))SparsePng.write(image,out);
+                else writeArgb(image,out);
             }
             return;
         }
@@ -43,7 +44,7 @@ public final class PngOutput {
                 param.setCompressionQuality(switch(profile){
                     case COMPACT -> 0f;
                     case BALANCED -> 0.75f;
-                    case FAST -> 0.9f;
+                    case FAST, SPARSE -> 0.9f;
                     case UNCOMPRESSED -> 1f;
                     case DEFAULT -> throw new AssertionError();
                 });
@@ -70,10 +71,8 @@ public final class PngOutput {
                     // The raster accounts for offsets and scanline stride in subimages.
                     raster.getDataElements(x,y,count,1,pixels);
                     if(x==0)rgba[at++]=0; // PNG filter None, once per row
-                    for(int i=0;i<count;i++){
-                        RGBA.set(rgba,at,Integer.rotateLeft(pixels[i],8));
-                        at+=4;
-                    }
+                    pack(pixels,count,rgba,at);
+                    at+=4*count;
                     x+=count;
                     boolean last=x==width&&y==height-1;
                     if(!last&&rgba.length-at>=1+4*pixels.length)continue;
@@ -92,5 +91,8 @@ public final class PngOutput {
             if(used>0)RasterPng.chunk(out,"IDAT",compressed,used);
         }
         RasterPng.chunk(out,"IEND",new byte[0]);
+    }
+    static void pack(int[] pixels,int count,byte[] rgba,int at){
+        for(int i=0;i<count;i++)RGBA.set(rgba,at+4*i,Integer.rotateLeft(pixels[i],8));
     }
 }

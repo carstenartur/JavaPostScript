@@ -96,4 +96,39 @@ class PngOutputTest {
             assertEquals(image.getRGB(0, 0), ImageIO.read(path.toFile()).getRGB(0, 0));
         }
     }
+
+    @Test void sparseHandlesAllMatchLengthsAndHiddenRgbAcrossBlocks() throws Exception {
+        int width=8193,height=128;
+        var parent=new BufferedImage(width+19,height+5,BufferedImage.TYPE_INT_ARGB);
+        var image=parent.getSubimage(7,3,width,height);
+        int[] pixels=new int[width*height];
+        var random=new Random(217);
+        for(int y=0;y<height;y++){
+            int end=(y+1)*width;
+            for(int i=y*width,run=1;i<end;run=run%130+1){
+                int next=Math.min(i+run,end);
+                int color=random.nextInt();
+                java.util.Arrays.fill(pixels,i,next,run%3==0?color&0xffffff:color);
+                i=next;
+            }
+        }
+        image.setRGB(0,0,width,height,pixels,0,width);
+        var path=directory.resolve("runs.png");
+        PngOutput.write(image,path,PngOutput.Profile.SPARSE);
+        checkChunks(path);
+        assertArrayEquals(pixels,ImageIO.read(path.toFile()).getRGB(0,0,width,height,null,0,width));
+        var fast=directory.resolve("fast.png");
+        PngOutput.write(image,fast,PngOutput.Profile.FAST);
+        assertNotEquals(-1L,Files.mismatch(path,fast));
+    }
+
+    @Test void sparseUsesFastForDenseImages() throws Exception {
+        var image=new BufferedImage(512,256,BufferedImage.TYPE_INT_ARGB);
+        image.setRGB(0,0,512,256,new Random(11).ints(512*256).toArray(),0,512);
+        var path=directory.resolve("dense.png");
+        var fast=directory.resolve("fast.png");
+        PngOutput.write(image,path,PngOutput.Profile.SPARSE);
+        PngOutput.write(image,fast,PngOutput.Profile.FAST);
+        assertEquals(-1L,Files.mismatch(path,fast));
+    }
 }

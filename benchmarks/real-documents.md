@@ -213,3 +213,32 @@ and rasterization CPU time. Repeat the largest regressions in alternating
 order using the same device, heap and input. Record the two stage medians
 separately. A 600 dpi subset limited by pixel area is not interchangeable
 with the 72 dpi corpus. The former selects smaller page bounds.
+
+### Comparing FAST and SPARSE PNG
+
+Use `-Dpostscript.pngProfile=SPARSE` with EpsRasterCli or choose
+`PngOutput.Profile.SPARSE` for low-latency output when file size is secondary.
+This opt-in encoder packs horizontal repeats of whole RGBA pixels using
+fixed DEFLATE codes. It preserves alpha and hidden RGB. It can produce much
+larger files than FAST, especially when rows repeat vertically. The default
+is unchanged. For straight ARGB the encoder samples 16 rows near the centre
+column, up to 512 pixels each. More than one colour transition per eight
+sampled pixels, widths below 64, or fewer than 65,536 pixels select FAST.
+This heuristic can miss detailed regions. Other image types use the same
+ImageIO path as FAST.
+
+Compile FormatProbe.java and PngProfiles.java against the candidate JAR.
+For each DPI and both order values (0 and 1), run:
+
+```sh
+java -XX:ActiveProcessorCount=1 -Xms256m -Xmx768m -Djava.awt.headless=true \
+  -cp candidate.jar:target/format-probe PngProfiles "$dpi.tsv" cmyk21.bin "$dpi" "$order"
+```
+
+The two profiles share one render. The first 60 documents warm the JVM.
+Columns are input path, interpretation, rasterization, FAST encoding,
+SPARSE encoding (main-thread CPU nanoseconds), both byte counts, and the
+FAST file SHA-256 for comparison with the previous build. A dash indicates
+a failed raster. Each SPARSE file is decoded with ImageIO and checked
+against every ARGB pixel outside the timers. The combined costs use
+the same interpretation and rasterization times for both profiles.
