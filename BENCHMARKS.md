@@ -95,3 +95,25 @@ reverse order. Each Java process has a fixed 256 MiB heap. All final Java
 pages must have identical decoded RGBA, including color under transparent
 pixels. The JSON records file sizes and hashes for each round. Compare sizes
 as well as times. Ghostscript uses a separate rasterizer and RGB output.
+
+## Embedded PNG encoding in SVG
+
+Use two absolute JAR paths in BASE and NEXT. Run the same probe in four
+fresh JVMs in ABBA order. Redirect the output to files under target/.
+
+```sh
+mkdir -p target/probe
+javac -cp "$BASE" -d target/probe benchmarks/EmbeddedPng.java
+i=0
+for jar in "$BASE" "$NEXT" "$NEXT" "$BASE"; do
+  i=$((i+1))
+  java -Xms256m -Xmx256m -cp "$jar:target/probe" \
+    io.github.carstenartur.postscript.render.EmbeddedPng >"target/embedded-$i.txt"
+done
+```
+
+Each line gives the raster format, elapsed nanoseconds and PNG array hash.
+Check hashes across runs and run EmbeddedPngTest for decoded pixel equality.
+Each format uses a seeded 2051 by 32 raster, 20 warmups and 40 timed
+encodes per JVM. Report median and p95 separately by format. This isolates
+PNG encoding and excludes parsing, Base64 encoding and SVG serialization.

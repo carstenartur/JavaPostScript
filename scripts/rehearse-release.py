@@ -19,6 +19,7 @@ parser.add_argument("--rgb", type=Path, help="sample --cmyk to the Ghostscript R
 args = parser.parse_args()
 if args.rgb and not args.cmyk:
     parser.error("--rgb needs --cmyk")
+fixtures = ("gnuplot-lines", "graphviz-graph", "inkscape-shapes", "matplotlib-lines", "dvips-typesetting")
 profile = args.srgb.resolve(strict=True)
 target = root / "target"
 destination = target / "distribution"
@@ -42,6 +43,10 @@ def snapshot():
     return subprocess.check_output(["git", "write-tree"], cwd=root, text=True).strip()
 
 
+def digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
 def build(folder, validate):
     folder.mkdir()
     run(root, "git", "checkout-index", "--all", "--prefix=" + folder.as_posix() + "/")
@@ -56,7 +61,7 @@ def build(folder, validate):
         if args.corpus:
             corpus = folder / "target/corpus"
             corpus.mkdir(exist_ok=True)
-            for name in ("gnuplot-lines", "graphviz-graph", "inkscape-shapes", "matplotlib-lines", "dvips-typesetting"):
+            for name in fixtures:
                 shutil.copyfile(args.corpus / (name + ".eps"), corpus / (name + ".eps"))
             tests += ",GhostscriptIT"
             flags.extend(["-Dcorpus.strict=true", "-Dcorpus.inkscape.required=true", "-Dcorpus.dvips.required=true"])
@@ -101,8 +106,7 @@ def write_evidence(folder, tree):
     lines = ["# Unsigned release rehearsal", "", f"Source tree `{tree}`", "",
              "| Product | SHA-256 |", "| --- | --- |"]
     for label, path in (("Java JAR", jar), ("npm tarball", package)):
-        digest = hashlib.sha256(path.read_bytes()).hexdigest()
-        lines.append(f"| {label} | `{digest}` |")
+        lines.append(f"| {label} | `{digest(path)}` |")
     lines.extend(["", "Two independent builds compared. Browser and PDF/A checks passed.",
                   "Strict EPS corpus " + ("passed." if args.corpus else "not requested."),
                   "CMYK table " + ("tested." if args.rgb else "not requested."), "",
@@ -112,6 +116,11 @@ def write_evidence(folder, tree):
         result = subprocess.run(command, env=env, capture_output=True, text=True, check=True)
         version = (result.stdout or result.stderr).splitlines()[0]
         lines.append(f"- {Path(command[0]).name} `{version}`")
+    lines.extend(["", "## Reference inputs", "", "| Input | SHA-256 |", "| --- | --- |"])
+    for label, path in inputs.items():
+        lines.append(f"| {label} | `{initial[label]}` |")
+        if digest(path) != initial[label]:
+            raise SystemExit(f"Reference input changed during rehearsal: {label}")
     notes = folder / "target/rehearsal.md"
     notes.write_text("\n".join(lines) + "\n", encoding="utf-8")
     run(folder, sys.executable, "scripts/check-release-evidence.py", "--notes", notes)
@@ -119,6 +128,15 @@ def write_evidence(folder, tree):
 
 
 run(root, "git", "diff", "--quiet", "--")
+inputs = {"sRGB profile": profile}
+if args.cmyk:
+    inputs["CMYK profile"] = args.cmyk
+if args.rgb:
+    inputs["RGB profile"] = args.rgb
+if args.corpus:
+    for name in fixtures:
+        inputs[name] = args.corpus / (name + ".eps")
+initial = {label: digest(path) for label, path in inputs.items()}
 tree = snapshot()
 print("Rehearsing Git tree", tree, flush=True)
 with tempfile.TemporaryDirectory(dir=target) as tmp:

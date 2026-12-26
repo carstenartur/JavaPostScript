@@ -185,3 +185,9 @@ After reviewing identity changes, use `--write` to regenerate the CFF,
 CodeMeta and Zenodo records. Keep release identifiers specific to this
 repository. Attach the final inventories and checksums to the matching
 release after rebuilding and signing the selected version.
+
+Keep the reference input digest table from the rehearsal. Use the same
+five EPS files for the comparison and the strict corpus check. With
+`--timings`, the evidence verifier requires a matching JAR and all five
+fixture digests. The profile hashes identify the local inputs without
+including profile files or local paths in the report.

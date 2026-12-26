@@ -20,17 +20,28 @@ final class RasterPng {
             var compressed=new ByteArrayOutputStream();
             try(var z=new DeflaterOutputStream(compressed)){
                 var c=drawing.color();
+                int maskRgb=((int)Math.round(c.red()*255)<<16)
+                        |((int)Math.round(c.green()*255)<<8)|(int)Math.round(c.blue()*255);
+                boolean mask=raster.format()==io.github.carstenartur.postscript.RasterImage.Format.MASK8;
+                int capacity=Math.min(2048,raster.width());
+                byte[] block=new byte[1+4*capacity];
                 for(int y=0;y<raster.height();y++){
-                    z.write(0);
-                    for(int x=0;x<raster.width();x++){
-                        int first=raster.sample(x,y,0);
-                        switch(raster.format()){
-                            case GRAY8 -> {z.write(first);z.write(first);z.write(first);z.write(255);}
-                            case RGBA8 -> {z.write(first);z.write(raster.sample(x,y,1));z.write(raster.sample(x,y,2));z.write(raster.sample(x,y,3));}
-                            case RGB8 -> {z.write(first);z.write(raster.sample(x,y,1));z.write(raster.sample(x,y,2));z.write(255);}
-                            case CMYK8 -> {int rgb=raster.rgb(x,y);z.write(rgb>>>16);z.write(rgb>>>8);z.write(rgb);z.write(255);}
-                            case MASK8 -> {z.write((int)Math.round(c.red()*255));z.write((int)Math.round(c.green()*255));z.write((int)Math.round(c.blue()*255));z.write(first);}
+                    for(int x=0;x<raster.width();){
+                        int end=x+Math.min(capacity,raster.width()-x);
+                        int at=0;
+                        if(x==0)block[at++]=0; // One filter byte per scanline.
+                        for(;x<end;x++){
+                            int rgb=mask?maskRgb:raster.rgb(x,y);
+                            block[at++]=(byte)(rgb>>>16);
+                            block[at++]=(byte)(rgb>>>8);
+                            block[at++]=(byte)rgb;
+                            block[at++]=(byte)switch(raster.format()){
+                                case MASK8 -> raster.sample(x,y,0);
+                                case RGBA8 -> raster.sample(x,y,3);
+                                default -> 255;
+                            };
                         }
+                        z.write(block,0,at);
                     }
                 }
             }

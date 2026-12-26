@@ -2,6 +2,9 @@
 
 ## Compatibility changes
 
+- SVG raster images now feed the PNG compressor in blocks of up to 2048 pixels.
+  This also applies to the browser builds.
+
 - The opt-in FAST PNG profile streams straight ARGB images in bounded blocks.
   Encoded bytes and file sizes may change. The default profile is unchanged.
 
