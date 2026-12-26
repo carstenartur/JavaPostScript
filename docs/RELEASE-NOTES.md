@@ -1,10 +1,16 @@
 # JavaPostScript pre-release review, 2026-12-26
 
 This rehearsal covers the unsigned Java 0.1.0-SNAPSHOT and browser
-0.1.0-alpha.1 packages after PR #213. No registry release or public
+0.1.0-alpha.1 packages based on PR #214. No registry release or public
 source transition is implied. Rebuild and revalidate the final version.
 
 ## Compatibility changes
+
+- Managed CMYK now preserves fractional Decode endpoints even for packed
+  and 8-bit sources. Unmasked interleaved high-precision CMYK converts
+  one pixel at a time. See the [decoder and dispatch experiments](../benchmarks/dispatch-and-ink.md).
+- Type 1 eexec can read a PostScript string interval without copying the
+  whole interval to text. Procedures compile on first execution.
 
 - Type 1 eexec starts in read-only systemdict. Direct definitions there
   now fail with invalidaccess. Use an explicit writable dictionary.
@@ -35,8 +41,8 @@ SHA256SUMS also covers the source and Javadoc JARs, POM and both CycloneDX
 
 | Package | SHA-256 |
 | --- | --- |
-| Java JAR | `b2a3fd77a4a3d2559942181d938072cd0619f456aabc48e22dc3a5907da10767` |
-| npm tarball | `03698c71661f5569216388b631691008bfd1596a897d798e77ff006f7be86bc3` |
+| Java JAR | `7cef4ca2492a1128e88a53e5e98f408365f0c2f013ac0e49866561d240359e44` |
+| npm tarball | `4dbc5e846d0cb060a74b96f5006f6ef79e65637d47113dbe4eb83c73823a945b` |
 
 Chromium 158 runs both JavaScript and Wasm GC against Ghostscript 10.05.1.
 At 72 dpi, 53 of 55 small test cases matched the default reference exactly

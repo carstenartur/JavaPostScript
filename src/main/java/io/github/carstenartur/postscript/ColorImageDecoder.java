@@ -21,7 +21,31 @@ record ColorImageDecoder(int limit,int maxImagePixels,int maxImageSamples,CmykCo
         var placement=ctm.concat(new GraphicsModel.Matrix(m.d()/det,-m.b()/det,-m.c()/det,m.a()/det,
                 (m.c()*m.f()-m.d()*m.e())/det,(m.b()*m.e()-m.a()*m.f())/det));
 
-        var scan=new double[(int)row];var componentsAtPixel=new double[components];var rgb=new byte[(int)pixels*channels];
+        var rgb=new byte[(int)pixels*channels];
+        // Interleaved device CMYK needs only one pixel of scratch storage.
+        // Preserve row ordering for procedures and masks on the general path.
+        if(!multiple&&key==null&&alpha==null&&convert==null&&"DeviceCMYK".equals(alternate)&&cmykTransform!=null){
+            var input=new ImageSamples(inputs.getFirst(),bits);
+            double[] ink=new double[4];
+            int max=(1<<bits)-1;
+            for(int y=0,at=0;y<height;y++){
+                input.beginRow();
+                for(int x=0;x<width;x++){
+                    for(int j=0;j<4;j++){
+                        tick.run();
+                        double fraction=(double)input.next()/max;
+                        ink[j]=Math.clamp((1-fraction)*decode[2*j]+fraction*decode[2*j+1],0,1);
+                    }
+                    tick.run();
+                    var color=CmykColorTransform.convert(cmykTransform,ink[0],ink[1],ink[2],ink[3]);
+                    rgb[at++]=(byte)Math.round(color.red()*255);
+                    rgb[at++]=(byte)Math.round(color.green()*255);
+                    rgb[at++]=(byte)Math.round(color.blue()*255);
+                }
+            }
+            return RasterImage.takeOwnership(width,height,RasterImage.Format.RGB8,rgb,placement,maxImagePixels).withInterpolation(interpolate);
+        }
+        var scan=new double[(int)row];var componentsAtPixel=new double[components];
         byte[] rows=alpha!=null&&alpha.interleave()==2?new byte[Math.toIntExact(alpha.packedSize())]:null;
         var streams=new ImageSamples[inputs.size()];
         for(int i=0;i<streams.length;i++)streams[i]=new ImageSamples(inputs.get(i),bits);
