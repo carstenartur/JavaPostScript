@@ -74,7 +74,7 @@ glyphs in the same font. See the [accent example](../browser/seac-fixture.ps).
 
 ## PNG compression profiles
 
-The EPS raster CLI accepts `-Dpostscript.pngProfile=DEFAULT|COMPACT|BALANCED|FAST|UNCOMPRESSED`. All profiles are lossless. DEFAULT preserves the existing ImageIO behavior; FAST uses compression quality 0.9, BALANCED 0.75, COMPACT 0.0, and UNCOMPRESSED 1.0. Compression quality controls encoding effort, not pixel fidelity. Java applications can use `PngOutput.write(image, path, profile)`. Faster profiles may produce larger files. See [benchmark guidance](../PERFORMANCE.md).
+The EPS raster CLI accepts `-Dpostscript.pngProfile=DEFAULT|COMPACT|BALANCED|FAST|UNCOMPRESSED`. All profiles are lossless. DEFAULT preserves the existing ImageIO behavior. For straight TYPE_INT_ARGB images, FAST streams RGBA scanlines with PNG filter None and zlib level 1 in IDAT chunks of at most 32 KiB. Other image types use ImageIO quality 0.9 for FAST. BALANCED uses 0.75, COMPACT 0.0, and UNCOMPRESSED 1.0. Compression quality controls encoding effort, not pixel fidelity. Java applications can use `PngOutput.write(image, path, profile)`. Faster profiles may produce larger files. See [benchmark guidance](../PERFORMANCE.md).
 
 ## Bounded file input and image decoding
 

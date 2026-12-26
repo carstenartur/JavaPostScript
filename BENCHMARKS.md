@@ -78,3 +78,20 @@ PNGs across all eight processes, including transparency. Compare median and
 p95 across the pooled measurements and inspect per-process variation.
 The JSON already contains both orders. Use `pool_reversed.py` only for
 the separate native comparison protocol.
+
+## Comparing PNG profiles
+
+Use the native driver and corpus above with two JARs supporting the
+`postscript.pngProfile` property.
+
+```sh
+python3 benchmarks/compare_local.py "$NEXT" target/libgs_persistent \
+  --baseline-jar "$BASE" --png-study --warmup 300 --samples 200 > target/png-study.json
+```
+
+For each fixture the driver runs candidate DEFAULT (`default`), previous FAST
+(`baseline`), candidate FAST (`java`) and Ghostscript (`gs`), then repeats in
+reverse order. Each Java process has a fixed 256 MiB heap. All final Java
+pages must have identical decoded RGBA, including color under transparent
+pixels. The JSON records file sizes and hashes for each round. Compare sizes
+as well as times. Ghostscript uses a separate rasterizer and RGB output.

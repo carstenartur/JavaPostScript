@@ -45,12 +45,18 @@ def compare(args, directory, source):
         order = ("baseline", *order, "baseline")
     if args.java_only:
         order = ("baseline", "java", "java", "baseline", "java", "baseline", "baseline", "java")
+    if args.png_study:
+        order = ("default", "baseline", "java", "gs", "gs", "java", "baseline", "default")
+    rgba_digest = None
     png_digest = None
     for index, engine in enumerate(order):
         if engine != "gs":
-            jar = args.jar if engine == "java" else args.baseline_jar
+            jar = args.baseline_jar if engine == "baseline" else args.jar
             target = directory / f"{index}.png"
-            heap = ["-Xms256m", "-Xmx256m"] if args.java_only else []
+            heap = ["-Xms256m", "-Xmx256m"] if args.java_only or args.png_study else []
+            if args.png_study:
+                profile = "DEFAULT" if engine == "default" else "FAST"
+                heap.append(f"-Dpostscript.pngProfile={profile}")
             command = ["java", *heap, "-cp", os.pathsep.join(map(str, (jar, directory.parent))),
                        "JavaBatch", source, target, *counts]
         else:
@@ -67,6 +73,15 @@ def compare(args, directory, source):
             if png_digest is not None and current != png_digest:
                 raise ValueError(f"Different final PNG bytes for {source}")
             png_digest = current
+        if args.png_study:
+            rounds[-1].update(png_sha256=digest(target), png_bytes=target.stat().st_size)
+            if engine != "gs":
+                with Image.open(target) as png:
+                    current = hashlib.sha256(png.convert("RGBA").tobytes()).hexdigest()
+                if rgba_digest is not None and current != rgba_digest:
+                    raise ValueError(f"Different final RGBA pixels for {source}")
+                rgba_digest = current
+                rounds[-1]["rgba_sha256"] = current
         image = read_image(target, size)
         if engine in images and ImageChops.difference(images[engine], image).getbbox():
             raise ValueError(f"Inconsistent final pages for {engine} on {source}")
@@ -96,7 +111,10 @@ def main():
     parser.add_argument("--corpus", type=Path, default=Path("target/corpus"))
     parser.add_argument("--warmup", type=int, default=200)
     parser.add_argument("--samples", type=int, default=100)
+    parser.add_argument("--png-study", action="store_true", help="compare DEFAULT, prior FAST, current FAST and libgs")
     args = parser.parse_args()
+    if args.png_study and (args.java_only or not args.baseline_jar or not args.native):
+        parser.error("--png-study requires --baseline-jar and a native executable without --java-only")
     if args.java_only and (not args.baseline_jar or args.native):
         parser.error("--java-only requires --baseline-jar and no native executable")
     if not args.java_only and not args.native:
@@ -109,6 +127,8 @@ def main():
         report.update(mode="java-only", heap_mib=256)
     else:
         report["native"] = digest(args.native)
+    if args.png_study:
+        report.update(mode="png-study", heap_mib=256, profiles={"default": "DEFAULT", "baseline": "FAST", "java": "FAST"})
     if args.baseline_jar:
         report["baseline_jar"] = digest(args.baseline_jar)
     with tempfile.TemporaryDirectory() as tmp:

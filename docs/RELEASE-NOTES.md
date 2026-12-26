@@ -2,6 +2,9 @@
 
 ## Compatibility changes
 
+- The opt-in FAST PNG profile streams straight ARGB images in bounded blocks.
+  Encoded bytes and file sizes may change. The default profile is unchanged.
+
 - The Java constructors for `ContinuousShading.Sampled` and `SampledGrid`
   reject unsupported precision, inconsistent dimensions or channel counts
   and truncated sample buffers with `IllegalArgumentException`. Extra trailing
