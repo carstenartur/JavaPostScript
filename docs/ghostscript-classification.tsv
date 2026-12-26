@@ -19,7 +19,7 @@ pdfmark	application-extension	Adobe separately specified PDFMark interface
 purgedevicecache	host-device-extension	Host device cache control
 rsearch	implementation-extension	Reverse string search convenience
 runpdf	application-extension	PDF-specific execution entry
-scheck	legacy-display-extension	Shared VM status helper
+scheck	registered	Shared VM status helper
 selectdevice	host-device-extension	Host device selection
 setdevice	host-device-extension	Host device selection
 setdistillerparams	application-extension	Distiller-specific configuration

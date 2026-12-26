@@ -1,0 +1,25 @@
+# Adobe PLRM third edition, section 8.1, pp. 508–523. Unique names by first group.
+# Error identifiers are handled separately. Repeated operand signatures count once.
+pop exch dup copy index roll clear count mark cleartomark counttomark
+add div idiv mod mul sub abs neg ceiling floor round truncate sqrt atan cos sin exp ln log rand srand rrand
+array [ ] length get put getinterval putinterval astore aload forall
+packedarray setpacking currentpacking
+dict << >> maxlength begin end def load store undef known where currentdict errordict $error systemdict userdict globaldict statusdict countdictstack dictstack cleardictstack
+string anchorsearch search token
+eq ne ge gt le lt and not or xor true false bitshift
+exec if ifelse for repeat loop exit stop stopped countexecstack execstack quit start
+type cvlit cvx xcheck executeonly noaccess readonly rcheck wcheck cvi cvn cvr cvrs cvs
+file filter closefile read write readhexstring writehexstring readstring writestring readline bytesavailable flush flushfile resetfile status run currentfile deletefile renamefile filenameforall setfileposition fileposition print = == stack pstack printobject writeobject setobjectformat currentobjectformat
+defineresource undefineresource findresource findcolorrendering resourcestatus resourceforall
+save restore setglobal currentglobal gcheck startjob defineuserobject execuserobject undefineuserobject UserObjects
+bind null version realtime usertime languagelevel product revision serialnumber executive echo prompt
+gsave grestore clipsave cliprestore grestoreall initgraphics gstate setgstate currentgstate setlinewidth currentlinewidth setlinecap currentlinecap setlinejoin currentlinejoin setmiterlimit currentmiterlimit setstrokeadjust currentstrokeadjust setdash currentdash setcolorspace currentcolorspace setcolor currentcolor setgray currentgray sethsbcolor currenthsbcolor setrgbcolor currentrgbcolor setcmykcolor currentcmykcolor
+sethalftone currenthalftone setscreen currentscreen setcolorscreen currentcolorscreen settransfer currenttransfer setcolortransfer currentcolortransfer setblackgeneration currentblackgeneration setundercolorremoval currentundercolorremoval setcolorrendering currentcolorrendering setflat currentflat setoverprint currentoverprint setsmoothness currentsmoothness
+matrix initmatrix identmatrix defaultmatrix currentmatrix setmatrix translate scale rotate concat concatmatrix transform dtransform itransform idtransform invertmatrix
+newpath currentpoint moveto rmoveto lineto rlineto arc arcn arct arcto curveto rcurveto closepath flattenpath reversepath strokepath ustrokepath charpath uappend clippath setbbox pathbbox pathforall upath initclip clip eoclip rectclip ucache
+erasepage stroke fill eofill rectstroke rectfill ustroke ufill ueofill shfill image colorimage imagemask
+infill ineofill inufill inueofill instroke inustroke
+makepattern setpattern execform
+showpage copypage setpagedevice currentpagedevice nulldevice
+definefont composefont undefinefont findfont scalefont makefont setfont rootfont currentfont selectfont show ashow widthshow awidthshow xshow xyshow yshow glyphshow stringwidth cshow kshow FontDirectory GlobalFontDirectory StandardEncoding ISOLatin1Encoding findencoding setcachedevice setcachedevice2 setcharwidth
+setsystemparams currentsystemparams setuserparams currentuserparams setdevparams currentdevparams vmreclaim setvmthreshold vmstatus cachestatus setcachelimit setcacheparams currentcacheparams setucacheparams ucachestatus

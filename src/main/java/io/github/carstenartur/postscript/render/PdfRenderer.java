@@ -152,7 +152,7 @@ public final class PdfRenderer implements PageRenderer<byte[]> {
             }
             String mask="";
             if(!alpha&&(raster.format()==RasterImage.Format.MASK8||raster.format()==RasterImage.Format.RGBA8))mask=" /SMask "+image(drawing,true)+" 0 R";
-            return stream("/Type /XObject /Subtype /Image /Width "+raster.width()+" /Height "+raster.height()+" /BitsPerComponent 8 /ColorSpace "+(gray?"/DeviceGray":"/DeviceRGB")+" /Filter /FlateDecode"+mask,bytes.toByteArray());
+            return stream("/Type /XObject /Subtype /Image "+(raster.interpolate()?"/Interpolate true ":"")+"/Width "+raster.width()+" /Height "+raster.height()+" /BitsPerComponent 8 /ColorSpace "+(gray?"/DeviceGray":"/DeviceRGB")+" /Filter /FlateDecode"+mask,bytes.toByteArray());
         }
         private int color(Color color){return ((int)Math.round(color.red()*255)<<16)|((int)Math.round(color.green()*255)<<8)|(int)Math.round(color.blue()*255);}
         private String pdfName(String name){
@@ -164,8 +164,19 @@ public final class PdfRenderer implements PageRenderer<byte[]> {
             if(finished)throw new IllegalStateException("PDF finished");Objects.requireNonNull(page);Objects.requireNonNull(viewport);
             var data=new ByteArrayOutputStream();var content=new Limited(data,maxBytes-out.count);var resources=new StringBuilder();var shades=new StringBuilder();var states=new StringBuilder();var colorSpaces=new StringBuilder();int imageIndex=0,shadeIndex=0,stateIndex=0,colorIndex=0;
             content.ascii("q\n"+matrix(new Matrix(1,0,0,1,-viewport.x(),-viewport.y())));
+            var thresholds=new java.util.IdentityHashMap<Threshold,String>();
             for(var drawing:page.drawings()){
                 content.ascii("q\n");
+                if(drawing.threshold()!=null){
+                    var t=drawing.threshold();String resource=thresholds.get(t);
+                    if(resource==null){
+                        int ht=stream("/Type /Halftone /HalftoneType 6 /Width "+t.width()+" /Height "+t.height(),t.values().getBytes(java.nio.charset.StandardCharsets.ISO_8859_1));
+                        int gs=reserve();object(gs,"<< /Type /ExtGState /HT "+ht+" 0 R >>");
+                        resource="GS"+(++stateIndex);thresholds.put(t,resource);
+                        states.append('/').append(resource).append(' ').append(gs).append(" 0 R ");
+                    }
+                    content.ascii("/"+resource+" gs\n");
+                }
                 for(var clip=drawing.clip();clip!=null;clip=clip.parent()){
                     path(content,clip.path(),Matrix.identity());content.ascii(clip.evenOdd()?"W* n\n":"W n\n");
                 }

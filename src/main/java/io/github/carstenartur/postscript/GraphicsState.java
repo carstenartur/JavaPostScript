@@ -35,8 +35,8 @@ final class GraphicsState {
         List<Screen> screens=List.of();
         Object halftone,rendering,customSpace;
         List<Double> customComponents=List.of();
-        Spot spot;boolean noInk;
-        ColorSetup copy(){var c=new ColorSetup();c.transfer=transfer;c.black=black;c.under=under;c.overprint=overprint;c.overprintMode=overprintMode;c.screens=screens;c.halftone=halftone;c.rendering=rendering;c.customSpace=customSpace;c.customComponents=customComponents;c.spot=spot;c.noInk=noInk;return c;}
+        Spot spot;Threshold threshold;boolean noInk;
+        ColorSetup copy(){var c=new ColorSetup();c.transfer=transfer;c.black=black;c.under=under;c.overprint=overprint;c.overprintMode=overprintMode;c.screens=screens;c.halftone=halftone;c.rendering=rendering;c.customSpace=customSpace;c.customComponents=customComponents;c.spot=spot;c.threshold=threshold;c.noInk=noInk;return c;}
     }
     private ColorSetup colors=new ColorSetup();
     ColorSetup colors(){return colors;}
@@ -318,7 +318,7 @@ final class GraphicsState {
     void rectClip(double[] values) {clipPath(rectangles(values),false);clear();}
     void rectPaint(double[] values,Paint paint) {
         var segments=rectangles(values);
-        if(!nullDevice&&!colors.noInk&&suppressPaint==0&&!segments.isEmpty()){drawings.add(new Drawing(segments,paint,paintColor(),width,matrix,miterLimit,lineCap,lineJoin,dash,dashOffset,clip,null,null,paintInk()));copiedUnchanged=false;}
+        if(!nullDevice&&!colors.noInk&&suppressPaint==0&&!segments.isEmpty()){drawings.add(new Drawing(segments,paint,paintColor(),width,matrix,miterLimit,lineCap,lineJoin,dash,dashOffset,clip,null,null,paintInk(),colors.threshold));copiedUnchanged=false;}
     }
     void clipSave(){if(clipSaves.size()>=128)throw new IllegalArgumentException("limitcheck: clip stack");clipSaves.add(new ClipSlot(clip));}
     void clipRestore(){if(!clipSaves.isEmpty())clip=clipSaves.removeLast().value();}
@@ -338,11 +338,11 @@ final class GraphicsState {
         for(var segment:segments) tick.run();
         clip=new Clip(segments,evenOdd,clip);
     }
-    void shade(Shading shade){if(!nullDevice&&suppressPaint==0){drawings.add(Drawing.shade(colors.transfer.isIdentity()?shade:new TransferredShading(shade,colors.transfer),clip));copiedUnchanged=false;}}
-    void image(RasterImage raster){if(!nullDevice&&(!colors.noInk||raster.format()!=RasterImage.Format.MASK8)&&suppressPaint==0){drawings.add(Drawing.image(colors.transfer.raster(raster),paintColor(),clip));copiedUnchanged=false;}}
+    void shade(Shading shade){if(!nullDevice&&suppressPaint==0){drawings.add(Drawing.shade(colors.transfer.isIdentity()?shade:new TransferredShading(shade,colors.transfer),clip).withThreshold(colors.threshold));copiedUnchanged=false;}}
+    void image(RasterImage raster){if(!nullDevice&&(!colors.noInk||raster.format()!=RasterImage.Format.MASK8)&&suppressPaint==0){drawings.add(Drawing.image(colors.transfer.raster(raster),paintColor(),clip).withThreshold(colors.threshold));copiedUnchanged=false;}}
     void paint(Paint paint) {
         for(int i=0;i<pathSize();i++) tick.run();
-        if(!nullDevice&&!colors.noInk&&suppressPaint==0&&pathSize()!=0){drawings.add(new Drawing(packed==null?path:packed.snapshot(),paint,paintColor(),width,matrix,miterLimit,lineCap,lineJoin,dash,dashOffset,clip,null,null,paintInk()));copiedUnchanged=false;}
+        if(!nullDevice&&!colors.noInk&&suppressPaint==0&&pathSize()!=0){drawings.add(new Drawing(packed==null?path:packed.snapshot(),paint,paintColor(),width,matrix,miterLimit,lineCap,lineJoin,dash,dashOffset,clip,null,null,paintInk(),colors.threshold));copiedUnchanged=false;}
         clear();
     }
     private static int lineStyle(double value) {

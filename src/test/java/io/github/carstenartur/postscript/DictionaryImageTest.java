@@ -23,6 +23,6 @@ class DictionaryImageTest {
     @Test void rejectedVariants(){
         assertThrows(IllegalArgumentException.class,()->samples(image("/Decode [0] /DataSource <00FF>")));
         assertThrows(IllegalArgumentException.class,()->samples(image("/Decode [0 1] /DataSource <00>")));
-        assertThrows(IllegalArgumentException.class,()->samples(image("/Decode [0 1] /DataSource <00FF> /Interpolate true")));
+        assertThrows(IllegalArgumentException.class,()->samples(image("/Decode [0 1] /DataSource <00FF> /Interpolate 1")));
     }
 }

@@ -352,3 +352,8 @@ setucacheparams	partial
 findcolorrendering	partial
 currentshared	partial
 setshared	partial
+StartData	partial
+defineusername	partial
+scheck	partial
+stack	partial
+pstack	partial

@@ -18,4 +18,7 @@ jobs:
         if: always()
         with:
           name: eps-corpus
-          path: target/corpus/
+          retention-days: 7
+          path: |
+            target/corpus/*.tsv
+            target/failsafe-reports/TEST-*.xml

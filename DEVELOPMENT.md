@@ -18,7 +18,21 @@ JMH runs in an external JVM, with its own forks and GC profiler. Results are in 
 
 For paired comparisons, check out baseline and candidate in separate directories and run the same Maven command in ABBA order on the same host, with distinct jmh.output paths. The existing CI comparison workflows still orchestrate checkout and aggregation separately; migration to a common local comparison driver is pending.
 
-Future Maven entry points: CLI conversion, Ghostscript differential integration tests, architecture verification, release packaging and Maven Central publication. These are not implemented yet.
+## Verify a change
+
+Run `mvn -B verify` for the default tests. The compiler enables all lint
+warnings and treats them as errors. To compare with an installed Ghostscript,
+run `mvn -B -Pghostscript -Dit.test=NumericDifferentialIT,ErrorDifferentialIT,DecoderDifferentialIT,PdfDifferentialIT,ExtendedDifferentialIT verify`.
+Some decoder checks need an explicit `-Dpostscript.testCmykProfile=/path/to/default_cmyk.icc`.
+The [corpus guide](corpus/README.md) lists additional generators. For JavaScript
+or Wasm changes follow the [Chromium test instructions](browser/README.md).
+The [publication checklist](docs/PUBLICATION.md) covers packaging and notices.
+
+For a new operator update the registry, docs/conformance.tsv and a focused
+test covering operand order, errors and budget exhaustion. Check
+`python3 scripts/audit-plrm.py` and `python3 scripts/audit-reference-operators.py`.
+Use a small original input when adding a regression. Record the producing
+tool and license of any new binary fixture.
 
 Performance, JMH and allocation-profiling workflows are manual (`workflow_dispatch`)
 so source or documentation changes do not repeatedly run expensive benchmarks.
