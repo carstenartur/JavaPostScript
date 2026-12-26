@@ -32,6 +32,18 @@ public final class VirtualFileSystem {
     synchronized boolean exists(String name){return outputs.containsKey(name)||inputs.containsKey(name);}
     boolean writable(String name){return writable.contains(name);}
     int maximumBytes(){return maximumBytes;}
+    synchronized java.util.List<String> names(){
+        var names=new java.util.TreeSet<>(inputs.keySet());names.addAll(outputs.keySet());return java.util.List.copyOf(names);
+    }
+    synchronized void delete(String name){
+        if(!writable(name)||inputs.containsKey(name))throw new IllegalArgumentException("invalidfileaccess");
+        if(outputs.remove(name)==null)throw new IllegalArgumentException("undefinedfilename");
+    }
+    synchronized void rename(String from,String to){
+        if(!writable(from)||!writable(to)||inputs.containsKey(from)||inputs.containsKey(to))throw new IllegalArgumentException("invalidfileaccess");
+        byte[] value=outputs.get(from);if(value==null)throw new IllegalArgumentException("undefinedfilename");
+        if(!from.equals(to)){outputs.remove(from);outputs.put(to,value);}
+    }
     synchronized void commit(String name,byte[] data){
         if(!writable(name))throw new IllegalArgumentException("invalidfileaccess");
         long total=data.length;

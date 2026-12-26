@@ -1,7 +1,7 @@
 package io.github.carstenartur.postscript;
 
 /** A renderer-independent shading operation with a bounded analytic raster fallback. */
-public sealed interface Shading permits ContinuousShading, MeshShading, PatchShading {
+public sealed interface Shading permits ContinuousShading, MeshShading, PatchShading, TransferredShading {
     GraphicsModel.Matrix matrix();
     String colorSpace();
     CmykColorTransform transform();

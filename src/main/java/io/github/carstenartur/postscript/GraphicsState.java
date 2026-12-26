@@ -4,7 +4,8 @@ import java.util.*;
 import static io.github.carstenartur.postscript.GraphicsModel.*;
 
 final class GraphicsState {
-    private record Saved(Matrix matrix,Color color,Space space,double cyan,double magenta,double yellow,double black,double width,double flatness,double miterLimit,int lineCap,int lineJoin,List<Double> dash,double dashOffset,Clip clip,PageSize pageSize,int copies,int orientation,Interpreter.PatternPaint pattern,boolean patternSpace,Space patternBase,List<Segment> path,Point current,Point start) {}
+    record Saved(Matrix matrix,Color color,Space space,double cyan,double magenta,double yellow,double black,double width,double flatness,double miterLimit,int lineCap,int lineJoin,List<Double> dash,double dashOffset,Clip clip,PageSize pageSize,int copies,int orientation,Interpreter.PatternPaint pattern,boolean patternSpace,Space patternBase,List<Segment> path,Point current,Point start,List<ClipSlot> clipSaves,List<Point> declaredBounds,boolean nullDevice,boolean strokeAdjust,double smoothness,ColorSetup colors) {}
+    private record ClipSlot(Clip value){}
     private final Deque<Saved> saved=new ArrayDeque<>();
     private final List<Drawing> drawings=new ArrayList<>();
     private List<Segment> path=new ArrayList<>();
@@ -22,6 +23,26 @@ final class GraphicsState {
     private List<Double> dash=List.of();
     private double dashOffset;
     private Clip clip;
+    private final List<ClipSlot> clipSaves=new ArrayList<>();
+    private List<Point> declaredBounds=List.of();
+    private boolean nullDevice,strokeAdjust=true;
+    private double smoothness=.02;
+    static final class ColorSetup {
+        ToneMapping.Transfer transfer=ToneMapping.Transfer.identity();
+        ToneMapping black=ToneMapping.zero(),under=ToneMapping.zero();
+        boolean overprint,overprintMode;
+        record Screen(double frequency,double angle,Interpreter.Procedure spot){}
+        List<Screen> screens=List.of();
+        Object halftone,rendering;
+        ColorSetup copy(){var c=new ColorSetup();c.transfer=transfer;c.black=black;c.under=under;c.overprint=overprint;c.overprintMode=overprintMode;c.screens=screens;c.halftone=halftone;c.rendering=rendering;return c;}
+    }
+    private ColorSetup colors=new ColorSetup();
+    ColorSetup colors(){return colors;}
+    Color paintColor(){return colors.transfer.isIdentity()?color:colors.transfer.color(color,space==Space.DeviceGray);}
+    private Ink paintInk(){
+        // Native process CMYK overprint is retained only when no host/profile conversion or transfer changes the display color.
+        return space==Space.DeviceCMYK&&colors.overprint&&cmykTransform==null&&colors.transfer.isIdentity()?new Ink(cyan,magenta,yellow,black,colors.overprintMode):null;
+    }
     private PageSize pageSize;
     private int copies=1,orientation;
     private Interpreter.PatternPaint pattern;
@@ -41,6 +62,7 @@ final class GraphicsState {
         };
     }
     void pageDevice(PageSize size,int count,int angle){
+        if(nullDevice){nullDevice=false;erasePage();initGraphics();}
         if(!Objects.equals(pageSize,size)||orientation!=angle){erasePage();pageSize=size;orientation=angle;initGraphics();}
         copies=count;
     }
@@ -115,22 +137,22 @@ final class GraphicsState {
         emitted++;
     }
     void finishPages(){if(pageSink!=null&&(!drawings.isEmpty()&&!copiedUnchanged||emitted==0)){emitPage();drawings.clear();}}
-    void showPage(){for(int i=0;i<copies;i++){tick.run();emitPage();}erasePage();initGraphics();}
-    void copyPage(){emitPage();copiedUnchanged=true;}
+    void showPage(){if(nullDevice){erasePage();initGraphics();return;}for(int i=0;i<copies;i++){tick.run();emitPage();}erasePage();initGraphics();}
+    void copyPage(){if(nullDevice)return;emitPage();copiedUnchanged=true;}
     void erasePage(){drawings.clear();copiedUnchanged=false;}
     void initClip(){clip=pageSize==null?null:new Clip(devicePath(),false,null);}
     void initGraphics(){
         clear();matrix=defaultMatrix();gray(0);width=1;flatness=1;miterLimit=10;
-        lineCap=0;lineJoin=0;dash=List.of();dashOffset=0;initClip();
+        lineCap=0;lineJoin=0;dash=List.of();dashOffset=0;smoothness=.02;clipSaves.clear();initClip();
     }
     static final class Checkpoint {
         private final Saved state;
         private final List<Saved> stack;
         private Checkpoint(Saved state,List<Saved> stack){this.state=state;this.stack=stack;}
     }
-    private Saved snapshot() {
+    Saved snapshot() {
         for(int i=0;i<pathSize();i++) tick.run();
-        return new Saved(matrix,color,space,cyan,magenta,yellow,black,width,flatness,miterLimit,lineCap,lineJoin,dash,dashOffset,clip,pageSize,copies,orientation,pattern,patternSpace,patternBase,pathSnapshot(),current,start);
+        return new Saved(matrix,color,space,cyan,magenta,yellow,black,width,flatness,miterLimit,lineCap,lineJoin,dash,dashOffset,clip,pageSize,copies,orientation,pattern,patternSpace,patternBase,pathSnapshot(),current,start,List.copyOf(clipSaves),declaredBounds,nullDevice,strokeAdjust,smoothness,colors.copy());
     }
     Checkpoint checkpoint() {
         for(var entry:saved) tick.run();
@@ -148,8 +170,8 @@ final class GraphicsState {
         if(saved.isEmpty()) throw new IllegalArgumentException("invalidrestore");
         apply(saved.pop());
     }
-    private void apply(Saved s) {
-        matrix=s.matrix();color=s.color();space=s.space();cyan=s.cyan();magenta=s.magenta();yellow=s.yellow();black=s.black();width=s.width();flatness=s.flatness();miterLimit=s.miterLimit();lineCap=s.lineCap();lineJoin=s.lineJoin();dash=s.dash();dashOffset=s.dashOffset();clip=s.clip();pageSize=s.pageSize();copies=s.copies();orientation=s.orientation();pattern=s.pattern();patternSpace=s.patternSpace();patternBase=s.patternBase();
+    void apply(Saved s) {
+        matrix=s.matrix();color=s.color();space=s.space();cyan=s.cyan();magenta=s.magenta();yellow=s.yellow();black=s.black();width=s.width();flatness=s.flatness();miterLimit=s.miterLimit();lineCap=s.lineCap();lineJoin=s.lineJoin();dash=s.dash();dashOffset=s.dashOffset();clip=s.clip();pageSize=s.pageSize();copies=s.copies();orientation=s.orientation();pattern=s.pattern();patternSpace=s.patternSpace();patternBase=s.patternBase();clipSaves.clear();clipSaves.addAll(s.clipSaves());declaredBounds=s.declaredBounds();nullDevice=s.nullDevice();strokeAdjust=s.strokeAdjust();smoothness=s.smoothness();colors=s.colors().copy();
         if(packed==null)path=new ArrayList<>(s.path());else {packed.clear();GraphicsModel.traverse(s.path(),packed);}current=s.current();start=s.start();
     }
     Matrix matrix() {return matrix;}
@@ -179,15 +201,15 @@ final class GraphicsState {
         }
     }
     void replacePath(List<Segment> replacement){
-        clearPath();current=null;start=null;
+        declaredBounds=List.of();clearPath();current=null;start=null;
         for(var segment:replacement){
             tick.run();
             switch(segment){case Move m->{current=m.point();start=current;}case Line l->current=l.point();case Curve c->current=c.end();case Close ignored->current=start;}
         }
         if(packed==null)path=new ArrayList<>(replacement);else GraphicsModel.traverse(replacement,packed);
     }
-    void reversePath(){replacePath(PathOperations.reverse(pathSnapshot(),tick));}
-    void flattenPath(){replacePath(PathOperations.flatten(pathSnapshot(),flatness,tick));}
+    void reversePath(){var box=declaredBounds;replacePath(PathOperations.reverse(pathSnapshot(),tick));declaredBounds=box;}
+    void flattenPath(){var box=declaredBounds;replacePath(PathOperations.flatten(pathSnapshot(),flatness,tick));declaredBounds=box;}
     void flatness(double value){flatness=Math.clamp(value,0.2,100);}
     double flatness(){return flatness;}
     /** Tangent points in user space; path retains its existing device coordinates. */
@@ -218,7 +240,7 @@ final class GraphicsState {
         if(packed==null)path.add(new Curve(a,b,current));else packed.curve(a.x(),a.y(),b.x(),b.y(),current.x(),current.y());
     }
     double[] pathBounds() {
-        if(pathSize()==0) throw new IllegalArgumentException("nocurrentpoint");
+        if(pathSize()==0&&declaredBounds.isEmpty()) throw new IllegalArgumentException("nocurrentpoint");
         double det=matrix.a()*matrix.d()-matrix.b()*matrix.c();
         if(det==0||!Double.isFinite(det)) throw new IllegalArgumentException("undefinedresult");
         double[] bounds={Double.POSITIVE_INFINITY,Double.POSITIVE_INFINITY,Double.NEGATIVE_INFINITY,Double.NEGATIVE_INFINITY};
@@ -231,6 +253,7 @@ final class GraphicsState {
                 case Close ignored -> { }
             }
         }
+        for(var p:declaredBounds)include(bounds,p,det);
         return bounds;
     }
     private void include(double[] bounds,Point p,double det) {
@@ -278,7 +301,7 @@ final class GraphicsState {
         }
     }
     void close() { if(current!=null) {if(packed==null)path.add(new Close());else packed.close();current=start;} }
-    void clear() {clearPath();current=null;start=null;}
+    void clear() {clearPath();current=null;start=null;declaredBounds=List.of();}
     List<Segment> rectangles(double[] values) {
         var result=new ArrayList<Segment>();
         for(int i=0;i<values.length;i+=4) {
@@ -292,7 +315,18 @@ final class GraphicsState {
     void rectClip(double[] values) {clipPath(rectangles(values),false);clear();}
     void rectPaint(double[] values,Paint paint) {
         var segments=rectangles(values);
-        if(suppressPaint==0&&!segments.isEmpty()){drawings.add(new Drawing(segments,paint,color,width,matrix,miterLimit,lineCap,lineJoin,dash,dashOffset,clip));copiedUnchanged=false;}
+        if(!nullDevice&&suppressPaint==0&&!segments.isEmpty()){drawings.add(new Drawing(segments,paint,paintColor(),width,matrix,miterLimit,lineCap,lineJoin,dash,dashOffset,clip,null,null,paintInk()));copiedUnchanged=false;}
+    }
+    void clipSave(){if(clipSaves.size()>=128)throw new IllegalArgumentException("limitcheck: clip stack");clipSaves.add(new ClipSlot(clip));}
+    void clipRestore(){if(!clipSaves.isEmpty())clip=clipSaves.removeLast().value();}
+    void nullDevice(){nullDevice=true;clear();initGraphics();}
+    boolean strokeAdjust(){return strokeAdjust;}
+    void strokeAdjust(boolean value){strokeAdjust=value;}
+    double smoothness(){return smoothness;}
+    void smoothness(double value){smoothness=Math.clamp(value,0,1);}
+    void setBounds(double x0,double y0,double x1,double y1){
+        if(x0>x1||y0>y1)throw new IllegalArgumentException("rangecheck");
+        declaredBounds=List.of(point(x0,y0),point(x0,y1),point(x1,y0),point(x1,y1));
     }
     void clip(boolean evenOdd) {clipPath(packed==null?path:packed.snapshot(),evenOdd);}
     void clipPath(List<Segment> segments,boolean evenOdd) {
@@ -301,11 +335,11 @@ final class GraphicsState {
         for(var segment:segments) tick.run();
         clip=new Clip(segments,evenOdd,clip);
     }
-    void shade(Shading shade){if(suppressPaint==0){drawings.add(Drawing.shade(shade,clip));copiedUnchanged=false;}}
-    void image(RasterImage raster){if(suppressPaint==0){drawings.add(Drawing.image(raster,color,clip));copiedUnchanged=false;}}
+    void shade(Shading shade){if(!nullDevice&&suppressPaint==0){drawings.add(Drawing.shade(colors.transfer.isIdentity()?shade:new TransferredShading(shade,colors.transfer),clip));copiedUnchanged=false;}}
+    void image(RasterImage raster){if(!nullDevice&&suppressPaint==0){drawings.add(Drawing.image(colors.transfer.raster(raster),paintColor(),clip));copiedUnchanged=false;}}
     void paint(Paint paint) {
         for(int i=0;i<pathSize();i++) tick.run();
-        if(suppressPaint==0&&pathSize()!=0){drawings.add(new Drawing(packed==null?path:packed.snapshot(),paint,color,width,matrix,miterLimit,lineCap,lineJoin,dash,dashOffset,clip));copiedUnchanged=false;}
+        if(!nullDevice&&suppressPaint==0&&pathSize()!=0){drawings.add(new Drawing(packed==null?path:packed.snapshot(),paint,paintColor(),width,matrix,miterLimit,lineCap,lineJoin,dash,dashOffset,clip,null,null,paintInk()));copiedUnchanged=false;}
         clear();
     }
     private static int lineStyle(double value) {
@@ -342,7 +376,7 @@ final class GraphicsState {
     double gray(){return space==Space.DeviceGray?color.red():0.3*color.red()+0.59*color.green()+0.11*color.blue();}
     double[] cmyk(){return switch(space){
         case DeviceGray -> new double[]{0,0,0,1-color.red()};
-        case DeviceRGB -> new double[]{1-color.red(),1-color.green(),1-color.blue(),0};
+        case DeviceRGB -> {double c=1-color.red(),m=1-color.green(),y=1-color.blue(),min=Math.min(c,Math.min(m,y)),u=colors.under.value(min);yield new double[]{clamp(c-u),clamp(m-u),clamp(y-u),clamp(colors.black.value(min))};}
         case DeviceCMYK -> new double[]{cyan,magenta,yellow,black};
     };}
     private static double clamp(double x) {return Math.max(0,Math.min(1,x));}

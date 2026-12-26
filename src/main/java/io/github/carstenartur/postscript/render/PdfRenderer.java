@@ -157,14 +157,14 @@ public final class PdfRenderer implements PageRenderer<byte[]> {
         private int color(Color color){return ((int)Math.round(color.red()*255)<<16)|((int)Math.round(color.green()*255)<<8)|(int)Math.round(color.blue()*255);}
         public void addPage(Page page,Viewport viewport)throws IOException{
             if(finished)throw new IllegalStateException("PDF finished");Objects.requireNonNull(page);Objects.requireNonNull(viewport);
-            var data=new ByteArrayOutputStream();var content=new Limited(data,maxBytes-out.count);var resources=new StringBuilder();var shades=new StringBuilder();int imageIndex=0,shadeIndex=0;
+            var data=new ByteArrayOutputStream();var content=new Limited(data,maxBytes-out.count);var resources=new StringBuilder();var shades=new StringBuilder();var states=new StringBuilder();int imageIndex=0,shadeIndex=0,stateIndex=0;
             content.ascii("q\n"+matrix(new Matrix(1,0,0,1,-viewport.x(),-viewport.y())));
             for(var drawing:page.drawings()){
                 content.ascii("q\n");
                 for(var clip=drawing.clip();clip!=null;clip=clip.parent()){
                     path(content,clip.path(),Matrix.identity());content.ascii(clip.evenOdd()?"W* n\n":"W n\n");
                 }
-                if(drawing.shading()!=null&&drawing.shading().colorSpace().equals("DeviceCMYK")&&drawing.shading().transform()!=null&&drawing.shading().transform().profile()==null){
+                if(drawing.shading() instanceof io.github.carstenartur.postscript.TransferredShading||drawing.shading()!=null&&drawing.shading().colorSpace().equals("DeviceCMYK")&&drawing.shading().transform()!=null&&drawing.shading().transform().profile()==null){
                     // Explicit host conversion without a serializable ICC profile: do not silently discard it.
                     double scale=Math.min(1,Math.min(1000/viewport.width(),1000/viewport.height()));
                     int columns=Math.max(1,(int)Math.ceil(viewport.width()*scale)),rows=Math.max(1,(int)Math.ceil(viewport.height()*scale));
@@ -191,7 +191,11 @@ public final class PdfRenderer implements PageRenderer<byte[]> {
                     content.ascii(matrix(m)+"/"+name+" Do\n");
                 }else{
                     boolean stroke=drawing.paint()==Paint.STROKE;var c=drawing.color();
-                    content.ascii(numbers(c.red(),c.green(),c.blue())+(stroke?"RG\n":"rg\n"));
+                    if(drawing.ink()!=null){
+                        var ink=drawing.ink();String name="GS"+(++stateIndex);int state=reserve();
+                        object(state,"<< /Type /ExtGState /OP true /op true /OPM "+(ink.mode()?1:0)+" >>");states.append("/").append(name).append(" ").append(state).append(" 0 R ");
+                        content.ascii("/"+name+" gs\n"+numbers(ink.cyan(),ink.magenta(),ink.yellow(),ink.black())+(stroke?"K\n":"k\n"));
+                    }else content.ascii(numbers(c.red(),c.green(),c.blue())+(stroke?"RG\n":"rg\n"));
                     Matrix transform=Matrix.identity();
                     if(stroke){
                         transform=inverse(drawing.strokeMatrix());content.ascii(matrix(drawing.strokeMatrix()));
@@ -204,7 +208,7 @@ public final class PdfRenderer implements PageRenderer<byte[]> {
                 content.ascii("Q\n");
             }
             content.ascii("Q\n");int contents=stream("",data.toByteArray());int id=reserve();
-            object(id,"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 "+numbers(viewport.width(),viewport.height())+"] /Resources << /XObject << "+resources+" >> /Shading << "+shades+" >> >> /Contents "+contents+" 0 R >>");pages.add(id);
+            object(id,"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 "+numbers(viewport.width(),viewport.height())+"] /Resources << /XObject << "+resources+" >> /Shading << "+shades+" >> /ExtGState << "+states+" >> >> /Contents "+contents+" 0 R >>");pages.add(id);
         }
         public void finish()throws IOException{
             if(finished)throw new IllegalStateException("PDF finished");

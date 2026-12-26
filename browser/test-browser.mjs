@@ -96,7 +96,10 @@ try {
     const orient = '<< /PageSize [20 20] /Orientation 1 >> setpagedevice 1 0 0 setrgbcolor 0 0 5 5 rectfill';
     const type3 = '/enc 256 array def 0 1 255 {enc exch /A put} for /F << /FontType 3 /FontName /F /FontMatrix [1 0 0 1 0 0] /FontBBox [0 0 2 4] /Encoding enc /BuildGlyph {pop pop 3 0 setcharwidth 0 0 2 4 rectfill} >> definefont pop ';
     const composite = type => type3+'/Comp << /FontType 0 /FontMatrix [1 0 0 1 0 0] /FMapType '+type+' /Encoding [0 1] /FDepVector [/F findfont /F findfont 2 scalefont] >> definefont setfont 1 2 moveto '+(type===3?'<41FF0141FF0041>':'<410E410F41>')+' show';
-    const cases = [progressive,hole,stroke,grid,mesh,calculator,patternedStroke,cff,ttc,coons,tensor,cmyk,hairline,orient,composite(3),composite(8)];
+    const userPath = '/p {0 0 20 20 setbbox 0 0 moveto 10 0 lineto 10 10 lineto 0 10 lineto closepath} def /g gstate def {1 exch sub} settransfer 0 setgray /p load ufill g setgstate 1 0 0 setrgbcolor 10 0 10 10 rectfill';
+    // CIDFont uses the same original synthetic TrueType fixture as the Type42 test.
+    const cid = triangle.substring(0,triangle.indexOf('definefont')+'definefont'.length)+' pop /CID << /CIDFontType 2 /CIDCount 2 /CIDMap <0001> /GDBytes 1 /FontMatrix [1 0 0 1 0 0] /sfnts /Triangle findfont /sfnts get >> /CIDFont defineresource pop /Comp /Identity-H [/CID] composefont 10 scalefont setfont 2 2 moveto <0001> show';
+    const cases = [progressive,hole,stroke,grid,mesh,calculator,patternedStroke,cff,ttc,coons,tensor,cmyk,hairline,orient,composite(3),composite(8),userPath,cid];
     const actualCases = cases.map(s => wasm.renderSvg(s,options));
     const pp = await pixels(actualCases[0], [[10,10]]);
     const hp = await pixels(actualCases[1], [[1,1],[10,10]]);
@@ -114,7 +117,9 @@ try {
     const orip = await pixels(actualCases[13], [[17,17],[2,2]]);
     const switchp = await pixels(actualCases[14], [[1,16],[5,11],[11,16],[17,11]]);
     const shiftp = await pixels(actualCases[15], [[1,16],[5,11],[11,16],[17,11]]);
-    const newCases = actualCases.every((v,i)=>v===renderSvg(cases[i],options)) &&
+    const userp = await pixels(actualCases[16], [[5,15],[15,15],[5,5]]);
+    const cidp = await pixels(actualCases[17], [[4,15],[17,2]]);
+    const newCases = userp[0][0]===255 && userp[0][1]===255 && userp[0][3]===255 && userp[1][0]===255 && userp[1][1]===0 && userp[2][3]===0 && cidp[0][3]===255 && cidp[1][3]===0 && actualCases.every((v,i)=>v===renderSvg(cases[i],options)) &&
       Math.abs(pp[0][0]-40)<=3 && Math.abs(pp[0][1]-160)<=3 && Math.abs(pp[0][2]-80)<=3 && pp[0][3]===255 &&
       hp[0][0]===255 && hp[0][3]===255 && hp[1][3]===0 &&
       sp[0][0]===255 && sp[0][3]===255 && sp[1][3]===0 &&
@@ -137,7 +142,7 @@ try {
   });
   assert.deepEqual(results, { newCases: true, matches: true, top: [255, 0, 0, 255], bottom: [0, 0, 255, 255], worker: true, blocked: true, shades: true, triangle: true, jpeg: true, clip: true, binary: true });
   assert.deepEqual(messages, []);
-  console.log('Chromium ' + browser.version() + ': JS, Wasm GC, worker, binary currentfile, budget, TrueType, baseline/progressive JPEG, analytic, calculator and mesh shading, clip holes, strokepath, pattern strokes, CFF/TTC, Coons/tensor meshes, CMYK, hairlines, orientation, composite font shifts and canvas pixels passed.');
+  console.log('Chromium ' + browser.version() + ': JS, Wasm GC, worker, binary currentfile, budget, TrueType, baseline/progressive JPEG, analytic, calculator and mesh shading, clip holes, strokepath, pattern strokes, CFF/TTC, Coons/tensor meshes, CMYK, hairlines, orientation, composite font shifts, user paths, transfer, graphics states, CID font composition and canvas pixels passed.');
 } finally {
   if (browser) await browser.close();
   await new Promise(resolve => server.close(resolve));
