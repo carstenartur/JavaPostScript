@@ -57,6 +57,9 @@ class CorpusCompatibilityTest {
         var host=new Java2DDctDecoder();
         var strip=HexFormat.of().parseHex("36c9a8a0020020");
         assertArrayEquals(new byte[]{15,-1},host.group4(strip,8,2,true));
+        var portable=new PortableJpegDecoder();
+        for(boolean polarity:new boolean[]{true,false})
+            assertArrayEquals(host.group4(strip,8,2,polarity),portable.group4(strip,8,2,polarity));
         assertArrayEquals(new byte[]{-16,0},host.group4(strip,8,2,false));
         assertThrows(IllegalArgumentException.class,()->host.group4(strip,50000,50000,true));
         assertEquals(List.of(15d),vm.executeStreaming("currentfile /ASCIIHexDecode filter << /K -1 /BlackIs1 true /Columns 8 /Rows 2 >> /CCITTFaxDecode filter read 36c9a8a0020020> pop"));

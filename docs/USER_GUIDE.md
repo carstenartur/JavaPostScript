@@ -3,19 +3,26 @@
 Start with the [build and sample conversion](../README.md). Run the shell
 examples from the repository root. Choose an output path you can overwrite.
 
+The CLI examples use the classpath generated in the quick start. Set it
+again when starting a new shell. In POSIX shells use
+`CP="target/classes:$(cat target/classpath.txt)"`. In PowerShell use
+`$CP = "target/classes;" + (Get-Content -Raw target/classpath.txt).Trim()`.
+The core JAR is required even if you launch from the packaged application JAR.
+
 | Input | API or command | Bounds |
 | --- | --- | --- |
 | EPS with a DSC bounding box | EpsRasterCli or EpsPdfCli | Read from the file |
 | Multi-page PostScript | PsPdfCli or renderPagesStreaming | Page device or explicit fallback in points |
 | A program fragment | PortableSvg.render | Explicit viewport |
 | Raw browser bytes | renderSvg with Uint8Array | Explicit viewport |
+| Browser raster bands | [openRasterPage and copyRasterBand](document-core.md#packed-browser-delivery-and-selected-pages) | Device dimensions in pixels and dpi, one-based pages |
 
 ## Operate within limits
 
 The desktop CLIs default to one million input bytes, steps, decoded samples
 and input image pixels each. The PNG CLI separately limits the output canvas
 to ten million pixels. Set JVM options before the class name, for example
-`java -Dpostscript.maxSteps=2000000 -cp target/classes io.github.carstenartur.postscript.render.EpsRasterCli corpus/raster-operators.eps target/example.png`.
+`java -Dpostscript.maxSteps=2000000 -cp "$CP" io.github.carstenartur.postscript.render.EpsRasterCli corpus/raster-operators.eps target/example.png`.
 Other knobs are `postscript.maxInputBytes`, `postscript.maxImageSamples`
 and `postscript.maxImagePixels`. Raise limits only after checking the input.
 
@@ -170,8 +177,8 @@ glyph outlines rather than embedded PDF fonts. EPS bounds are taken from DSC;
 multi-page PostScript uses the supplied viewport in points unless the page specifies its own size.
 
 ```sh
-java -cp target/java-postscript-0.1.0-alpha.1.jar io.github.carstenartur.postscript.render.EpsPdfCli input.eps output.pdf
-java -cp target/java-postscript-0.1.0-alpha.1.jar io.github.carstenartur.postscript.render.PsPdfCli input.ps output.pdf 595 842
+java -cp "$CP" io.github.carstenartur.postscript.render.EpsPdfCli input.eps output.pdf
+java -cp "$CP" io.github.carstenartur.postscript.render.PsPdfCli input.ps output.pdf 595 842
 ```
 
 Java callers can use `PdfRenderer.render(page, viewport)`, or open a streaming
@@ -220,7 +227,7 @@ the profile's provenance or guarantee color fidelity.
 
 ```sh
 SRGB=/usr/share/color/icc/sRGB.icc
-java -Dpostscript.pdf=2b -Dpostscript.srgbProfile="$SRGB" -cp target/classes \
+java -Dpostscript.pdf=2b -Dpostscript.srgbProfile="$SRGB" -cp "$CP" \
   io.github.carstenartur.postscript.render.EpsPdfCli corpus/raster-operators.eps target/example-2b.pdf
 verapdf --format text --flavour 2b target/example-2b.pdf
 ```

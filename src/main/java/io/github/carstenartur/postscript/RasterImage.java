@@ -73,6 +73,17 @@ public final class RasterImage {
         Objects.checkIndex(x,width);Objects.checkIndex(y,height);Objects.checkIndex(component,format.components);
         return Byte.toUnsignedInt(samples[(y*width+x)*format.components+component]);
     }
+    public int argb(int index,int maskRgb){
+        Objects.checkIndex(index,width*height);
+        return switch(format){
+            case MASK8 -> samples[index]<<24|(maskRgb&0xffffff);
+            case GRAY8 -> 0xff000000|(samples[index]&255)*0x010101;
+            case RGB8 -> 0xff000000|(samples[index*3]&255)<<16|(samples[index*3+1]&255)<<8|(samples[index*3+2]&255);
+            case RGBA8 -> samples[index*4+3]<<24|(samples[index*4]&255)<<16|(samples[index*4+1]&255)<<8|(samples[index*4+2]&255);
+            case CMYK8 -> 0xff000000|rgb(index%width,index/width);
+        };
+    }
+
     /** Expand into a caller-owned ARGB buffer. The low 24 bits of maskRgb color stencil pixels. */
     public void copyArgb(int[] target,int maskRgb){
         int count=width*height;

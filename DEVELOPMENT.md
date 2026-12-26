@@ -2,6 +2,13 @@
 
 Requirements: JDK 25 or later, Maven 3.9 or later. Java target remains 25.
 
+Install the [pinned core](README.md#convert-your-first-eps) before the
+first Maven invocation, including browser builds. Repeat the install when
+changing core revisions because the snapshot coordinate stays the same.
+For changes spanning both repositories, place JavaPostScript next to afp
+and run the [integration reactor](https://github.com/carstenartur/afp/blob/2782cea472cb0b102e5de5d92c8a90480b6e57d3/document-core/README.md)
+from the AFP directory. It uses a single copy of the core.
+
 | Task | Command |
 |---|---|
 | Compile | mvn compile |

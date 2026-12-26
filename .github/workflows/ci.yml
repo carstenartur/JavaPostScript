@@ -15,4 +15,12 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: maven
+      - uses: actions/checkout@v4
+        with:
+          repository: carstenartur/afp
+          ref: 2782cea472cb0b102e5de5d92c8a90480b6e57d3
+          path: .build/afp
+          sparse-checkout: document-core
+          persist-credentials: false
+      - run: mvn -B -f .build/afp/document-core/pom.xml install
       - run: mvn -B verify

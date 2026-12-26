@@ -269,15 +269,21 @@ public final class Interpreter {
     /** The caller owns the stream; reading is buffered and raw bytes use Latin-1 semantics. */
     public List<Object> executeStreaming(InputStream source) {return externalStack(evaluateStreaming(streamCursor(source)));}
     public GraphicsModel.Page renderStreaming(InputStream source) {return evaluateStreaming(streamCursor(source)).graphics.page();}
-    private static final class FirstPage extends RuntimeException {
+    private static final class SelectedPage extends RuntimeException {
         private static final long serialVersionUID=1L;
         final transient GraphicsModel.Page page;
-        FirstPage(GraphicsModel.Page page){super(null,null,false,false);this.page=page;}
+        SelectedPage(GraphicsModel.Page page){super(null,null,false,false);this.page=page;}
     }
     /** Stop at the first page boundary. Later pages and trailers are not evaluated. */
     public GraphicsModel.Page renderFirstPageStreaming(InputStream source){
-        try{renderPagesStreaming(source,page->{throw new FirstPage(page);});}
-        catch(FirstPage result){return result.page;}
+        return renderPageStreaming(source,1);
+    }
+    /** One-based selection. Discard earlier pages and stop at the requested boundary. */
+    public GraphicsModel.Page renderPageStreaming(InputStream source,int number){
+        if(number<1)throw new IllegalArgumentException("Invalid page");
+        int[] remaining={number};
+        try{renderPagesStreaming(source,page->{if(--remaining[0]==0)throw new SelectedPage(page);});}
+        catch(SelectedPage result){return result.page;}
         throw error("missing page");
     }
     public List<GraphicsModel.Page> renderPagesStreaming(InputStream source) {return evaluateStreaming(streamCursor(source)).graphics.pages();}

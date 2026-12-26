@@ -1,4 +1,5 @@
 package io.github.carstenartur.postscript;
+import io.github.carstenartur.document.font.Type1CharStringReader;
 
 import java.util.ArrayList;
 import java.util.List;

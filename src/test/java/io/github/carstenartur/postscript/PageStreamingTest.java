@@ -8,6 +8,16 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class PageStreamingTest {
     private final Interpreter i=new Interpreter(1000);
+    @Test void selectionKeepsDefinitionsAndStopsBeforeAnInvalidTrailer(){
+        String job="/size 7 def 0 0 1 1 rectfill showpage 2 3 size size rectfill showpage ";
+        var expected=i.renderPages(job);
+        var input=new ByteArrayInputStream((job+"undefinedOperator").getBytes(StandardCharsets.US_ASCII));
+        assertEquals(expected.get(1),i.renderPageStreaming(input,2));
+        assertThrows(IllegalArgumentException.class,()->i.renderPageStreaming(
+                new ByteArrayInputStream(job.getBytes(StandardCharsets.US_ASCII)),3));
+        assertThrows(IllegalArgumentException.class,()->i.renderPageStreaming(input,0));
+    }
+
     @Test void identicalPagesAndFinalUnshownPage(){
         String ps="0 0 1 1 rectfill showpage showpage 0 0 2 2 rectfill";
         var output=new ArrayList<GraphicsModel.Page>();

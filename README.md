@@ -9,8 +9,10 @@
 
 Render EPS and PostScript in a Java application or a browser. JavaPostScript
 interprets drawing commands into a shared page model. The desktop adapters
-produce PNG, SVG and PDF. The optional JavaScript and WebAssembly GC builds
-render SVG from the same Java interpreter.
+produce PNG, SVG and PDF. The JavaScript and WebAssembly GC builds
+also expose [raw raster and PDF exports](docs/document-core.md) alongside
+the [npm SVG API](browser/README.md). These development APIs require a
+source build. Published packages may expose an earlier interface.
 
 **Experimental.** The interpreter supports a [documented subset](docs/CONFORMANCE.md)
 of PostScript Levels 1–3. Test representative documents before relying on
@@ -18,13 +20,20 @@ text layout, print colors or exact geometry. Treat PostScript as executable inpu
 
 ## Convert your first EPS
 
-Use a JDK 25 installation and Maven 3.9 or later. Run from the repository root.
-The JVM build needs no Ghostscript installation.
+Use JDK 25 and Maven 3.9 or later. Start at the root of this branch
+in a POSIX shell. If you already have the matching sibling AFP checkout,
+skip the clone. The only required runtime library is the unpublished
+[document-core snapshot](docs/document-core.md). Ghostscript is used
+for independent comparisons and is optional for conversion.
 
 ```sh
-mvn -B verify
-java -cp target/classes io.github.carstenartur.postscript.render.EpsRasterCli corpus/raster-operators.eps target/example.png
-java -cp target/classes io.github.carstenartur.postscript.render.EpsPdfCli corpus/raster-operators.eps target/example.pdf
+git clone --branch dev/streaming-baseline https://github.com/carstenartur/afp.git ../afp
+git -C ../afp checkout --detach 2782cea472cb0b102e5de5d92c8a90480b6e57d3
+mvn -B -f ../afp/document-core/pom.xml install
+mvn -B verify org.apache.maven.plugins:maven-dependency-plugin:3.8.1:build-classpath -DincludeScope=runtime -Dmdep.outputFile=target/classpath.txt
+CP="target/classes:$(cat target/classpath.txt)"
+java -cp "$CP" io.github.carstenartur.postscript.render.EpsRasterCli corpus/raster-operators.eps target/example.png
+java -cp "$CP" io.github.carstenartur.postscript.render.EpsPdfCli corpus/raster-operators.eps target/example.pdf
 ```
 
 Open the 120 × 40 pixel PNG or the one-page PDF. Both show three raster
@@ -44,6 +53,15 @@ String svg = PortableSvg.render("0 .4 .8 setrgbcolor 5 5 90 40 rectfill",
 The arguments after the program are the execution budget, viewport origin,
 width and height in points. For binary input, preserve the original bytes
 using the streaming API described in the [user guide](docs/USER_GUIDE.md).
+
+## Rendering at 600 dpi
+
+Use the [shared raster API](docs/document-core.md#packed-browser-delivery-and-selected-pages)
+to consume an image in strips. Input is interpreted from the beginning
+through the requested page. The desktop FAST PNG encoder also reuses
+matching scanline runs. Its compression settings do not control the
+browser pixel transfer. See the [integration results](docs/document-core.md#pr-217-integration)
+for the scope of the Ghostscript checks and their limits.
 
 ## Choose a guide
 

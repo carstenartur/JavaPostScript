@@ -1,5 +1,11 @@
 # Measuring interpreter performance
 
+For [the integrated 600 dpi browser checks](docs/document-core.md#pr-217-integration),
+measure opening, strip rendering and transfer separately from PNG encoding.
+The desktop FAST PNG optimizations below affect compressed output and do
+not measure Wasm RGBA delivery.
+
+
 Use the [benchmark protocol](BENCHMARKS.md) and choose a [process scope](benchmarks/PROCESS-SCOPES.md).
 Generate the corpus once and run both revisions on the same files.
 The Matplotlib fixture uses original Type 3 shapes. Earlier plots with
@@ -48,7 +54,9 @@ from packing. This switch does not change zlib or the ImageIO profiles.
 ## Short-lived EPS previews on JDK 25
 
 Run `python3 scripts/train-raster-cache.py target/java-postscript-0.1.0-alpha.1.jar target/preview.aot`
-with a local JAR and an unused cache path. The script runs EpsRasterCli on
+after building both projects as in the [quick start](README.md#convert-your-first-eps).
+Use an unused cache path. Pass `--core /path/to/document-core.jar` if the
+AFP checkout is elsewhere. The script runs EpsRasterCli on
 the bundled EPS, checks the PNG against a second launch with the cache
 required, and prints the command for subsequent files. Use `--sample` for
 a representative EPS. Keep the same JDK, class path and launch options.

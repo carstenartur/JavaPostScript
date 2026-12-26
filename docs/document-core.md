@@ -1,0 +1,457 @@
+# Shared library build and PDF export
+
+This development branch uses the MIT document-core snapshot from the
+[AFP development branch](https://github.com/carstenartur/afp/tree/dev/streaming-baseline/document-core).
+The integrated revision uses [AFP 2782cea4](https://github.com/carstenartur/afp/tree/2782cea472cb0b102e5de5d92c8a90480b6e57d3/document-core).
+Follow the [quick start](../README.md#convert-your-first-eps) to select it.
+Use JDK 25 with sibling checkouts. Install the dependency before building
+JavaPostScript in a clean environment, including CI. The snapshot is unpublished.
+
+```sh
+mvn -f ../afp/document-core/pom.xml install
+mvn verify
+mvn -Pbrowser -DskipTests package
+python scripts/check-vector-pdf.py target/browser/postscript.js "$ICC" verapdf
+python scripts/check-vector-pdf.py target/browser/postscript.wasm "$ICC" verapdf
+```
+
+The Python checks need Playwright, Chromium, PyMuPDF and a trusted sRGB display profile.
+Set CHROME_BIN for a local Chromium executable. Both tests load local assets,
+render four pages, sample image and gradient colors with PyMuPDF and run
+the external PDF/A-2b validator. They also check RGBA output directly.
+
+The JVM PdfRenderer still handles device inks, shading functions, rasters
+and print settings. PdfObjects writes the common PDF structure and PDF/A-2b
+metadata. PostScriptPage adapts paths, raster images and simple RGB gradients to the neutral Page
+contract. The raw TeaVM ES module and Wasm exports provide
+`renderVectorPdf(source, budget, width, height, profile, id)`. Width and height
+are points at origin (0,0). Pass two nulls for ordinary PDF. For PDF/A use a
+trusted sRGB ICC profile and fresh 16-byte identifier, each as a binary string.
+The return value is a binary string. Convert it with
+`Uint8Array.from(result, c => c.charCodeAt(0))`. The output limit is 32 MiB.
+This entry point retains interpreted pages. Images up to one million pixels
+use straight ARGB with an optional soft mask. Interpolation is rejected for
+archival output. Axial and radial DeviceRGB shading with a unit domain and
+linear Type 2 function stays vector. Meshes, stencil clips, duplex and
+print-specific inks require the native renderer. Run the module in a worker
+and validate archival results. The npm convenience wrapper still exposes SVG.
+
+The JS and Wasm modules also export
+`renderRgba(source,budget,width,height,columns,rows)` for a single page.
+Convert the returned binary string with Uint8ClampedArray.from and charCodeAt(0).
+Output uses four bytes per pixel, RGBA, white background, top row first.
+The portable renderer handles filled contours, cubic paths, dashed affine strokes,
+caps, joins, winding and even-odd clips, nearest-neighbor raster images, axial and concentric
+radial gradients. Unsupported operations fail explicitly. The limit is
+four million pixels and 16,384 per axis.
+
+For high-resolution output use
+`renderRgbaBand(source,budget,width,height,columns,rows,top,bandHeight)`.
+Columns and rows describe the full page in pixels. Top is zero-based.
+Pass the remaining height for the final partial strip. The worker keeps
+one interpreted page keyed by source, execution budget and page dimensions.
+Call `clearRasterPage()` to release it early. `setRasterFonts(fonts)` accepts
+the packed host-font string used for SVG (name, colon, byte count, colon,
+binary string for each face). It invalidates the page. An empty string resets
+the worker to embedded fonts. Process one
+strip at a time and discard partial output on failure. A logical page can span
+100 million pixels (16,384 columns and 32,768 rows maximum). Strips are
+limited to four million pixels. The PNG and PDF encoders retain their
+64-million-pixel and 16,384-per-axis limits. JVM callers can
+reuse one PostScriptPage with RasterPage.renderBands.
+
+Use `exportRaster(source,budget,width,height,columns,rows,bandHeight,pdf,sink)`
+for direct output. Set pdf to true for an image-only PDF or false for PNG.
+The synchronous sink receives binary strings. Convert each with
+`Uint8Array.from(chunk,c=>c.charCodeAt(0))`. Discard partial output on error.
+Use renderVectorPdf for vector and archival output.
+
+Set RASTER_GS=1 for the optional Ghostscript comparison in
+scripts/check-vector-pdf.py. It covers nine combinations of caps and joins
+on 600 dpi pages with dashed curves. RASTER_600=1 adds a 4,960 × 7,016
+strip timing for one rule including source interpretation. Run both against
+the JavaScript and Wasm builds. Use a matching document-core build.
+
+PortableTrueType and CffOutline use the shared font primitives. The host decoder
+delegates JPEG and CCITT to the desktop package. The portable provider handles
+bounded Group 4 strips and JPEG. The JVM polygon path keeps PostScript clip and
+stroke eligibility in this repository and delegates scan conversion to the library.
+
+## PR 217 integration
+
+The merged source combines the PostScript changes at 265b4842 with
+the portable branch at 56ddad5f and document-core at 2782cea4.
+The portable scanner owns the optimized rectangle and wide-span paths.
+Quarter-pixel coverage, RGB destination opacity and clip bounds are
+shared with the general scan. The desktop PNG writer, shading and image
+optimizations stay in JavaPostScript.
+
+The integration reactor passed 21 core tests, 214 AFP tests and 698
+PostScript tests with no skips. The README commands produced a 120 × 40
+PNG and single-page PDF. The JVM example and both raw browser modules
+passed the supplied PDF/A-2b checks with veraPDF.
+
+### Integrated 600 dpi check
+
+Chromium with WebAssembly GC passed all 1,250 distinct first pages
+against the existing Ghostscript RGB references. The acceptance criteria
+remain RGB MAE at most 2%, error relative to reference ink at most 20%
+and nonempty output. Source SHA-256 values were checked across both sets.
+
+| Set | Passed | Mean MAE | Maximum MAE | Maximum relative ink error |
+| --- | ---: | ---: | ---: | ---: |
+| Original | 1000/1000 | 0.089276% | 1.359064% | 15.215363% |
+| Additional | 250/250 | 0.064569% | 1.000110% | 11.474645% |
+| Combined | 1250/1250 | 0.084334% | 1.359064% | 15.215363% |
+
+Compared with the packed-transfer run, all three measurements matched
+on 1,249 inputs. For original index 128, type42_without_prep.eps, relative
+ink error fell from 13.0481% to 9.7269%. The separate 21-case Wasm run
+again passed 20 checks. The matching blank page failed the nonblank gate.
+
+The median was 133.10 ms and p95 was 1387.00 ms for opening, rendering
+and copying pixels. Sampled Chromium tree PSS including verification
+peaked at 557.1 MiB across the two original-set shards and 603.9 MiB
+on the additional set. The previous combined peak was 542.5 MiB. Other
+local tests overlapped part of the run. These figures are observations,
+not a controlled performance comparison. The full check covers first
+pages in Wasm only. Both engines ran the smaller browser smoke tests.
+
+## Measurement history
+
+The following historical runs record how the device and transfer code
+changed. Their timing and coverage numbers describe earlier revisions.
+
+### External EPS corpus at 600 dpi
+
+From the corpus root run the following against a compiled Wasm target.
+The local input set, fonts and Ghostscript images are separate from this repository.
+
+```sh
+python /path/to/scripts/check-raster-corpus.py /path/to/target/browser --fonts fonts --cmyk cmyk21.bin > results.jsonl
+```
+
+Use the original 1,000-row 72.tsv manifest with point extents and the gs98
+RGB references. The test subtracts the EPS origin and computes physical
+dimensions from rounded-up pixel extents at 0.12 pt per pixel. Each of three
+workers took every third entry with --start 0, 1 or 2 and --step 3.
+
+### Initial measurements
+
+The original test supplied Liberation Sans, Serif and Mono under Helvetica, Times
+and Courier aliases with regular, bold, italic and bold-italic variants
+within the four-million-byte font budget. Missing faces can affect results.
+
+| Renderer | Attempted | Within tolerance | Outside tolerance | No image |
+| --- | ---: | ---: | ---: | ---: |
+| Desktop PREVIEW, POLYGON, FAST | 1000 | 1000 | 0 | 0 |
+| Chromium Wasm, portable RasterPage | 1000 | 561 | 62 | 377 |
+
+The test requires nonblank output, mean absolute RGB error at most 2% of
+full scale and absolute error at most 20% of reference ink mass. Desktop
+used the existing Bench121 harness on the first page, 120 million operations,
+native font metrics and JPEG, with PNG verification. Wasm used the single-page
+adapter, 256-row strips and the existing one-million-operation limit. The two
+profiles differ. Across desktop pages, mean error was 0.0767% of full scale.
+Across 623 completed Wasm images it was 0.6620%. Of 377 failures, 128 reported
+execution limits, 55 limitcheck, 47 unsupported fills, 34 missing Symbol
+metrics, 34 browser limits and 19 native inks or halftones.
+
+Desktop median CPU time was 62.6 ms including interpretation, rasterization
+and PNG, excluding quality checks. Wasm median wall time for completed pages
+was 66.0 ms including interpretation and RGBA transfer to JS, excluding PNG
+and reference comparisons. Do not rank the two engines by these different
+timings. Use separate processes for memory checks without loaded references.
+
+### First-page device profile
+
+Use `openFirstRaster(source,budget,columns,rows,dpi)` once per document, then
+`readRasterBand(columns,rows,top,count)` with the same dimensions, and
+`clearRasterPage()` in a finally block. The physical raster device is visible
+to the program. For strict single-page input use `openRaster` with page extents
+in points. Limit untrusted jobs separately with a worker deadline. The caller
+can allow up to 120 million interpreter operations and 10 million input bytes.
+Image capacity scales with input and device size up to 8 million pixels and
+25 million component samples. A higher execution ceiling can increase cost.
+
+The December 2026 run used the first page at 600 dpi, three Chromium workers
+with Wasm GC, up to 512 rows per strip and a new tab every 30 cases. Supply
+31 URW Base35 OTF files (omit URWGothic) via `--base35` or the equivalent
+`--fonts` pack. The full API permits 35 faces. The pack SHA-256 was
+`25838f76369b4276dd45add5d04f5e26b1c7189a4cdcb639b0e4399461550d72`.
+The supplied 21⁴ CMYK-to-RGB table SHA-256 was
+`9ca11fd57dde77add8c0b4f9033c6f6206a1f26df4f6951596f03295b0bdced7`.
+Call `setRasterCmyk(21,table)` with a binary string or reset with grid zero.
+Host resources are external. Spot colors use alternate display colors and
+overprint uses a multiplicative RGB approximation. Threshold screens use
+page coordinates. These previews cannot certify plate separations.
+
+Of 1,000 distinct inputs, 982 passed, including every one of the original
+561 passes. Fourteen were outside tolerance. Two hit the raster work limit,
+one required an unsupported fill and one requested native duplex output.
+All four count against the pass rate. Both original error bounds and the
+nonblank check remained fixed. Resource ceilings, fonts, color conversion
+and first-page handling changed, so the two runs do not isolate any one fix.
+
+For 996 completed images the unweighted mean RGB MAE was 0.2155% of
+full scale. Median and nearest-rank p95 for interpretation, rasterization
+and RGBA transfer were 148.25 and 1,569 ms, excluding PNG, source loading
+and reference comparison. Concurrent local tests can affect timings.
+Sampled peak PSS was 694.8–739.7 MiB per Chromium process tree with the
+streaming reference comparison active. See the AFP raster report for
+separate export measurements.
+
+### Historical 99.5% acceptance check
+
+The comparison script defaults to 192 rows. The prepared page
+retains a reusable band reader including the pixel array, masks and binary
+transfer buffer. A short final strip returns exactly its valid rows. Drop
+the prepared page after each case. This matters when comparing hundreds
+of pages in one tab. The reader is local to the current worker and page.
+
+Legacy Symbol cmaps that encode Greek letters at PostScript byte slots
+now use the Symbol encoding to look up Unicode requests. Ordinary Unicode
+faces retain their Unicode lookup. The print preview combines the touched
+quarter-pixel edge samples of graphical contours with the interior before
+applying opacity and clipping. Text uses separate outline coverage. A
+raster preview can display a page requesting duplex. The physical sheet
+setting still requires a native output path. Curves wholly above or below
+a strip keep their endpoints and skip unnecessary subdivision.
+
+Run the following from the corpus directory with the two checkouts as
+siblings. Set PS to the absolute JavaPostScript checkout. Use the same
+host fonts and CMYK table as above. The optional Linux memory probe needs
+psutil. Each JSONL row includes its index and source, RGB error, relative
+ink error, output ink mass and milliseconds, or an explicit failure.
+
+```sh
+export PYTHONPATH="$PS/../afp/tools"
+for start in 0 1 2; do
+  python "$PS/scripts/check-raster-corpus.py" "$PS/target/browser" \
+    --fonts urw --cmyk cmyk21.bin --runtime wasm --measure \
+    --start "$start" --step 3 > "shard-$start.jsonl" &
+done
+wait
+python "$PS/scripts/verify-raster-results.py" shard-{0,1,2}.jsonl
+```
+
+The verifier requires 1,000 distinct inputs and at least 995 passes.
+Every first page must be accounted for. A missing image counts against
+the pass rate. Interrupted or duplicate shards fail verification.
+Use `--runtime js --indices 15 114 169 273 317 371 376 387 407 532 611 640 669 699 793 893 978 981 983`
+to check the same 19 targeted cases in JavaScript. Omit the sharding flags
+for this subset. The full-corpus claim applies to Wasm GC.
+
+### Measured 600 dpi results
+
+The final three-process Chromium run passed 1,000/1,000 in a single sweep
+without replacing failed entries. The worst mean RGB error was 1.445%
+of full scale and the worst error relative to reference ink was 15.419%.
+All 982 prior passes were retained. Of the 996 previously rendered cases,
+618 had a smaller MAE, 366 were unchanged and 12 had a larger MAE.
+The largest increase was 0.342 percentage points on cdda.eps. Four more
+inputs produced images. Mean per-page MAE was 0.10764% across all 1,000.
+
+| Three workers, 600 dpi | Previous | New |
+| --- | ---: | ---: |
+| Completed images | 996 | 1000 |
+| Median parse, raster and transfer (ms) | 148.25 | 140.25 |
+| Nearest-rank p95 (ms) | 1569.0 | 1333.9 |
+| Peak PSS per Chromium tree (MiB), shard 0 | 739.7 | 638.2 |
+| Shard 1 | 694.8 | 565.9 |
+| Shard 2 | 708.0 | 527.4 |
+
+This includes streaming the reference in the process memory measurements,
+but only interpretation and RGBA band delivery in the timer. PSS is
+sampled, not an allocation counter. The peak values occur at different
+times. Other concurrent work and the difference in completed inputs limit
+speed comparisons. An early run was interrupted by browser crashes during
+a concurrent build. A two-worker control run passed 999/1,000 with one tab
+crash at index 15. The other 999 results agreed exactly in MAE, ink ratio
+and output mass with the final run. The separate 19-case test passed in
+both JS and Wasm with identical error metrics. The nine small stroke tests
+averaged 0.2961 gray levels of error against Ghostscript in both runtimes.
+
+### Streaming and print coverage follow-up
+
+Use `streamRasterBand(columns,rows,top,count,sink)` on a prepared page
+to synchronously receive binary RGBA strings of at most 65,536 bytes.
+Accumulate the fragments into one destination typed array. A fragment
+can end in the middle of a row. Discard partial results on failure.
+The contiguous `readRasterBand` API remains available. The comparison
+script reuses one destination across bands, including the last short one.
+
+Graphic zero-width strokes now use one sample on the 4×4 device grid.
+The scan converter ignores floating-point noise around exact sample
+boundaries. It uses the shared coverage-to-opacity table for opaque marks.
+The PostScript adapter detects adjacent fills with the same segment types,
+clip identity and small RGB differences as possible gradient steps. It uses
+centre coverage for those fills to avoid expanding each step. This is a
+preview heuristic. The interpreter and vector path data are unchanged.
+
+For a separate multipage probe use `scripts/Multipage600.java` on a Letter
+document and supply a new, empty output directory. Classpath CP contains
+the JavaPostScript and document-core classes. For the long test only,
+allow 600 million operations for the entire job.
+
+```sh
+java -Xmx224m -XX:ActiveProcessorCount=1 -Dbenchmark.operations=600000000 \
+  -cp "$CP" scripts/Multipage600.java cplusplusus.ps output 1,545,1089
+```
+
+The test used Debian c++-annotations-ps, SHA-256 of decompressed input
+`f6010413be40f6f9c1dae3c58ea585df6aa81a020cd909493614b80163fd1472`.
+With the 120 million operation ceiling the interpreter emitted 329 pages
+before reaching the limit. The separate 600 million run emitted 1,089
+pages and rasterized three at 5,100 × 6,600. Sampled JVM peak PSS was
+121.6 MiB. Ghostscript used png16m, fixed Letter media, 600 dpi, four-bit
+text and graphics antialiasing and equal FirstPage and LastPage.
+
+| Page | RGB MAE % | Absolute error / reference ink % |
+| ---: | ---: | ---: |
+| 1 | 0.07859 | 14.585 |
+| 545 | 0.64713 | 15.050 |
+| 1089 | 0.02098 | 10.121 |
+
+### Chromium WebAssembly first-page comparison, 2026-12-26
+
+With the shared AFP kernel built alongside this revision, all 1,000
+original inputs and 250 additional SHA-256-distinct inputs (230 EPS,
+20 PS) passed against Ghostscript at 600 dpi. The limits remain 2% RGB
+MAE, 20% error relative to reference ink and nonempty output. These
+are first-page checks on a selected corpus. They do not measure full
+document conformance.
+
+| Set | Mean MAE % | Max MAE % | Max relative ink error % |
+| --- | ---: | ---: | ---: |
+| Original 1,000 | 0.08928 | 1.3591 | 15.215 |
+| Additional 250 | 0.06457 | 1.0001 | 11.475 |
+
+Compared with e7344aa0 and AFP 868d58c8, 626 original inputs improved,
+360 stayed equal and 14 had higher MAE (up to +0.1961 percentage points).
+The previous twelve regressions all recovered against the earlier
+982-pass run. JavaScript matched WebAssembly MAE on those twelve.
+Detection of discrete colour ramps uses adjacent fill types, path
+command sequences, clipping and colour differences. It can also match
+unrelated shapes with a similar colour.
+
+Sampled maximum Chromium tree PSS across the three original-set shards
+fell from 638.2 to 549.6 MiB including reference comparison. The new
+median of 288.2 ms includes filling the typed pixel array, which was
+missing from the earlier timing. Concurrency also varied between runs.
+
+For matched timing, run check-raster-corpus.py with --measure --start 0
+--step 25 and identical Base 35 and CMYK inputs. Each of four fresh
+Chromium processes ran serially on the same 40 pages. The script times
+opening, rendering, transfer and typed array copy, excluding comparison.
+All 160 checks passed. The two runs per version totalled 45.293 s
+before and 50.487 s after (+11.5%). Pooled medians were 230.3 and
+317.2 ms respectively. The memory savings come with a throughput cost
+on this sample.
+
+| Order | Build | Timed sum s | Peak process tree PSS MiB |
+| ---: | --- | ---: | ---: |
+| 1 | baseline | 23.198 | 598.2 |
+| 2 | streamed | 24.830 | 526.7 |
+| 3 | streamed | 25.658 | 540.6 |
+| 4 | baseline | 22.095 | 555.2 |
+
+### Packed browser delivery and selected pages
+
+The browser API retains readRasterBand and streamRasterBand. For opaque
+RGBA output, copyRasterBand sends groups of up to eight 32-bit words
+directly to a synchronous sink. Offsets and counts are in pixels.
+The first byte is red in little-endian memory. Use the actual count for
+the last group, or use an exact-length Uint32Array view as in
+scripts/check-raster-corpus.py. Big-endian clients can keep the byte
+stream API. Reuse an output buffer only after consuming the previous
+band.
+
+openRasterPage(source, budget, columns, rows, dpi, number) accepts a
+one-based page number. It starts at the beginning of the job on each
+call, executes prior definitions and page operations, discards completed
+earlier pages and stops at the selected boundary. It is not a seek index.
+Later pages can exhaust the same 120 million operation ceiling that
+applies to the first page. Clear the page when finished.
+
+For trusted local inputs, create a two-column cases file with a zero-based
+manifest index followed by a one-based page number. Run these commands
+from the directory containing 72.tsv, the source files and the sampled
+colour table. Use absolute paths for the script and browser directories.
+
+```sh
+python "$scripts/reference-raster-pages.py" cases.tsv
+for runtime in wasm js; do
+    python "$scripts/check-raster-corpus.py" "$modules" --runtime "$runtime" \
+        --base35 "$faces" --cmyk cmyk21.bin --cases cases.tsv > "selected-$runtime.jsonl"
+done
+```
+
+The helper uses Ghostscript with fixed media at 600 dpi, four-bit text
+and graphics antialiasing and equal FirstPage and LastPage. First-page
+references retain their original names. A later page N adds -pN before
+.zst. The helper requires Linux prlimit and Python zstandard and leaves
+existing references untouched.
+
+To enforce all 1,250 first-page checks, pass the extra manifest directory
+and its separate result shards. The verifier checks input digests across
+both collections. Missing pages, duplicates and later pages cannot count
+toward first-page coverage.
+
+```sh
+python "$scripts/verify-raster-results.py" results*.jsonl \
+    --extra "$extra" --extra-shards "$extra"/results*.jsonl
+```
+
+#### Local 600 dpi results with packed transfer
+
+An initial concurrent run with JVM and long-job tests lost Chromium
+tabs after 439 results. It was discarded in full. A fresh run used two
+browser processes for the original 1,000 files, followed by one process
+for the additional 250. All 1,250 passed in Chromium Wasm with the same
+two limits and nonblank condition. MAE, relative error and output ink
+mass matched the previous run on every input. Mean RGB MAE was 0.084336%,
+maximum MAE 1.359064%, maximum relative error 15.215363%. Peak sampled
+process tree PSS was 542.5 MiB including comparison. Parallelism differs
+from the older three-shard run.
+
+The separate JS and Wasm runs used the following cases. Input numbers
+are zero-based manifest indices. Page numbers start at one.
+
+| Corpus | Input | Selected pages |
+| --- | ---: | --- |
+| Original | 160 | 1, 82, 164 |
+| Original | 165 | 1, 37, 74 |
+| Original | 195 | 1, 26, 52 |
+| Original | 352 | 1, 3, 5 |
+| Original | 703 | 1, 2, 4 |
+| Additional | 0 | 1, 2, 10, 50, 151, 300 |
+
+Each runtime passed 20 of the 21 checks. Additional input 0 page 2
+was entirely white in Ghostscript and both renderers, with zero absolute
+error. It fails the nonblank gate and has no defined relative ink error.
+The reporter now emits null for that ratio. All 21 selected pages had
+matching MAE in the two runtimes. This is a sample, not a whole-job scan.
+
+A separate cold run of input 195 page 26 spent 38.563 s in JS and
+3.276 s in Wasm opening the document and executing through the target
+page. Rendering and delivering all strips took 0.200 s in JS and 0.574 s
+in Wasm. The runner reports these phases as openMs and bandMs.
+
+For the paired 40-page sample (indices 0 through 975 in steps of 25),
+fresh Chromium Wasm processes ran serially in baseline, packed, packed,
+baseline order. The baseline uses 1412f3d8 with AFP 2e1b94dc. Both
+versions populated a typed destination with 192-row strips. All 160
+checks passed with identical quality metrics per input.
+
+| Metric across two runs per build | Baseline | Packed |
+| --- | ---: | ---: |
+| Total measured time | 47.528 s | 33.240 s |
+| Open and execute | 3.455 s | 3.155 s |
+| Render strips and transfer | 44.073 s | 30.084 s |
+| Pooled median per page | 245.80 ms | 192.75 ms |
+| Maximum sampled Chromium tree PSS | 549.0 MiB | 524.8 MiB |
+
+Total time fell by 30.1% and strip rendering plus transfer by 31.7%.
+Summed over both repetitions, 36 of 40 pages improved in total time.
+The sample is too small to extrapolate the speedup to the full corpus.

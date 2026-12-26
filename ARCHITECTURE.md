@@ -1,7 +1,14 @@
 # Architecture
 
 ## Dependency rule
-The interpreter and graphics model depend only on java.base. Output adapters depend on the graphics model, never the other way around. Java2D is confined to its adapter. No external runtime dependencies.
+The portable interpreter uses java.base and the portable part of
+[document-core](docs/document-core.md). GraphicsModel retains PostScript
+semantics. PostScriptPage replays its drawings through the shared Page
+contract. Java2DRenderer uses the desktop PolygonRasterizer adapter over
+the same ScanConverter as the portable rasterizer. Device inks, PostScript
+image sources and the specialized desktop PNG encoder stay in JavaPostScript.
+The core has no runtime Maven dependencies and does not import either
+interpreter. AFP is a sibling consumer, not a runtime dependency.
 
 Source -> Lexer -> Interpreter -> GraphicsState -> immutable GraphicsModel.Page -> PageRenderer<T> -> output
 
