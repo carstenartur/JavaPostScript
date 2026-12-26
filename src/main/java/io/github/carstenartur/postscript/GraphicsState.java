@@ -175,11 +175,7 @@ final class GraphicsState {
             throw new IllegalArgumentException("undefinedresult");
         matrix=n;
     }
-    Matrix inverseMatrix(){
-        double det=matrix.a()*matrix.d()-matrix.b()*matrix.c();
-        if(det==0||!Double.isFinite(det))throw new IllegalArgumentException("undefinedresult");
-        return new Matrix(matrix.d()/det,-matrix.b()/det,-matrix.c()/det,matrix.a()/det,(matrix.c()*matrix.f()-matrix.d()*matrix.e())/det,(matrix.b()*matrix.e()-matrix.a()*matrix.f())/det);
-    }
+    Matrix inverseMatrix(){return matrix.inverse();}
     List<Segment> normalizedPath(){return PathOperations.normalize(pathSnapshot(),tick);}
     void appendOutline(List<Segment> outline,Matrix transform){
         for(var segment:outline){

@@ -15,6 +15,12 @@ public final class GraphicsModel {
     public record Matrix(double a,double b,double c,double d,double e,double f) {
         public static Matrix identity() { return new Matrix(1,0,0,1,0,0); }
         public Point apply(double x,double y) { return new Point(a*x+c*y+e,b*x+d*y+f); }
+        /** Inverse affine transform. A singular transform raises PostScript undefinedresult. */
+        public Matrix inverse(){
+            double det=a*d-b*c;
+            if(det==0||!Double.isFinite(det))throw new IllegalArgumentException("undefinedresult");
+            return new Matrix(d/det,-b/det,-c/det,a/det,(c*f-d*e)/det,(b*e-a*f)/det);
+        }
         public Matrix concat(Matrix m) {
             return new Matrix(a*m.a+c*m.b,b*m.a+d*m.b,a*m.c+c*m.d,b*m.c+d*m.d,
                 a*m.e+c*m.f+e,b*m.e+d*m.f+f);

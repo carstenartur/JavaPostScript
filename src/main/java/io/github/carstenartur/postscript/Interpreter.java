@@ -1233,11 +1233,7 @@ public final class Interpreter {
             long rowBytes=((long)width*perSource*bits+7)/8;
             long encodedLength=rowBytes*height*sources.size();
             if(encodedLength>maxImageSamples)throw error("limitcheck");
-            double det=m.a()*m.d()-m.b()*m.c();
-            if(det==0||!Double.isFinite(det))throw error("undefinedresult");
-            var inverse=new GraphicsModel.Matrix(m.d()/det,-m.b()/det,-m.c()/det,m.a()/det,
-                (m.c()*m.f()-m.d()*m.e())/det,(m.b()*m.e()-m.a()*m.f())/det);
-            var placement=graphics.matrix().concat(inverse);
+            var placement=graphics.matrix().concat(m.inverse());
             byte[] samples=new byte[(int)count];
             if(bits==8&&!multiple&&identity){
                 new ImageInput(sources.getFirst(),depth).copy8(samples);
@@ -1411,24 +1407,40 @@ public final class Interpreter {
             if(nativeFonts.size()+faceCount>=200)clearNativeFonts();
             var program=new Type1FontProgram(glyphs,subrs,lenIV,limit,glyphBudget);nativeFonts.put(chars,program);return program;
         }
-        Type1Outline.Glyph nativeText(Type1FontProgram program,String text,boolean outlines){
+        private List<?> fontEncoding(){
             if(!(currentFont.get("Encoding") instanceof List<?> encoding))throw error("invalidfont");
+            return encoding;
+        }
+        private static Name encodedGlyph(List<?> encoding,int code){
+            if(code>=encoding.size()||!(encoding.get(code) instanceof Name name))throw error("invalidfont");
+            return name;
+        }
+        private void appendGlyph(List<GraphicsModel.Segment> path,List<GraphicsModel.Segment> outline,
+                                 double dx,double dy){
+            for(var segment:outline){
+                tick();
+                path.add(switch(segment){
+                    case GraphicsModel.Move(var p)->new GraphicsModel.Move(offsetPoint(p,dx,dy));
+                    case GraphicsModel.Line(var p)->new GraphicsModel.Line(offsetPoint(p,dx,dy));
+                    case GraphicsModel.Curve(var a,var b,var p)->new GraphicsModel.Curve(
+                            offsetPoint(a,dx,dy),offsetPoint(b,dx,dy),offsetPoint(p,dx,dy));
+                    case GraphicsModel.Close ignored->segment;
+                });
+            }
+        }
+        private static GraphicsModel.Point offsetPoint(GraphicsModel.Point p,double dx,double dy){
+            return new GraphicsModel.Point(p.x()+dx,p.y()+dy);
+        }
+        Type1Outline.Glyph nativeText(Type1FontProgram program,String text,boolean outlines){
+            var encoding=fontEncoding();
             double x=0,y=0;var path=new ArrayList<GraphicsModel.Segment>();
             for(int i=0;i<text.length();i++){
                 tick();int code=text.charAt(i);
-                if(code>=encoding.size()||!(encoding.get(code) instanceof Name name))throw error("invalidfont");
+                var name=encodedGlyph(encoding,code);
                 var glyph=program.glyph(name.text());
                 if(Boolean.TRUE.equals(currentFont.get("__VerticalCID"))&&glyph.advance().y()==0&&glyph.advance().x()!=0)
                     throw error("invalidfont: vertical CID requires an explicit sbw displacement");
-                if(outlines)for(var segment:glyph.path()){
-                    tick();final double dx=x,dy=y;
-                    path.add(switch(segment){
-                        case GraphicsModel.Move(var p)->new GraphicsModel.Move(new GraphicsModel.Point(p.x()+dx,p.y()+dy));
-                        case GraphicsModel.Line(var p)->new GraphicsModel.Line(new GraphicsModel.Point(p.x()+dx,p.y()+dy));
-                        case GraphicsModel.Curve(var a,var b,var p)->new GraphicsModel.Curve(new GraphicsModel.Point(a.x()+dx,a.y()+dy),new GraphicsModel.Point(b.x()+dx,b.y()+dy),new GraphicsModel.Point(p.x()+dx,p.y()+dy));
-                        case GraphicsModel.Close ignored->segment;
-                    });
-                }
+                if(outlines)appendGlyph(path,glyph.path(),x,y);
                 x+=glyph.advance().x();y+=glyph.advance().y();
             }
             return new Type1Outline.Glyph(new GraphicsModel.Point(x,y),path);
@@ -1606,21 +1618,13 @@ public final class Interpreter {
         }
         FontMetricsProvider.Glyph trueTypeText(String text,boolean outlines){
             if(currentFont.containsKey("__CIDGlyph"))return embeddedGlyph(integer(currentFont.get("__CIDGlyph")),outlines);
-            if(!(currentFont.get("Encoding") instanceof List<?> encoding))throw error("invalidfont");
+            var encoding=fontEncoding();
             double x=0,y=0;var path=new ArrayList<GraphicsModel.Segment>();
             for(int i=0;i<text.length();i++){
                 tick();int code=text.charAt(i);
-                if(code>=encoding.size()||!(encoding.get(code) instanceof Name glyphName))throw error("invalidfont");
+                var glyphName=encodedGlyph(encoding,code);
                 var glyph=trueTypeGlyph(glyphName,outlines);
-                if(outlines)for(var segment:glyph.path()){
-                    tick();double dx=x,dy=y;
-                    path.add(switch(segment){
-                        case GraphicsModel.Move(var p)->new GraphicsModel.Move(new GraphicsModel.Point(p.x()+dx,p.y()+dy));
-                        case GraphicsModel.Line(var p)->new GraphicsModel.Line(new GraphicsModel.Point(p.x()+dx,p.y()+dy));
-                        case GraphicsModel.Curve(var a,var b,var p)->new GraphicsModel.Curve(new GraphicsModel.Point(a.x()+dx,a.y()+dy),new GraphicsModel.Point(b.x()+dx,b.y()+dy),new GraphicsModel.Point(p.x()+dx,p.y()+dy));
-                        case GraphicsModel.Close ignored->segment;
-                    });
-                }
+                if(outlines)appendGlyph(path,glyph.path(),x,y);
                 x+=glyph.advance().x();y+=glyph.advance().y();
             }
             return new FontMetricsProvider.Glyph(new GraphicsModel.Point(x,y),path);
@@ -1701,10 +1705,10 @@ public final class Interpreter {
                     }
                     if(type==42){var glyph=trueTypeText(text,true);paintTextOutline(glyph.advance(),glyph.path(),depth);return;}
                     if(type==3){
-                        if(!(currentFont.get("Encoding") instanceof List<?> encoding))throw error("invalidfont");
+                        var encoding=fontEncoding();
                         for(int i=0;i<text.length();i++){
                             tick();int code=text.charAt(i);
-                            if(code>=encoding.size()||!(encoding.get(code) instanceof Name glyph))throw error("invalidfont");
+                            var glyph=encodedGlyph(encoding,code);
                             if(currentFont.get("BuildGlyph") instanceof Procedure builder)type3Glyph(builder,glyph,depth);
                             else type3Glyph(procedure(currentFont.get("BuildChar")),(double)code,depth);
                         }
@@ -1795,17 +1799,20 @@ public final class Interpreter {
         final long[] boundPairs=operatorPairs==null?null:new long[opcodeCount*opcodeCount];
         boolean paintingPattern;
         boolean uncoloredPattern;
+        private void popDeviceColor(GraphicsState.Space space){
+            switch(space){
+                case DeviceGray -> graphics.gray(stack.popNumber());
+                case DeviceRGB -> {double b=stack.popNumber(),g=stack.popNumber(),r=stack.popNumber();graphics.rgb(r,g,b);}
+                case DeviceCMYK -> {double k=stack.popNumber(),y=stack.popNumber(),m=stack.popNumber(),c=stack.popNumber();graphics.cmyk(c,m,y,k);}
+            }
+        }
         void selectPattern(Object value){
             if(paintingPattern)throw error("unsupported: recursive pattern");
             if(!(value instanceof Dictionary d)||!d.containsKey("PatternMatrix"))throw error("typecheck");
             int paintType=integer(d.get("PaintType"));var base=graphics.patternBase();
             if(paintType==2){
                 if(base==null)throw error("rangecheck: uncolored pattern requires a base color space");
-                switch(base){
-                    case DeviceGray -> graphics.gray(stack.popNumber());
-                    case DeviceRGB -> {double b=stack.popNumber(),g=stack.popNumber(),r=stack.popNumber();graphics.rgb(r,g,b);}
-                    case DeviceCMYK -> {double k=stack.popNumber(),y=stack.popNumber(),m=stack.popNumber(),c=stack.popNumber();graphics.cmyk(c,m,y,k);}
-                }
+                popDeviceColor(base);
                 graphics.setPatternSpace(base);
             }else if(paintType!=1||base!=null)throw error("rangecheck: pattern paint type");
             graphics.setPattern(new PatternPaint(d,matrix(d.get("PatternMatrix")),paintType==2));
@@ -1960,8 +1967,7 @@ public final class Interpreter {
             double[] coords=type==1?new double[0]:numberArray(d.get("Coords"),type==2?4:6);
             var saved=graphics.checkpoint();
             try{
-                graphics.clearPattern();
-                if(d.containsKey("BBox")){double[] b=numberArray(d.get("BBox"),4);if(b[2]<b[0]||b[3]<b[1])throw error("rangecheck");graphics.rectClip(new double[]{b[0],b[1],b[2]-b[0],b[3]-b[1]});}
+                prepareShading(d);
                 var bounds=graphics.clipBounds();
                 if(bounds[0]>=bounds[2]||bounds[1]>=bounds[3])return;
                 if(type==1){
@@ -2025,10 +2031,16 @@ public final class Interpreter {
             if(patches.isEmpty())return;
             var saved=graphics.checkpoint();
             try{
-                graphics.clearPattern();
-                if(d.containsKey("BBox")){double[] b=numberArray(d.get("BBox"),4);if(b[2]<b[0]||b[3]<b[1])throw error("rangecheck");graphics.rectClip(new double[]{b[0],b[1],b[2]-b[0],b[3]-b[1]});}
+                prepareShading(d);
                 graphics.shade(new PatchShading(type,space.name(),patches,fn,graphics.matrix(),cmykTransform));
             }finally{graphics.restoreCheckpoint(saved);}
+        }
+        private void prepareShading(Dictionary d){
+            graphics.clearPattern();
+            if(!d.containsKey("BBox"))return;
+            double[] b=numberArray(d.get("BBox"),4);
+            if(b[2]<b[0]||b[3]<b[1])throw error("rangecheck");
+            graphics.rectClip(new double[]{b[0],b[1],b[2]-b[0],b[3]-b[1]});
         }
         record MeshPoint(int flag,MeshShading.Vertex vertex){}
         void meshShade(Dictionary d,int type,GraphicsState.Space space,int components){
@@ -2092,8 +2104,7 @@ public final class Interpreter {
             if(triangles.isEmpty())return;
             var saved=graphics.checkpoint();
             try{
-                graphics.clearPattern();
-                if(d.containsKey("BBox")){double[] b=numberArray(d.get("BBox"),4);if(b[2]<b[0]||b[3]<b[1])throw error("rangecheck");graphics.rectClip(new double[]{b[0],b[1],b[2]-b[0],b[3]-b[1]});}
+                prepareShading(d);
                 graphics.shade(new MeshShading(space.name(),triangles,fn,graphics.matrix(),cmykTransform));
             }finally{graphics.restoreCheckpoint(saved);}
         }
@@ -3425,11 +3436,7 @@ public final class Interpreter {
                 case SETCOLOR -> {
                     checkColorChange();if(graphics.colors().customSpace instanceof ColorDefinition d){var values=new double[d.inputs()];for(int j=values.length-1;j>=0;j--)values[j]=stack.popNumber();setCustomColor(d,values);break;}
                     if(graphics.patternSpace()){selectPattern(pop());break;}
-                    switch(graphics.space()){
-                        case DeviceGray -> graphics.gray(stack.popNumber());
-                        case DeviceRGB -> {double b=stack.popNumber(),g=stack.popNumber(),r=stack.popNumber();graphics.rgb(r,g,b);}
-                        case DeviceCMYK -> {double k=stack.popNumber(),y=stack.popNumber(),m=stack.popNumber(),c=stack.popNumber();graphics.cmyk(c,m,y,k);}
-                    }
+                    popDeviceColor(graphics.space());
                 }
                 case SETCMYKCOLOR -> {checkColorChange();double k=stack.popNumber(),y=stack.popNumber(),m=stack.popNumber(),c=stack.popNumber();graphics.cmyk(c,m,y,k);}
                 case CURRENTRGBCOLOR -> {var color=graphics.color();push(color.red());push(color.green());push(color.blue());}
@@ -3529,10 +3536,7 @@ public final class Interpreter {
                 }
                 case INVERTMATRIX -> {
                     Object target=pop();var m=matrix(pop());
-                    double det=m.a()*m.d()-m.b()*m.c();
-                    if(det==0||!Double.isFinite(det)) throw error("undefinedresult");
-                    writeMatrix(target,new GraphicsModel.Matrix(m.d()/det,-m.b()/det,-m.c()/det,m.a()/det,
-                        (m.c()*m.f()-m.d()*m.e())/det,(m.b()*m.e()-m.a()*m.f())/det));
+                    writeMatrix(target,m.inverse());
                 }
                 case CONCAT -> graphics.concat(matrix(pop()));
                 case TRANSLATE -> {Object top=pop();boolean array=top instanceof List<?>;double y=array?stack.popNumber():number(top),x=stack.popNumber();var m=new GraphicsModel.Matrix(1,0,0,1,x,y);if(array) writeMatrix(top,m);else graphics.concat(m); }

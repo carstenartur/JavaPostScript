@@ -59,3 +59,22 @@ writes `target/jmh-results.json`. See [development options](DEVELOPMENT.md)
 and [charts](benchmarks/CHARTS.md). Separate parser, execution, graphics,
 raster, PNG and whole-document costs. Use matched baselines and report
 uncertainty and allocation rates. Retain dated reports with their revisions.
+
+## Isolating Java changes
+
+To compare two local JARs without native compilation, use the same five
+fixtures, JDK 25 and Python with Pillow. Keep builds and other CPU-intensive
+work out of the measurement window.
+
+```sh
+python3 benchmarks/compare_local.py "$NEXT" --java-only --baseline-jar "$BASE" \
+  --warmup 400 --samples 300 > target/java-paired.json
+```
+
+Each document runs in eight fresh JVMs with a fixed 256 MiB heap. The order
+is ABBA then BAAB, where A is the baseline. This yields 1,200 timed conversions
+per build for the settings above. The driver requires byte-identical final
+PNGs across all eight processes, including transparency. Compare median and
+p95 across the pooled measurements and inspect per-process variation.
+The JSON already contains both orders. Use `pool_reversed.py` only for
+the separate native comparison protocol.

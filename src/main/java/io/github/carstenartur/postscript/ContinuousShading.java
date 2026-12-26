@@ -38,15 +38,23 @@ public record ContinuousShading(int type, String colorSpace, List<Double> coords
             return bounded(functions.get(i).component(encode.get(2*i)+f*(encode.get(2*i+1)-encode.get(2*i)),channel),channel);
         }
     }
+    private static double normalizedSample(byte[] data,long index,int bits){
+        long offset=index*bits;
+        if(bits==8)return (data[(int)index]&255)/255.0;
+        long value=0;
+        for(int i=0;i<bits;i++){
+            long at=offset+i;
+            value=(value<<1)|((data[(int)(at>>>3)]>>>(7-(int)(at&7)))&1);
+        }
+        return value/(double)((1L<<bits)-1);
+    }
     /** One-dimensional, linearly interpolated sampled function. */
     public record Sampled(List<Double> domain,List<Double> range,int size,int bits,List<Double> encode,List<Double> decode,byte[] data) implements Function {
         public Sampled {domain=List.copyOf(domain);range=List.copyOf(range);encode=List.copyOf(encode);decode=List.copyOf(decode);data=data.clone();}
         @Override public byte[] data(){return data.clone();}
         private double sample(int index,int channel){
             int channels=range.size()/2;
-            long offset=((long)index*channels+channel)*bits,value=0;
-            for(int i=0;i<bits;i++){long at=offset+i;value=(value<<1)|((data[(int)(at>>>3)]>>>(7-(int)(at&7)))&1);}
-            return value/(double)((1L<<bits)-1);
+            return normalizedSample(data,(long)index*channels+channel,bits);
         }
         public double component(double input,int channel){
             double t=(Math.clamp(input,domain.get(0),domain.get(1))-domain.get(0))/(domain.get(1)-domain.get(0));
@@ -70,9 +78,7 @@ public record ContinuousShading(int type, String colorSpace, List<Double> coords
         @Override public byte[] data(){return data.clone();}
         private double sample(int x,int y,int channel){
             int channels=range.size()/2;
-            long offset=(((long)y*width+x)*channels+channel)*bits,value=0;
-            for(int i=0;i<bits;i++){long at=offset+i;value=(value<<1)|((data[(int)(at>>>3)]>>>(7-(int)(at&7)))&1);}
-            return value/(double)((1L<<bits)-1);
+            return normalizedSample(data,((long)y*width+x)*channels+channel,bits);
         }
         public double component(double input,int channel){throw new IllegalArgumentException("rangecheck: two-dimensional function");}
         private double encoded(double x,int axis,int size){

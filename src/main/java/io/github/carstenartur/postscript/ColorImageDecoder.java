@@ -17,10 +17,7 @@ record ColorImageDecoder(int limit,int maxImagePixels,int maxImageSamples,CmykCo
         long pixels=(long)width*height,row=(long)width*components;
         if(width==0||height==0||pixels>maxImagePixels||pixels>maxImageSamples/Math.max(channels,components)||
                 row>limit||((long)width*stride*bits+7)/8*inputs.size()*height+(alpha==null?0:alpha.packedSize())>maxImageSamples)throw new IllegalArgumentException("limitcheck");
-        double det=m.a()*m.d()-m.b()*m.c();if(det==0||!Double.isFinite(det))throw new IllegalArgumentException("undefinedresult");
-        var placement=ctm.concat(new GraphicsModel.Matrix(m.d()/det,-m.b()/det,-m.c()/det,m.a()/det,
-                (m.c()*m.f()-m.d()*m.e())/det,(m.b()*m.e()-m.a()*m.f())/det));
-
+        var placement=ctm.concat(m.inverse());
         var rgb=new byte[(int)pixels*channels];
         // Interleaved device CMYK needs only one pixel of scratch storage.
         // Preserve row ordering for procedures and masks on the general path.

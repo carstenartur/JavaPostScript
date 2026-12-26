@@ -145,7 +145,11 @@ This check uses local archives and does not query a registry.
 ## Release evidence
 
 A successful rehearsal refreshes `target/rehearsal.md` with the Git tree,
-tool versions, optional checks and verified runtime digests. It leaves edited
+tool versions, test and skip counts, coverage, duplication groups, optional
+checks and verified runtime digests. The rehearsal installs the staged npm
+archive offline in a fresh directory, checks the worker and Wasm exports and
+compares SVG output from Java, JavaScript and Wasm. Coverage comes from
+the quality build before the separate integration runs. It leaves edited
 release notes untouched. Copy the draft into a new report or update an existing
 one after checking the versions and coverage.
 

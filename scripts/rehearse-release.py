@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import xml.etree.ElementTree as ET
 
 root = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser(description=__doc__)
@@ -70,6 +71,28 @@ def build(folder, validate):
     run(folder, sys.executable, "scripts/prepare-distribution.py")
 
 
+def quality_summary(build):
+    lines = ["## Local checks", "", "| Suite | Tests | Skipped |", "| --- | ---: | ---: |"]
+    for directory, label in (("surefire-reports", "Unit and corpus"), ("failsafe-reports", "Integration")):
+        suites = [ET.parse(report).getroot() for report in (build / directory).glob("TEST-*.xml")]
+        total = sum(int(suite.attrib["tests"]) for suite in suites)
+        skipped = sum(int(suite.attrib["skipped"]) for suite in suites)
+        if total <= skipped or any(int(suite.attrib[key]) for suite in suites for key in ("errors", "failures")):
+            raise SystemExit(f"Missing successful {label} results or failing tests")
+        lines.append(f"| {label} | {total} | {skipped} |")
+    lines.extend(["", "Coverage from the quality build", ""])
+    coverage = ET.parse(build / "site/jacoco/jacoco.xml").getroot()
+    for kind in ("LINE", "BRANCH"):
+        counter = coverage.find(f"counter[@type='{kind}']")
+        covered = int(counter.attrib["covered"])
+        total = covered + int(counter.attrib["missed"])
+        lines.append(f"- {kind.title()} coverage {covered}/{total} ({covered/total:.1%})")
+    groups = ET.parse(build / "cpd.xml").findall("{*}duplication")
+    lines.append(f"- CPD duplicate groups {len(groups)}")
+    lines.append("- Offline Java, JavaScript and Wasm consumers produced identical SVG output.")
+    return lines
+
+
 def write_evidence(folder, tree):
     distribution = folder / "target/distribution"
     jar, = (path for path in distribution.glob("*.jar")
@@ -83,7 +106,7 @@ def write_evidence(folder, tree):
     lines.extend(["", "Two independent builds compared. Browser and PDF/A checks passed.",
                   "Strict EPS corpus " + ("passed." if args.corpus else "not requested."),
                   "CMYK table " + ("tested." if args.rgb else "not requested."), "",
-                  "## Build environment", ""])
+                  *quality_summary(folder / "target"), "", "## Build environment", ""])
     for command in (["java", "-version"], ["mvn", "-version"], ["node", "--version"],
                     ["npm", "--version"], ["gs", "--version"], [sys.executable, "--version"]):
         result = subprocess.run(command, env=env, capture_output=True, text=True, check=True)
@@ -113,6 +136,7 @@ with tempfile.TemporaryDirectory(dir=target) as tmp:
         env["POSTSCRIPT_EPS_CORPUS"] = "1"
     run(primary, sys.executable, "scripts/verify-distribution.py", "--browser", "--srgb", profile,
         "--compare-with", repeat / "target/distribution")
+    run(primary, sys.executable, "scripts/smoke-consumers.py")
     notes = write_evidence(primary, tree)
     if snapshot() != tree or destination.exists():
         raise SystemExit("Source index or output directory changed during release checks")

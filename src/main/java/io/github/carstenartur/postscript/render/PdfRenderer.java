@@ -51,9 +51,8 @@ public final class PdfRenderer implements PageRenderer<byte[]> {
     private static String array(List<Double> values){var result=new StringBuilder("[");for(double value:values)result.append(num(value)).append(' ');return result.append(']').toString();}
     private static String matrix(Matrix m){return numbers(m.a(),m.b(),m.c(),m.d(),m.e(),m.f())+"cm\n";}
     private static Matrix inverse(Matrix m){
-        double det=m.a()*m.d()-m.b()*m.c();
-        if(!Double.isFinite(det)||det==0)throw new IllegalArgumentException("singular PDF stroke");
-        return new Matrix(m.d()/det,-m.b()/det,-m.c()/det,m.a()/det,(m.c()*m.f()-m.d()*m.e())/det,(m.b()*m.e()-m.a()*m.f())/det);
+        try{return m.inverse();}
+        catch(IllegalArgumentException ex){throw new IllegalArgumentException("singular PDF stroke",ex);}
     }
     private static final class Limited extends OutputStream {
         final OutputStream target;final long limit;long count;
