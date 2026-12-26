@@ -10,6 +10,17 @@ const mask = `20 20 scale << /ImageType 3 /InterleaveType 3
     /ImageMatrix [2 0 0 -1 0 1] /Decode [0 1] /DataSource <40> >> >> image`;
 const cases = {
   stencil: mask,
+  binaryScope: "currentfile eexec d9d66f633cca5402f196613145c642cd623bef8a1a289a99fa95f24bfa5caf9975db24cb3db301968c960f633e05ae440cd01268\n{2 3 4 5 rectfill} if",
+  hexDefinition: "currentfile eexec d9d66f632a4812fbae89f8a58f6531e5c87ba80e5ac7f297101b41ac04d77f83c3f9765d1fd90889308603303f98000e9cbcd198912be9\nx 42 eq {2 3 4 5 rectfill} if",
+  stringDefinition: "<d9d66f632a4812fbae89f8a58f6531e5c87ba80e5ac7f297101b41ac04d77f83c3f9765d1fd90889308603303f98000e9cbcd198912be9> eexec x 42 eq {2 3 4 5 rectfill} if",
+  cvnExecutable: "(add) cvx cvn xcheck {2 3 4 5 rectfill} if",
+  cvnInterval: "(1add) cvx 1 3 getinterval cvn xcheck {2 3 4 5 rectfill} if",
+  native12: "20 20 scale 2 1 12 [2 0 0 -1 0 1] <fff000555000fffaaa> false 3 colorimage",
+  planar12: "20 20 scale 2 1 12 [2 0 0 -1 0 1] <fff000> <000fff> <555aaa> true 3 colorimage",
+  vmAlias: "/a (hello) def save (ABCD) /ReusableStreamDecode filter a 1 4 getinterval readstring pop pop restore a (hABCD) eq {2 3 4 5 rectfill} if",
+  binaryReject: "{<d9d66f6370d542d7d77710141aad74075a65e2f8f97e740d3d060fb7d056da29b1c3c1b2> eexec} stopped {clear 2 3 4 5 rectfill} if",
+  binaryDefinition: 'currentfile eexec ' + Buffer.from("d9d66f632a4812fbae89f8a58f6531e5c87ba80e5ac7f297101b41ac04d77f83c3f9765d1fd90889308603303f98000e9cbcd198912be9", 'hex').toString('latin1') +
+    '\n' + '0'.repeat(512) + '\npop\nx 42 eq {2 3 4 5 rectfill} if',
   radix: '16#A (2#11 rest) cvi 8#6 36#B rectfill',
   globalProc: 'save true setglobal { 2 3 6 8 rectfill } false setglobal exch restore dup gcheck {exec} {pop} ifelse',
   gray16: '20 20 scale 4 1 16 [4 0 0 -1 0 1] <00005555aaaaffff> image',

@@ -69,7 +69,8 @@ public final class Lexer {
         private final IntSupplier filtered;
         private final int maxSourceChars;
         private int base;
-        private final StringBuilder buffer=new StringBuilder();
+        private byte[] buffer;
+        private int buffered;
         private boolean eof;
         private final int maxTokens;
         private int i,count;
@@ -82,6 +83,7 @@ public final class Lexer {
         Cursor(IntSupplier filtered,int maxTokens){this(filtered,maxTokens,1_000_000);}
         Cursor(IntSupplier filtered,int maxTokens,int maxSourceChars){
             this.source=null;this.filtered=Objects.requireNonNull(filtered);
+            buffer=new byte[256];
             if(maxTokens<=0||maxSourceChars<=0)throw new IllegalArgumentException("lexical limit");
             this.maxTokens=maxTokens;this.maxSourceChars=maxSourceChars;
         }
@@ -102,17 +104,34 @@ public final class Lexer {
         /** Drop consumed input, but never discard the active token or unread lookahead. */
         private void compact(){
             if(source==null&&i-base>=8192){
-                buffer.delete(0,i-base);base=i;
-                if(buffer.capacity()>65536&&buffer.length()<8192)buffer.trimToSize();
+                buffered-=i-base;
+                if(buffered>0)System.arraycopy(buffer,i-base,buffer,0,buffered);
+                base=i;
+                if(buffer.length>65536&&buffered<8192)buffer=java.util.Arrays.copyOf(buffer,8192);
             }
         }
         private boolean available(int index){
             if(source!=null)return index<source.length();
-            while(buffer.length()<=index-base&&!eof){int b=filtered.getAsInt();if(b<0){eof=true;break;}if(b>255||(long)base+buffer.length()>=maxSourceChars)throw new IllegalArgumentException("lexical limit");buffer.append((char)b);}
-            return index-base<buffer.length();
+            int offset=index-base;
+            if(offset<buffered)return true;
+            return fill(offset);
         }
-        private char at(int index){return source!=null?source.charAt(index):buffer.charAt(index-base);}
-        private String slice(int start,int end){return source!=null?source.substring(start,end):buffer.substring(start-base,end-base);}
+        private boolean fill(int offset){
+            while(buffered<=offset&&!eof){
+                int b=filtered.getAsInt();
+                if(b<0){eof=true;break;}
+                if(b>255||buffered>=maxSourceChars-base)throw new IllegalArgumentException("lexical limit");
+                if(buffered==buffer.length)
+                    buffer=java.util.Arrays.copyOf(buffer,(int)Math.min(2L*buffered,maxSourceChars-base));
+                buffer[buffered++]=(byte)b;
+            }
+            return offset<buffered;
+        }
+        private char at(int index){return source!=null?source.charAt(index):(char)(buffer[index-base]&255);}
+        private String slice(int start,int end){
+            return source!=null?source.substring(start,end):
+                    new String(buffer,start-base,end-start,java.nio.charset.StandardCharsets.ISO_8859_1);
+        }
         private String knownWord(int start,int end,int hash){
             var table=KnownSpellings.TABLE;
             int slot=KnownSpellings.slot(hash,table.length);
@@ -158,13 +177,13 @@ public final class Lexer {
                 if(value>255)throw new IllegalArgumentException("non-byte input");
                 i++;return value;
             }
-            if(i-base<buffer.length()){int value=at(i++);compact();return value;}
+            if(i-base<buffered){int value=at(i++);compact();return value;}
             if(eof)return -1;
             int value=filtered.getAsInt();
             if(value<0){eof=true;return -1;}
             if(value>255||i>=maxSourceChars)throw new IllegalArgumentException("lexical limit");
-            buffer.setLength(0);base=++i;
-            if(buffer.capacity()>65536)buffer.trimToSize();
+            buffered=0;base=++i;
+            if(buffer.length>65536)buffer=new byte[256];
             return value;
         }
         private int binaryByte(int at){if(!available(at)||at(at)>255)throw BinaryTokens.syntax();return at(at);}

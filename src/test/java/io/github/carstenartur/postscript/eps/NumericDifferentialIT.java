@@ -8,6 +8,19 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class NumericDifferentialIT {
+    @Test void stringSavePrograms() throws Exception {
+        var programs=new ArrayList<String>();
+        for(int b=0;b<=255;b+=17){
+            String hex=String.format(Locale.ROOT,"%02X",b);
+            String prefix="/s (ABC) def save ";
+            String suffix=" restore s 1 get";
+            programs.add(prefix+"s 1 "+b+" put"+suffix);
+            programs.add(prefix+"s 1 <"+hex+"> putinterval"+suffix);
+            programs.add(prefix+"<"+hex+"> s 1 1 getinterval copy pop"+suffix);
+            programs.add(prefix+"("+hex+") /ReusableStreamDecode filter s 1 1 getinterval readhexstring pop pop"+suffix);
+        }
+        compare(programs,"string-save-differential");
+    }
     @Test void radixPrograms() throws Exception {
         var programs=new ArrayList<String>();
         for(int base=2;base<=36;base++){
@@ -197,7 +210,7 @@ class NumericDifferentialIT {
             assertEquals(1,result.size(),program);
             double actual=result.getFirst(),error=Math.abs(expected-actual);
             // Ghostscript == prints limited precision and its reals need not be doubles.
-            boolean exact=name.equals("random-differential")||name.equals("vm-differential")||name.equals("combined-differential")||name.equals("control-differential")||name.equals("composite-differential")||name.equals("stack-differential")||program.endsWith(" add")||program.endsWith(" sub")||program.endsWith(" mul")||program.endsWith(" idiv")||program.endsWith(" mod");
+            boolean exact=name.equals("string-save-differential")||name.equals("radix-differential")||name.equals("random-differential")||name.equals("vm-differential")||name.equals("combined-differential")||name.equals("control-differential")||name.equals("composite-differential")||name.equals("stack-differential")||program.endsWith(" add")||program.endsWith(" sub")||program.endsWith(" mul")||program.endsWith(" idiv")||program.endsWith(" mod");
             double tolerance=exact?0:Math.max(1e-6,Math.abs(expected)*1e-5);
             boolean ok=Double.isFinite(actual)&&error<=tolerance;
             if(!ok) failures++;

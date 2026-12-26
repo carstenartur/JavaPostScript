@@ -87,6 +87,12 @@ with tempfile.TemporaryDirectory() as tmp:
     cases["gray16"] = "20 20 scale 4 1 16 [4 0 0 -1 0 1] <00005555aaaaffff> image showpage"
     cases["color16"] = "20 20 scale 2 1 16 [2 0 0 -1 0 1] <ffff000000000000ffff0000> false 3 colorimage showpage"
     cases["patternComponents"] = "/p << /PatternType 1 /PaintType 2 /TilingType 1 /BBox [0 0 4 4] /XStep 4 /YStep 4 /PaintProc {pop 0 0 2 4 rectfill} >> matrix makepattern def [/Pattern /DeviceRGB] setcolorspace 0 1 0 p setcolor currentcolor pop pop 1 eq exch 0 eq and {0 0 12 8 rectfill} if showpage"
+    cases["hexDefinition"] = "currentfile eexec d9d66f632a4812fbae89f8a58f6531e5c87ba80e5ac7f297101b41ac04d77f83c3f9765d1fd90889308603303f98000e9cbcd198912be9\nx 42 eq {2 3 4 5 rectfill} if showpage"
+    cases["stringDefinition"] = "<d9d66f632a4812fbae89f8a58f6531e5c87ba80e5ac7f297101b41ac04d77f83c3f9765d1fd90889308603303f98000e9cbcd198912be9> eexec x 42 eq {2 3 4 5 rectfill} if showpage"
+    cases["cvnInterval"] = "(1add) cvx 1 3 getinterval cvn xcheck {2 3 4 5 rectfill} if showpage"
+    cases["native12"] = "20 20 scale 2 1 12 [2 0 0 -1 0 1] <fff000555000fffaaa> false 3 colorimage showpage"
+    cases["planar12"] = "20 20 scale 2 1 12 [2 0 0 -1 0 1] <fff000> <000fff> <555aaa> true 3 colorimage showpage"
+    cases["vmAlias"] = "/a (hello) def save (ABCD) /ReusableStreamDecode filter a 1 4 getinterval readstring pop pop restore a (hABCD) eq {2 3 4 5 rectfill} if showpage"
     cases["copies"] = "<< /NumCopies 2 >> setpagedevice 1 1 2 2 rectfill copypage 2 2 3 3 rectfill showpage"
     for name, program in cases.items():
         source = root / (name + ".ps")

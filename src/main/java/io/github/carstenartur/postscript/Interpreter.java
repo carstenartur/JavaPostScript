@@ -392,14 +392,17 @@ public final class Interpreter {
             if(file instanceof Lexer.Cursor c&&c==input)return c.bytesAvailable();
             throw error("typecheck");
         }
-        void putStringByte(PsString s,int index,int value){
-            if(undoLog.active()&&!globalObject(s)){int old=s.get(index);undoLog.record(()->s.set(index,old));}
-            s.set(index,value);
+        // A restore reverts references but does not restore bytes in surviving strings.
+        void writeText(PsString target,int start,String text){
+            if(start<0||start>target.length()-text.length())throw error("rangecheck");
+            clearNativeFonts();
+            for(int i=0;i<text.length();i++){tick();target.set(start+i,text.charAt(i)&255);}
         }
         PsString prefix(PsString s,int n){return stringView(s,0,n);}
         PsString stringView(PsString s,int start,int n){
             var result=s.view(start,n);
             if(result!=s){if(globalObject(s))globalObjects.add(result);else if(undoLog.active())lifetime.view(result,s);}
+            if(executableStrings.contains(s))executableStrings.add(result);
             if(!isWritable(s))readOnlyObjects.add(result);
             return result;
         }
@@ -1209,8 +1212,8 @@ public final class Interpreter {
         }
         void rasterImage(RasterImage.Format format,int width,int height,int bits,GraphicsModel.Matrix m,List<?> sources,boolean multiple,double[] decode,int depth,boolean interpolate){
             int components=format.components();
-            if(bits!=1&&bits!=2&&bits!=4&&bits!=8&&bits!=12&&bits!=16)throw error("rangecheck");
-            if(bits==16&&format==RasterImage.Format.CMYK8&&cmykTransform!=null){
+            ImageSamples.validate(bits);
+            if(bits>8&&format==RasterImage.Format.CMYK8&&cmykTransform!=null){
                 // Apply the host transform before 8-bit output quantization.
                 customImage(null,format,null,null,width,height,bits,m,sources,multiple,
                         decode==null?new double[]{0,1,0,1,0,1,0,1}:decode,depth,interpolate);
@@ -1234,17 +1237,15 @@ public final class Interpreter {
             if(bits==8&&!multiple&&identity){
                 new ImageInput(sources.getFirst(),depth).copy8(samples);
             }else{
-                var inputs=new ArrayList<ImageInput>(sources.size());
-                for(var source:sources)inputs.add(new ImageInput(source,depth));
+                var inputs=new ArrayList<ImageSamples>(sources.size());
+                for(var source:sources)inputs.add(new ImageSamples(new ImageInput(source,depth)::next,bits));
                 int max=(1<<bits)-1;
                 for(int y=0;y<height;y++){
                     for(int channel=0;channel<inputs.size();channel++){
-                        var encoded=inputs.get(channel);int buffer=0,available=0;
+                        var encoded=inputs.get(channel);encoded.beginRow();
                         for(int x=0;x<width*perSource;x++){
                             tick();
-                            while(available<bits){buffer=(buffer<<8)|encoded.next();available+=8;}
-                            available-=bits;
-                            int value=(buffer>>>available)&max;
+                            int value=encoded.next();
                             int component=multiple?channel:x%components;
                             int index=multiple?(y*width+x)*components+channel:y*width*components+x;
                             if(identity)samples[index]=(byte)((value*255+max/2)/max);
@@ -1379,6 +1380,13 @@ public final class Interpreter {
             faceCount=0;
         }
         byte[] fontBytes(Object value){
+            if(value instanceof PsString string){
+                if(string.length()>remaining)throw error("execution limit");
+                remaining-=string.length();
+                var result=new byte[string.length()];
+                string.copyTo(0,result,0,result.length);
+                return result;
+            }
             String text=internalText(value);byte[] bytes=new byte[text.length()];
             for(int i=0;i<bytes.length;i++){tick();bytes[i]=(byte)text.charAt(i);}
             return bytes;
@@ -2466,7 +2474,11 @@ public final class Interpreter {
                         }
                         else if(target instanceof List<?> to&&source instanceof List<?> from){if(from.size()>to.size())throw error("rangecheck");var values=new ArrayList<>(from);for(int i=0;i<values.size();i++){tick();setArray(to,i,values.get(i));}push(values.size()==to.size()?to:arrayView(to,0,values.size()));}
                         else if(target instanceof Dictionary to&&source instanceof Dictionary from){for(var entry:from.entrySet()){tick();putDictionary(to,entry.getKey(),entry.getValue());}push(to);}
-                        else if(target instanceof PsString to){String value=textOperand(source);if(value.length()>to.length())throw error("rangecheck");for(int i=0;i<value.length();i++){tick();putStringByte(to,i,value.charAt(i)&255);}clearNativeFonts();push(prefix(to,value.length()));}
+                        else if(target instanceof PsString to){
+                            String value=textOperand(source);
+                            writeText(to,0,value);
+                            push(prefix(to,value.length()));
+                        }
                         else if(target instanceof GState to&&source instanceof GState from){var old=to.saved;var oldFont=to.font;if(undoLog.active())undoLog.record(()->{to.saved=old;to.font=oldFont;});to.saved=from.saved;to.font=from.font;push(to);}
                         else throw error("typecheck");
                     }
@@ -2492,14 +2504,13 @@ public final class Interpreter {
             switch(opcode){
                 case CVN -> {
                     Object value=pop();
-                    if(value instanceof PsString s) push(new Name(s.toString()));
-                    else if(value instanceof String s) push(new Name(s));
-                    else throw error("typecheck");
+                    String name=textOperand(value);
+                    push(executableStrings.contains(value)?Command.of(name):new Name(name));
                 }
                 case CVS -> {
                     Object target=pop(),value=pop();if(!(target instanceof PsString str))throw error("typecheck");
-                    writable(str);String text=valueText(value);if(text.length()>str.length())throw error("rangecheck");
-                    for(int i=0;i<text.length();i++){tick();putStringByte(str,i,text.charAt(i));}push(prefix(str,text.length()));
+                    writable(str);String text=valueText(value);
+                    writeText(str,0,text);push(prefix(str,text.length()));
                 }
                 case CVRS -> {
                     Object target=pop();int radix=integer(pop());double value=stack.popNumber();
@@ -2512,16 +2523,7 @@ public final class Interpreter {
                         if(value<Integer.MIN_VALUE||value>Integer.MAX_VALUE)throw error("rangecheck");
                         text=Integer.toUnsignedString((int)value,radix).toUpperCase(java.util.Locale.ROOT);
                     }
-                    if(text.length()>s.length())throw error("rangecheck");
-                    clearNativeFonts();
-                    for(int i=0;i<text.length();i++){
-                        tick();int index=i;
-                        if(undoLog.active()&&!globalObject(s)){int old=s.get(index);undoLog.record(()->s.set(index,old));}
-                        s.set(index,text.charAt(i));
-                    }
-                    var result=s.prefix(text.length());
-                    if(result!=s){if(globalObject(s))globalObjects.add(result);else if(undoLog.active())lifetime.view(result,s);}
-                    push(result);
+                    writeText(s,0,text);push(prefix(s,text.length()));
                 }
                 case CVI, CVR -> {
                     Object value=pop();
@@ -2865,18 +2867,32 @@ public final class Interpreter {
                 default -> throw new AssertionError(opcode);
             }
         }
+        private void executeFontStream(Object file,int depth){
+            if(encryptedInput!=null||depth>=maxExecStack-1)throw error("limitcheck");
+            if(dictionaries.size()>=maxDictStack)throw error("dictstackoverflow");
+            Lexer.Cursor source;
+            if(file instanceof Lexer.Cursor cursor&&cursor==input)source=cursor;
+            else if(file instanceof DecodeFilter||file instanceof VirtualFile)
+                source=new Lexer.Cursor(()->readFile(file),limit,maxSourceChars);
+            else source=new Lexer.Cursor(textOperand(file),limit,maxSourceChars);
+            var decoder=new EexecInput(source,this::tick);
+            var filtered=new Lexer.Cursor(decoder::read,limit,maxSourceChars);
+            var previous=input;
+            var saved=new ArrayList<>(dictionaries);
+            dictionaries.add(system);
+            encryptedInput=filtered;
+            input=filtered;
+            try{executeCursor(this,filtered,depth+1);}
+            finally{
+                input=previous;
+                encryptedInput=null;
+                dictionaries.clear();
+                dictionaries.addAll(saved);
+            }
+        }
         private void streamOperator(Opcode opcode,int depth){
             switch(opcode){
-                case EEXEC -> {
-                    Object file=pop();
-                    if(!(file instanceof Lexer.Cursor source)||source!=input) throw error("typecheck");
-                    if(encryptedInput!=null||depth>=127) throw error("limitcheck");
-                    var decoder=new EexecInput(source,this::tick);
-                    var filtered=new Lexer.Cursor(decoder::read,limit,maxSourceChars);
-                    encryptedInput=filtered;input=filtered;
-                    try {executeCursor(this,filtered,depth+1);}
-                    finally {input=source;encryptedInput=null;}
-                }
+                case EEXEC -> executeFontStream(pop(),depth);
                 case FILTER -> filter();
                 case CLOSEFILE -> {
                     Object file=pop();
@@ -2896,32 +2912,26 @@ public final class Interpreter {
                     if(!(target instanceof PsString s)||!isFile(file)) throw error("typecheck");
                     writable(s);
                     clearNativeFonts();
-                    boolean journal=undoLog.active()&&!globalObject(s);
                     boolean hex=opcode==Opcode.READHEXSTRING;
-                    int n=0,high=-1;
                     if(!hex&&s.length()==0)throw error("rangecheck");
-                    if(hex&&!journal&&file instanceof Lexer.Cursor cursor)n=cursor.readHexInto(s,this::tick);
-                    else {
-                    while(n<s.length()){
-                        tick();int value=readFile(file);
-                        if(value<0) break;
-                        if(hex){
-                            int digit=value>='0'&&value<='9'?value-'0':value>='a'&&value<='f'?value-'a'+10:value>='A'&&value<='F'?value-'A'+10:-1;
-                            if(digit<0) continue;
-                            if(high<0){high=digit;continue;}
-                            value=(high<<4)|digit;high=-1;
+                    int n=0;
+                    if(hex&&file instanceof Lexer.Cursor cursor)n=cursor.readHexInto(s,this::tick);
+                    else{
+                        int high=-1;
+                        while(n<s.length()){
+                            tick();
+                            int value=readFile(file);
+                            if(value<0)break;
+                            if(hex){
+                                int digit=value>='0'&&value<='9'?value-'0':value>='a'&&value<='f'?value-'a'+10:value>='A'&&value<='F'?value-'A'+10:-1;
+                                if(digit<0)continue;
+                                if(high<0){high=digit;continue;}
+                                value=(high<<4)|digit;high=-1;
+                            }
+                            s.set(n++,value);
                         }
-                        int index=n++;
-                        if(journal){int old=s.get(index);undoLog.record(()->s.set(index,old));}
-                        s.set(index,value);
                     }
-                    }
-                    PsString result=s.prefix(n);
-                    if(result!=s){
-                        if(globalObject(s)) globalObjects.add(result);
-                        else if(undoLog.active()) lifetime.view(result,s);
-                    }
-                    push(result);push(n==s.length());
+                    push(prefix(s,n));push(n==s.length());
                 }
                 case FILE -> {String mode=textOperand(pop()),name=textOperand(pop());push(openFile(name,mode));}
                 case RUN -> {
@@ -2961,7 +2971,7 @@ public final class Interpreter {
                         tick();int value=peekFile(file);if(value<0)break;
                         if(value==10||value==13){readFile(file);if(value==13&&peekFile(file)==10)readFile(file);newline=true;break;}
                         if(n==s.length())throw error("rangecheck");
-                        putStringByte(s,n++,readFile(file));
+                        s.set(n++,readFile(file));
                     }
                     push(prefix(s,n));push(newline);
                 }
@@ -2997,7 +3007,7 @@ public final class Interpreter {
                     if(fileSystem==null)throw error("invalidfileaccess");
                     for(String name:fileSystem.names()){tick();if((ramMounted||name.startsWith("%"))&&matchResource(pattern,name)){
                         if(name.length()>str.length())throw error("rangecheck");
-                        for(int i=0;i<name.length();i++){tick();putStringByte(str,i,name.charAt(i)&255);}
+                        writeText(str,0,name);
                         push(prefix(str,name.length()));runProcedure(proc,depth+1);
                     }}
                 }
@@ -3139,8 +3149,7 @@ public final class Interpreter {
                 case PUTINTERVAL -> {
                     Object source=pop();int index=size(pop());Object target=pop();
                     if(target instanceof PsString str){
-                        String data=textOperand(source);writable(str);if(index>str.length()||data.length()>str.length()-index)throw error("rangecheck");
-                        clearNativeFonts();for(int i=0;i<data.length();i++){tick();putStringByte(str,index+i,data.charAt(i)&255);}break;
+                        String data=textOperand(source);writable(str);writeText(str,index,data);break;
                     }
                     if(source instanceof Procedure proc){readable(proc);source=proc.body();}
                     if(target instanceof Procedure proc&&source instanceof List<?> values){
@@ -3188,7 +3197,7 @@ public final class Interpreter {
                         writeProcedure(p,index,item);
                     }
                     else if (target instanceof Dictionary d) {d.writable();putDictionary(d,dictionaryKey(key),item);}
-                    else if(target instanceof PsString s) {int i=size(key),b=integer(item);if(i>=s.length()||b<0||b>255) throw error("rangecheck");writable(s);clearNativeFonts();if(undoLog.active()&&!globalObject(s)){int old=s.get(i);undoLog.record(()->s.set(i,old));}s.set(i,b);}
+                    else if(target instanceof PsString s) {int i=size(key),b=integer(item);if(i>=s.length()||b<0||b>255) throw error("rangecheck");writable(s);clearNativeFonts();s.set(i,b);}
                     else if (target instanceof List<?> a) {
                         int i=size(key);
                         if (i>=a.size()) throw error("rangecheck");

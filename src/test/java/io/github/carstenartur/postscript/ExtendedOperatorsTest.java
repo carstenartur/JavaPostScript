@@ -24,7 +24,7 @@ class ExtendedOperatorsTest {
         assertEquals(List.of(12d),objects(i,"12 dict maxlength"));
         var program=i.compile("/s (abc) def s 0 1 getinterval 0 88 put s");
         assertEquals(List.of("Xbc"),i.executeObjects(program));assertEquals(List.of("Xbc"),i.executeObjects(program));
-        assertEquals(List.of("abc"),i.executeStreaming("/s (abc) def /v save def s 0 1 getinterval 0 88 put v restore s"));
+        assertEquals(List.of("Xbc"),i.executeStreaming("/s (abc) def /v save def s 0 1 getinterval 0 88 put v restore s"));
     }
     @Test void outputFilesAndJobs(){
         var fs=files();var j=withFiles(fs);

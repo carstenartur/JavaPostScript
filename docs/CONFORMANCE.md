@@ -120,17 +120,20 @@ includes the following limitations.
   Local composite references are rejected on writes to global procedures.
 - Uncolored tiling patterns retain their Gray, RGB or CMYK components
   for currentcolor and tile painting. CMYK can retain native overprint.
-- Binary and ASCII hex eexec share the streaming currentfile boundary.
-  The four leading bytes select the representation. PFB record framing
-  and full eexec dictionary semantics remain outside this path. In the
-  synthetic stream defining x, Ghostscript reports invalidaccess while
-  this interpreter permits the definition in its job-local dictionary.
+- Binary and ASCII hex eexec support currentfile, string, filter and
+  virtual file sources. The initial system dictionary rejects direct
+  definition with invalidaccess. Explicit userdict writes persist.
+  The host reinstates the caller's dictionary stack on exit. Nested
+  eexec and PFB container unpacking remain unsupported.
 - The 16-bit image extension covers ordinary and planar samples and
   supported custom spaces. ImageType 4 MaskColor is limited to 12 bits.
-  The page model still stores 8-bit channels.
+  Managed 12- and 16-bit CMYK converts before rounding. Packed planar
+  sources discard padding on each row. The page model stores 8-bit channels.
 - Literal strings materialize as independent mutable execution objects, with
-  shared views for search/anchorsearch/getinterval, overlap-safe putinterval, and
-  local VM undo. The public top-level execution result represents strings as Java
+  executable shared views for executable search targets and getinterval.
+  String writes persist across restore on surviving storage. Local
+  references and new allocations still obey restore boundaries. The
+  public top-level execution result represents strings as Java
   String values. Diagnostic output, user objects, isolated quit, and controlled
   job entry are supported; privileged startjob always returns false.
 - Explicit graphics-state objects, clip save/restore, bbox declarations, user

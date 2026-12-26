@@ -9,7 +9,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class DispatchRegressionTest {
     private final Interpreter vm=new Interpreter(100000);
     @Test void binaryFontInputLeavesFollowingToken(){
-        byte[] bytes=HexFormat.of().parseHex("d9d66f6370d542d7d77710141aad74075a65e2f8f97e740d3d060fb7d056da29b1c3c198");
+        byte[] bytes=HexFormat.of().parseHex("d9d66f632a4812fbae89f8a58f6531e5c87ba80e5ac7f297101b41ac04d77f83c3f9765d1fd90889308603303f98000e9cbcd198912be9");
         var ps="currentfile eexec "+new String(bytes,StandardCharsets.ISO_8859_1)+"\nx";
         assertEquals(List.of(42d),vm.executeStreaming(ps));
         assertEquals(List.of(42d),vm.executeStreaming("currentfile eexec  \r\n"+HexFormat.of().formatHex(bytes)+"\nx"));
