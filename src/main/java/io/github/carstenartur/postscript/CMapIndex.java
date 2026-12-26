@@ -1,7 +1,7 @@
 package io.github.carstenartur.postscript;
 
 import java.util.ArrayList;
-import java.util.Comparator;
+import java.util.TreeMap;
 import java.util.List;
 
 /** Immutable lookup tables built once when composing a CID font. */
@@ -11,32 +11,34 @@ final class CMapIndex {
 
     private static final class Table {
         private final List<Range> ranges;
-        private final boolean ordered;
-        Table(List<Range> input) {
-            var sorted=new ArrayList<>(input);
-            sorted.sort(Comparator.comparingLong(Range::first));
-            long end=-1;
-            for(var range:sorted){
-                if(range.first()<=end){
-                    // Local definitions override inherited entries, including partial overlaps.
-                    ranges=List.copyOf(input);
-                    ordered=false;
-                    return;
+        Table(List<Range> input,Runnable tick) {
+            // Resolve overlaps once in declaration order. A derived CMap may
+            // replace just part of an inherited range, leaving both tails live.
+            var entries=new TreeMap<Long,Range>();
+            for(var next:input){
+                var previous=entries.floorEntry(next.first());
+                if(previous!=null&&previous.getValue().last()>=next.first()){
+                    var r=previous.getValue();
+                    entries.remove(r.first());
+                    if(r.first()<next.first())entries.put(r.first(),part(r,r.first(),next.first()-1));
+                    if(r.last()>next.last())entries.put(next.last()+1,part(r,next.last()+1,r.last()));
                 }
-                end=range.last();
+                for(var entry=entries.ceilingEntry(next.first());entry!=null&&entry.getKey()<=next.last();
+                        entry=entries.ceilingEntry(next.first())){
+                    tick.run();
+                    var r=entry.getValue();
+                    entries.remove(entry.getKey());
+                    if(r.last()>next.last())entries.put(next.last()+1,part(r,next.last()+1,r.last()));
+                }
+                entries.put(next.first(),next);
             }
-            ranges=List.copyOf(sorted);
-            ordered=true;
+            ranges=List.copyOf(entries.values());
+        }
+        private static Range part(Range r,long first,long last){
+            int cid=r.notdef()||r.cid()<0?r.cid():Math.toIntExact(r.cid()+first-r.first());
+            return new Range(r.length(),first,last,cid,r.font(),r.notdef());
         }
         Range find(long code,Runnable tick) {
-            if(!ordered){
-                for(int i=ranges.size()-1;i>=0;i--){
-                    tick.run();
-                    var r=ranges.get(i);
-                    if(r.first()<=code&&code<=r.last())return r;
-                }
-                return null;
-            }
             int low=0,high=ranges.size()-1;
             while(low<=high){
                 tick.run();
@@ -60,7 +62,7 @@ final class CMapIndex {
             for(var r:spaces)if(r.length()==n){tick.run();bounds.add(r);}
             if(bounds.isEmpty())continue;
             for(var r:mappings)if(r.length()==n){tick.run();(r.notdef()?fallback:normal).add(r);}
-            widths[n-1]=new Width(new Table(bounds),new Table(normal),new Table(fallback));
+            widths[n-1]=new Width(new Table(bounds,tick),new Table(normal,tick),new Table(fallback,tick));
         }
     }
     Code fallback(String text,int start,int end,Runnable tick){

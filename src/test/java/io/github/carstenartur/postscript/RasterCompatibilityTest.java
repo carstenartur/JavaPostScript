@@ -1,0 +1,85 @@
+package io.github.carstenartur.postscript;
+
+import io.github.carstenartur.postscript.render.Java2DRenderer;
+import io.github.carstenartur.postscript.render.Viewport;
+import java.awt.image.BufferedImage;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+
+class RasterCompatibilityTest {
+    @Test void wholeRealsKeepTheirTypeThroughContainersAndArithmetic(){
+        assertEquals(List.of(true,true,true,true,true,true,true),new Interpreter(100000).executeObjects("""
+            1.0 type /realtype eq 4 2 div type /realtype eq 1 1 add type /integertype eq
+            2 cvr type /realtype eq [3.0] 0 get type /realtype eq
+            1.0 1 eq << /x 2.0 >> /x get type /realtype eq
+            """));
+    }
+    @Test void logarithmsRejectNonpositiveArguments(){
+        for(String program:List.of("0 log","-1 ln","-2.0 log","0.0 ln")){
+            var error=assertThrows(IllegalArgumentException.class,()->new Interpreter(100000).executeObjects(program));
+            assertTrue(error.getMessage().startsWith("rangecheck"));
+        }
+    }
+    @Test void wholeRealCannotBeUsedAsAnIntegerOperand(){
+        for(String program:List.of("1.0 2 idiv","2 1.0 mod","1.0 array","2.0 1 bitshift","1 2.0 and")){
+            var error=assertThrows(IllegalArgumentException.class,()->new Interpreter(100000).executeObjects(program));
+            assertTrue(error.getMessage().startsWith("typecheck"),program);
+        }
+    }
+    @Test void usecmapInheritsMappingsWithoutCopyingDictionaryKeys(){
+        assertEquals(List.of(false),new Interpreter(100000).executeObjects("""
+            /CIDInit /ProcSet findresource begin 15 dict begin begincmap
+            /Identity-V usecmap endcmap currentdict /WMode known end end
+            """));
+    }
+    @Test void cmapOperatorsBelongToTheirResource(){
+        assertEquals(List.of(false,true),new Interpreter(100000).executeObjects("""
+            systemdict /begincmap known /CIDInit /ProcSet findresource begin
+            /begincmap where { pop true } { false } ifelse end
+            """));
+    }
+    @Test void overridePreservesBothInheritedTailsAndConstantNotdef(){
+        var index=new CMapIndex(List.of(new CMapIndex.Range(2,0,65535,-1,0,false)),
+                List.of(new CMapIndex.Range(2,0,65535,9,0,true),
+                        new CMapIndex.Range(2,20,90,200,0,false),
+                        new CMapIndex.Range(2,30,50,5,1,false)),()->{});
+        assertEquals(new CMapIndex.Code(209,0,2),index.decode("\0\035",0,()->{}));
+        assertEquals(new CMapIndex.Code(7,1,2),index.decode("\0 ",0,()->{}));
+        assertEquals(new CMapIndex.Code(231,0,2),index.decode("\0"+"3",0,()->{}));
+        assertEquals(new CMapIndex.Code(9,0,2),index.decode("\0z",0,()->{}));
+    }
+    @Test void reuseClearsPreviousPageAndRejectsAnIncompatibleBuffer(){
+        var renderer=new Java2DRenderer(1,100);
+        var viewport=new Viewport(0,0,10,10);
+        var page=new GraphicsModel.Page(List.of());
+        var buffer=renderer.render(page,viewport);
+        buffer.setRGB(6,5,-1);
+        assertSame(buffer,renderer.renderInto(page,viewport,buffer));
+        assertEquals(0,buffer.getRGB(6,5));
+        assertThrows(IllegalArgumentException.class,()->renderer.renderInto(page,viewport,
+                new BufferedImage(10,10,BufferedImage.TYPE_INT_RGB)));
+    }
+    @Test void preparationCallsALocalFunctionAndRejectsTruncation(){
+        byte[] font={0,0,(byte)176,0,44,(byte)177,0,64,68,45,(byte)176,0,43};
+        assertArrayEquals(new int[]{64},TrueTypeControl.prepare(font,0,1,12,1000,2,8,10,3).values());
+        assertNull(TrueTypeControl.prepare(font,0,1,12,1000,2,8,10,1));
+        assertEquals(0,font[1]);
+    }
+    @Test void simpleGridFitIsIsolatedAndUnknownInstructionsDiscardAllChanges(){
+        var controls=new TrueTypeControl.Prepared(new int[0],68);
+        int[] x={6,16},y={3,4},ends={1};
+        byte[] font={(byte)176,0,47,40};
+        var fitted=TrueTypeGrid.fit(font,0,3,controls,10,.1,x,y,ends,20);
+        assertEquals(10,fitted.x()[0],1e-8);
+        assertNull(TrueTypeGrid.fit(font,0,4,controls,10,.1,x,y,ends,20));
+        assertEquals(6,x[0]);
+    }
+    @Test void previewInterpolatesAdjacentTintSamples(){
+        var preview=new Interpreter(100000,(name,text)->new GraphicsModel.Point(0,0),100000,100000,100000,null,null,null,null,
+                Interpreter.MaskSampling.HONOR_HINT,new Interpreter.RasterDevice(0,0,1,595,842));
+        String source="[/Separation /Ink /DeviceGray {2 mul cvi 2 div}] setcolorspace .5 setcolor currentgray";
+        assertEquals(.25,preview.execute(source).getFirst(),.00001);
+        assertEquals(.5,new Interpreter(100000).execute(source).getFirst(),.00001);
+    }
+}

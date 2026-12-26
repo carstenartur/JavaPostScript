@@ -3,6 +3,19 @@ package io.github.carstenartur.postscript;
 /** Exact PostScript comparisons. Both signs of zero denote the same number. */
 final class PsNumbers {
     private PsNumbers() {}
+    // Only whole reals in the integer domain need a tag. Other numeric values
+    // are already unambiguous in the primitive stack representation.
+    record WholeReal(double value) {}
+    static boolean integerRange(double n){
+        return n>=Integer.MIN_VALUE&&n<=Integer.MAX_VALUE&&integral(n);
+    }
+    static Object literal(String token,double n){
+        if(integerRange(n)&&token.indexOf('#')<0
+                &&(token.indexOf('.')>=0||token.indexOf('E')>=0||token.indexOf('e')>=0))
+            return new WholeReal(n);
+        return n;
+    }
+    static boolean numeric(Object item){return item instanceof Double||item instanceof WholeReal;}
     /** Radix tokens are unsigned magnitudes. Keep exact integer values within the double mantissa. */
     static double parse(String word){
         int hash=word.indexOf('#');

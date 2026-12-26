@@ -63,11 +63,11 @@ and rounds in device space during rasterization. The original drawing coordinate
 remain available to other renderers. Font-specific boxes use URW Base 35 AFM
 metrics. The standard fonts still require appropriate local substitutes.
 
-Small axis-aligned glyphs use a per-page coverage cache. Both the glyph and small
-graphics samplers have a cumulative 131,072 output pixel budget each. A temporary
+Small axis-aligned glyphs use a per-page coverage cache. The glyph sampler has a 131,072 pixel budget. Small
+graphics share a 524,288 output pixel budget. A temporary
 four-by-four sample surface is used only for the current mark. Path rendering
 remains the fallback for larger geometry. The compact graphic sampler only runs
-on previews of at most 65,536 pixels and 4,096 marks. Very thin axis-aligned
+on previews of at most 550,000 pixels and 24,000 marks. Very thin axis-aligned
 strokes retain one sample across their width. Check rotated text separately.
 
 For Type 3 characters with a single reusable mask, PREVIEW aligns the origin
@@ -100,3 +100,24 @@ bias exact sample boundaries by one millionth of a source pixel.
 PREVIEW rounds extents up after allowing one floating-point step of
 multiplication error. Use renderer.pixelExtent for the device dimensions.
 Fractional final rows are aligned to the bottom of the viewport.
+
+## Raster compatibility checks
+
+With an explicit raster device, simple Type 42 glyphs at integral pixel sizes
+can use bounded TrueType instructions. This covers a subset of font functions,
+control values, point moves and interpolation. Unsupported programs fall back
+to the original outline. Advances and vector exports retain their font metrics.
+Check with the default Ghostscript grid fitting enabled. For open round-capped
+cubics, the small graphics sampler keeps end tangents when flattening. A
+Separation preview interpolates between adjacent samples on a 512-entry
+grid while the original tint remains available to plate output.
+
+For sequential manual rendering, pass the previous result to
+Java2DRenderer.renderInto only after the PNG writer finishes. This clears and
+reuses a matching ARGB image. Consumers retaining previous pages should use
+render. Measure thread allocations, sampled live heap and process peak RSS
+separately. A smaller allocation volume need not reduce RSS.
+
+Check CMap operators inside /CIDInit /ProcSet findresource begin. Include
+overlapping inherited ranges, notdef fallback and vertical writing mode.
+This does not validate all CID font resources or vertical punctuation.

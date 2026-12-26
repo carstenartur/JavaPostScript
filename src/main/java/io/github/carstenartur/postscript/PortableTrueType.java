@@ -24,7 +24,7 @@ public final class PortableTrueType implements FontMetricsProvider {
     private static IllegalArgumentException invalid(){return new IllegalArgumentException("invalidfont: TrueType data");}
     private static final class Face implements EmbeddedFont {
         private final byte[] bytes;
-        private final Table glyf,hmtx,loca,vmtx,cmap;
+        private final Table glyf,hmtx,loca,vmtx,cmap,cvt,functions,prep;
         private final CffOutline cff;
         private final int units,glyphs,metrics,locationFormat,verticalMetrics;
         private final GlyphVariations variations;
@@ -45,7 +45,8 @@ public final class PortableTrueType implements FontMetricsProvider {
                 long offset=u32(pos+8),length=u32(pos+12);
                 if(offset>bytes.length||length>bytes.length-offset||tables.put(tag,new Table((int)offset,(int)length))!=null)throw invalid();
             }
-            cmap=tables.get("cmap");
+            cmap=tables.get("cmap");cvt=tables.get("cvt ");
+            functions=tables.getOrDefault("fpgm",new Table(0,0));prep=tables.getOrDefault("prep",new Table(0,0));
             Table head=table(tables,"head",54),maxp=table(tables,"maxp",6),hhea=table(tables,"hhea",36);
             units=u16(head.offset+18);locationFormat=s16(head.offset+50);glyphs=u16(maxp.offset+4);metrics=u16(hhea.offset+34);
             if(units<16||units>16384||glyphs<1||metrics<1||metrics>glyphs||locationFormat<0||locationFormat>1)throw invalid();
@@ -85,6 +86,27 @@ public final class PortableTrueType implements FontMetricsProvider {
         @Override public Glyph glyph(int index,boolean outline){
             if(index<0||index>=glyphs)throw invalid();
             return draw(index,outline,new double[3]);
+        }
+        private int lastPpem;
+        private TrueTypeControl.Prepared prepared;
+        private synchronized TrueTypeControl.Prepared controls(int size){
+            if(lastPpem!=size){
+                prepared=TrueTypeControl.prepare(bytes,cvt.offset,cvt.size/2,size,units,
+                        functions.offset,functions.size,prep.offset,prep.size);
+                lastPpem=size;
+            }
+            return prepared;
+        }
+        @Override public Glyph rasterGlyph(int index,int ppem){
+            if(index<0||index>=glyphs)throw invalid();
+            if(cvt==null||variations!=null||cff!=null)return glyph(index,true);
+            int start=location(index),end=location(index+1);
+            if(end-start<10||s16(start)<=0)return glyph(index,true);
+            var advance=new Point((double)u16(hmtx.offset+Math.min(index,metrics-1)*4)/units,0);
+            var contours=simple(index,s16(start),start+10,end,new int[]{100000},null,ppem);
+            var path=new ArrayList<Segment>();
+            for(var contour:contours)append(contour,path);
+            return new Glyph(advance,path);
         }
         private Glyph draw(int index,boolean outline,double[] adjustments){
             var advance=new Point((double)u16(hmtx.offset+Math.min(index,metrics-1)*4)/units,0);
@@ -146,7 +168,7 @@ public final class PortableTrueType implements FontMetricsProvider {
                 return List.of();
             }
             check(p,10,end);int count=s16(p);p+=10;
-            if(count>=0)return simple(index,count,p,end,budget,adjustments);
+            if(count>=0)return simple(index,count,p,end,budget,adjustments,0);
             if(count!=-1)throw invalid();
             GlyphVariations.Shift shifts=null;
             int part=0;
@@ -190,11 +212,11 @@ public final class PortableTrueType implements FontMetricsProvider {
             if((flags&256)!=0){check(p,2,end);check(p+2,u16(p),end);}
             return result;
         }
-        private List<List<Vertex>> simple(int index,int count,int p,int end,int[] budget,double[] adjustments){
+        private List<List<Vertex>> simple(int index,int count,int p,int end,int[] budget,double[] adjustments,int ppem){
             check(p,count*2+2,end);int[] stops=new int[count];int last=-1;
             for(int i=0;i<count;i++){int stop=u16(p);p+=2;if(stop<=last)throw invalid();stops[i]=last=stop;}
             int n=last+1;if((budget[0]-=n)<0)throw new IllegalArgumentException("limitcheck: glyph points");
-            int instructions=u16(p);p+=2;check(p,instructions,end);p+=instructions;
+            int instructions=u16(p);p+=2;int program=p;check(p,instructions,end);p+=instructions;
             byte[] flags=new byte[n];
             for(int i=0;i<n;){check(p,1,end);int flag=u8(p++),repeat=1;if((flag&8)!=0){check(p,1,end);repeat+=u8(p++);}if(repeat>n-i)throw invalid();for(int j=0;j<repeat;j++)flags[i++]=(byte)flag;}
             int[] xs=new int[n],ys=new int[n];
@@ -207,9 +229,11 @@ public final class PortableTrueType implements FontMetricsProvider {
                     total+=delta;coords[i]=total;
                 }
             }
+            var fitted=ppem==0?null:TrueTypeGrid.fit(bytes,program,instructions,controls(ppem),ppem,(double)ppem/units,
+                    xs,ys,stops,u16(hmtx.offset+Math.min(index,metrics-1)*4));
             var shift=variations==null?null:deltas(index,xs,ys,stops,budget,adjustments);
             var result=new ArrayList<List<Vertex>>();int start=0;
-            for(int stop:stops){var contour=new ArrayList<Vertex>();for(int i=start;i<=stop;i++)contour.add(new Vertex(xs[i]+(shift==null?0:shift.x()[i]),ys[i]+(shift==null?0:shift.y()[i]),(flags[i]&1)!=0));result.add(contour);start=stop+1;}
+            for(int stop:stops){var contour=new ArrayList<Vertex>();for(int i=start;i<=stop;i++)contour.add(new Vertex(fitted!=null?fitted.x()[i]:xs[i]+(shift==null?0:shift.x()[i]),fitted!=null?fitted.y()[i]:ys[i]+(shift==null?0:shift.y()[i]),(flags[i]&1)!=0));result.add(contour);start=stop+1;}
             return result;
         }
         private static Vertex mid(Vertex a,Vertex b){return new Vertex((a.x+b.x)/2,(a.y+b.y)/2,true);}

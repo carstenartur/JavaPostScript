@@ -56,12 +56,24 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
         return (int)Math.ceil(value);
     }
     @Override public BufferedImage render(Page page,Viewport v) {
+        return renderInto(page,v,null);
+    }
+    /** Reuse a caller-owned ARGB surface after its previous page has been consumed.
+     * Passing null allocates a new surface. The returned image is the destination. */
+    public BufferedImage renderInto(Page page,Viewport v,BufferedImage destination) {
         double w=pixelExtent(v.width()),h=pixelExtent(v.height());
         if(w>Integer.MAX_VALUE||h>Integer.MAX_VALUE||w*h>Math.min(maxPixels,Integer.MAX_VALUE/4)||w<1||h<1)
             throw new IllegalArgumentException("Raster limit");
-        var image=new BufferedImage((int)w,(int)h,BufferedImage.TYPE_INT_ARGB);
+        if(destination!=null&&(destination.getType()!=BufferedImage.TYPE_INT_ARGB
+                ||destination.getWidth()!=(int)w||destination.getHeight()!=(int)h))
+            throw new IllegalArgumentException("Expected a matching ARGB surface");
+        var image=destination!=null?destination:new BufferedImage((int)w,(int)h,BufferedImage.TYPE_INT_ARGB);
         var g=image.createGraphics();
         try {
+            if(destination!=null){
+                g.setBackground(new Color(0,true));
+                g.clearRect(0,0,(int)w,(int)h);
+            }
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
             g.scale(pixelsPerPoint,-pixelsPerPoint);
             double top=v.y()+(coverage==StrokeCoverage.PREVIEW?h/pixelsPerPoint:v.height());
@@ -77,7 +89,7 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
             var glyphs=new GlyphMasks();
             var stencils=new Stencils(w,h);
             // Only supersample compact graphics. Keep work and temporary storage bounded.
-            var sampler=edge!=null&&w*h<=65536&&page.drawings().size()<=4096?new ShapeSampler():null;
+            var sampler=edge!=null&&w*h<=550000&&page.drawings().size()<=24000?new ShapeSampler():null;
             for(var d:page.drawings()) {
                 if(d.clip()!=previousClip){
                     g.setClip(originalClip);
@@ -112,7 +124,7 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
                         double deviceWidth=scale*d.lineWidth();
                         boolean aligned=sampleStroke&&!hasSlopingEdge(d.path());
                         boolean thin=aligned&&d.lineWidth()>0&&scale>0&&deviceWidth<0.25;
-                        if(!aligned&&sampleStroke)sampleStroke=deviceWidth>=0.5&&!d.path().isEmpty()&&!(d.path().getLast() instanceof Close)&&sampler.fits(g,path);
+                        if(!aligned&&sampleStroke)sampleStroke=(deviceWidth<0.5||d.path().isEmpty()||!(d.path().getLast() instanceof Close))&&sampler.fits(g,path);
                         var local=identity?path:t.createInverse().createTransformedShape(path);
                         if(sampler!=null||previousStroke==null||!sameStroke(previousStroke,d)||coverage!=StrokeCoverage.GEOMETRIC&&!previousStroke.strokeMatrix().equals(m)) {
                         float[] dash=null;float phase=0;
@@ -123,7 +135,7 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
                             phase=(float)(((d.dashOffset()%period)+period)%period);
                         }
                         double width=d.lineWidth();
-                        if(thin)width=Math.min(Float.MAX_VALUE,0.25/scale);
+                        if(sampleStroke&&deviceWidth<0.25&&scale>0)width=Math.min(Float.MAX_VALUE,0.25/scale);
                         else if(aligned&&deviceWidth>=0.25&&deviceWidth<=0.5){
                             width=Math.min(Float.MAX_VALUE,Math.floor(deviceWidth*4+0.5)/(4*scale));
                         }else if(coverage!=StrokeCoverage.GEOMETRIC&&width>0&&!sampleStroke){
@@ -135,17 +147,31 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
                         stroke=new BasicStroke((float)width,d.lineCap(),d.lineJoin(),(float)Math.min(Float.MAX_VALUE,d.miterLimit()),dash,phase);
                         previousStroke=d;
                         }
-                        if(d.lineWidth()==0){
+                        if(edge!=null&&d.clip()!=null&&d.clip().stencilTile()&&deviceWidth>=1&&d.dash().isEmpty()){
+                            // Uncoloured pattern cells have binary coverage. Include both edges.
+
+                            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_OFF);
+                            g.setStroke(new BasicStroke((float)Math.min(Float.MAX_VALUE,(deviceWidth+1)/pixelsPerPoint),
+                                    d.lineCap(),d.lineJoin(),stroke.getMiterLimit()));
+                            g.draw(path);
+                            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
+                        }else if(d.lineWidth()==0){
                             if(edge!=null&&d.dash().isEmpty()&&!path.getBounds2D().isEmpty()){
-                                g.setStroke(edge);
+                                g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL,RenderingHints.VALUE_STROKE_PURE);
+                                g.setStroke(new BasicStroke((float)(0.5/pixelsPerPoint),d.lineCap(),d.lineJoin(),stroke.getMiterLimit()));
                                 g.draw(path);
+                                g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL,RenderingHints.VALUE_STROKE_DEFAULT);
                             }else{
                                 var old=g.getTransform();try{g.transform(t);g.setStroke(stroke);g.draw(local);}finally{g.setTransform(old);}
                             }
                         }else{
+                            if(sampleStroke&&scale>0&&d.path().size()==2&&d.path().getLast() instanceof Curve
+                                    &&d.lineCap()==BasicStroke.CAP_ROUND&&d.dash().isEmpty()){
+                                local=flattenWithTangents(local,scale);
+                            }
                             var outline=stroke.createStrokedShape(local);
                             var deviceShape=identity?outline:t.createTransformedShape(outline);
-                            if(!sampleStroke||!sampler.draw(g,deviceShape,true,thin,aligned&&deviceWidth>0.5&&d.path().size()==5&&d.path().getLast() instanceof Close))g.fill(deviceShape);
+                            if(!sampleStroke||!sampler.draw(g,deviceShape,true,thin,aligned&&deviceWidth>0.5&&d.path().size()<=6&&d.path().size()>=5&&d.path().getLast() instanceof Close))g.fill(deviceShape);
                         }
                     } catch(NoninvertibleTransformException e) {throw new IllegalArgumentException("Singular stroke",e);}
                 } else {
@@ -169,28 +195,68 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
         } finally {g.dispose();}
         return image;
     }
+    // Flatten in device units but retain the end tangents. The first and last
+    // chords alone can tilt a cap significantly on a tightly curved stroke.
+    private static java.awt.Shape flattenWithTangents(java.awt.Shape shape,double scale){
+        var it=shape.getPathIterator(null);
+        double[] a=new double[6];
+        if(it.currentSegment(a)!=java.awt.geom.PathIterator.SEG_MOVETO)return shape;
+        double x=a[0],y=a[1];
+        it.next();
+        if(it.isDone()||it.currentSegment(a)!=java.awt.geom.PathIterator.SEG_CUBICTO)return shape;
+        var flat=new java.awt.geom.FlatteningPathIterator(shape.getPathIterator(null),0.5/scale,6);
+        flat.next();
+        double[] point=new double[2];
+        var result=new Path2D.Double();
+        result.moveTo(x,y);
+        double lastX=x,lastY=y;
+        for(boolean first=true;!flat.isDone();first=false){
+            flat.currentSegment(point);
+            flat.next();
+            if(flat.isDone()){
+                if(first)return shape;
+                tangent(result,a[4],a[5],a[2],a[3],lastX,lastY,scale);
+            }else if(first)tangent(result,x,y,a[0],a[1],point[0],point[1],scale);
+            result.lineTo(point[0],point[1]);
+            lastX=point[0];lastY=point[1];
+        }
+        return result;
+    }
+    private static void tangent(Path2D.Double path,double x,double y,double cx,double cy,double nx,double ny,double scale){
+        double dx=cx-x,dy=cy-y,length=Math.hypot(dx,dy);
+        if(length==0||dx*(nx-x)+dy*(ny-y)<=0)return;
+        double step=Math.min(1/scale,Math.min(length,Math.hypot(nx-x,ny-y)/2));
+        path.lineTo(x+dx/length*step,y+dy/length*step);
+    }
     private static boolean fitsTile(java.awt.geom.Rectangle2D bounds,int limit){
         return bounds.getWidth()<=limit&&bounds.getHeight()<=limit
                 &&Math.abs(bounds.getX())<1e6&&Math.abs(bounds.getY())<1e6;
     }
     private static final class ShapeSampler {
         private int area,count;
+        private BufferedImage scratch;
         boolean fits(java.awt.Graphics2D g,java.awt.Shape shape){
             var bounds=g.getTransform().createTransformedShape(shape).getBounds2D();
-            return fitsTile(bounds,250)&&area+(bounds.getWidth()+6)*(bounds.getHeight()+6)<131072;
+            return fitsTile(bounds,750)&&area+(bounds.getWidth()+6)*(bounds.getHeight()+6)<524288;
         }
         boolean draw(java.awt.Graphics2D g,java.awt.Shape shape,boolean stroke,boolean thin,boolean rectangle){
             var old=g.getTransform();
             var bounds=old.createTransformedShape(shape).getBounds2D();
-            if(!fitsTile(bounds,256))return false;
+            if(!fitsTile(bounds,768))return false;
             int left=(int)Math.floor(bounds.getX()),top=(int)Math.floor(bounds.getY());
             // For rectangular frames wider than the thin-stroke quantization range, break ties towards positive page coordinates.
             // Raster rows run in the opposite direction to page y.
             double epsilon=stroke?1.0/48:0;
             int w=(int)Math.ceil(bounds.getMaxX()+epsilon)-left,h=(int)Math.ceil(bounds.getMaxY()+epsilon)-top;
-            if(w<1||h<1||area+w*h>131072||++count>4096)return false;
+            if(w<1||h<1||area+w*h>524288||++count>24000)return false;
             area+=w*h;
-            var image=sample(null,shape,old,w,h,epsilon-left,(rectangle?-epsilon:epsilon)-top,thin?128:1,g.getColor().getRGB()&0xffffff);
+            // Reuse a small surface for dense pages without retaining large marks.
+            if(w<=64&&h<=64&&scratch==null)scratch=new BufferedImage(256,256,BufferedImage.TYPE_INT_ARGB);
+            double x=bounds.getCenterX();
+            boolean shiftLeft=rectangle&&(x<Math.rint(x)||x>Math.floor(x)&&x-Math.floor(x)<0.5);
+            var image=sample(w<=64&&h<=64?scratch:null,shape,old,w,h,
+                    (shiftLeft?-epsilon:epsilon)-left,(rectangle?-epsilon:epsilon)-top,
+                    thin?128:1,g.getColor().getRGB()&0xffffff);
             blit(g,image,left,top);
             return true;
         }

@@ -75,7 +75,8 @@ public final class GraphicsModel {
         if(path instanceof PackedPath||path instanceof TextPath)return path;
         return Boolean.getBoolean("postscript.packedPaths")?new PackedPath(path):List.copyOf(path);
     }
-    public record Clip(List<Segment> path,boolean evenOdd,Clip parent) {
+    public record Clip(List<Segment> path,boolean evenOdd,Clip parent,boolean stencilTile) {
+        public Clip(List<Segment> path,boolean evenOdd,Clip parent){this(path,evenOdd,parent,false);}
         @Override public List<Segment> path(){return readPath(path);}
         public Clip {path=immutablePath(path);}
     }

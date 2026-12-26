@@ -57,8 +57,22 @@ final class OperandStack {
     Object pop() {
         require(1);Object value=valueAt(--size);references[size]=null;return value;
     }
+    boolean realAtDepth(int depth){
+        require(depth+1);
+        int i=size-1-depth;
+        return references[i] instanceof PsNumbers.WholeReal
+                ||references[i]==null&&!PsNumbers.integerRange(numbers[i]);
+    }
+    void pushReal(double value){
+        if(PsNumbers.integerRange(value))push(new PsNumbers.WholeReal(value));
+        else push(value);
+    }
     double popNumber() {
         require(1);
+        if(references[size-1] instanceof PsNumbers.WholeReal real){
+            references[--size]=null;
+            return real.value();
+        }
         if(references[size-1]!=null) throw new IllegalArgumentException("typecheck");
         return numbers[--size];
     }

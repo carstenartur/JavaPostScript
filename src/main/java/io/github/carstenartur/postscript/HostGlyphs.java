@@ -55,8 +55,11 @@ final class HostGlyphs {
             "Euro Upsilon1 minute lessequal fraction infinity florin club diamond heart spade arrowboth arrowleft arrowup arrowright arrowdown "+
             "degree plusminus second greaterequal multiply proportional partialdiff bullet divide notequal equivalence approxequal ellipsis arrowvertex arrowhorizex carriagereturn "+
             "aleph Ifraktur Rfraktur weierstrass circlemultiply circleplus emptyset intersection union propersuperset reflexsuperset notsubset propersubset reflexsubset element notelement "+
-            "angle gradient registerserif copyrightserif trademarkserif product radical dotmath logicalnot logicaland logicalor arrowdblboth arrowdblleft arrowdblup arrowdblright arrowdbldown").split(" ");
-    private static final String OPERATORS="∀∃∋∗−≅∴⊥\uf8e5∼€ϒ′≤⁄∞ƒ♣♦♥♠↔←↑→↓°±″≥×∝∂•÷≠≡≈…\uf8e6\uf8e7↵ℵℑℜ℘⊗⊕∅∩∪⊃⊇⊄⊂⊆∈∉∠∇®©™∏√⋅¬∧∨⇔⇐⇑⇒⇓";
+            "angle gradient registerserif copyrightserif trademarkserif product radical dotmath logicalnot logicaland logicalor arrowdblboth arrowdblleft arrowdblup arrowdblright arrowdbldown "+
+            "lozenge angleleft registersans copyrightsans trademarksans summation parenlefttp parenleftex parenleftbt bracketlefttp bracketleftex bracketleftbt bracelefttp braceleftmid braceleftbt braceex "+
+            ".notdef angleright integral integraltp integralex integralbt parenrighttp parenrightex parenrightbt bracketrighttp bracketrightex bracketrightbt bracerighttp bracerightmid bracerightbt").split(" ");
+    private static final String OPERATORS="∀∃∋∗−≅∴⊥\uf8e5∼€ϒ′≤⁄∞ƒ♣♦♥♠↔←↑→↓°±″≥×∝∂•÷≠≡≈…\uf8e6\uf8e7↵ℵℑℜ℘⊗⊕∅∩∪⊃⊇⊄⊂⊆∈∉∠∇®©™∏√⋅¬∧∨⇔⇐⇑⇒⇓"+
+            "◊〈®©™∑⎛⎜⎝⎡⎢⎣⎧⎨⎩⎪�〉∫⌠⎮⌡⎞⎟⎠⎤⎥⎦⎫⎬⎭";
     private static final int[] PUNCTUATION={34,36,39,42,45,64,92,94,96,126};
     private static final Map<String,String> UNICODE=build();
     private static Map<String,String> build(){
@@ -71,7 +74,7 @@ final class HostGlyphs {
         String[] names="dagger daggerdbl ff ffi ffl dotlessi dotlessj perthousand quotesinglbase quotedblbase guilsinglleft guilsinglright minus hyphen quoteleft quoteright quotesingle quotedblleft quotedblright endash emdash bullet ellipsis fi fl fraction slash integral partialdiff infinity radical lessequal greaterequal notequal approxequal summation product arrowright arrowleft arrowup arrowdown".split(" ");
         String symbols="†‡ﬀﬃﬄıȷ‰‚„‹›−-‘’'“”–—•…ﬁﬂ⁄/∫∂∞√≤≥≠≈∑∏→←↑↓";
         for(int i=0;i<names.length;i++)values.put(names[i],symbols.substring(i,i+1));
-        for(int i=0;i<MATH.length;i++)values.put(MATH[i],OPERATORS.substring(i,i+1));
+        for(int i=0;i<MATH.length;i++)if(!MATH[i].equals(".notdef"))values.put(MATH[i],OPERATORS.substring(i,i+1));
         return Map.copyOf(values);
     }
     static String text(String name){return UNICODE.get(name);}

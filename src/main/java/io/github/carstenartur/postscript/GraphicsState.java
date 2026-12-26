@@ -258,6 +258,12 @@ final class GraphicsState {
         return bounds;
     }
     private void include(double[] bounds,Point p,double det) {
+        if(raster!=null){
+            // pathbbox measures the retained device path before conversion to user space.
+            double grid=256*raster.pixelsPerPoint();
+            p=new Point(raster.x()+Math.rint((p.x()-raster.x())*grid)/grid,
+                    raster.y()+Math.rint((p.y()-raster.y())*grid)/grid);
+        }
         var point=toUserSpace(p,det);
         double u=point.x(),v=point.y();
         bounds[0]=Math.min(bounds[0],u);bounds[1]=Math.min(bounds[1],v);
@@ -315,6 +321,10 @@ final class GraphicsState {
         }
         return result;
     }
+    void tileClip(double[] values,boolean stencil){
+        clipPath(rectangles(values),false,stencil);
+        clear();
+    }
     void rectClip(double[] values) {clipPath(rectangles(values),false);clear();}
     void rectPaint(double[] values,Paint paint) {
         var segments=rectangles(values);
@@ -332,11 +342,12 @@ final class GraphicsState {
         declaredBounds=List.of(point(x0,y0),point(x0,y1),point(x1,y0),point(x1,y1));
     }
     void clip(boolean evenOdd) {clipPath(packed==null?path:packed.snapshot(),evenOdd);}
-    void clipPath(List<Segment> segments,boolean evenOdd) {
+    void clipPath(List<Segment> segments,boolean evenOdd) {clipPath(segments,evenOdd,false);}
+    private void clipPath(List<Segment> segments,boolean evenOdd,boolean stencil) {
         int depth=0;
         for(var c=clip;c!=null;c=c.parent()) {tick.run();if(++depth>=128) throw new IllegalArgumentException("limitcheck");}
         for(int n=segments.size();n>0;n--) tick.run();
-        clip=new Clip(segments,evenOdd,clip);
+        clip=new Clip(segments,evenOdd,clip,stencil);
     }
     void shade(Shading shade){if(!nullDevice&&suppressPaint==0){drawings.add(Drawing.shade(colors.transfer.isIdentity()?shade:new TransferredShading(shade,colors.transfer),clip).withThreshold(colors.threshold));copiedUnchanged=false;}}
     int drawingCount(){return drawings.size();}

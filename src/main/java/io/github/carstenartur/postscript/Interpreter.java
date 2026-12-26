@@ -45,6 +45,14 @@ public final class Interpreter {
         ADD("add"), SUB("sub"), MUL("mul"), DIV("div"), NEG("neg"), ABS("abs"), SQRT("sqrt"), EXP("exp"), LN("ln"), LOG("log"), SIN("sin"), COS("cos"), ATAN("atan"), FLOOR("floor"), CEILING("ceiling"), ROUND("round"), TRUNCATE("truncate"), IDIV("idiv"), MOD("mod"), DUP("dup"), COUNT("count"), INDEX("index"), COPY("copy"), ROLL("roll"), EXCH("exch"), POP("pop"), CLEAR("clear"), MARK("mark"), CLEARTOMARK("cleartomark"), COUNTTOMARK("counttomark"), NULL("null"), TRUE("true"), FALSE("false"), TYPE("type"), CVN("cvn"), CVX("cvx"), CVLIT("cvlit"), XCHECK("xcheck"), CVI("cvi"), CVR("cvr"), CVRS("cvrs"), EQ("eq"), NE("ne"), LE("le"), GE("ge"), AND("and"), OR("or"), XOR("xor"), NOT("not"), BITSHIFT("bitshift"), LT("lt"), GT("gt"), DEF("def"), DICT("dict"), BEGIN("begin"), END("end"), CURRENTDICT("currentdict"), COUNTDICTSTACK("countdictstack"), COUNTEXECSTACK("countexecstack"), EXECSTACK("execstack"), DICTSTACK("dictstack"), CLEARDICTSTACK("cleardictstack"), DEFINEFONT("definefont"), FINDFONT("findfont"), SCALEFONT("scalefont"), MAKEFONT("makefont"), SETFONT("setfont"), SELECTFONT("selectfont"), CURRENTFONT("currentfont"), GLYPHSHOW("glyphshow"), STRINGWIDTH("stringwidth"), SHOW("show"), ASHOW("ashow"), WIDTHSHOW("widthshow"), AWIDTHSHOW("awidthshow"), XSHOW("xshow"), YSHOW("yshow"), XYSHOW("xyshow"), KSHOW("kshow"), CSHOW("cshow"), CHARPATH("charpath"), IMAGE("image"), COLORIMAGE("colorimage"), IMAGEMASK("imagemask"), SETCHARWIDTH("setcharwidth"), SETCACHEDEVICE("setcachedevice"), SETCACHEDEVICE2("setcachedevice2"), UNDEFINEFONT("undefinefont"), FONTDIRECTORY("FontDirectory"), SYSTEMDICT("systemdict"), STATUSDICT("statusdict"), ISOLATIN1ENCODING("ISOLatin1Encoding"), USERDICT("userdict"), GLOBALDICT("globaldict"), SETGLOBAL("setglobal"), CURRENTGLOBAL("currentglobal"), FILTER("filter"), CURRENTFILE("currentfile"), READ("read"), READSTRING("readstring"), READHEXSTRING("readhexstring"), EEXEC("eexec"), CLOSEFILE("closefile"), KNOWN("known"), WHERE("where"), UNDEF("undef"), STORE("store"), LOAD("load"), ARRAY_OPEN("["), ARRAY_CLOSE("]"), DICT_OPEN("<<"), DICT_CLOSE(">>"), ARRAY("array"), STRING("string"), ALOAD("aload"), ASTORE("astore"), LENGTH("length"), GET("get"), GETINTERVAL("getinterval"), PUTINTERVAL("putinterval"), PUT("put"), SAVE("save"), RESTORE("restore"), GSAVE("gsave"), GRESTORE("grestore"), GRESTOREALL("grestoreall"), NEWPATH("newpath"), MOVETO("moveto"), RMOVETO("rmoveto"), RLINETO("rlineto"), RCURVETO("rcurveto"), CURRENTPOINT("currentpoint"), PATHBBOX("pathbbox"), PATHFORALL("pathforall"), FLATTENPATH("flattenpath"), REVERSEPATH("reversepath"), SETFLAT("setflat"), CURRENTFLAT("currentflat"), LINETO("lineto"), CURVETO("curveto"), ARC("arc"), ARCN("arcn"), ARCT("arct"), ARCTO("arcto"), CLOSEPATH("closepath"), STROKE("stroke"), STROKEPATH("strokepath"), SHOWPAGE("showpage"), COPYPAGE("copypage"), ERASEPAGE("erasepage"), INITCLIP("initclip"), INITGRAPHICS("initgraphics"), FILL("fill"), EOFILL("eofill"), CLIP("clip"), RECTCLIP("rectclip"), RECTFILL("rectfill"), RECTSTROKE("rectstroke"), EOCLIP("eoclip"), SETLINEWIDTH("setlinewidth"), CURRENTLINEWIDTH("currentlinewidth"), SETMITERLIMIT("setmiterlimit"), CURRENTMITERLIMIT("currentmiterlimit"), SETLINECAP("setlinecap"), CURRENTLINECAP("currentlinecap"), SETLINEJOIN("setlinejoin"), CURRENTLINEJOIN("currentlinejoin"), SETDASH("setdash"), CURRENTDASH("currentdash"), SETCOLORSPACE("setcolorspace"), CURRENTCOLORSPACE("currentcolorspace"), SETCOLOR("setcolor"), CURRENTCOLOR("currentcolor"), SETCMYKCOLOR("setcmykcolor"), CURRENTCMYKCOLOR("currentcmykcolor"), SETGRAY("setgray"), CURRENTGRAY("currentgray"), SETRGBCOLOR("setrgbcolor"), SETHSBCOLOR("sethsbcolor"), CURRENTHSBCOLOR("currenthsbcolor"), CURRENTRGBCOLOR("currentrgbcolor"), MATRIX("matrix"), MAKEPATTERN("makepattern"), CURRENTMATRIX("currentmatrix"), DEFAULTMATRIX("defaultmatrix"), INITMATRIX("initmatrix"), SETMATRIX("setmatrix"), CONCAT("concat"), CONCATMATRIX("concatmatrix"), INVERTMATRIX("invertmatrix"), TRANSFORM("transform"), DTRANSFORM("dtransform"), ITRANSFORM("itransform"), IDTRANSFORM("idtransform"), TRANSLATE("translate"), SCALE("scale"), ROTATE("rotate"), READONLY("readonly"), EXECUTEONLY("executeonly"), NOACCESS("noaccess"), RCHECK("rcheck"), WCHECK("wcheck"), BIND("bind"), EXEC("exec"), IF("if"), IFELSE("ifelse"), REPEAT("repeat"), FOR("for"), FORALL("forall"), LOOP("loop"), EXIT("exit"), STOP("stop"), STOPPED("stopped"), GCHECK("gcheck"), VMSTATUS("vmstatus"), CURRENTPACKING("currentpacking"), SETPACKING("setpacking"), PACKEDARRAY("packedarray"), CVS("cvs"), RAND("rand"), SRAND("srand"), RRAND("rrand"), DEFINERESOURCE("defineresource"), FINDRESOURCE("findresource"), RESOURCESTATUS("resourcestatus"), RESOURCEFORALL("resourceforall"), UNDEFINERESOURCE("undefineresource"), FILE("file"), RUN("run"), BYTESAVAILABLE("bytesavailable"), READLINE("readline"), RESETFILE("resetfile"), FILEPOSITION("fileposition"), SETFILEPOSITION("setfileposition"), STATUS("status"), TOKEN("token"), WRITE("write"), WRITESTRING("writestring"), FLUSHFILE("flushfile"), FLUSH("flush"), PRINT("print"), CLIPPATH("clippath"), CURRENTPAGEDEVICE("currentpagedevice"), SETPAGEDEVICE("setpagedevice"), SETPATTERN("setpattern"), SHFILL("shfill"), PRINT_VALUE("="), PRINT_LITERAL("=="), SEARCH("search"), ANCHORSEARCH("anchorsearch"), MAXLENGTH("maxlength"), WRITEHEXSTRING("writehexstring"), IDENTMATRIX("identmatrix"), PRODUCT("product"), VERSION("version"), REVISION("revision"), SERIALNUMBER("serialnumber"), LANGUAGELEVEL("languagelevel"), REALTIME("realtime"), USERTIME("usertime"), QUIT("quit"), DEFINEUSEROBJECT("defineuserobject"), EXECUSEROBJECT("execuserobject"), UNDEFINEUSEROBJECT("undefineuserobject"), DELETEFILE("deletefile"), RENAMEFILE("renamefile"), FILENAMEFORALL("filenameforall"), STARTJOB("startjob"), GSTATE("gstate"), CURRENTGSTATE("currentgstate"), SETGSTATE("setgstate"), CLIPSAVE("clipsave"), CLIPRESTORE("cliprestore"), NULLDEVICE("nulldevice"), SETBBOX("setbbox"), CURRENTSTROKEADJUST("currentstrokeadjust"), SETSTROKEADJUST("setstrokeadjust"), CURRENTSMOOTHNESS("currentsmoothness"), SETSMOOTHNESS("setsmoothness"), UAPPEND("uappend"), UCACHE("ucache"), UPATH("upath"), UFILL("ufill"), UEOFILL("ueofill"), USTROKE("ustroke"), USTROKEPATH("ustrokepath"), INFILL("infill"), INEOFILL("ineofill"), INSTROKE("instroke"), INUFILL("inufill"), INUEOFILL("inueofill"), INUSTROKE("inustroke"), EXECFORM("execform"), CACHESTATUS("cachestatus"), CURRENTCACHEPARAMS("currentcacheparams"), SETCACHELIMIT("setcachelimit"), SETCACHEPARAMS("setcacheparams"), CURRENTUSERPARAMS("currentuserparams"), SETUSERPARAMS("setuserparams"), CURRENTSYSTEMPARAMS("currentsystemparams"), SETSYSTEMPARAMS("setsystemparams"), GETUSERPARAM("getuserparam"), GETSYSTEMPARAM("getsystemparam"), CURRENTDEVPARAMS("currentdevparams"), SETDEVPARAMS("setdevparams"), SETVMTHRESHOLD("setvmthreshold"), VMRECLAIM("vmreclaim"), FINDENCODING("findencoding"), ROOTFONT("rootfont"), CURRENTTRANSFER("currenttransfer"), SETTRANSFER("settransfer"), CURRENTCOLORTRANSFER("currentcolortransfer"), SETCOLORTRANSFER("setcolortransfer"), CURRENTBLACKGENERATION("currentblackgeneration"), SETBLACKGENERATION("setblackgeneration"), CURRENTUNDERCOLORREMOVAL("currentundercolorremoval"), SETUNDERCOLORREMOVAL("setundercolorremoval"), CURRENTOVERPRINT("currentoverprint"), SETOVERPRINT("setoverprint"), CURRENTOVERPRINTMODE("currentoverprintmode"), SETOVERPRINTMODE("setoverprintmode"), CURRENTSCREEN("currentscreen"), SETSCREEN("setscreen"), CURRENTCOLORSCREEN("currentcolorscreen"), SETCOLORSCREEN("setcolorscreen"), CURRENTHALFTONE("currenthalftone"), SETHALFTONE("sethalftone"), CURRENTCOLORRENDERING("currentcolorrendering"), SETCOLORRENDERING("setcolorrendering"), CURRENTOBJECTFORMAT("currentobjectformat"), SETOBJECTFORMAT("setobjectformat"), PRINTOBJECT("printobject"), WRITEOBJECT("writeobject"), COMPOSEFONT("composefont"), BEGINCMAP("begincmap"), ENDCMAP("endcmap"), BEGINCODESPACERANGE("begincodespacerange"), ENDCODESPACERANGE("endcodespacerange"), BEGINCIDCHAR("begincidchar"), ENDCIDCHAR("endcidchar"), BEGINCIDRANGE("begincidrange"), ENDCIDRANGE("endcidrange"), BEGINNOTDEFCHAR("beginnotdefchar"), ENDNOTDEFCHAR("endnotdefchar"), BEGINNOTDEFRANGE("beginnotdefrange"), ENDNOTDEFRANGE("endnotdefrange"), USECMAP("usecmap"), USEFONT("usefont"), UCACHESTATUS("ucachestatus"), SETUCACHEPARAMS("setucacheparams"), FINDCOLORRENDERING("findcolorrendering"), CURRENTSHARED("currentshared"), SETSHARED("setshared"), STARTDATA("StartData"), DEFINEUSERNAME("defineusername"), SCHECK("scheck"), STACK("stack"), PSTACK("pstack"), START("start"), EXECUTIVE("executive"), ECHO("echo"), PROMPT("prompt"), UNKNOWN("");
         final String text;
         Opcode(String text) { this.text=text; }
+        boolean cidOperator(){
+            return switch(this){
+                case BEGINCMAP,ENDCMAP,USEFONT,USECMAP,BEGINCIDCHAR,ENDCIDCHAR,BEGINCIDRANGE,ENDCIDRANGE,
+                    BEGINCODESPACERANGE,ENDCODESPACERANGE,BEGINNOTDEFCHAR,ENDNOTDEFCHAR,
+                    BEGINNOTDEFRANGE,ENDNOTDEFRANGE,STARTDATA -> true;
+                default -> false;
+            };
+        }
         static final Map<String,Opcode> BY_NAME;
         static {
             var map=new HashMap<String,Opcode>();
@@ -177,7 +185,7 @@ public final class Interpreter {
     public List<Object> executeObjects(Program program) {
         return externalStack(evaluate(program));
     }
-    private static List<Object> externalStack(State state){return state.stack.snapshot().stream().map(v->v instanceof PsString str?str.toString():v).toList();}
+    private static List<Object> externalStack(State state){return state.stack.snapshot().stream().map(v->v instanceof PsString str?str.toString():v instanceof PsNumbers.WholeReal r?Double.valueOf(r.value()):v).toList();}
     public List<Double> execute(Program program) {
         return executeObjects(program).stream().map(Interpreter::number).toList();
     }
@@ -198,7 +206,7 @@ public final class Interpreter {
     private record ImmediateName(String text){}
     private static void parseToken(ArrayDeque<List<Object>> frames,Lexer.Token token) {
             switch (token.kind()) {
-                case NUMBER -> frames.peek().add(finite(PsNumbers.parse(token.text())));
+                case NUMBER -> frames.peek().add(PsNumbers.literal(token.text(),finite(PsNumbers.parse(token.text()))));
                 case NAME -> frames.peek().add(Command.of(token.text()));
                 case LITERAL_NAME -> frames.peek().add(new Name(token.text()));
                 case IMMEDIATE_NAME -> frames.peek().add(new ImmediateName(token.text()));
@@ -294,9 +302,11 @@ public final class Interpreter {
     }
     private static double number(Object o) {
         if (o instanceof Double n) return n;
+        if (o instanceof PsNumbers.WholeReal r) return r.value();
         throw error("typecheck");
     }
     private static int integer(Object o) {
+        if(o instanceof PsNumbers.WholeReal)throw error("typecheck");
         double n=number(o);
         if(!PsNumbers.integral(n)||n<Integer.MIN_VALUE||n>Integer.MAX_VALUE) throw error("typecheck");
         return (int)n;
@@ -461,6 +471,7 @@ public final class Interpreter {
         void printValue(Object item,boolean literal,int depth){
             if(depth>32)throw error("limitcheck: print nesting");tick();readable(item);
             switch(item){
+                case PsNumbers.WholeReal r -> printText(Double.toString(r.value()));
                 case Double n->{String v=PsNumbers.integral(n)&&n>=Integer.MIN_VALUE&&n<=Integer.MAX_VALUE?Integer.toString(n.intValue()):Double.toString(n);printText(v);}
                 case Name name->printText((literal?"/":"")+name.text());
                 case Command command->printText(command.text());
@@ -680,10 +691,10 @@ public final class Interpreter {
             List<?> key;
             if(list.size()==2&&list.getFirst() instanceof List<?> nums&&(list.getLast() instanceof String||list.getLast() instanceof PsString)){
                 readable(nums);String ops=textOperand(list.getLast());if(8L*nums.size()+2L*ops.length()>userPathItem||ops.isEmpty()||ops.charAt(0)!=11)return null;
-                var copy=new ArrayList<Double>();for(Object n:nums){tick();if(!(n instanceof Double d))return null;copy.add(d);}key=List.of(List.copyOf(copy),ops);
+                var copy=new ArrayList<Double>();for(Object n:nums){tick();if(!PsNumbers.numeric(n))return null;copy.add(number(n));}key=List.of(List.copyOf(copy),ops);
             }else{
                 if(list.getFirst()!=Opcode.UCACHE&&!(list.getFirst() instanceof Command cmd&&cmd.opcode()==Opcode.UCACHE)&&!(list.getFirst() instanceof Name n&&n.text().equals("ucache")))return null;
-                if(32L*list.size()>userPathItem)return null;var copy=new ArrayList<Object>();for(Object item:list){tick();if(item instanceof Double||item instanceof Opcode||item instanceof Name||item instanceof Command)copy.add(item);else return null;}key=List.copyOf(copy);
+                if(32L*list.size()>userPathItem)return null;var copy=new ArrayList<Object>();for(Object item:list){tick();if(PsNumbers.numeric(item)||item instanceof Opcode||item instanceof Name||item instanceof Command)copy.add(item);else return null;}key=List.copyOf(copy);
             }
             return new PathCacheKey(key,graphics.matrix(),graphics.flatness());
         }
@@ -820,6 +831,7 @@ public final class Interpreter {
             if(value instanceof Opcode op)return op.text;
             if(value instanceof String s)return s;
             if(value instanceof PsString s)return s.toString();
+            if(value instanceof PsNumbers.WholeReal r)return Double.toString(r.value());
             if(value instanceof Double d)return PsNumbers.integral(d)&&d>=Integer.MIN_VALUE&&d<=Integer.MAX_VALUE?Integer.toString(d.intValue()):Double.toString(d);
             if(value instanceof Boolean)return value.toString();
             if(value==NullValue.INSTANCE)return "null";
@@ -1027,7 +1039,7 @@ public final class Interpreter {
             glyphBudget.reset(cacheMax,cacheUpper);
             graphics=new GraphicsState(this::tick,sink,cmykTransform);
             if(rasterDevice!=null)graphics.rasterDevice(rasterDevice);
-            for(var entry:Opcode.BY_NAME.entrySet()) system.put(entry.getKey(),entry.getValue());
+            for(var entry:Opcode.BY_NAME.entrySet())if(!entry.getValue().cidOperator())system.put(entry.getKey(),entry.getValue());
             system.put("true",Boolean.TRUE);system.put("false",Boolean.FALSE);system.put("null",NullValue.INSTANCE);
             system.put("languagelevel",3.0);
             system.put("product","JavaPostScript");
@@ -1149,9 +1161,16 @@ public final class Interpreter {
             if (stack.isEmpty()) throw error("stackunderflow");
             return stack.pop();
         }
-        void binary(DoubleBinaryOperator op) {
+        void binary(DoubleBinaryOperator op,boolean forceReal) {
+            boolean real=forceReal||stack.realAtDepth(0)||stack.realAtDepth(1);
             double b=stack.popNumber(), a=stack.popNumber();
-            push(finite(op.applyAsDouble(a,b)));
+            double value=finite(op.applyAsDouble(a,b));
+            if(real)stack.pushReal(value);else push(value);
+        }
+        void unary(java.util.function.DoubleUnaryOperator op){
+            boolean real=stack.realAtDepth(0);
+            double result=finite(op.applyAsDouble(stack.popNumber()));
+            if(real)stack.pushReal(result);else push(result);
         }
         /** Execute one parsed top-level object without allocating instruction arrays. */
         void runSingle(Object item,int depth) {
@@ -1204,7 +1223,7 @@ public final class Interpreter {
             }
         }
         int size(Object o) {
-            return checkedSize(number(o));
+            return checkedSize(integer(o));
         }
         int checkedSize(double n) {
             if (n<0 || !PsNumbers.integral(n) || n>limit) throw error("rangecheck");
@@ -1219,6 +1238,7 @@ public final class Interpreter {
         String dictionaryKey(Object key){if(key instanceof Name n)return n.text();if(key instanceof String s){readable(s);return s;}if(key instanceof PsString s){readable(s);return s.toString();}throw error("typecheck");}
         // PostScript names are byte strings. Keep numeric keys outside that domain.
         String operandKey(Object key){
+            if(key instanceof PsNumbers.WholeReal r)key=r.value();
             if(key instanceof Double n)return "\u0100"+Double.toString(n==0?0d:n);
             if(key instanceof Boolean b)return b?"\u0102":"\u0103";
             String text=dictionaryKey(key);
@@ -1317,7 +1337,7 @@ public final class Interpreter {
                 else push(value);
                 return;
             }
-            if(command.opcode()==Opcode.UNKNOWN){
+            if(command.opcode()==Opcode.UNKNOWN||command.opcode().cidOperator()){
                 if(!handlingError&&(stoppedDepth>0||errorHandlers.containsKey("undefined"))){languageError("undefined",command,depth);return;}
                 throw error("undefined: "+name);
             }
@@ -1750,6 +1770,15 @@ public final class Interpreter {
             return new FontMetricsProvider.Glyph(new GraphicsModel.Point(x,y),path);
         }
         void pushPoint(GraphicsModel.Matrix transform,GraphicsModel.Point p){var point=transform.apply(p.x(),p.y());push(finite(point.x()));push(finite(point.y()));}
+        private Dictionary cidInit;
+        private Dictionary cidProcSet(){
+            if(cidInit==null){
+                cidInit=new Dictionary();
+                for(var op:Opcode.values())if(op.cidOperator())cidInit.put(op.text,op);
+                cidInit.readOnly=true;
+            }
+            return cidInit;
+        }
         record CMapData(List<CMapIndex.Range> spaces,List<CMapIndex.Range> ranges){}
         int cmapFontIndex;
         int cmapCount=-1;
@@ -1785,6 +1814,7 @@ public final class Interpreter {
         Dictionary cmapResource(String key){
             if(key.equals("Identity-H")||key.equals("Identity-V")){
                 var cmap=new Dictionary();cmap.put("WMode",key.endsWith("V")?1d:0d);
+                cmap.put("CMapName",new Name(key));cmap.put("CMapType",1d);
                 cmap.put("__CMapData",new CMapData(List.of(new CMapIndex.Range(2,0,65535,-1,0,false)),List.of(new CMapIndex.Range(2,0,65535,0,0,false))));cmap.readOnly=true;return cmap;
             }
             var category=resourceCategory("CMap",key);
@@ -1929,11 +1959,18 @@ public final class Interpreter {
                 faces.put(selection,face);faceCount++;
             }
             boolean vertical=integer(currentFont.getOrDefault("WMode",0d))==1;
-            long key=((long)glyph<<2)|(vertical?2:0)|(outline?1:0);
+            int ppem=0;
+            if(outline&&!vertical&&rasterDevice!=null&&fontMetrics.individualGlyphs()){
+                var m=graphics.matrix().concat(matrix(currentFont.get("FontMatrix")));
+                double em=m.a()*rasterDevice.pixelsPerPoint();
+                if(Math.abs(m.b())+Math.abs(m.c())+Math.abs(m.a()-m.d())<1e-8
+                        &&em>=1&&em<=256&&Math.abs(em-Math.rint(em))<1e-8)ppem=(int)Math.rint(em);
+            }
+            long key=((long)ppem<<35)|((long)glyph<<2)|(vertical?2:0)|(outline?1:0);
             var cached=outlinesByFace.computeIfAbsent(face,unused->new HashMap<>());
             var result=cached.get(key);
             if(result==null){
-                result=vertical?face.verticalGlyph(glyph,outline):face.glyph(glyph,outline);
+                result=vertical?face.verticalGlyph(glyph,outline):ppem>0?face.rasterGlyph(glyph,ppem):face.glyph(glyph,outline);
                 if(glyphBudget.reserve(result.path().size()))cached.put(key,result);
             }
             for(int n=result.path().size();n>0;n--)tick();
@@ -2066,7 +2103,7 @@ public final class Interpreter {
             if(currentFont.get("Metrics") instanceof Dictionary metrics){
                 readable(metrics);
                 Object entry=metrics.get(key.text());
-                if(entry instanceof Double width)advance=new GraphicsModel.Point(width,0);
+                if(PsNumbers.numeric(entry))advance=new GraphicsModel.Point(number(entry),0);
                 else if(entry instanceof List<?> values){
                     readable(values);
                     if(values.size()!=2&&values.size()!=4)throw error("invalidfont: Metrics");
@@ -2271,7 +2308,7 @@ public final class Interpreter {
                     graphics.clearPattern();
                     // The saved underlying device space retains all original components.
                     graphics.setMatrix(pattern.matrix().concat(new GraphicsModel.Matrix(1,0,0,1,(firstX+x)*sx,(firstY+y)*sy)));
-                    graphics.rectClip(new double[]{box[0],box[1],box[2]-box[0],box[3]-box[1]});
+                    graphics.tileClip(new double[]{box[0],box[1],box[2]-box[0],box[3]-box[1]},uncoloredPattern);
                     push(d);runProcedure(proc,depth+1);
                 }
             }finally{paintingPattern=false;uncoloredPattern=false;graphics.restoreCheckpoint(saved);currentFont=savedFont;savedFonts.clear();savedFonts.addAll(userFontStack);}
@@ -2321,7 +2358,7 @@ public final class Interpreter {
                 }
                 if(numeric!=nums.size()||repeat!=1)throw error("typecheck: user path numbers");return;
             }
-            var args=new ArrayList<Double>();for(Object item:list){tick();if(item instanceof Double n){if(args.size()>=6)throw error("typecheck: user path operands");args.add(n);}
+            var args=new ArrayList<Double>();for(Object item:list){tick();if(PsNumbers.numeric(item)){if(args.size()>=6)throw error("typecheck: user path operands");args.add(number(item));}
                 else {userPathOperator(pathOpcode(item),args);args.clear();}}
             if(!args.isEmpty())throw error("typecheck: user path operands");
         }
@@ -2358,7 +2395,8 @@ public final class Interpreter {
             return provider.strokeBoundary(new GraphicsModel.Drawing(path,GraphicsModel.Paint.STROKE,graphics.color(),graphics.width(),graphics.matrix(),graphics.miterLimit(),graphics.lineCap(),graphics.lineJoin(),graphics.dash(),graphics.dashOffset()),Math.min(limit,4096));
         }
         boolean hit(List<GraphicsModel.Segment> path,boolean evenOdd,Object region){
-            if(region instanceof Double y){
+            if(PsNumbers.numeric(region)){
+                double y=number(region);
                 double x=stack.popNumber();return PathHitTest.contains(path,graphics.matrix().apply(x,y),evenOdd,this::tick);
             }
             var other=userPath(region);if(other.isEmpty()||path.isEmpty())return false;
@@ -2621,12 +2659,12 @@ public final class Interpreter {
             var p=procedure(spot);readable(p);return new GraphicsState.ColorSetup.Screen(f,a,p);
         }
         private void sampleSpot(GraphicsState.ColorSetup.Screen screen,int depth){
-            // Evaluate at cell centres on the default 72 dpi device. Continuous
+            // Resolve cell boundary ties inside the half-open spot domain. Continuous
             // tone output retains the original spot procedure for currentscreen.
-            int side=Math.clamp(Math.round(72/screen.frequency()),1,64);
+            int side=Math.clamp(Math.round(72*(rasterDevice==null?1:rasterDevice.pixelsPerPoint())/screen.frequency()),1,64);
             for(int y=0;y<side;y++)for(int x=0;x<side;x++){
                 tick();int before=stack.size();
-                push((2d*x+1)/side-1);push((2d*y+1)/side-1);
+                push(2d*x/side-1+0.0005);push(1-2d*y/side-0.001);
                 runProcedure(screen.spot(),depth+1);
                 if(stack.size()!=before+1)throw error("rangecheck: spot function");
                 stack.popNumber();
@@ -2673,7 +2711,7 @@ public final class Interpreter {
             readable(procedure);var instructions=new ArrayList<CalculatorFunction.Instruction>();
             for(Object item:procedure.body()){
                 tick();if(++count[0]>(tables==null?128:256))throw error("limitcheck: calculator instructions");
-                if(item instanceof Double n)instructions.add(new CalculatorFunction.Literal(n));
+                if(PsNumbers.numeric(item))instructions.add(new CalculatorFunction.Literal(number(item)));
                 else if(item instanceof Procedure p&&tables!=null&&p.body().size()>64&&p.body().size()<=4096
                         &&p.body().stream().allMatch(Double.class::isInstance)){
                     readable(p);
@@ -2896,6 +2934,21 @@ public final class Interpreter {
             }
             if(d.cie()!=null)return cieRgb(d,inputs);
             for(int j=0;j<inputs.length;j++)inputs[j]=Math.clamp(inputs[j],0,1);
+            if(rasterDevice!=null&&d.type().equals("Separation")){
+                // A raster preview interpolates a 512-entry tint table. Evaluate
+                // only the two neighbours. Preserve the actual tint for plates.
+                double at=inputs[0]*511;
+                int low=(int)at;
+                double[] out=evaluateTint(d,new double[]{low/511.0});
+                if(at>low){
+                    double[] high=evaluateTint(d,new double[]{(low+1)/511.0});
+                    for(int i=0;i<out.length;i++)out[i]+=(at-low)*(high[i]-out[i]);
+                }
+                return out;
+            }
+            return evaluateTint(d,inputs);
+        }
+        double[] evaluateTint(ColorDefinition d,double[] inputs){
             for(int j=0;j<d.transform().estimate();j++)tick();
             return d.transform().evaluate(inputs);
         }
@@ -2986,29 +3039,33 @@ public final class Interpreter {
         }
         private void arithmeticOperator(Opcode opcode){
             switch(opcode){
-                case ADD -> binary((a,b)->a+b);
-                case SUB -> binary((a,b)->a-b);
-                case MUL -> binary((a,b)->a*b);
-                case DIV -> binary((a,b)->a/b);
-                case NEG -> push(finite(-stack.popNumber()));
-                case ABS -> push(Math.abs(stack.popNumber()));
-                case SQRT -> {double n=stack.popNumber();if(n<0) throw error("rangecheck");push(Math.sqrt(n));}
-                case EXP -> binary(Math::pow);
-                case LN -> push(finite(Math.log(stack.popNumber())));
-                case LOG -> push(finite(Math.log10(stack.popNumber())));
-                case SIN -> push(finite(Math.sin(Math.toRadians(stack.popNumber()%360))));
-                case COS -> push(finite(Math.cos(Math.toRadians(stack.popNumber()%360))));
+                case ADD -> binary((a,b)->a+b,false);
+                case SUB -> binary((a,b)->a-b,false);
+                case MUL -> binary((a,b)->a*b,false);
+                case DIV -> binary((a,b)->a/b,true);
+                case NEG -> unary(n->-n);
+                case ABS -> unary(Math::abs);
+                case SQRT -> {double n=stack.popNumber();if(n<0) throw error("rangecheck");stack.pushReal(Math.sqrt(n));}
+                case EXP -> binary(Math::pow,true);
+                case LN, LOG -> {
+                    double n=stack.popNumber();
+                    if(n<=0)throw error("rangecheck");
+                    stack.pushReal(opcode==Opcode.LN?Math.log(n):Math.log10(n));
+                }
+                case SIN -> stack.pushReal(finite(Math.sin(Math.toRadians(stack.popNumber()%360))));
+                case COS -> stack.pushReal(finite(Math.cos(Math.toRadians(stack.popNumber()%360))));
                 case ATAN -> {
                     double x=stack.popNumber(),y=stack.popNumber();
                     if(x==0&&y==0) throw error("undefinedresult");
                     double angle=Math.toDegrees(Math.atan2(y,x));
-                    push(angle<0?angle+360:angle);
+                    stack.pushReal(angle<0?angle+360:angle);
                 }
-                case FLOOR -> push(Math.floor(stack.popNumber()));
-                case CEILING -> push(Math.ceil(stack.popNumber()));
-                case ROUND -> push(Math.floor(stack.popNumber()+0.5));
-                case TRUNCATE -> {double n=stack.popNumber();push(n<0?Math.ceil(n):Math.floor(n));}
+                case FLOOR -> unary(Math::floor);
+                case CEILING -> unary(Math::ceil);
+                case ROUND -> unary(n->Math.floor(n+0.5));
+                case TRUNCATE -> unary(n->n<0?Math.ceil(n):Math.floor(n));
                 case IDIV, MOD -> {
+                    if(stack.realAtDepth(0)||stack.realAtDepth(1))throw error("typecheck");
                     double b=stack.popNumber(),a=stack.popNumber();
                     if(!PsNumbers.integral(a)||!PsNumbers.integral(b)||a<Integer.MIN_VALUE||a>Integer.MAX_VALUE||b<Integer.MIN_VALUE||b>Integer.MAX_VALUE) throw error("typecheck");
                     if(b==0) throw error("undefinedresult");
@@ -3024,7 +3081,7 @@ public final class Interpreter {
             switch(opcode){
                 case DUP -> stack.duplicate();
                 case COUNT -> push((double)stack.size());
-                case INDEX -> {int n=checkedSize(stack.popNumber());if(n>=stack.size()) throw error("stackunderflow");stack.index(n);}
+                case INDEX -> {int n=size(pop());if(n>=stack.size()) throw error("stackunderflow");stack.index(n);}
                 case COPY -> {
                     Object target=pop();
                     if(target instanceof Double){int n=size(target);for(int i=0;i<n;i++)tick();stack.copy(n);}
@@ -3104,12 +3161,13 @@ public final class Interpreter {
                         n=n<0?Math.ceil(n):Math.floor(n);
                         if(n<Integer.MIN_VALUE||n>Integer.MAX_VALUE) throw error("rangecheck");
                     }
-                    push(n);
+                    if(opcode==Opcode.CVR)stack.pushReal(n);else push(n);
                 }
                 case TYPE -> {
                     Object value=pop();
                     String type=switch(value) {
-                        case Double n -> PsNumbers.integral(n)&&n>=Integer.MIN_VALUE&&n<=Integer.MAX_VALUE?"integertype":"realtype";
+                        case PsNumbers.WholeReal ignored -> "realtype";
+                        case Double n -> PsNumbers.integerRange(n)?"integertype":"realtype";
                         case Boolean ignored -> "booleantype";
                         case Name ignored -> "nametype";
                         case Command ignored -> "nametype";
@@ -3144,15 +3202,15 @@ public final class Interpreter {
                     if(left!=null&&right!=null)equal=left.sameInterval(right);
                     else if(a instanceof Dictionary||a instanceof List<?>||a instanceof Procedure||
                        b instanceof Dictionary||b instanceof List<?>||b instanceof Procedure) equal=a==b;
-                    else if(a instanceof Double x && b instanceof Double y) equal=PsNumbers.equal(x,y);
+                    else if(PsNumbers.numeric(a)&&PsNumbers.numeric(b)) equal=PsNumbers.equal(number(a),number(b));
                     else if(textual(a)&&textual(b))equal=comparisonText(a).equals(comparisonText(b));
                     else equal=a.equals(b);
                     push(opcode==Opcode.EQ?equal:!equal);
                 }
                 case LE, GE, LT, GT -> {
                     Object b=pop(),a=pop();
-                    int cmp=a instanceof Double x&&b instanceof Double y
-                        ? (x<y?-1:x>y?1:0) : textOperand(a).compareTo(textOperand(b));
+                    int cmp=PsNumbers.numeric(a)&&PsNumbers.numeric(b)
+                        ? Double.compare(number(a)+0d,number(b)+0d) : textOperand(a).compareTo(textOperand(b));
                     push(switch(opcode){case LE->cmp<=0;case GE->cmp>=0;case LT->cmp<0;default->cmp>0;});
                 }
                 case AND, OR, XOR -> {
@@ -3234,7 +3292,13 @@ public final class Interpreter {
                 case BEGINCMAP -> {if(cmapDictionary!=null)throw error("invalidaccess");cmapDictionary=dictionaries.getLast();cmapFontIndex=0;}
                 case ENDCMAP -> {if(cmapDictionary==null||cmapCount>=0)throw error("invalidaccess");cmapDictionary=null;}
                 case USEFONT -> {if(cmapDictionary==null||cmapCount>=0)throw error("invalidaccess");cmapFontIndex=parameterInt(pop(),0,255);}
-                case USECMAP -> {if(cmapDictionary==null||cmapCount>=0)throw error("invalidaccess");var inherited=cmapData(cmapResource(resourceName(pop())));var local=cmapData(cmapDictionary);if(!local.spaces().isEmpty()||!local.ranges().isEmpty())throw error("invalidaccess: usecmap order");putDictionary(cmapDictionary,"__CMapData",inherited);}
+                case USECMAP -> {
+                    if(cmapDictionary==null||cmapCount>=0)throw error("invalidaccess");
+                    var inherited=cmapResource(resourceName(pop()));
+                    var local=cmapData(cmapDictionary);
+                    if(!local.spaces().isEmpty()||!local.ranges().isEmpty())throw error("invalidaccess: usecmap order");
+                    putDictionary(cmapDictionary,"__CMapData",cmapData(inherited));
+                }
                 case BEGINCIDCHAR,BEGINCIDRANGE,BEGINCODESPACERANGE,BEGINNOTDEFCHAR,BEGINNOTDEFRANGE -> beginCmapRange(opcode);
                 case ENDCIDCHAR -> endCmapRange(Opcode.BEGINCIDCHAR);
                 case ENDCIDRANGE -> endCmapRange(Opcode.BEGINCIDRANGE);
@@ -3315,7 +3379,7 @@ public final class Interpreter {
                     Object transform=pop();
                     Dictionary source=findFont(pop());
                     GraphicsModel.Matrix m;
-                    if(transform instanceof Double scale) m=new GraphicsModel.Matrix(scale,0,0,scale,0,0);
+                    if(PsNumbers.numeric(transform)) m=new GraphicsModel.Matrix(number(transform),0,0,number(transform),0,0);
                     else m=matrix(transform);
                     currentFont=transformedFont(source,m);
                 }
@@ -3433,7 +3497,7 @@ public final class Interpreter {
                         generic.put("ResourceForAll",Opcode.RESOURCEFORALL);
                         generic.readOnly=true;globalObjects.add(generic);push(generic);break;
                     }
-                    if(cat.equals("ProcSet")&&key.equals("CIDInit")){push(allocated(new Dictionary()));break;}
+                    if(cat.equals("ProcSet")&&key.equals("CIDInit")){push(cidProcSet());break;}
                     var d=resourceCategory(cat,key);if(d==null)throw error("undefinedresource");push(d.get(key));
                 }
                 case RESOURCESTATUS -> {
@@ -3829,7 +3893,7 @@ public final class Interpreter {
                 }
                 case UFILL,UEOFILL,USTROKE,USTROKEPATH -> {
                     Object value=pop();GraphicsModel.Matrix optional=null;
-                    if((opcode==Opcode.USTROKE||opcode==Opcode.USTROKEPATH)&&value instanceof List<?> a&&a.size()==6&&a.stream().allMatch(Double.class::isInstance)){optional=matrix(value);value=pop();}
+                    if((opcode==Opcode.USTROKE||opcode==Opcode.USTROKEPATH)&&value instanceof List<?> a&&a.size()==6&&a.stream().allMatch(PsNumbers::numeric)){optional=matrix(value);value=pop();}
                     var path=userPath(value);var saved=graphics.snapshot();
                     try{graphics.replacePath(path);if(optional!=null)graphics.concat(optional);
                         if(opcode==Opcode.USTROKEPATH){path=strokeOutline(path);}

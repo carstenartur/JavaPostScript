@@ -34,10 +34,12 @@ public final class RealRaster {
         try(var in=Files.newInputStream(Path.of(args[0]))) {
             if(pages>1){
                 int[] number={0};
+                var surface=new java.awt.image.BufferedImage[1];
                 interpreter.renderPagesStreaming(in,page->{
                     if(++number[0]>pages)throw new IllegalArgumentException("page limit");
                     try{
-                        PngOutput.write(renderer.render(page,viewport),Path.of(args[1]+number[0]+".png"),PngOutput.Profile.FAST);
+                        surface[0]=renderer.renderInto(page,viewport,surface[0]);
+                        PngOutput.write(surface[0],Path.of(args[1]+number[0]+".png"),PngOutput.Profile.FAST);
                     }catch(java.io.IOException e){throw new java.io.UncheckedIOException(e);}
                 });
             }else{

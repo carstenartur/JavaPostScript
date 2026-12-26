@@ -15,6 +15,7 @@ public interface FontMetricsProvider {
     default EmbeddedFont embeddedTrueType(byte[] sfnt,int face){if(face!=0)throw new IllegalArgumentException("invalidfont: collection face index");return embeddedTrueType(sfnt);}
     @FunctionalInterface interface EmbeddedFont {
         Glyph glyph(int index,boolean outline);
+        default Glyph rasterGlyph(int index,int pixelsPerEm){return glyph(index,true);}
         default Glyph verticalGlyph(int index,boolean outline){throw new IllegalArgumentException("invalidfont: vertical metrics unavailable");}
     }
     record Glyph(GraphicsModel.Point advance,java.util.List<GraphicsModel.Segment> path){
