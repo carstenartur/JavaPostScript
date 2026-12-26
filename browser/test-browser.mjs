@@ -169,6 +169,10 @@ try {
       clip: clipPixels[0][0] === 255 && clipPixels[0][3] === 255 && clipPixels[1][3] === 0, binary: renderSvg(binary, options) === wasm.renderSvg(binary, options) };
   }, instance);
   assert.deepEqual(results, { newCases: true, matches: true, top: [255, 0, 0, 255], bottom: [0, 0, 255, 255], worker: true, blocked: true, shades: true, triangle: true, jpeg: true, clip: true, binary: true });
+  if (process.env.POSTSCRIPT_GS_REFERENCE === "1") {
+    const { compareReference } = await import("./ghostscript-reference.mjs");
+    await compareReference(page);
+  }
   assert.deepEqual(messages, []);
   console.log('Chromium ' + browser.version() + ': JS, Wasm GC, worker, binary currentfile, budget, TrueType, baseline/progressive JPEG, analytic, calculator and mesh shading, clip holes, strokepath, pattern strokes, CFF/TTC, Coons/tensor meshes, CMYK, hairlines, orientation, composite font shifts, user paths, transfer, graphics states, CID font composition, vertical CID, spot colors, binary tokens, Indexed image, streamed CID subroutines, executable strings, interpolation and canvas pixels passed.');
 } finally {

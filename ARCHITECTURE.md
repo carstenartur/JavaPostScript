@@ -93,7 +93,7 @@ veraPDF dependency enters the portable core. The CLI stages archive files and
 the host chooses whether and when to validate them. See the [archive guide](docs/USER_GUIDE.md#archive-output-on-the-jvm).
 
 The largest remaining coupling is in Interpreter.State. Separate font resource
-resolution and binary decoding next, keeping save/restore, access checks and
+resolution and device configuration next, keeping save/restore, access checks and
 resource budgets explicit at each boundary.
 
 BinaryObjectReader now owns record boundaries, byte order, cycles and shared
@@ -107,3 +107,10 @@ on sfnt tables without interpreter or AWT dependencies. The optional JVM
 InkPlateRenderer consumes the same immutable pages as PDF and SVG. Page
 sides are part of the page snapshot, while PDF enforces document-wide
 consistency. These components can be tested independently of operator dispatch.
+
+BinaryArrayLayout assigns shared cells after object discovery and relocates
+references before serialization. It never follows Java list equality through
+cyclic graphs. ExplicitImageMask reads one packed row per image row without
+building a second full raster. VariationAdvance evaluates the per-instance
+region weights once, then selects the metric row by glyph ID. The interpreter
+retains access checks and delegates all three formats to portable code.

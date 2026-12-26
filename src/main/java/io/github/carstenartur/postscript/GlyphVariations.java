@@ -56,6 +56,7 @@ final class GlyphVariations {
         }
     }
     private final double[] coords;
+    VariationAdvance metrics(byte[] table){return new VariationAdvance(table,coords);}
     private final int[] offsets;
     private final byte[] data;
     private final int shared,sharedCount;

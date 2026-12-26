@@ -22,6 +22,11 @@ final class PsArray extends AbstractList<Object> implements RandomAccess {
         Objects.checkFromToIndex(from,to,length);
         return new PsArray(data,offset+from,to-from);
     }
+    boolean sameInterval(PsArray other){
+        return length==other.length&&(length==0||data==other.data&&offset==other.offset);
+    }
+    Object storageIdentity(){return data;}
+    int storageOffset(){return offset;}
     void copyFrom(int index,PsArray source){
         Objects.checkFromIndexSize(index,source.length,length);
         System.arraycopy(source.data,source.offset,data,offset+index,source.length);

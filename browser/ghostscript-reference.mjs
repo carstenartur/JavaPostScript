@@ -1,0 +1,63 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+
+// Compare original PS in Ghostscript with full browser canvases, including white paper.
+const mask = `20 20 scale << /ImageType 3 /InterleaveType 3
+  /DataDict << /ImageType 1 /Width 2 /Height 1 /BitsPerComponent 8
+    /ImageMatrix [2 0 0 -1 0 1] /Decode [0 1] /DataSource <0040> >>
+  /MaskDict << /ImageType 1 /Width 2 /Height 1 /BitsPerComponent 1
+    /ImageMatrix [2 0 0 -1 0 1] /Decode [0 1] /DataSource <40> >> >> image`;
+const cases = {
+  stencil: mask,
+  inverted: mask.replace('/Decode [0 1] /DataSource <40>', '/Decode [1 0] /DataSource <40>'),
+  colorKey: '20 20 scale << /ImageType 4 /Width 2 /Height 1 /BitsPerComponent 8 /ImageMatrix [2 0 0 -1 0 1] /Decode [1 0] /MaskColor [0 40] /DataSource <20ff> >> image',
+  clip: '3 6 8 12 rectclip 1 0 0 setrgbcolor 0 0 20 20 rectfill',
+  matrix: '10 4 translate 90 rotate 0 0 1 setrgbcolor 0 0 8 4 rectfill',
+  hole: '0 0 moveto 20 0 lineto 20 20 lineto 0 20 lineto closepath 4 5 moveto 15 5 lineto 15 10 lineto 4 10 lineto closepath eofill',
+  intervals: '/a [1 2 3 4] def a 1 2 getinterval 0 9 put 2 3 a 1 get 8 rectfill',
+  filter: '20 20 scale 2 1 8 [2 0 0 -1 0 1] (00FF>) /ASCIIHexDecode filter image',
+  device: '<< /PageSize [20 20] /Duplex true /Tumble true >> setpagedevice 0 1 0 setrgbcolor 2 2 11 15 rectfill'
+};
+
+export async function compareReference(page) {
+  const size = 20;
+  const outputs = await page.evaluate(async ({ cases, size }) => {
+    const { renderSvg, createWasmRenderer } = await import('/index.js');
+    const wasm = await createWasmRenderer();
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = size;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const outputs = {};
+    for (const [name, ps] of Object.entries(cases)) {
+      outputs[name] = [];
+      for (const render of [renderSvg, wasm.renderSvg.bind(wasm)]) {
+        const svg = render(ps, { width: size, height: size });
+        const img = new Image();
+        img.src = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+        try {
+          await img.decode();
+          ctx.fillStyle = 'white';
+          ctx.fillRect(0, 0, size, size);
+          ctx.drawImage(img, 0, 0, size, size);
+          outputs[name].push([...ctx.getImageData(0, 0, size, size).data].filter((_, i) => i % 4 !== 3));
+        } finally { URL.revokeObjectURL(img.src); }
+      }
+    }
+    return outputs;
+  }, { cases, size });
+  for (const [name, ps] of Object.entries(cases)) {
+    const ppm = execFileSync('gs', ['-q', '-dSAFER', '-dBATCH', '-dNOPAUSE', '-dFIXEDMEDIA',
+      '-r72', '-g20x20', '-sDEVICE=ppmraw', '-sOutputFile=-', '-'],
+      { input: ps + '\nshowpage\n', timeout: 15000 });
+    const start = ppm.length - size * size * 3;
+    assert.match(ppm.toString('ascii', 0, start), /^P6\s+(?:#[^\n]*\n)*20 20\s+255\s$/);
+    const rgb = ppm.subarray(start);
+    assert.ok(rgb.some(value => value !== 255), name + ' blank reference');
+    for (const [engine, pixels] of outputs[name].entries()) {
+      assert.equal(pixels.length, rgb.length);
+      const error = pixels.reduce((max, value, i) => Math.max(max, Math.abs(value - rgb[i])), 0);
+      console.log(name, engine ? 'Wasm' : 'JS', 'max RGB error', error);
+      assert.equal(error, 0, name);
+    }
+  }
+}

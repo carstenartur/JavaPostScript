@@ -17,7 +17,7 @@ final class BinaryObjectWriter {
         if(tag<0||tag>255)throw error("rangecheck");
         boolean little=(objectFormat&1)==0;
         var objects=new ArrayList<Object>();objects.add(root);
-        var records=new ArrayList<BinaryRecord>();var offsets=new IdentityHashMap<Object,Integer>();
+        List<BinaryRecord> records=new ArrayList<>();var layout=new BinaryArrayLayout();var offsets=new IdentityHashMap<Object,Integer>();
         var strings=new java.io.ByteArrayOutputStream();
         var byStorage=new IdentityHashMap<Object,List<Slice>>();
         var groups=new ArrayList<List<Slice>>();
@@ -51,6 +51,7 @@ final class BinaryObjectWriter {
                 length=array.size();Integer prior=offsets.get(value);
                 if(prior!=null){records.add(new BinaryRecord(type,0,length,prior));continue;}
                 if(length>65535||8L*(objects.size()+length)+strings.size()+4>maxSourceChars)throw error("limitcheck: binary object sequence");
+                if(value instanceof PsArray view)layout.add(view,objects.size());
                 data=8*objects.size();offsets.put(value,data);objects.addAll(array);
             }
             if(bytes!=null){
@@ -78,6 +79,8 @@ final class BinaryObjectWriter {
                 records.set(slice.record(),new BinaryRecord(old.type(),old.tag(),old.length(),position+(offset-start)));
             }
         }
+        records=layout.pack(records,tick);
+        base=records.size()*8;
         long fullSize=(long)base+strings.size()+4;boolean extended=fullSize>65535;
         if(extended)fullSize+=4;
         if(fullSize>maxSourceChars||fullSize>Integer.MAX_VALUE)throw error("limitcheck: binary object sequence");

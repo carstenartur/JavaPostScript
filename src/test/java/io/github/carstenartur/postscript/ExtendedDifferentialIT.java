@@ -33,6 +33,21 @@ class ExtendedDifferentialIT {
             assertEquals(evaluate(ps+" ="),i.executeObjects(ps).getFirst().toString(),ps);
         }
     }
+    @Test void referenceEqualityAndAccess() throws Exception {
+        for(String ps:new String[]{"(a) /a eq","/add /add cvx eq","(a) /b ne","[] [] eq","[1] [1] ne",
+                "/a [1 2 3] def a 0 2 getinterval a 0 2 getinterval eq",
+                "/a [1 1] def a 0 1 getinterval a 1 1 getinterval ne",
+                "{ << >> noaccess setpagedevice } stopped"}){
+            String expected=evaluate(ps+" =");
+            assertEquals(expected,i.executeObjects(ps).getLast().toString(),ps);
+            assertEquals(expected,i.executeStreaming(ps).getLast().toString(),ps);
+        }
+    }
+
+    @Test void alignedMask() throws Exception {
+        assertEquals(0,compare(AlignedImageTest.PS,"explicit-mask"),0.0);
+    }
+
     @Test void fourComponentDct() throws Exception {
         for(String fixture:new String[]{FourComponentJpegTest.CMYK,FourComponentJpegTest.YCCK}){
             String ps="<"+HexFormat.of().formatHex(Base64.getDecoder().decode(fixture))+"> /DCTDecode filter 256 string readstring pop";

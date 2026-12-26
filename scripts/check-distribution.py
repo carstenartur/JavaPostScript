@@ -18,8 +18,14 @@ license_bytes = (root / "LICENSE").read_bytes()
 with zipfile.ZipFile(jar) as z:
     if z.read("META-INF/LICENSE") != license_bytes:
         raise SystemExit("Incorrect JAR license")
+    metadata = "META-INF/maven/io.github.carstenartur/java-postscript/"
+    allowed = {"META-INF/LICENSE", "META-INF/MANIFEST.MF", metadata+"pom.xml", metadata+"pom.properties"}
+    if z.read(metadata+"pom.xml") != (root / "pom.xml").read_bytes():
+        raise SystemExit("Stale JAR metadata")
+    if len(set(z.namelist())) != len(z.namelist()):
+        raise SystemExit("Duplicate JAR member")
     for entry in z.namelist():
-        if not (entry.endswith("/") or entry.startswith("META-INF/") or
+        if not (entry.endswith("/") or entry in allowed or
                 (entry.startswith("io/github/carstenartur/postscript/") and entry.endswith(".class"))):
             raise SystemExit("Unexpected JAR entry: " + entry)
 expected = {"package.json", "LICENSE", "README.md", "THIRD_PARTY_NOTICES.md",

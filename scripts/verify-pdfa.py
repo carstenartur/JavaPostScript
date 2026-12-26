@@ -45,6 +45,11 @@ with tempfile.TemporaryDirectory() as tmp:
                   "0 0 20 20 rectfill showpage 20 20 20 20 rectfill showpage",
         "keymask": "40 40 scale << /ImageType 4 /Width 2 /Height 1 /BitsPerComponent 8 "
                    "/Decode [1 0] /MaskColor [0 40] /ImageMatrix [2 0 0 -1 0 1] /DataSource <20ff> >> image showpage",
+        "stencil": "40 40 scale << /ImageType 3 /InterleaveType 3 "
+                   "/DataDict << /ImageType 1 /Width 2 /Height 1 /BitsPerComponent 8 "
+                   "/ImageMatrix [2 0 0 -1 0 1] /Decode [0 1] /DataSource <0040> >> "
+                   "/MaskDict << /ImageType 1 /Width 2 /Height 1 /BitsPerComponent 1 "
+                   "/ImageMatrix [2 0 0 -1 0 1] /Decode [0 1] /DataSource <40> >> >> image showpage",
         "mask": "40 40 scale 1 0 0 setrgbcolor 2 2 true [2 0 0 -2 0 2] <8040> imagemask showpage",
         "vertical": Path("browser/vertical-fixture.ps").read_text() + " 10 40 moveto <00010001> show showpage",
         "gradient": "<< /ShadingType 2 /ColorSpace /DeviceRGB /Coords [0 0 120 0] "

@@ -72,3 +72,10 @@ limits prevent common runaway loops but are not a complete security sandbox;
 use workers/timeouts and application-level resource limits.
 
 See the repository conformance inventory for the supported PostScript subset.
+
+For a direct raster comparison, install Ghostscript on PATH and run
+`POSTSCRIPT_GS_REFERENCE=1 npm run test:browser` after building both engines.
+The test renders nine small programs on white paper at 72 dpi. It compares
+every RGB channel in each 20 × 20 canvas with Ghostscript's raw PPM output.
+The fixtures use integer-aligned geometry. They do not measure text hinting,
+curved-edge antialiasing or production print fidelity.

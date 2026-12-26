@@ -36,7 +36,7 @@ public final class SvgRenderer implements PageRenderer<String> {
             if(d.raster()!=null){
                 var raster=d.raster();
                 var m=raster.imageToPage();
-                out.append(raster.interpolate()?"<image image-rendering=\"auto\" width=\"":"<image width=\"").append(raster.width()).append("\" height=\"").append(raster.height())
+                out.append(raster.interpolate()?"<image image-rendering=\"auto\" width=\"":"<image image-rendering=\"pixelated\" width=\"").append(raster.width()).append("\" height=\"").append(raster.height())
                     .append("\" transform=\"matrix(").append(m.a()).append(' ').append(m.b()).append(' ')
                     .append(m.c()).append(' ').append(m.d()).append(' ').append(m.e()).append(' ').append(m.f())
                     .append(")\" href=\"data:image/png;base64,")

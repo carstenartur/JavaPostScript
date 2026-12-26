@@ -57,6 +57,13 @@ An optional DCT provider (Java ImageIO in the desktop CLI) decodes bounded
 8-bit grayscale, three-component and four-component CMYK/YCCK JPEG streams,
 including progressive JPEG. Adobe APP14 color transform is respected for four
 components; decoded ink polarity is preserved for the image Decode array.
+ImageType 3 accepts InterleaveType 3 with independent Type 1 DataDict and
+MaskDict sources. Both grids must have identical dimensions and image
+matrices. Each mask row is byte-aligned. Decode [0 1] paints zero bits and
+[1 0] reverses the polarity. Interpolated masks and interleaved streams
+are unsupported. The browser requests pixelated sampling for images with
+Interpolate false.
+
 ImageType 4 uses a MaskColor array of one value or one inclusive range per
 component. Matching takes place before Decode. The resulting alpha mask
 is preserved in PNG, SVG and PDF. ImageTypes 1 and 4 accept Interpolate. The desktop rasterizer selects bilinear sampling when requested. PDF and SVG viewers control their own sampling. Other image types and arbitrary host filesystem access remain unsupported. See [conformance](CONFORMANCE.md).
@@ -154,7 +161,10 @@ range fail with invalidfont. The portable decoder uses fvar, optional avar
 version 1 and gvar, including sparse point interpolation and phantom-point
 advance adjustments. The face cache distinguishes axis maps.
 
-This path is unhinted. It does not evaluate separate HVAR/VVAR/MVAR tables,
+HVAR and VVAR advance deltas take precedence over their respective phantom
+deltas. The decoder accepts implicit and explicit delta-set indices. It
+limits each row to 4096 region contributions. This path is unhinted.
+It does not apply side-bearing or vertical-origin maps, MVAR,
 avar 2, CFF2, shaping or composite USE_MY_METRICS overrides. Cross-check
 production fonts against a trusted instance. The synthetic regression compares
 default, intermediate and maximum weight, without claiming general font parity.
@@ -200,8 +210,11 @@ var plate = renderer.render(page, viewport);
 ```
 
 Choose Cyan, Magenta, Yellow, Black or an exact Separation or DeviceN name.
-White means no ink. Overprint can leave an earlier mark intact. A uniform
-Type 3 threshold screen is tiled from the upper left of the raster. Mixed
-screens, raster images, shadings and marks without native ink data are
+White means no ink. Overprint can leave an earlier mark intact. Consecutive
+vector marks with the same Type 3 screen form one layer. Each screen starts
+at the upper left of the raster. Layers composite in paint order, preserving
+earlier marks outside the current geometry. The cumulative layer budget is
+the larger of eight million pixels and the configured single-image limit.
+Raster images, shadings and marks without native ink data are
 rejected. The result is a plate preview. Verify actual print conditions on
 the target device. PDF/A export still requires resolved RGB appearance.
