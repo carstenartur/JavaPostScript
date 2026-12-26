@@ -5,6 +5,8 @@ export interface RenderOptions {
   y?: number;
   /** Integer operation budget from 1 to 1,000,000. */
   budget?: number;
+  /** RGB samples at grid^4 CMYK nodes, K changes fastest. Grid size 2–21. */
+  cmykTable?: { grid: number; rgb: Uint8Array };
   /** Explicit PostScript font names mapped to local sfnt bytes. */
   fonts?: Record<string, Uint8Array>;
 }

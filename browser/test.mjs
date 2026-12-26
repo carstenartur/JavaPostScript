@@ -37,3 +37,15 @@ test('font options reject invalid names and malformed programs on both backends'
     assert.throws(() => fn('showpage', { ...options, fonts: { Helvetica: new Uint8Array(1000001) } }), RangeError);
   }
 });
+
+test('sampled CMYK tables are bounded and apply on both backends', () => {
+  const ps = '0 0 0 1 setcmykcolor 0 0 10 10 rectfill';
+  const rgb = new Uint8Array(48);
+  rgb.set([255,0,0],3);
+  for (const render of [renderSvg, wasm.renderSvg]) {
+    assert.equal(render(ps,{...options,cmykTable:{grid:2,rgb}}),
+      render('1 0 0 setrgbcolor 0 0 10 10 rectfill',options));
+    for (const table of [null, {grid:3,rgb}, {grid:22,rgb}, {grid:2,rgb:[1,2]}])
+      assert.throws(() => render(ps,{...options,cmykTable:table}),RangeError);
+  }
+});

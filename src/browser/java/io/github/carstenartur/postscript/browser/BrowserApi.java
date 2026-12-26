@@ -8,10 +8,18 @@ public final class BrowserApi {
     private BrowserApi(){}
     public static void main(String[] args) {}
     @JSExport
-    public static String renderSvg(String source,int budget,double x,double y,double width,double height,String fonts){
+    public static String renderSvg(String source,int budget,double x,double y,double width,double height,String fonts,int grid,String samples){
         if(budget<=0||budget>1_000_000||source.length()>1_000_000||width>20000||height>20000)
             throw new IllegalArgumentException("browser limits");
-        if(fonts==null||fonts.isEmpty())return PortableSvg.render(source,budget,x,y,width,height);
+        io.github.carstenartur.postscript.CmykColorTransform transform=null;
+        if(grid!=0){
+            if(grid<2||grid>21||samples==null||samples.length()!=3*grid*grid*grid*grid)
+                throw new IllegalArgumentException("CMYK table size");
+            byte[] data=new byte[samples.length()];
+            for(int i=0;i<data.length;i++)data[i]=(byte)samples.charAt(i);
+            transform=new io.github.carstenartur.postscript.SampledCmykTransform(grid,data);
+        }
+        if(fonts==null)fonts="";
         if(fonts.length()>4_003_000)throw new IllegalArgumentException("font limits");
         var supplied=new java.util.HashMap<String,byte[]>();
         for(int at=0;at<fonts.length();){
@@ -27,6 +35,8 @@ public final class BrowserApi {
             for(int i=0;i<size;i++)data[i]=(byte)fonts.charAt(at++);
             supplied.put(name,data);
         }
-        return PortableSvg.render(source,budget,x,y,width,height,new io.github.carstenartur.postscript.HostFontMap(supplied));
+        return PortableSvg.render(source,budget,x,y,width,height,supplied.isEmpty()?
+                new io.github.carstenartur.postscript.PortableTrueType():
+                new io.github.carstenartur.postscript.HostFontMap(supplied),transform);
     }
 }

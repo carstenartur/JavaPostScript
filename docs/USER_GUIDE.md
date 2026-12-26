@@ -28,6 +28,12 @@ isolated process with a timeout and memory limits. See [security](../SECURITY.md
 
 ## Binary resources
 
+Use streaming execution for jobs that change setobjectformat during input.
+Format zero treats bytes 128–159 as ordinary name characters. Compiling a
+whole program in advance fixes token boundaries before the program runs.
+For CIDFontType 2, CIDMap can hold a sequence of strings. Glyph IDs can
+cross string boundaries within a GDBytes entry.
+
 Use a streaming entry point for currentfile, eexec and CIDFont StartData.
 Keep the byte count in decoded bytes for Hex data. ReusableStreamDecode
 buffers a bounded source for fileposition, setfileposition and resetfile.
@@ -59,7 +65,10 @@ Read-only filters support `ASCIIHexDecode`, `ASCII85Decode`, `RunLengthDecode`,
 are strings, `currentfile` and other decoding filters. `image` and `imagemask`
 accept ImageType 1 dictionaries; `colorimage` supports interleaved or per-channel
 DeviceGray/RGB/CMYK data. Dictionary images also support Indexed, Separation, DeviceN and selected CIE color spaces.
-CMYK uses an unprofiled subtractive fallback by default. Flate and LZW support
+CMYK uses an unprofiled subtractive fallback by default. Browser callers can
+[supply a sampled display transform](../browser/README.md#supply-a-cmyk-display-table)
+generated from local profiles. Interpolation between samples is approximate.
+Flate and LZW support
 TIFF horizontal differencing and PNG row predictors with bounded row buffers.
 An optional DCT provider (Java ImageIO in the desktop CLI) decodes bounded
 8-bit grayscale, three-component and four-component CMYK/YCCK JPEG streams,
@@ -73,9 +82,13 @@ row precedes a whole group of data rows.
 Type 3 uses independent sources. Types 2 and 3 use a one-bit stencil.
 Decode [0 1] paints zero samples and [1 0] reverses the polarity.
 Types 2 and 3 can have different resolutions when both ImageMatrix
-values describe the same footprint and axes. The raster uses the least common
+values describe the same footprint and axes. With both Interpolate flags false, the raster uses the least common
 multiple of the two sample counts on each axis. Relatively prime dimensions
-can exceed the pixel budget. Interpolated stencils remain unsupported.
+can exceed the pixel budget. ImageType 3 honors Interpolate separately
+on DataDict and MaskDict. A selected plane uses bilinear sampling at pixel
+centers. The other plane retains sharp edges. This grid accounts for the
+page span in points and still counts against the image budget. Ghostscript
+can use hard edges for the same mask at 72 dpi.
 The browser requests pixelated sampling for images with
 Interpolate false.
 
@@ -168,7 +181,7 @@ ingestion and visually compare it with an approved rendering. A passing file
 can still contain the wrong glyphs or colors. Browser builds produce SVG.
 
 Run `python3 scripts/verify-pdfa.py --srgb "$SRGB" --verapdf verapdf` from the root.
-The script checks twenty positive files, a deliberately ordinary PDF and two
+The script checks twenty-four positive files, a deliberately ordinary PDF and two
 export errors. The validator and ICC profile are external inputs.
 
 ## Variable TrueType fonts

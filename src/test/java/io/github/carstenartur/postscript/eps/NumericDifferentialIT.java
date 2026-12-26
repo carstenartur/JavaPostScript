@@ -136,6 +136,17 @@ class NumericDifferentialIT {
         }
         compare(programs,"graphics-coordinate-differential");
     }
+    @Test void compareRandomState() throws Exception {
+        var programs=new ArrayList<String>();
+        for(int seed:new int[]{0,1,2,-1,-2,100,2147483647,-2147483647,Integer.MIN_VALUE}){
+            String init=seed+" srand ";
+            programs.add(init+"rrand");
+            programs.add(init+"rand");
+            programs.add(init+"rand pop rand");
+            programs.add(init+"save rand pop restore rrand");
+        }
+        compare(programs,"random-differential");
+    }
     @Test void compareVmPrograms() throws Exception {
         var random=new Random(20270101L);
         var programs=new ArrayList<String>();
@@ -176,7 +187,7 @@ class NumericDifferentialIT {
             assertEquals(1,result.size(),program);
             double actual=result.getFirst(),error=Math.abs(expected-actual);
             // Ghostscript == prints limited precision and its reals need not be doubles.
-            boolean exact=name.equals("vm-differential")||name.equals("combined-differential")||name.equals("control-differential")||name.equals("composite-differential")||name.equals("stack-differential")||program.endsWith(" add")||program.endsWith(" sub")||program.endsWith(" mul")||program.endsWith(" idiv")||program.endsWith(" mod");
+            boolean exact=name.equals("random-differential")||name.equals("vm-differential")||name.equals("combined-differential")||name.equals("control-differential")||name.equals("composite-differential")||name.equals("stack-differential")||program.endsWith(" add")||program.endsWith(" sub")||program.endsWith(" mul")||program.endsWith(" idiv")||program.endsWith(" mod");
             double tolerance=exact?0:Math.max(1e-6,Math.abs(expected)*1e-5);
             boolean ok=Double.isFinite(actual)&&error<=tolerance;
             if(!ok) failures++;

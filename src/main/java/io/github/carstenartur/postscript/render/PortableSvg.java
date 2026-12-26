@@ -11,7 +11,12 @@ public final class PortableSvg {
     }
     public static String render(String source,int budget,double x,double y,double width,double height,
                                 io.github.carstenartur.postscript.FontMetricsProvider fonts) {
+        return render(source,budget,x,y,width,height,fonts,null);
+    }
+    public static String render(String source,int budget,double x,double y,double width,double height,
+                                io.github.carstenartur.postscript.FontMetricsProvider fonts,
+                                io.github.carstenartur.postscript.CmykColorTransform transform) {
         var viewport=new Viewport(x,y,width,height);
-        return new SvgRenderer().render(new Interpreter(budget,fonts,1000000,budget,budget,new PortableJpegDecoder(),null,null,new PortablePathResolver()).renderStreaming(source),viewport);
+        return new SvgRenderer().render(new Interpreter(budget,fonts,1000000,budget,budget,new PortableJpegDecoder(),transform,null,new PortablePathResolver()).renderStreaming(source),viewport);
     }
 }

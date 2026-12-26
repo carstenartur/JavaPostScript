@@ -106,6 +106,10 @@ try {
     const userPath = '/p {0 0 20 20 setbbox 0 0 moveto 10 0 lineto 10 10 lineto 0 10 lineto closepath} def /g gstate def {1 exch sub} settransfer 0 setgray /p load ufill g setgstate 1 0 0 setrgbcolor 10 0 10 10 rectfill';
     // CIDFont uses the same original synthetic TrueType fixture as the Type42 test.
     const cid = triangle.substring(0,triangle.indexOf('definefont')+'definefont'.length)+' pop /CID << /CIDFontType 2 /CIDCount 2 /CIDMap <0001> /GDBytes 1 /FontMatrix [1 0 0 1 0 0] /sfnts /Triangle findfont /sfnts get >> /CIDFont defineresource pop /Comp /Identity-H [/CID] composefont 10 scalefont setfont 2 2 moveto <0001> show';
+    const segmented = cid.replace('/CIDMap <0001> /GDBytes 1', '/CIDMap [<000000> <01>] /GDBytes 2');
+    for (const render of [renderSvg, wasm.renderSvg]) {
+      if (render(segmented, options) !== render(cid, options)) throw Error('segmented CIDMap mismatch');
+    }
     const vertical = (await (await fetch('/vertical-fixture.ps')).text())+' 10 18 moveto <00010001> show';
     const spot = '[/Separation /Spot /DeviceRGB {1 exch sub 0 0}] setcolorspace .25 setcolor 0 0 10 10 rectfill';
     const binaryTokens = new Uint8Array([0x88,0,0x88,0,0x88,10,0x88,10,...new TextEncoder().encode(' rectfill')]);

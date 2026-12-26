@@ -75,10 +75,43 @@ See the repository conformance inventory for the supported PostScript subset.
 
 For a direct raster comparison, install Ghostscript on PATH and run
 `POSTSCRIPT_GS_REFERENCE=1 npm run test:browser` after building both engines.
-The test renders twenty-eight small programs on white paper at 72 dpi. It compares
+The test renders 32 small programs on white paper at 72 dpi. It compares
 every RGB channel in each 20 × 20 canvas with Ghostscript's raw PPM output.
 The fixtures use integer-aligned geometry. They do not measure text hinting,
 curved-edge antialiasing or production print fidelity.
+
+The mask interpolation case also checks the expected bilinear coverage
+at pixel centers. Ghostscript can ignore the interpolation hint and draw
+a hard edge. The test records the difference and requires the same solid
+regions and the requested ramp.
+
+## Supply a CMYK display table
+
+By default, the portable core approximates device CMYK. To use your own
+conversion, sample local input and output ICC profiles with Pillow and
+LittleCMS. The relative colorimetric conversion uses black point compensation.
+From the repository root, run
+
+```sh
+python3 scripts/sample-cmyk.py input-cmyk.icc display-rgb.icc display.rgb
+```
+
+Supply the resulting bytes in the render options for JS, Wasm GC or the worker.
+
+```js
+const rgb = new Uint8Array(await (await fetch('./display.rgb')).arrayBuffer());
+const svg = renderSvg('0 0 0 1 setcmykcolor 2 3 10 8 rectfill', {
+  width: 20, height: 20, cmykTable: { grid: 16, rgb }
+});
+```
+
+Each axis has 2–21 evenly spaced nodes. Each entry is an unsigned RGB
+triplet, with K varying fastest, then Y, M and C. The default 16-node grid
+takes 196608 bytes. The interpreter interpolates between the 16 neighboring
+samples in four dimensions. Results between nodes approximate the ICC
+transform. Neither profiles nor display tables are bundled. Supply the
+same profiles used by Ghostscript for comparison. Set POSTSCRIPT_CMYK_TABLE
+to the absolute path of a 16-node table for the four extra reference cases.
 
 ## Supply a host font
 

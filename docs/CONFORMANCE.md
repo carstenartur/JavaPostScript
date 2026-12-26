@@ -64,8 +64,9 @@ been independently certified as fully conforming. The partial entries include:
   countexecstack and execstack report active user procedures, not the full
   reference VM continuation stack. Default handler inventory and full semantics remain open.
 - VM status reports bounded logical allocations, not JVM heap usage or full
-  PostScript GC accounting. Packed arrays and deterministic random state
-  remain partial. Packed arrays preserve shared read-only storage and type
+  PostScript GC accounting. The job-local Park–Miller generator retains
+  its state across restore. The packing, global allocation and binary format
+  modes revert to their saved values. Packed arrays preserve shared read-only storage and type
   under cvx, cvlit and getinterval.
 - Virtual named read/write/append files, run, readline, token, status and
   flushing are host-allowlisted and memory-bounded. No implicit OS filesystem,
@@ -145,7 +146,9 @@ been independently certified as fully conforming. The partial entries include:
   Type 3 threshold screens on a plate. Separate and row-interleaved ImageType 3 masks
   can use a bounded common grid. Row interleaving requires an integral
   ratio in either direction between mask and data row counts.
-- Binary-object input and output support short and extended-length sequences,
+- Format zero disables binary token recognition in streaming input and
+  token. Pretokenized programs retain their original token boundaries.
+  Binary-object input and output support short and extended-length sequences,
   numeric/name/string/boolean/null/mark/array/procedure records in formats 1–4,
   including nested arrays. Binary scalar tokens, homogeneous numeric arrays and
   standard indexed system names are supported. Output uses system indices
@@ -172,7 +175,7 @@ been independently certified as fully conforming. The partial entries include:
   For embedded glyf fonts, VariationAxes selects a bounded runtime instance.
   See [font limits](USER_GUIDE.md#variable-truetype-fonts) for metric limitations.
   A [preprocessing helper](USER_GUIDE.md#variable-truetype-fonts) pins glyf axes. CIDMap string, array or numeric offset mapping is
-  supported for Type 2.
+  supported for Type 2. A GDBytes entry can span CIDMap strings.
 - SubFileDecode supports bounded streaming byte counts and marker-delimited
   input (including repeated markers and overlaps), positional and dictionary
   parameters. Other filter and image special cases remain tracked.
@@ -182,7 +185,8 @@ been independently certified as fully conforming. The partial entries include:
   baseline/progressive JPEG, CFF/TTC, CMYK, Coons/tensor meshes, hairlines
   and page orientation. Extended user-path, graphics-state, transfer and CID
   rendering are included in the Chromium regression suite, including vertical
-  CID metrics, Separation marks, binary numeric tokens, and Indexed images. Desktop standard-font metrics, ICC color
+  CID metrics, Separation marks, binary numeric tokens, and Indexed images. Optional sampled CMYK
+  tables approximate a host transform. Desktop standard-font metrics, full ICC color
   management and full curve/stroke precision remain open for the portable
   browser entry point. Browser worker termination is recommended for
   untrusted jobs.
@@ -206,7 +210,9 @@ This check does not validate operand combinations or error behavior.
   and reclaim invalidate caches. They do not measure JVM heap usage.
 - HalftoneType 3 threshold matrices are preserved as PDF Type 6 halftones.
   Physical output depends on the viewer and printer. The preview stays contone.
-- Interpolate requests reach Java2D, SVG and PDF. ReusableStreamDecode
+- ImageType 3 supports independent bilinear sampling of mask and color
+  within the image budget. Ghostscript can retain a hard edge at 72 dpi.
+  Interpolate requests reach Java2D, SVG and PDF. ReusableStreamDecode
   provides bounded seekable input with Filter and matching DecodeParms.
   Chains may use the supported decoders. Nested reusable streams are rejected.
 - Browser tests sample actual pixels for streamed CID subroutines, executable
