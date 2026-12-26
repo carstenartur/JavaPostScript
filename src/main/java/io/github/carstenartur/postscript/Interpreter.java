@@ -492,6 +492,12 @@ public final class Interpreter {
             }
             push(filter);
         }
+        private int openFilters(int requested){
+            // Image producers often open a fresh filter chain for each scanline.
+            // Keep the simultaneous limit while reclaiming exhausted decoders.
+            if(filters.size()+requested>128)filters.removeIf(filter->!filter.isOpen());
+            return filters.size();
+        }
         void filter(){
             if(!(pop() instanceof Name name))throw error("typecheck");
             Object source=pop();
@@ -506,7 +512,7 @@ public final class Interpreter {
                     readable(params);count=parameterInt(params.getOrDefault("EODCount",0d),0,limit);
                     marker=textOperand(params.getOrDefault("EODString",""));source=pop();
                 }else{marker=textOperand(source);count=parameterInt(pop(),0,limit);source=pop();}
-                if(marker.length()>Math.min(65535,limit)||filters.size()>=128)throw error("limitcheck: SubFileDecode");
+                if(marker.length()>Math.min(65535,limit)||openFilters(1)>=128)throw error("limitcheck: SubFileDecode");
                 var f=new DecodeFilter(filterSource(source),this::tick,count,marker);registerFilter(f,source,closeSource);return;
             }
             if(name.text().equals("ReusableStreamDecode")){
@@ -520,7 +526,7 @@ public final class Interpreter {
                     readable(chain);
                     List<?> args=options instanceof List<?> list?list:options==null?null:List.of(options);
                     if(args!=null){readable(args);if(args.size()!=chain.size())throw error("rangecheck");}
-                    if(chain.size()>128-filters.size())throw error("limitcheck");
+                    if(chain.size()>128-openFilters(chain.size()))throw error("limitcheck");
                     for(int j=0;j<chain.size();j++){
                         tick();
                         if(!(chain.get(j) instanceof Name stage)||stage.text().equals("ReusableStreamDecode"))
@@ -558,7 +564,7 @@ public final class Interpreter {
                 }
                 source=pop();
             }
-            if(filters.size()>=128)throw error("limitcheck");
+            if(openFilters(1)>=128)throw error("limitcheck");
             var options=new DecodeFilter.Options(earlyChange,predictor,colors,bits,columns,transform);
             var filter=new DecodeFilter(name.text(),filterSource(source),this::tick,options,dctDecoder,maxSourceChars,maxImageSamples,maxImagePixels);
             registerFilter(filter,source,closeSource);
@@ -724,7 +730,26 @@ public final class Interpreter {
             if(value==NullValue.INSTANCE)return "null";
             return "--nostringval--";
         }
-        Dictionary currentFont,rootFont;
+        Dictionary currentFont,rootFont,initialFont;
+        Dictionary activeFont(){
+            if(currentFont!=null)return currentFont;
+            if(initialFont==null){
+                initialFont=new Dictionary();
+                initialFont.put("FontType",3d);
+                initialFont.put("FontName","");
+                initialFont.put("PaintType",0d);
+                initialFont.put("FontMatrix",List.of(1d,0d,0d,1d,0d,0d));
+                initialFont.put("FontBBox",new Procedure(List.of(0d,0d,0d,0d)));
+                initialFont.put("Encoding",system.get("StandardEncoding"));
+                initialFont.put("BuildChar",new Procedure(List.of(Opcode.POP,Opcode.POP,0d,0d,Opcode.SETCHARWIDTH)));
+                for(String key:List.of("FontMatrix","FontBBox","BuildChar"))readOnlyObjects.add(initialFont.get(key));
+                initialFont.readOnly=true;
+            }
+            return initialFont;
+        }
+        // dvips uses a dictionary itself as an anonymous bitmap font key.
+        final Map<Dictionary,Object> localFontKeys=new IdentityHashMap<>();
+        final Map<Dictionary,Object> globalFontKeys=new IdentityHashMap<>();
         private static final class GlyphMetrics {
             double x,y;
             boolean defined;
@@ -786,6 +811,8 @@ public final class Interpreter {
         Dictionary standardFont(String name) {
             var result=allocated(new Dictionary());
             result.put("FontName",new Name(name));
+            if(!name.equals("Symbol")&&!name.equals("ZapfDingbats"))
+                result.put("Encoding",system.get("StandardEncoding"));
             result.put("FontType",1.0);
             var matrix=allocated(new ArrayList<>(List.of(0.001,0.0,0.0,0.001,0.0,0.0)));
             readOnlyObjects.add(matrix);
@@ -795,6 +822,11 @@ public final class Interpreter {
             return result;
         }
         Dictionary findFont(Object key) {
+            if(key instanceof Dictionary dictionary){
+                var value=globalAllocation?globalFontKeys.get(dictionary):
+                        localFontKeys.getOrDefault(dictionary,globalFontKeys.get(dictionary));
+                return font(value);
+            }
             String name;
             if(key instanceof Name n) name=n.text();
             else if(key instanceof String||key instanceof PsString) name=textOperand(key);
@@ -818,6 +850,10 @@ public final class Interpreter {
             graphics=new GraphicsState(this::tick,sink,cmykTransform);
             for(var entry:Opcode.BY_NAME.entrySet()) system.put(entry.getKey(),entry.getValue());
             system.put("true",Boolean.TRUE);system.put("false",Boolean.FALSE);system.put("null",NullValue.INSTANCE);
+            system.put("languagelevel",3.0);
+            system.put("product","JavaPostScript");
+            system.put("revision",0.0);
+            system.put("version","0.1.0-alpha.1");
             system.put("FontDirectory",fonts);globalFonts.readOnly=true;globalObjects.add(globalFonts);system.put("GlobalFontDirectory",globalFonts);
             system.put("statusdict",status);
             errorDictionary.put("newerror",false);errorDictionary.put("recordstacks",false);system.put("$error",errorDictionary);system.put("errordict",errorHandlers);
@@ -1536,7 +1572,16 @@ public final class Interpreter {
         CompositeChar cmapChar(Dictionary parent,String source,int start){
             if(!(parent.get("__CMapData") instanceof CMapIndex data)||!(parent.get("FDepVector") instanceof List<?> descendants) )throw error("invalidfont");
             var code=data.decode(source,start,this::tick);int index=code.cid();if(code.font()>=descendants.size()||!(descendants.get(code.font()) instanceof Dictionary cid))throw error("invalidfont");
-            int count=integer(cid.get("CIDCount"));if(count<=0)throw error("invalidfont: CIDCount");if(index>=count)index=0;
+            int count=integer(cid.get("CIDCount"));if(count<=0)throw error("invalidfont: CIDCount");
+            if(index>=count){
+                var replacement=data.fallback(source,start,code.end(),this::tick);
+                if(replacement.font()>=descendants.size()||!(descendants.get(replacement.font()) instanceof Dictionary substitute))
+                    throw error("invalidfont");
+                cid=substitute;
+                count=integer(cid.get("CIDCount"));
+                if(count<=0)throw error("invalidfont: CIDCount");
+                index=replacement.cid()<count?replacement.cid():0;
+            }
             if(integer(cid.get("CIDFontType"))==0)return cidType0Char(parent,cid,index,code.end());
             Object mapping=cid.get("CIDMap");int glyph;
             if(mapping instanceof Double offset){long g=(long)index+integer(offset);if(g<0||g>Integer.MAX_VALUE)throw error("invalidfont");glyph=(int)g;}
@@ -1734,11 +1779,9 @@ public final class Interpreter {
                     }
                     if(type==42){var glyph=trueTypeText(text,true);paintTextOutline(glyph.advance(),glyph.path(),depth);return;}
                     if(type==3){
-                        var encoding=fontEncoding();
                         for(int i=0;i<text.length();i++){
                             tick();int code=text.charAt(i);
-                            var glyph=encodedGlyph(encoding,code);
-                            if(currentFont.get("BuildGlyph") instanceof Procedure builder)type3Glyph(builder,glyph,depth);
+                            if(currentFont.get("BuildGlyph") instanceof Procedure builder)type3Glyph(builder,encodedGlyph(fontEncoding(),code),depth);
                             else type3Glyph(procedure(currentFont.get("BuildChar")),(double)code,depth);
                         }
                         return;
@@ -2307,7 +2350,7 @@ public final class Interpreter {
                 if(a.size()!=4&&!(type.equals("DeviceN")&&a.size()==5))throw error("rangecheck");
                 List<?> names=type.equals("Separation")?List.of(a.get(1)):a.get(1) instanceof List<?> list?list:List.of();
                 if(names.isEmpty()||names.size()>32)throw error("rangecheck: colorant count");var unique=new HashSet<String>();
-                for(Object name:names)if(!unique.add(colorName(name)))throw error("rangecheck: duplicate colorant");
+                for(Object name:names)if(!unique.add(dictionaryKey(name)))throw error("rangecheck: duplicate colorant");
                 String alt=colorName(a.get(2));int outputs=colorComponents(alt);var domain=new ArrayList<Double>();var range=new ArrayList<Double>();
                 for(int j=0;j<names.size();j++){domain.add(0d);domain.add(1d);}for(int j=0;j<outputs;j++){range.add(0d);range.add(1d);}
                 var function=new CalculatorFunction(domain,range,calculatorBlock(procedure(a.get(3)),0,new int[]{0}));
@@ -2422,7 +2465,7 @@ public final class Interpreter {
         void setCustomColor(ColorDefinition d,double[] inputs){
             double[] alt=customAlternate(d,inputs);GraphicsModel.Spot spot=null;boolean none=false;
             if(d.transform()!=null){
-                var names=new ArrayList<String>();if(d.type().equals("Separation"))names.add(colorName(d.source().get(1)));else for(Object name:(List<?>)d.source().get(1))names.add(colorName(name));
+                var names=new ArrayList<String>();if(d.type().equals("Separation"))names.add(dictionaryKey(d.source().get(1)));else for(Object name:(List<?>)d.source().get(1))names.add(dictionaryKey(name));
                 none=names.stream().allMatch(n->n.equals("None"));
                 spot=new GraphicsModel.Spot(names,boxed(inputs),d.alternate(),d.transform(),d.type().equals("Separation"));
             }
@@ -2695,9 +2738,9 @@ public final class Interpreter {
             switch(opcode){
                 case DEF -> {
                     Object operand=pop();
-                    if (!(pop() instanceof Name n)) throw error("typecheck");
+                    String key=dictionaryKey(pop());
                     dictionaries.getLast().writable();
-                    putDictionary(dictionaries.getLast(),n.text(),operand);
+                    putDictionary(dictionaries.getLast(),key,operand);
                 }
                 case DICT -> {
                     int capacity=size(pop());
@@ -2762,10 +2805,18 @@ public final class Interpreter {
                 case ENDCODESPACERANGE -> endCmapRange(Opcode.BEGINCODESPACERANGE);
                 case DEFINEFONT -> {
                     Object value=pop(),key=pop();
-                    if(!(value instanceof Dictionary font)||!(key instanceof Name name)) throw error("typecheck");
-                    if(!font.containsKey("FontType")||!font.containsKey("FontMatrix")) throw error("invalidfont");
-                    clearNativeFonts();
-                    if(globalObject(font))globalFonts.put(name.text(),font);else mutations.put(fonts,name.text(),font);makeReadonly(font);push(font);
+                    if(!(value instanceof Dictionary font))throw error("typecheck");
+                    if(!font.containsKey("FontType")||!font.containsKey("FontMatrix"))throw error("invalidfont");
+                    if(key instanceof Dictionary dictionary){
+                        if(globalObject(font)){
+                            checkGlobalReference(globalFonts,dictionary);
+                            globalFontKeys.put(dictionary,font);
+                        }else mutations.put(localFontKeys,dictionary,font);
+                    }else{
+                        String name=dictionaryKey(key);
+                        if(globalObject(font))globalFonts.put(name,font);else mutations.put(fonts,name,font);
+                    }
+                    clearNativeFonts();makeReadonly(font);push(font);
                 }
                 case SCALEFONT -> {
                     double scale=stack.popNumber();
@@ -2820,7 +2871,7 @@ public final class Interpreter {
                         glyphWidth(w1x,w1y);graphics.concat(new GraphicsModel.Matrix(1,0,0,1,-vx,-vy));
                     }else glyphWidth(w0x,w0y);
                 }
-                case CURRENTFONT -> {if(currentFont==null) throw error("invalidfont");push(currentFont);}
+                case CURRENTFONT -> push(activeFont());
                 case FINDFONT -> push(findFont(pop()));
                 case SELECTFONT -> {
                     Object transform=pop();
@@ -2831,9 +2882,14 @@ public final class Interpreter {
                     currentFont=transformedFont(source,m);
                 }
                 case UNDEFINEFONT -> {
-                    if(!(pop() instanceof Name name)) throw error("typecheck");
+                    Object key=pop();
                     clearNativeFonts();
-                    if(globalAllocation)globalFonts.remove(name.text());else mutations.remove(fonts,name.text());
+                    if(key instanceof Dictionary dictionary){
+                        if(globalAllocation)globalFontKeys.remove(dictionary);else mutations.remove(localFontKeys,dictionary);
+                    }else{
+                        String name=dictionaryKey(key);
+                        if(globalAllocation)globalFonts.remove(name);else mutations.remove(fonts,name);
+                    }
                 }
                 default -> throw new AssertionError(opcode);
             }
@@ -2856,8 +2912,8 @@ public final class Interpreter {
                     int index=integer(pop());var array=userObjects();if(index<0||index>=array.size())throw error("rangecheck");
                     if(opcode==Opcode.UNDEFINEUSEROBJECT)setArray(array,index,NullValue.INSTANCE);else executeValue(array.get(index),depth);
                 }
-                case PRODUCT -> push("JavaPostScript");
-                case VERSION -> push("0.1.0-alpha.1");
+                case PRODUCT -> push(system.get("product"));
+                case VERSION -> push(system.get("version"));
                 case REVISION,SERIALNUMBER -> push(0.0);
                 case LANGUAGELEVEL -> push(3.0);
                 case REALTIME,USERTIME -> push((double)java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime()-started));
@@ -2901,7 +2957,7 @@ public final class Interpreter {
                     String key=dictionaryKey(pop());if(key.equals("ISOLatin1Encoding")||key.equals("StandardEncoding"))push(system.get(key));
                     else{var d=resourceCategory("Encoding",key);if(d==null)throw error("undefinedresource");push(d.get(key));}
                 }
-                case ROOTFONT -> {if(currentFont==null)throw error("invalidfont");push(rootFont==null?currentFont:rootFont);}
+                case ROOTFONT -> push(rootFont==null?activeFont():rootFont);
                 case VMSTATUS -> {push((double)vmSaves.size());push((double)(allocatedUnits+globalUnits));push((double)Math.max(4096,64L*limit));}
                 case CURRENTPACKING -> push(packing);
                 case SETPACKING -> packing=bool(pop());
@@ -3124,8 +3180,8 @@ public final class Interpreter {
                     readable(d);push(d.containsKey(dictionaryKey(key)));
                 }
                 case WHERE -> {
-                    if(!(pop() instanceof Name n)) throw error("typecheck");
-                    var d=containing(n.text());
+                    String name=dictionaryKey(pop());
+                    var d=containing(name);
                     if(d!=null) {push(d);push(true);} else push(false);
                 }
                 case UNDEF -> {
@@ -3135,15 +3191,15 @@ public final class Interpreter {
                 }
                 case STORE -> {
                     Object value=pop();
-                    if(!(pop() instanceof Name n)) throw error("typecheck");
-                    var d=containing(n.text());
+                    String name=dictionaryKey(pop());
+                    var d=containing(name);
                     var target=d==null?dictionaries.getLast():d;
-                    target.writable();putDictionary(target,n.text(),value);
+                    target.writable();putDictionary(target,name,value);
                 }
                 case LOAD -> {
-                    if (!(pop() instanceof Name n)) throw error("typecheck");
-                    Object found=lookup(n.text());
-                    if (found==null) throw error("undefined: "+n.text());
+                    String name=dictionaryKey(pop());
+                    Object found=lookup(name);
+                    if (found==null) throw error("undefined: "+name);
                     push(found);
                 }
                 case DICT_OPEN -> push(Mark.DICTIONARY);
@@ -3157,8 +3213,8 @@ public final class Interpreter {
                     if(items.size()%2!=0) throw error("rangecheck");
                     var dictionary=allocated(new Dictionary());
                     for(int i=items.size()-1;i>=1;i-=2) {
-                        if(!(items.get(i) instanceof Name key)) throw error("typecheck");
-                        checkGlobalReference(dictionary,items.get(i-1));dictionary.put(key.text(),items.get(i-1));
+                        String key=dictionaryKey(items.get(i));
+                        checkGlobalReference(dictionary,items.get(i-1));dictionary.put(key,items.get(i-1));
                     }
                     push(dictionary);
                 }
@@ -3232,7 +3288,9 @@ public final class Interpreter {
                         if(index>a.size()||count>a.size()-index) throw error("rangecheck");
                         push(arrayView(a,index,index+count));
                     } else if(target instanceof String||target instanceof PsString) {
-                        String text=textOperand(target);if(index>text.length()||count>text.length()-index)throw error("rangecheck");push(stringPart(target,index,count));
+                        int length=target instanceof PsString bytes?bytes.length():((String)target).length();
+                        if(index>length||count>length-index)throw error("rangecheck");
+                        push(stringPart(target,index,count));
                     } else throw error("typecheck");
                 }
                 case PUTINTERVAL -> {
@@ -3626,7 +3684,11 @@ public final class Interpreter {
                 }
                 case RCHECK -> {Object value=pop();if(!composite(value)) throw error("typecheck");push(!noAccessObjects.contains(value)&&!executeOnlyObjects.contains(value));}
                 case WCHECK -> {Object value=pop();if(!composite(value)) throw error("typecheck");push(isWritable(value));}
-                case BIND -> push(bind(procedure(pop()),depth+1,null));
+                case BIND -> {
+                    Object item=pop();
+                    if(item instanceof List<?>)push(item);
+                    else push(bind(procedure(item),depth+1,null));
+                }
                 case CVX -> {
                     Object value=pop();
                     if(value instanceof PsString str)push(stringAccess(str,true));

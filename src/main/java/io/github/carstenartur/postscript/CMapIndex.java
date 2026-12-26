@@ -63,6 +63,15 @@ final class CMapIndex {
             widths[n-1]=new Width(new Table(bounds),new Table(normal),new Table(fallback));
         }
     }
+    Code fallback(String text,int start,int end,Runnable tick){
+        long value=0;
+        for(int i=start;i<end;i++)value=value*256+(text.charAt(i)&255);
+        return fallback(widths[end-start-1],value,end,tick);
+    }
+    private static Code fallback(Width w,long value,int end,Runnable tick){
+        var r=w.fallback.find(value,tick);
+        return r==null?new Code(0,0,end):new Code(r.cid(),r.font(),end);
+    }
     Code decode(String text,int start,Runnable tick){
         long value=0;
         for(int i=0;i<4&&start+i<text.length();i++){
@@ -72,8 +81,7 @@ final class CMapIndex {
             int end=start+i+1;
             var r=w.normal.find(value,tick);
             if(r!=null)return new Code(r.cid()+(int)(value-r.first()),r.font(),end);
-            r=w.fallback.find(value,tick);
-            return r==null?new Code(0,0,end):new Code(r.cid(),r.font(),end);
+            return fallback(w,value,end,tick);
         }
         throw new IllegalArgumentException("rangecheck: CMap code");
     }

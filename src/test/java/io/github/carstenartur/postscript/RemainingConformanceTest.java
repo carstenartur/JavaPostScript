@@ -39,6 +39,8 @@ class RemainingConformanceTest {
         String base=ExtendedOperatorsTest.cidFont();
         String mapped=base+"/CIDInit /ProcSet findresource begin 10 dict begin begincmap 1 begincodespacerange <10> <20> endcodespacerange 1 beginnotdefrange <10> <20> 1 endnotdefrange endcmap /Local currentdict /CMap defineresource pop end end /Comp /Local [/CID] composefont 10 scalefont setfont ";
         assertEquals(6,i.execute(mapped+"<15> stringwidth").getFirst(),.001);
+        String missing=mapped.replace("endcmap","1 begincidchar <15> 99 endcidchar endcmap");
+        assertEquals(6,i.execute(missing+"<15> stringwidth").getFirst(),.001);
     }
     @Test void spotsAndIndexed(){
         String spot="[/Separation /Spot /DeviceRGB {1 exch sub 0 0}] setcolorspace .25 setcolor ";
