@@ -17,11 +17,14 @@ final class Type1Outline {
     private int otherCount;
     private final List<Point> flexPoints=new ArrayList<>();
     private boolean flex;
-    private List<byte[]> subrs;
+    private final List<byte[]> subrs;
+    private Type1Outline(List<byte[]> subrs,int limit){
+        this.subrs=List.copyOf(subrs);
+        remaining=limit;
+    }
     static Glyph decode(byte[] bytes,int limit){return decode(bytes,List.of(),limit);}
     static Glyph decode(byte[] bytes,List<byte[]> subrs,int limit){
-        var interpreter=new Type1Outline();
-        interpreter.remaining=limit;interpreter.subrs=subrs;
+        var interpreter=new Type1Outline(subrs,limit);
         interpreter.run(bytes,0);
         return new Glyph(new Point(interpreter.wx,interpreter.wy),interpreter.path);
     }
@@ -56,14 +59,14 @@ final class Type1Outline {
                 case 10 -> {
                     if(size==0)throw new IllegalArgumentException("charstring operands");
                     double index=stack[--size];
-                    if(index!=Math.rint(index)||index<0||index>=subrs.size())throw new IllegalArgumentException("charstring subroutine index");
+                    if(!PsNumbers.integral(index)||index<0||index>=subrs.size())throw new IllegalArgumentException("charstring subroutine index");
                     run(subrs.get((int)index),depth+1);continue;
                 }
                 case 11 -> {if(depth==0)throw new IllegalArgumentException("charstring return");return;}
                 case 0x0c10 -> {
                     if(size<2)throw new IllegalArgumentException("charstring othersubr operands");
                     double sub=stack[--size],count=stack[--size];
-                    if(count!=Math.rint(count)||count<0||count>size)throw new IllegalArgumentException("charstring othersubr operands");
+                    if(!PsNumbers.integral(count)||count<0||count>size)throw new IllegalArgumentException("charstring othersubr operands");
                     int start=size-(int)count;
                     if(sub==3&&count==1){otherResults[0]=stack[start];otherCount=1;}
                     else if(sub==1&&count==0&&!flex){flex=true;flexPoints.clear();}

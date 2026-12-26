@@ -18,7 +18,17 @@ function args(source, options = {}) {
       width > 20000 || height > 20000 || !Number.isSafeInteger(budget) || budget <= 0 || budget > 1_000_000) {
     throw new RangeError('Invalid viewport or execution budget');
   }
-  return [sourceText(source), budget, x, y, width, height];
+  const fonts = Object.entries(options.fonts ?? {});
+  if (fonts.length > 16) throw new RangeError('Too many fonts');
+  let total = 0;
+  const payload = fonts.map(([name, bytes]) => {
+    if (!/^[A-Za-z0-9._+-]{1,128}$/.test(name) || !(bytes instanceof Uint8Array) || !bytes.length)
+      throw new TypeError('Expected a font name and sfnt bytes');
+    total += bytes.byteLength;
+    if (total > 4_000_000) throw new RangeError('Font data exceeds limit');
+    return name + ':' + bytes.length + ':' + sourceText(bytes);
+  }).join('');
+  return [sourceText(source), budget, x, y, width, height, payload];
 }
 function invoke(fn, source, options) {
   const parameters = args(source, options);

@@ -13,16 +13,22 @@ public final class PortableTrueType implements FontMetricsProvider {
     @Override public EmbeddedFont embeddedTrueType(byte[] sfnt){return embeddedTrueType(sfnt,0);}
     @Override public EmbeddedFont embeddedTrueType(byte[] sfnt,int face){return new Face(sfnt,face,Map.of());}
     public EmbeddedFont instance(byte[] sfnt,int face,Map<String,Double> axes){return new Face(sfnt,face,axes);}
+    static EmbeddedFont hostFace(byte[] font,int[] indices){
+        var face=new Face(font,0,Map.of());
+        if(face.cmap==null)throw invalid();
+        ByteCmap.decode(face.copy(face.cmap),indices);
+        return face;
+    }
     private record Table(int offset,int size){}
     private record Vertex(double x,double y,boolean on){}
     private static IllegalArgumentException invalid(){return new IllegalArgumentException("invalidfont: TrueType data");}
     private static final class Face implements EmbeddedFont {
         private final byte[] bytes;
-        private final Table glyf,hmtx,loca,vmtx;
+        private final Table glyf,hmtx,loca,vmtx,cmap;
         private final CffOutline cff;
         private final int units,glyphs,metrics,locationFormat,verticalMetrics;
         private final GlyphVariations variations;
-        private final VariationAdvance horizontal,vertical;
+        private final VariationStore horizontal,vertical;
         private byte[] copy(Table t){return java.util.Arrays.copyOfRange(bytes,t.offset,t.offset+t.size);}
         Face(byte[] sfnt,int face,Map<String,Double> axes){
             if(sfnt.length>1_000_000)throw new IllegalArgumentException("limitcheck: sfnt bytes");
@@ -39,6 +45,7 @@ public final class PortableTrueType implements FontMetricsProvider {
                 long offset=u32(pos+8),length=u32(pos+12);
                 if(offset>bytes.length||length>bytes.length-offset||tables.put(tag,new Table((int)offset,(int)length))!=null)throw invalid();
             }
+            cmap=tables.get("cmap");
             Table head=table(tables,"head",54),maxp=table(tables,"maxp",6),hhea=table(tables,"hhea",36);
             units=u16(head.offset+18);locationFormat=s16(head.offset+50);glyphs=u16(maxp.offset+4);metrics=u16(hhea.offset+34);
             if(units<16||units>16384||glyphs<1||metrics<1||metrics>glyphs||locationFormat<0||locationFormat>1)throw invalid();
@@ -48,15 +55,21 @@ public final class PortableTrueType implements FontMetricsProvider {
                 if(verticalMetrics<1||verticalMetrics>glyphs)throw invalid();
                 vmtx=table(tables,"vmtx",verticalMetrics*4+(glyphs-verticalMetrics)*2);
             }else {verticalMetrics=0;vmtx=null;}
-            if(axes.isEmpty())variations=null;
-            else{
-                if(signature!=0x10000)throw invalid();
-                variations=new GlyphVariations(copy(table(tables,"fvar",16)),tables.containsKey("avar")?copy(table(tables,"avar",8)):null,
-                        copy(table(tables,"gvar",20)),glyphs,axes);
+            boolean cff2=signature==0x4f54544fL&&tables.containsKey("CFF2");
+            double[] normalized=new double[0];
+            if(!axes.isEmpty()||cff2&&tables.containsKey("fvar")){
+                if(signature!=0x10000&&!cff2)throw invalid();
+                normalized=GlyphVariations.normalize(copy(table(tables,"fvar",16)),
+                        tables.containsKey("avar")?copy(table(tables,"avar",8)):null,axes);
             }
-            horizontal=variations!=null&&tables.containsKey("HVAR")?variations.metrics(copy(table(tables,"HVAR",20))):null;
-            vertical=variations!=null&&tables.containsKey("VVAR")?variations.metrics(copy(table(tables,"VVAR",24))):null;
-            if(signature==0x4f54544fL){Table c=table(tables,"CFF ",4);cff=new CffOutline(bytes,c.offset,c.size,glyphs,units);glyf=null;loca=null;}
+            variations=!axes.isEmpty()&&!cff2?new GlyphVariations(normalized,copy(table(tables,"gvar",20)),glyphs):null;
+            horizontal=normalized.length!=0&&tables.containsKey("HVAR")?new VariationStore(copy(table(tables,"HVAR",20)),normalized,true):null;
+            vertical=normalized.length!=0&&tables.containsKey("VVAR")?new VariationStore(copy(table(tables,"VVAR",24)),normalized,true):null;
+            if(signature==0x4f54544fL){
+                Table c=table(tables,cff2?"CFF2":"CFF ",cff2?5:4);
+                cff=new CffOutline(bytes,c.offset,c.size,glyphs,units,cff2,normalized);
+                glyf=null;loca=null;
+            }
             else {cff=null;glyf=table(tables,"glyf",0);loca=table(tables,"loca",(glyphs+1)*(locationFormat==0?2:4));}
         }
         private Table table(Map<String,Table> tables,String name,int min){Table t=tables.get(name);if(t==null||t.size<min)throw invalid();return t;}
@@ -82,6 +95,7 @@ public final class PortableTrueType implements FontMetricsProvider {
                 if(outline)for(var contour:outlines)append(contour,segments);
                 return new Glyph(advance,segments);
             }
+            if(horizontal!=null)advance=new Point(advance.x()+horizontal.delta(index)/units,0);
             if(!outline)return new Glyph(advance,List.of());
             if(cff!=null)return new Glyph(advance,cff.glyph(index,units));
             var contours=read(index,0,new int[]{100000},null);
@@ -93,7 +107,7 @@ public final class PortableTrueType implements FontMetricsProvider {
             if(vmtx==null||index<0||index>=glyphs)throw new IllegalArgumentException("invalidfont: missing vertical metrics");
             double height=u16(vmtx.offset+Math.min(index,verticalMetrics-1)*4)/(double)units;
             var adjustments=new double[3];
-            if(!outline&&variations==null)return new Glyph(new Point(0,-height),List.of());
+            if(!outline&&variations==null&&vertical==null)return new Glyph(new Point(0,-height),List.of());
             var glyph=draw(index,outline,adjustments);
             height+=(vertical==null?adjustments[1]:vertical.delta(index))/units;
             if(!outline)return new Glyph(new Point(0,-height),List.of());

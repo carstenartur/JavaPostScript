@@ -43,7 +43,7 @@ final class BinaryObjectWriter {
                     group.add(new Slice(i,str));
                 }
                 case List<?> list->{type=9;array=list;}
-                case Procedure proc->{type=137;array=proc.body();}
+                case Procedure proc->{type=137;array=proc.binaryBody();}
                 case Mark ignored->type=10;
                 default->throw error("typecheck");
             }
@@ -51,7 +51,7 @@ final class BinaryObjectWriter {
                 length=array.size();Integer prior=offsets.get(value);
                 if(prior!=null){records.add(new BinaryRecord(type,0,length,prior));continue;}
                 if(length>65535||8L*(objects.size()+length)+strings.size()+4>maxSourceChars)throw error("limitcheck: binary object sequence");
-                if(value instanceof PsArray view)layout.add(view,objects.size());
+                if(array instanceof PsArray view)layout.add(view,objects.size());
                 data=8*objects.size();offsets.put(value,data);objects.addAll(array);
             }
             if(bytes!=null){

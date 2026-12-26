@@ -29,3 +29,11 @@ test('errors and hard budget are enforced on both backends', () => {
     assert.throws(() => fn('1 1 moveto', { width: 0, height: 10 }));
   }
 });
+
+test('font options reject invalid names and malformed programs on both backends', () => {
+  for (const fn of [renderSvg, wasm.renderSvg]) {
+    assert.throws(() => fn('showpage', { ...options, fonts: { 'a:b': new Uint8Array([0]) } }), TypeError);
+    assert.throws(() => fn('showpage', { ...options, fonts: { Helvetica: new Uint8Array([0]) } }));
+    assert.throws(() => fn('showpage', { ...options, fonts: { Helvetica: new Uint8Array(1000001) } }), RangeError);
+  }
+});

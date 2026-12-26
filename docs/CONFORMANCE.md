@@ -73,7 +73,7 @@ been independently certified as fully conforming. The partial entries include:
   current extent (append remains append-only); output is committed
   at explicit flush/close.
 - Page device PageSize, NumCopies, Duplex, Tumble and Orientation (0–3), including multi-page PDF using explicit
-  device sizes, rotated physical pages and initmatrix; other keys and device
+  device sizes, NumCopies on showpage and copypage, rotated physical pages and initmatrix, other keys and device
   policies are rejected. Clippath uses an
   optional Java2D intersection provider and a portable bounded polygon
   arrangement supporting concave/self-intersecting paths, multiple contours,
@@ -105,7 +105,7 @@ been independently certified as fully conforming. The partial entries include:
   accepts OpenType CFF1 outlines (unhinted Type 2, local/global subroutines,
   CID-keyed CFF FDSelect 0/3 parsing). Full PostScript CID resource/CMap
   composition (beyond the bounded CID implementations described
-  below), nested stateful mappings, other FMapTypes, CFF2 and seac,
+  below), nested stateful mappings, other FMapTypes, CFF2 hint variation and seac,
   nonstandard CFF FontMatrix, stroked glyph paths, advanced variation metrics, sfnt
   padding variants, and full font-cache/device semantics remain open.
 - Literal strings now materialize as independent mutable execution objects, with
@@ -145,7 +145,10 @@ been independently certified as fully conforming. The partial entries include:
   Overlapping string and literal array intervals preserve aliasing on input and output.
   Unreferenced gaps in backing strings are excluded from serialization.
   Bound operators use immediate name lookup at decode time. A redefined name
-  at the receiver can still change semantics. Executable and literal views of the same array still have separate storage.
+  at the receiver can still change semantics. Literal and executable views share storage
+  across cvx, cvlit, getinterval and binary sequences. A write invalidates
+  compiled code for the next invocation. An invocation already in progress
+  continues with its instruction snapshot.
 - Composefont supports multiple TrueType CIDFontType 2 descendants, Identity-H
   and Identity-V, explicit code spaces, CID char/range and notdef char/range,
   usefont and usecmap. TrueType vertical metrics use vhea/vmtx. A bounded
@@ -206,10 +209,12 @@ It calls prompt once, supports echo on consumed input and writes only to
 authorized %stdout. Start dispatches to executive. This subset has no
 terminal editing, device boot sequence or interactive recovery after errors.
 
-Type 1 color rendering dictionaries with a matching WhitePoint support
-MatrixLMN, EncodeLMN, MatrixABC, EncodeABC, output ranges and a three-channel
-RenderTable with restricted calculator procedures. General PQR adaptation,
-non-default black points and four-channel render tables remain unsupported.
+Type 1 color rendering dictionaries support MatrixPQR, TransformPQR,
+RangePQR, MatrixLMN, EncodeLMN, MatrixABC, EncodeABC and RGB or CMYK
+RenderTable output. TransformPQR uses a bounded calculator with read-only
+access to source and destination white and black point arrays. Arbitrary
+VM operators are unavailable. CMYK table output converts to the configured
+display color space and does not preserve native ink planes.
 
 ## Independent reference-inventory audit
 

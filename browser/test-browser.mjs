@@ -173,6 +173,10 @@ try {
     const { compareReference } = await import("./ghostscript-reference.mjs");
     await compareReference(page);
   }
+  if (process.env.POSTSCRIPT_EPS_CORPUS === "1") {
+    const { compareCorpus } = await import("./corpus-reference.mjs");
+    await compareCorpus(page);
+  }
   assert.deepEqual(messages, []);
   console.log('Chromium ' + browser.version() + ': JS, Wasm GC, worker, binary currentfile, budget, TrueType, baseline/progressive JPEG, analytic, calculator and mesh shading, clip holes, strokepath, pattern strokes, CFF/TTC, Coons/tensor meshes, CMYK, hairlines, orientation, composite font shifts, user paths, transfer, graphics states, CID font composition, vertical CID, spot colors, binary tokens, Indexed image, streamed CID subroutines, executable strings, interpolation and canvas pixels passed.');
 } finally {

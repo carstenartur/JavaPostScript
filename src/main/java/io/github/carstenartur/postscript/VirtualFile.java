@@ -4,16 +4,16 @@ import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 
 final class VirtualFile {
-    private final VirtualFileSystem policy;
+    private final VirtualFileSystem.Store policy;
     private final String name,source;
-    private final int tokenLimit,inputLimit,outputLimit;
+    private final int outputLimit;
     private final Output output;
     private final boolean append;
     private int outputPosition;
     private Lexer.Cursor cursor;
     private boolean open=true;
-    VirtualFile(VirtualFileSystem policy,String name,String mode,int tokenLimit,int inputLimit){
-        this.policy=policy;this.name=name;this.tokenLimit=tokenLimit;this.inputLimit=inputLimit;
+    VirtualFile(VirtualFileSystem.Store policy,String name,String mode,int tokenLimit,int inputLimit){
+        this.policy=policy;this.name=name;
         outputLimit=Math.min(inputLimit,policy.maximumBytes());append=mode.equals("a");
         if(mode.equals("r")){
             byte[] bytes=policy.read(name);

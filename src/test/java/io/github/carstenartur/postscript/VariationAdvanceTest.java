@@ -12,7 +12,7 @@ class VariationAdvanceTest {
                 "0002 0001 0001 0000 ff38 012c 0000 0002 0100").replace(" ",""));
     }
     @Test void remapSignedAdvances(){
-        var variation=new VariationAdvance(metrics(),new double[]{.5});
+        var variation=new VariationStore(metrics(),new double[]{.5},true);
         assertEquals(150,variation.delta(0));
         assertEquals(-100,variation.delta(1));
         assertEquals(-100,variation.delta(10));
@@ -21,7 +21,7 @@ class VariationAdvanceTest {
         byte[] raw=metrics();
         for(int n=0;n<raw.length;n++){
             byte[] sample=java.util.Arrays.copyOf(raw,n);
-            assertThrows(IllegalArgumentException.class,()->new VariationAdvance(sample,new double[]{1}).delta(0));
+            assertThrows(IllegalArgumentException.class,()->new VariationStore(sample,new double[]{1},true).delta(0));
         }
     }
 }

@@ -34,7 +34,7 @@ public record ContinuousShading(int type, String colorSpace, List<Double> coords
             double t=Math.clamp(input,domain.get(0),domain.get(1));int i=0;
             while(i<bounds.size()&&t>=bounds.get(i))i++;
             double a=i==0?domain.get(0):bounds.get(i-1),b=i==bounds.size()?domain.get(1):bounds.get(i);
-            double f=a==b?0:(t-a)/(b-a);
+            double f=PsNumbers.equal(a,b)?0:(t-a)/(b-a);
             return bounded(functions.get(i).component(encode.get(2*i)+f*(encode.get(2*i+1)-encode.get(2*i)),channel),channel);
         }
     }

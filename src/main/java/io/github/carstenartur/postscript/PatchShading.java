@@ -8,7 +8,7 @@ import static io.github.carstenartur.postscript.GraphicsModel.*;
  * The boundary points are in PostScript/PDF order; corner colors use the same order. */
 public record PatchShading(int type,String colorSpace,List<Patch> patches,ContinuousShading.Function function,Matrix matrix,CmykColorTransform transform) implements Shading {
     public record Patch(List<Point> points,List<List<Double>> colors){
-        public Patch {points=List.copyOf(points);colors=colors.stream().map(List::copyOf).toList();}
+        public Patch {points=List.copyOf(points);colors=List.copyOf(colors.stream().map(List::copyOf).toList());}
     }
     public PatchShading {patches=List.copyOf(patches);}
     public int channels(){return function!=null?1:Shading.channels(colorSpace);}

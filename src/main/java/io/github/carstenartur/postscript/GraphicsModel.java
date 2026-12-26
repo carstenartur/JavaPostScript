@@ -41,11 +41,15 @@ public final class GraphicsModel {
         }
     }
     public enum Paint { STROKE,FILL,EVEN_ODD_FILL }
+    private static List<Segment> readPath(List<Segment> path){
+        return path instanceof PackedPath ? path : List.copyOf(path);
+    }
     private static List<Segment> immutablePath(List<Segment> path){
         if(path instanceof PackedPath)return path;
         return Boolean.getBoolean("postscript.packedPaths")?new PackedPath(path):List.copyOf(path);
     }
     public record Clip(List<Segment> path,boolean evenOdd,Clip parent) {
+        @Override public List<Segment> path(){return readPath(path);}
         public Clip {path=immutablePath(path);}
     }
     /** Native process inks and named colorants for vector marks. */
@@ -89,6 +93,7 @@ public final class GraphicsModel {
         public Drawing(List<Segment> path,Paint paint,Color color,double lineWidth,Matrix strokeMatrix) {
             this(path,paint,color,lineWidth,strokeMatrix,10);
         }
+        @Override public List<Segment> path(){return readPath(path);}
         public Drawing { path=immutablePath(path);dash=List.copyOf(dash);if(raster!=null&&!path.isEmpty())throw new IllegalArgumentException("Mixed path and raster drawing"); }
     }
     public record PageSize(double width,double height) {

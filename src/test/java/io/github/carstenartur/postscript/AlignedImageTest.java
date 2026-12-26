@@ -26,6 +26,19 @@ class AlignedImageTest {
         }
     }
 
+    @Test void interleavedRowsAndPixels() {
+        var common=PS.replace(" /DataSource <4080>", "");
+        var rows=common.replace("InterleaveType 3","InterleaveType 2").replace("004080ff","4000408080ff");
+        var samples=common.replace("InterleaveType 3","InterleaveType 1").replace("Component 1","Component 8")
+                .replace("004080ff","00000140ff8000ff");
+        var expected=vm.render(PS).drawings().getFirst().raster();
+        for(String ps:List.of(rows,samples)){
+            var img=vm.render(ps).drawings().getFirst().raster();
+            for(int y=0;y<2;y++) for(int x=0;x<2;x++) for(int c=0;c<4;c++)
+                assertEquals(expected.sample(x,y,c),img.sample(x,y,c));
+        }
+    }
+
     @Test void malformed() {
         for (String ps : List.of(PS.replace("<4080>", "<40>"), PS.replace("Type 3 /InterleaveType 3","Type 3 /InterleaveType 2"),
                 PS.replace("Component 1", "Component 2"), PS.replace("[0 1] /DataSource <4080>", "[1 1] /DataSource <4080>")))

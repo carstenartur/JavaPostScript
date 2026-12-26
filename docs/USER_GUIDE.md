@@ -57,11 +57,13 @@ An optional DCT provider (Java ImageIO in the desktop CLI) decodes bounded
 8-bit grayscale, three-component and four-component CMYK/YCCK JPEG streams,
 including progressive JPEG. Adobe APP14 color transform is respected for four
 components; decoded ink polarity is preserved for the image Decode array.
-ImageType 3 accepts InterleaveType 3 with independent Type 1 DataDict and
-MaskDict sources. Both grids must have identical dimensions and image
-matrices. Each mask row is byte-aligned. Decode [0 1] paints zero bits and
-[1 0] reverses the polarity. Interpolated masks and interleaved streams
-are unsupported. The browser requests pixelated sampling for images with
+ImageType 3 accepts aligned Type 1 DataDict and MaskDict grids. For
+InterleaveType 1, each pixel starts with a mask sample at the data bit
+depth. For type 2, each byte-aligned mask row precedes its data row.
+Type 3 uses independent sources. Types 2 and 3 use a one-bit stencil.
+Decode [0 1] paints zero samples and [1 0] reverses the polarity.
+Different mask resolutions and interpolated masks are unsupported.
+The browser requests pixelated sampling for images with
 Interpolate false.
 
 ImageType 4 uses a MaskColor array of one value or one inclusive range per
@@ -104,7 +106,7 @@ verification inventory](CONFORMANCE.md).
   before reading it from the host.
 - Composite Type 0 FMapType 2/4/5 (nested) and root 3/8 and host-decoded Type 42 TrueType outlines
   support show, stringwidth and filled charpath, including nested descendants
-  in these mappings. A portable unhinted provider handles glyf and OpenType CFF1 outlines and
+  in these mappings. A portable unhinted provider handles glyf, OpenType CFF1 and CFF2 outlines and
   explicit TTC face selection (/FontIndex extension).
 - PageSize / NumCopies / Orientation, colored and uncolored tiling fills, and Type 1–7
   shadings are implemented, including 1/2-dimensional sampled and calculator
@@ -165,9 +167,19 @@ HVAR and VVAR advance deltas take precedence over their respective phantom
 deltas. The decoder accepts implicit and explicit delta-set indices. It
 limits each row to 4096 region contributions. This path is unhinted.
 It does not apply side-bearing or vertical-origin maps, MVAR,
-avar 2, CFF2, shaping or composite USE_MY_METRICS overrides. Cross-check
+avar 2, shaping or composite USE_MY_METRICS overrides. Cross-check
 production fonts against a trusted instance. The synthetic regression compares
 default, intermediate and maximum weight, without claiming general font parity.
+
+### CFF2 outlines
+
+The portable provider reads CFF2 charstrings with vsindex and blend, local
+and global subroutines, implicit returns and FDSelect formats 0, 3 and 4.
+Use VariationAxes to select a design instance. Run
+`python3 scripts/verify-cff2.py --browser` after building the JVM and
+browser targets. The generated triangle exercises one weight axis at four
+coordinates. Private dictionary variation of hints, arbitrary FontMatrix
+values and shaping are outside this test.
 
 ### Preparing a static instance
 

@@ -17,7 +17,7 @@ final class CieColor {
         for(int j=0;j<3;j++){double x=Math.clamp(rgb[j],0,1);rgb[j]=x<=.0031308?12.92*x:1.055*Math.pow(x,1/2.4)-.055;}return rgb;
     }
 
-    static double[] interpolate(double[] v,int[] sizes,double[] bounds,Object data,Consumer<Object> readable,Runnable tick){
+    static double[] interpolate(double[] v,int[] sizes,double[] bounds,Object data,int channels,Consumer<Object> readable,Runnable tick){
         int n=sizes.length;var low=new int[n];var frac=new double[n];
         for(int j=0;j<n;j++){
             double a=bounds==null?0:bounds[2*j],b=bounds==null?1:bounds[2*j+1];
@@ -25,7 +25,7 @@ final class CieColor {
             double pos=Math.clamp((v[j]-a)/(b-a),0,1)*(sizes[j]-1);
             low[j]=(int)pos;frac[j]=pos-low[j];
         }
-        double[] abc=new double[3];var indices=new int[n];
+        double[] abc=new double[channels];var indices=new int[n];
         for(int mask=0;mask<(1<<n);mask++){
             tick.run();double weight=1;
             for(int j=0;j<n;j++){
@@ -38,9 +38,9 @@ final class CieColor {
                 readable.accept(rows);row=rows.get(indices[j]);
             }
             readable.accept(row);int length=row instanceof PsString str?str.length():row instanceof String str?str.length():-1;
-            if(length!=3L*sizes[n-2]*sizes[n-1])throw new IllegalArgumentException("rangecheck: CIE table bytes");
-            int at=3*(indices[n-2]*sizes[n-1]+indices[n-1]);
-            for(int j=0;j<3;j++)abc[j]+=weight*(row instanceof PsString str?str.get(at+j):((String)row).charAt(at+j))/255;
+            if(length!=(long)channels*sizes[n-2]*sizes[n-1])throw new IllegalArgumentException("rangecheck: CIE table bytes");
+            int at=channels*(indices[n-2]*sizes[n-1]+indices[n-1]);
+            for(int j=0;j<channels;j++)abc[j]+=weight*(row instanceof PsString str?str.get(at+j):((String)row).charAt(at+j))/255;
         }
         return abc;
     }

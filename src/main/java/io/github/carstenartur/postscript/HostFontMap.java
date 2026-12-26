@@ -1,0 +1,74 @@
+package io.github.carstenartur.postscript;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import static io.github.carstenartur.postscript.GraphicsModel.*;
+
+/** Explicit host fonts for byte strings. Never consults a filesystem or a network. */
+public final class HostFontMap implements FontMetricsProvider {
+    private final PortableTrueType portable=new PortableTrueType();
+    private final Map<String,Face> faces=new HashMap<>();
+    private static final class Face {
+        final EmbeddedFont font;
+        final int[] indices;
+        final Glyph[] cache=new Glyph[256];
+        int segments;
+        Face(byte[] data){
+            indices=new int[256];
+            font=PortableTrueType.hostFace(data.clone(),indices);
+        }
+        Glyph glyph(int code){
+            if(code>=256)throw new IllegalArgumentException("rangecheck: host font code");
+            if(cache[code]==null){
+                var result=font.glyph(indices[code],true);
+                segments+=result.path().size();
+                if(segments>65536)throw new IllegalArgumentException("limitcheck: host glyph cache");
+                cache[code]=result;
+            }
+            return cache[code];
+        }
+    }
+    public HostFontMap(Map<String,byte[]> fonts){
+        long total=0;
+        if(fonts.size()>16)throw new IllegalArgumentException("limitcheck: font count");
+        for(var entry:fonts.entrySet()){
+            byte[] data=entry.getValue();
+            total+=data.length;
+            if(total>4_000_000||data.length>1_000_000)throw new IllegalArgumentException("limitcheck: host font bytes");
+            faces.put(entry.getKey(),new Face(data));
+        }
+    }
+    private Face face(String name){
+        var face=faces.get(name);
+        if(face==null)throw new IllegalArgumentException("unsupported font metrics: "+name);
+        return face;
+    }
+    @Override public EmbeddedFont embeddedTrueType(byte[] sfnt,int index){return portable.embeddedTrueType(sfnt,index);}
+    @Override public EmbeddedFont embeddedTrueType(byte[] sfnt){return portable.embeddedTrueType(sfnt);}
+    @Override public Point advance(String name,String text){
+        var face=face(name);
+        double x=0;
+        for(int i=0;i<text.length();i++)x+=face.glyph(text.charAt(i)).advance().x();
+        return new Point(1000*x,0);
+    }
+    private static Point place(Point p,double x){return new Point(1000*(p.x()+x),1000*p.y());}
+    @Override public List<Segment> outline(String name,String text){
+        var face=face(name);
+        var path=new ArrayList<Segment>();
+        double x=0;
+        for(int i=0;i<text.length();i++){
+            var glyph=face.glyph(text.charAt(i));
+            if(path.size()+glyph.path().size()>100000)throw new IllegalArgumentException("limitcheck: host text");
+            for(var segment:glyph.path())path.add(switch(segment){
+                case Move m -> new Move(place(m.point(),x));
+                case Line l -> new Line(place(l.point(),x));
+                case Curve c -> new Curve(place(c.first(),x),place(c.second(),x),place(c.end(),x));
+                case Close ignored -> segment;
+            });
+            x+=glyph.advance().x();
+        }
+        return path;
+    }
+}

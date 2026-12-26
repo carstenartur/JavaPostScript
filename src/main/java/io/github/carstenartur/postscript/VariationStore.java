@@ -1,7 +1,7 @@
 package io.github.carstenartur.postscript;
 
-/** OpenType HVAR/VVAR advance deltas for a fixed, normalized design instance. */
-final class VariationAdvance {
+/** OpenType HVAR/VVAR advances and CFF2 blend regions for a fixed, normalized design instance. */
+final class VariationStore {
     private final byte[] bytes;
     private final int store, map, blocks;
     private final double[] weights;
@@ -27,11 +27,11 @@ final class VariationAdvance {
         return n;
     }
 
-    VariationAdvance(byte[] bytes, double[] coordinates) {
+    VariationStore(byte[] bytes, double[] coordinates, boolean metrics) {
         this.bytes = bytes;
-        if (unsigned(0,4)!=0x10000) throw invalid();
-        store = offset(0,4);
-        map = unsigned(8,4)==0 ? 0 : offset(0,8);
+        if (metrics && unsigned(0,4)!=0x10000) throw invalid();
+        store = metrics ? offset(0,4) : 0;
+        map = !metrics || unsigned(8,4)==0 ? 0 : offset(0,8);
         if (word(store)!=1) throw invalid();
         int regions = offset(store,store+2);
         blocks = word(store+6);
@@ -51,6 +51,20 @@ final class VariationAdvance {
             }
             weights[r]=weight;
         }
+    }
+
+    double[] blendWeights(int outer) {
+        if (outer<0 || outer>=blocks) throw invalid();
+        int block=offset(store,store+8+4*outer);
+        int regions=word(block+4);
+        if (regions>512 || word(block)!=0 || word(block+2)!=0) throw invalid();
+        var result=new double[regions];
+        for (int i=0; i<regions; i++) {
+            int region=word(block+6+2*i);
+            if (region>=weights.length) throw invalid();
+            result[i]=weights[region];
+        }
+        return result;
     }
 
     double delta(int glyph) {

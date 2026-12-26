@@ -255,7 +255,7 @@ public final class PortableJpegDecoder implements DctDecoder {
                 }
                 c.coefficients=null;
             }
-            return output();
+            return output(frame);
         }
         void idct(Component c,int[] block,double[] tmp,int x,int y){
             for(int row=0;row<8;row++)for(int i=0;i<8;i++){
@@ -271,7 +271,7 @@ public final class PortableJpegDecoder implements DctDecoder {
             return (1-b)*((1-a)*unsigned(c,i,j)+a*unsigned(c,k,j))+b*((1-a)*unsigned(c,i,l)+a*unsigned(c,k,l));
         }
         int unsigned(Component c,int x,int y){return Byte.toUnsignedInt(c.plane[y*c.stride+x]);}
-        byte[] output(){
+        byte[] output(Component[] frame){
             byte[] out=new byte[width*height*components];int at=0;
             boolean rgb=components==3&&(transform==1||transform<0&&adobe!=0&&!(frame[0].id=='R'&&frame[1].id=='G'&&frame[2].id=='B'));
             boolean ycck=components==4&&(adobe==2||adobe<0&&transform==1);
