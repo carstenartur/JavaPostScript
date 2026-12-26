@@ -10,7 +10,7 @@ import java.util.function.IntSupplier;
 
 /** Lexical scanner; does not execute or resolve names. */
 public final class Lexer {
-    public enum Kind { NUMBER, NAME, LITERAL_NAME, STRING, DELIMITER }
+    public enum Kind { NUMBER, NAME, LITERAL_NAME, STRING, DELIMITER, BINARY }
     public record Token(Kind kind, String text, int offset) {}
     private Lexer() {}
     private static boolean space(char c) {
@@ -166,6 +166,39 @@ public final class Lexer {
             if(buffer.capacity()>65536)buffer.trimToSize();
             return value;
         }
+        private int binaryByte(int at){if(!available(at)||at(at)>255)throw BinaryTokens.syntax();return at(at);}
+        private int binaryInt(int at,int size,boolean little){
+            int result=0;
+            for(int j=0;j<size;j++)result=(result<<8)|binaryByte(at+(little?size-1-j:j));
+            return result;
+        }
+        private Token binaryToken(int type,int start){
+            long length;
+            switch(type){
+                case 128,129,130,131 -> {
+                    boolean little=(type&1)!=0;
+                    int count=binaryByte(start+1);
+                    length=count==0?Integer.toUnsignedLong(binaryInt(start+4,4,little)):binaryInt(start+2,2,little);
+                    int header=count==0?8:4;
+                    if(length<header)throw BinaryTokens.syntax();
+                }
+                case 132,133,138,139,140 -> length=5;
+                case 134,135,145,146 -> length=type>=145?2:3;
+                case 136,141 -> length=2;
+                case 137 -> length=2+BinaryTokens.width(binaryByte(start+1),false);
+                case 142 -> length=2+binaryByte(start+1);
+                case 143,144 -> length=3+binaryInt(start+1,2,type==144);
+                case 149 -> {
+                    int rep=binaryByte(start+1),size=BinaryTokens.width(rep,true);
+                    length=4L+(long)size*binaryInt(start+2,2,(rep&128)!=0);
+                }
+                default -> throw BinaryTokens.syntax();
+            }
+            if(length>maxSourceChars||length>Integer.MAX_VALUE-start)throw new IllegalArgumentException("limitcheck: binary token bytes");
+            int end=start+(int)length;
+            if(!available(end-1))throw BinaryTokens.syntax();
+            i=end;return new Token(Kind.BINARY,slice(start,end),start);
+        }
         public Token next(){
         compact();
         while (available(i)) {
@@ -177,6 +210,7 @@ public final class Lexer {
             }
             if (count++ >= maxTokens) throw new IllegalArgumentException("token limit");
             int start = i++;
+            if (BinaryTokens.binary(c))return binaryToken(c,start);
             if (c == '(') {
                 int depth = 1;
                 StringBuilder value = new StringBuilder();
@@ -208,7 +242,7 @@ public final class Lexer {
                 if (depth != 0) throw new IllegalArgumentException("unterminated string at " + start);
                 return new Token(Kind.STRING, value.toString(), start);
             } else if (c == '/') {
-                while (available(i) && !space(at(i)) && !delimiter(at(i))) i++;
+                while (available(i) && !space(at(i)) && !delimiter(at(i))&&!BinaryTokens.binary(at(i))) i++;
                 return new Token(Kind.LITERAL_NAME, slice(start+1,i), start);
             } else if(c=='<'&&available(i)&&at(i)=='~') {
                 i++;
@@ -250,7 +284,7 @@ public final class Lexer {
                 int hash=c;
                 while(available(i)){
                     char next=at(i);
-                    if(space(next)||delimiter(next))break;
+                    if(space(next)||delimiter(next)||BinaryTokens.binary(next))break;
                     hash=31*hash+next;
                     i++;
                 }

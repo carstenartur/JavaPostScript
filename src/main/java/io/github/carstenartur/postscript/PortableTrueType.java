@@ -17,9 +17,9 @@ public final class PortableTrueType implements FontMetricsProvider {
     private static IllegalArgumentException invalid(){return new IllegalArgumentException("invalidfont: TrueType data");}
     private static final class Face implements EmbeddedFont {
         private final byte[] bytes;
-        private final Table glyf,hmtx,loca;
+        private final Table glyf,hmtx,loca,vmtx;
         private final CffOutline cff;
-        private final int units,glyphs,metrics,locationFormat;
+        private final int units,glyphs,metrics,locationFormat,verticalMetrics;
         Face(byte[] sfnt,int face){
             if(sfnt.length>1_000_000)throw new IllegalArgumentException("limitcheck: sfnt bytes");
             bytes=sfnt;check(0,12,bytes.length);int directory=0;
@@ -39,6 +39,11 @@ public final class PortableTrueType implements FontMetricsProvider {
             units=u16(head.offset+18);locationFormat=s16(head.offset+50);glyphs=u16(maxp.offset+4);metrics=u16(hhea.offset+34);
             if(units<16||units>16384||glyphs<1||metrics<1||metrics>glyphs||locationFormat<0||locationFormat>1)throw invalid();
             hmtx=table(tables,"hmtx",metrics*4+(glyphs-metrics)*2);
+            if(tables.containsKey("vhea")||tables.containsKey("vmtx")){
+                Table vhea=table(tables,"vhea",36);verticalMetrics=u16(vhea.offset+34);
+                if(verticalMetrics<1||verticalMetrics>glyphs)throw invalid();
+                vmtx=table(tables,"vmtx",verticalMetrics*4+(glyphs-verticalMetrics)*2);
+            }else {verticalMetrics=0;vmtx=null;}
             if(signature==0x4f54544fL){Table c=table(tables,"CFF ",4);cff=new CffOutline(bytes,c.offset,c.size,glyphs,units);glyf=null;loca=null;}
             else {cff=null;glyf=table(tables,"glyf",0);loca=table(tables,"loca",(glyphs+1)*(locationFormat==0?2:4));}
         }
@@ -61,6 +66,30 @@ public final class PortableTrueType implements FontMetricsProvider {
             var path=new ArrayList<Segment>();
             for(var contour:contours)append(contour,path);
             return new Glyph(advance,path);
+        }
+        @Override public Glyph verticalGlyph(int index,boolean outline){
+            if(vmtx==null||index<0||index>=glyphs)throw new IllegalArgumentException("invalidfont: missing vertical metrics");
+            double height=u16(vmtx.offset+Math.min(index,verticalMetrics-1)*4)/(double)units;
+            if(!outline)return new Glyph(new Point(0,-height),List.of());
+            var glyph=glyph(index,true);
+            int bearingOffset=index<verticalMetrics?vmtx.offset+4*index+2:vmtx.offset+4*verticalMetrics+2*(index-verticalMetrics);
+            double ymax=0;
+            if(cff==null){int start=location(index),end=location(index+1);if(start<end){check(start,10,end);ymax=s16(start+8)/(double)units;}}
+            else for(var seg:glyph.path())switch(seg){
+                case Move m -> ymax=Math.max(ymax,m.point().y());
+                case Line l -> ymax=Math.max(ymax,l.point().y());
+                case Curve c -> ymax=Math.max(ymax,Math.max(c.end().y(),Math.max(c.first().y(),c.second().y())));
+                case Close ignored -> {}
+            }
+            double dx=-glyph.advance().x()/2,dy=-ymax-s16(bearingOffset)/(double)units;
+            var translated=new ArrayList<Segment>();
+            for(var seg:glyph.path())translated.add(switch(seg){
+                case Move m -> new Move(new Point(m.point().x()+dx,m.point().y()+dy));
+                case Line l -> new Line(new Point(l.point().x()+dx,l.point().y()+dy));
+                case Curve c -> new Curve(new Point(c.first().x()+dx,c.first().y()+dy),new Point(c.second().x()+dx,c.second().y()+dy),new Point(c.end().x()+dx,c.end().y()+dy));
+                case Close ignored -> seg;
+            });
+            return new Glyph(new Point(0,-height),translated);
         }
         private List<List<Vertex>> read(int index,int depth,int[] budget){
             if(index<0||index>=glyphs)throw invalid();

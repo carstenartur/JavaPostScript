@@ -46,10 +46,14 @@ public final class Java2DFontMetrics implements FontMetricsProvider {
             embedded=faces[face].deriveFont(1f);
         }
         catch(java.io.IOException|java.awt.FontFormatException ex){throw new IllegalArgumentException("invalidfont: embedded TrueType",ex);}
-        return (index,outline)->{
+        return new EmbeddedFont(){
+            private EmbeddedFont portable;
+            @Override public Glyph verticalGlyph(int index,boolean outline){if(portable==null)portable=new io.github.carstenartur.postscript.PortableTrueType().embeddedTrueType(sfnt,face);return portable.verticalGlyph(index,outline);}
+            @Override public Glyph glyph(int index,boolean outline){
             if(index<0||index>=embedded.getNumGlyphs())throw new IllegalArgumentException("invalidfont: glyph index");
             var vector=embedded.createGlyphVector(CONTEXT,new int[]{index});var metrics=vector.getGlyphMetrics(0);
             return new Glyph(new Point(metrics.getAdvanceX(),-metrics.getAdvanceY()),outline?convertOutline(vector.getGlyphOutline(0).getPathIterator(null)):java.util.List.of());
+            }
         };
     }
     private static java.util.List<io.github.carstenartur.postscript.GraphicsModel.Segment> computeOutline(String name,String text) {

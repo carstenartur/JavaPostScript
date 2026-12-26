@@ -28,6 +28,13 @@ public record CalculatorFunction(List<Double> domain,List<Double> range,Block bo
         stack.run(body,0);if(stack.size!=range.size()/2)throw new IllegalArgumentException("rangecheck: calculator output");
         return bounded(number(stack.values[channel]),channel);
     }
+    /** Evaluate an isolated tint transform with any bounded number of input components. */
+    double[] evaluate(double[] inputs){
+        if(inputs.length*2!=domain.size()||inputs.length>32)throw new IllegalArgumentException("rangecheck: calculator input");
+        var stack=new Stack();for(int i=0;i<inputs.length;i++)stack.push(Math.clamp(inputs[i],domain.get(2*i),domain.get(2*i+1)));
+        stack.run(body,0);if(stack.size!=range.size()/2)throw new IllegalArgumentException("rangecheck: calculator output");
+        double[] result=new double[stack.size];for(int i=0;i<result.length;i++)result[i]=bounded(number(stack.values[i]),i);return result;
+    }
     @Override public int estimate(){return count(body);}
     private static int count(Block block){int n=block.instructions.size();for(var item:block.instructions)if(item instanceof Block child)n+=count(child);return Math.max(1,n);}
     /** Serialize only already validated calculator instructions; never source from arbitrary executable PostScript. */

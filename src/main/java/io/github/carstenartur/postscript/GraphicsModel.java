@@ -49,7 +49,12 @@ public final class GraphicsModel {
         public Clip {path=immutablePath(path);}
     }
     /** Native unprofiled process inks for overprinting vector marks. */
-    public record Ink(double cyan,double magenta,double yellow,double black,boolean mode){}
+    public record Spot(List<String> names,List<Double> tints,String alternate,CalculatorFunction transform,boolean separation){
+        public Spot{names=List.copyOf(names);tints=List.copyOf(tints);}
+    }
+    public record Ink(double cyan,double magenta,double yellow,double black,boolean mode,boolean overprint,Spot spot){
+        public Ink(double cyan,double magenta,double yellow,double black,boolean mode){this(cyan,magenta,yellow,black,mode,true,null);}
+    }
     public record Drawing(List<Segment> path,Paint paint,Color color,double lineWidth,Matrix strokeMatrix,double miterLimit,int lineCap,int lineJoin,List<Double> dash,double dashOffset,Clip clip,RasterImage raster,Shading shading,Ink ink) {
         public Drawing(List<Segment> path,Paint paint,Color color,double lineWidth,Matrix strokeMatrix,double miterLimit,int lineCap,int lineJoin,List<Double> dash,double dashOffset,Clip clip,RasterImage raster,Shading shading){this(path,paint,color,lineWidth,strokeMatrix,miterLimit,lineCap,lineJoin,dash,dashOffset,clip,raster,shading,null);}
         public Drawing(List<Segment> path,Paint paint,Color color,double lineWidth,Matrix strokeMatrix,double miterLimit,int lineCap,int lineJoin,List<Double> dash,double dashOffset,Clip clip,RasterImage raster) {

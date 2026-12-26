@@ -36,6 +36,33 @@ final class DecodeFilter implements AutoCloseable {
         };
         decoder=options.predictor()==1?raw:new Predictor(raw,options,charge);
     }
+    DecodeFilter(IntSupplier source,Runnable charge,int count,String marker){
+        this.charge=charge;decoder=new SubFile(()->{charge.run();return source.getAsInt();},charge,count,marker);
+    }
+    private static final class SubFile implements Decoder {
+        final IntSupplier input;final Runnable charge;final String marker;final int[] prefix;
+        final java.util.ArrayDeque<Integer> ready=new java.util.ArrayDeque<>();
+        int count,matched;boolean ended;
+        SubFile(IntSupplier input,Runnable charge,int count,String marker){
+            this.input=input;this.charge=charge;this.count=count;this.marker=marker;prefix=new int[marker.length()];
+            for(int i=1,j=0;i<marker.length();i++){charge.run();while(j>0&&marker.charAt(i)!=marker.charAt(j)){charge.run();j=prefix[j-1];}if(marker.charAt(i)==marker.charAt(j))j++;prefix[i]=j;}
+        }
+        void flush(int n){for(int i=0;i<n;i++){charge.run();ready.add((int)marker.charAt(i)&255);}}
+        @Override public int read(){
+            if(marker.isEmpty()){if(ended)return -1;int b=input.getAsInt();if(count>0&&--count==0)ended=true;return b;}
+            while(ready.isEmpty()&&!ended){
+                int b=input.getAsInt();if(b<0){flush(matched);matched=0;ended=true;break;}
+                while(matched>0&&b!=marker.charAt(matched)){charge.run();int keep=prefix[matched-1];flush(matched-keep);matched=keep;}
+                if(b==marker.charAt(matched)){
+                    if(++matched==marker.length()){
+                        if(count==0)ended=true;else{flush(matched);if(--count==0)ended=true;}
+                        matched=0;
+                    }
+                }else ready.add(b);
+            }
+            return ready.isEmpty()?-1:ready.removeFirst();
+        }
+    }
     // One decoded byte of lookahead consumes the end marker at exact image boundaries.
     int peekByte(){if(closed)return -1;if(next==-2)next=advance();return next;}
     boolean isOpen(){return !closed;}
