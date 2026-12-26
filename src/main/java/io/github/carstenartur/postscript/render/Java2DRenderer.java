@@ -72,7 +72,7 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
      * Passing null allocates a new surface. The returned image is the destination. */
     public BufferedImage renderInto(Page page,Viewport v,BufferedImage destination) {
         int width=pixelExtent(v.width()),height=pixelExtent(v.height());
-        return paint(page,v,destination,width,height,(long)width*height);
+        return paint(page,v,destination,width,height,(long)width*height,new RasterBuffer());
     }
 
     /** Stream headerless RGB rows, top first, composited over white. The caller owns
@@ -87,6 +87,7 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
         if(rows<1||pixels>maxPagePixels||(long)width*rows>Math.min(maxPixels,Integer.MAX_VALUE/4))
             throw new IllegalArgumentException("Raster limit");
         byte[] row=new byte[3*width];
+        var rasters=new RasterBuffer();
         BufferedImage strip=null;
         double top=v.y()+v.height();
         for(int start=0;start<height;start+=rows){
@@ -98,18 +99,22 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
                     :top-(start+rows)/pixelsPerPoint;
             Viewport part=rows==height?v:new Viewport(v.x(),bottom,
                     v.width(),rows/pixelsPerPoint);
-            strip=paint(page,part,strip,width,rows,pixels);
+            strip=paint(page,part,strip,width,rows,pixels,rasters);
             writeRows(strip,row,out);
         }
     }
 
-    private static void writeRows(BufferedImage strip,byte[] row,java.io.OutputStream out)
+    static final boolean VECTOR_RGB=ModuleLayer.boot().findModule("jdk.incubator.vector").isPresent()
+            &&!Boolean.getBoolean("postscript.scalarRgb");
+
+    static void writeRows(BufferedImage strip,byte[] row,java.io.OutputStream out)
             throws java.io.IOException {
         int width=strip.getWidth();
         // Only our own freshly allocated TYPE_INT_ARGB surfaces have this layout.
         int[] data=((java.awt.image.DataBufferInt)strip.getRaster().getDataBuffer()).getData();
         for(int offset=0;offset<data.length;offset+=width){
-            for(int x=0,i=0;x<width;x++){
+            int start=VECTOR_RGB&&width>=32?VectorRgb.convert(data,offset,row):0;
+            for(int x=start,i=3*start;x<width;x++){
                 int argb=data[offset+x],alpha=argb>>>24;
                 if(alpha==0){
                     row[i++]=-1;row[i++]=-1;row[i++]=-1;
@@ -124,7 +129,7 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
         }
     }
 
-    private BufferedImage paint(Page page,Viewport v,BufferedImage destination,double w,double h,long pagePixels) {
+    private BufferedImage paint(Page page,Viewport v,BufferedImage destination,double w,double h,long pagePixels,RasterBuffer rasters) {
         if(w>Integer.MAX_VALUE||h>Integer.MAX_VALUE||w*h>Math.min(maxPixels,Integer.MAX_VALUE/4)||w<1||h<1)
             throw new IllegalArgumentException("Raster limit");
         if(destination!=null&&(destination.getType()!=BufferedImage.TYPE_INT_ARGB
@@ -190,15 +195,26 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
                     if((shadingPixels+=(long)image.getWidth()*image.getHeight())>Math.max(maxPixels,8000000L))
                         throw new IllegalArgumentException("limitcheck: shading pixels");
                     var raster=shade(d,g,v,image.getWidth(),image.getHeight());
-                    drawRaster(stencils,g,Drawing.image(raster,d.color(),d.clip()));
+                    drawRaster(rasters,stencils,g,Drawing.image(raster,d.color(),d.clip()));
                     continue;
                 }
-                if(d.raster()!=null){drawRaster(stencils,g,d);continue;}
+                if(d.raster()!=null){
+                    var raster=d.raster();
+                    var m=raster.imageToPage();
+                    if(strip&&m.b()==0&&(long)raster.width()*raster.height()<=Math.min(maxPixels,Integer.MAX_VALUE/4)){
+                        double end=m.f()+raster.height()*m.d();
+                        if(Math.max(m.f(),end)<bottom-guard||Math.min(m.f(),end)>top+guard)continue;
+                    }
+                    drawRaster(rasters,stencils,g,d);
+                    continue;
+                }
                 var glyph=d.glyphOutline();
                 if(edge!=null&&!glyph.isEmpty()&&glyphs.draw(g,d,glyph))continue;
                 if(glyph.isEmpty()){if(!prepared)append(path,d.path(),d.paint()==Paint.EVEN_ODD_FILL);}
                 else{
-                    append(path,glyph,false);
+                    path.reset();
+                    path.setWindingRule(Path2D.WIND_NON_ZERO);
+                    path.append(glyphs.source(glyph),false);
                     var m=d.strokeMatrix();
                     path.transform(new AffineTransform(m.a(),m.b(),m.c(),m.d(),m.e(),m.f()));
                 }
@@ -470,8 +486,26 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
     private static final class GlyphMasks {
         private record Tile(double sx,double sy,int rgb,BufferedImage image,int left,int top){}
         private final java.util.IdentityHashMap<java.util.List<Segment>,Tile> tiles=new java.util.IdentityHashMap<>();
-        private int area;
+        private int area,segments;
         private BufferedImage scratch;
+        private final java.util.IdentityHashMap<java.util.List<Segment>,Path2D.Double> outlines=new java.util.IdentityHashMap<>();
+        private record Oversize(double sx,double sy){}
+        private final java.util.IdentityHashMap<java.util.List<Segment>,Oversize> rejected=new java.util.IdentityHashMap<>();
+
+        // Cache in glyph space, independent of position, paint and scale.
+        // Consumers must transform a copy, never the canonical outline.
+        Path2D.Double source(java.util.List<Segment> glyph){
+            var outline=outlines.get(glyph);
+            if(outline==null){
+                outline=new Path2D.Double();
+                append(outline,glyph,false);
+                if(outlines.size()<1024&&glyph.size()<=32768-segments){
+                    outlines.put(glyph,outline);
+                    segments+=glyph.size();
+                }
+            }
+            return outline;
+        }
         boolean draw(java.awt.Graphics2D g,Drawing d,java.util.List<Segment> glyph){
             var m=d.strokeMatrix();
             if(Math.abs(m.b())+Math.abs(m.c())>0)return false;
@@ -483,14 +517,19 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
             int rgb=new Color((float)color.red(),(float)color.green(),(float)color.blue()).getRGB()&0xffffff;
             var tile=tiles.get(glyph);
             if(tile==null||Double.compare(tile.sx(),sx)!=0||Double.compare(tile.sy(),sy)!=0||tile.rgb()!=rgb){
-                var outline=path(glyph,false);
-                outline.transform(AffineTransform.getScaleInstance(sx,sy));
+                if(area>=131072||tiles.size()>=1024)return false;
+                var miss=rejected.get(glyph);
+                if(miss!=null&&Double.compare(miss.sx(),sx)==0&&Double.compare(miss.sy(),sy)==0)return false;
+                var outline=new Path2D.Double(source(glyph),AffineTransform.getScaleInstance(sx,sy));
                 var bounds=outline.getBounds2D();
-                if(!fitsTile(bounds,64))return false;
+                if(!fitsTile(bounds,64)){
+                    if(rejected.size()<1024)rejected.put(glyph,new Oversize(sx,sy));
+                    return false;
+                }
                 int left=(int)Math.floor(bounds.getX()),top=(int)Math.floor(bounds.getY());
                 int w=(int)Math.ceil(bounds.getMaxX())-left,h=(int)Math.ceil(bounds.getMaxY())-top;
                 if(w<1||h<1)return false;
-                if(area+w*h>131072||tiles.size()>=1024)return false;
+                if(area+w*h>131072)return false;
                 if(scratch==null||scratch.getWidth()<4*w||scratch.getHeight()<4*h){
                     int width=Math.max(4*w,scratch==null?64:scratch.getWidth());
                     int height=Math.max(4*h,scratch==null?64:scratch.getHeight());
@@ -517,39 +556,52 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
         }
         return false;
     }
-    private void drawRaster(Stencils stencils,java.awt.Graphics2D g,Drawing drawing){
+    private void drawRaster(RasterBuffer rasters,Stencils stencils,java.awt.Graphics2D g,Drawing drawing){
         var raster=drawing.raster();
         if((long)raster.width()*raster.height()>Math.min(maxPixels,Integer.MAX_VALUE/4))
             throw new IllegalArgumentException("Raster limit");
         var c=drawing.color();
-        int maskColor=new Color((float)c.red(),(float)c.green(),(float)c.blue()).getRGB()&0xffffff;
+        int maskColor=raster.format()==RasterImage.Format.MASK8
+                ?new Color((float)c.red(),(float)c.green(),(float)c.blue()).getRGB()&0xffffff:0;
         var m=raster.imageToPage();
         var placement=new AffineTransform(m.a(),m.b(),m.c(),m.d(),m.e(),m.f());
         if(coverage==StrokeCoverage.PREVIEW&&!raster.interpolate()
                 &&raster.format()==io.github.carstenartur.postscript.RasterImage.Format.MASK8
                 &&(stencils.draw(g,raster,placement,maskColor)||drawSmallStencil(g,raster,placement,maskColor)))return;
-        var image=stencils.scratch(raster.width(),raster.height());
-        int[] pixels=((java.awt.image.DataBufferInt)image.getRaster().getDataBuffer()).getData();
-        raster.copyArgb(pixels,maskColor);
+        var image=rasters.expand(raster,maskColor);
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,raster.interpolate()?RenderingHints.VALUE_INTERPOLATION_BILINEAR:RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
         // Resolve exact source pixel boundaries towards the next sample on reduction.
         if(coverage==StrokeCoverage.PREVIEW&&!raster.interpolate()&&raster.format()==RasterImage.Format.RGB8
                 &&m.a()>0&&m.d()<0&&m.a()*pixelsPerPoint<1&&-m.d()*pixelsPerPoint<1&&m.b()==0&&m.c()==0)placement.translate(-1e-6,-1e-6);
         g.drawImage(image,placement,null);
     }
+    // A render call owns the buffer, including all its strip replays. ARGB
+    // preserves Java2D's sampling rules even when the input is opaque.
+    private static final class RasterBuffer {
+        private BufferedImage expansion;
+        private RasterImage last;
+        private int lastColor;
+
+        BufferedImage expand(RasterImage raster,int maskColor){
+            if(last==raster&&lastColor==maskColor)return expansion;
+            int w=raster.width(),h=raster.height();
+            var image=expansion;
+            if(image==null||image.getWidth()!=w||image.getHeight()!=h)
+                image=new BufferedImage(w,h,BufferedImage.TYPE_INT_ARGB);
+            raster.copyArgb(((java.awt.image.DataBufferInt)image.getRaster().getDataBuffer()).getData(),maskColor);
+            if((long)w*h<=1048576){
+                expansion=image;
+                last=raster;
+                lastColor=maskColor;
+            }
+            return image;
+        }
+    }
+
     // Cache one coverage tile per glyph, horizontal phase and paint on this page.
     private final class Stencils {
         private final double width,height;
         Stencils(double width,double height){this.width=width;this.height=height;}
-        // BufferedImage destinations consume draws synchronously. Reuse one
-        // fully overwritten expansion buffer for repeated tiles on this surface.
-        private BufferedImage expansion;
-        BufferedImage scratch(int w,int h){
-            if(expansion!=null&&expansion.getWidth()==w&&expansion.getHeight()==h)return expansion;
-            var image=new BufferedImage(w,h,BufferedImage.TYPE_INT_ARGB);
-            if((long)w*h<=1048576)expansion=image;
-            return image;
-        }
         private record Key(Object source,int phase,int rgb){}
         private record Tile(BufferedImage image,int left,int top){}
         private final java.util.Map<Key,Tile> tiles=new java.util.HashMap<>();

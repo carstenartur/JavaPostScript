@@ -15,6 +15,8 @@ final class PolygonRasterizer {
     private static final int LIMIT=64;
     private final double[] x=new double[LIMIT],y=new double[LIMIT],cross=new double[LIMIT],point=new double[6];
     private final int[] direction=new int[LIMIT],previous=new int[LIMIT];
+    private final int[] ordered=new int[LIMIT],active=new int[LIMIT];
+    private int cursor,live;
     private final DataBufferInt buffer;
     private int[] data;
     private final ClipWindow window=new ClipWindow();
@@ -169,11 +171,14 @@ final class PolygonRasterizer {
             coverage=new int[width];
             data=buffer.getData();
         }
+        boolean sweep=!sampled&&n>=12&&end-first>=8;
+        if(sweep)sortEdges(n);
         for(int row=first;row<end;row++){
             if(!window.row(row))continue;
             int left=width,right=0;
             for(int sub=0;sub<4;sub++){
-                int count=sampled?band(n,row+sub*.25):intersections(n,row+(sub+.5)*.25);
+                double sample=row+(sub+.5)*.25;
+                int count=sampled?band(n,row+sub*.25):intersections(sweep?advance(n,sample):n,sample,sweep);
                 int winding=0,start=0,last=window.left*4;
                 for(int k=0;k<count;k++){
                     int before=winding;
@@ -227,13 +232,45 @@ final class PolygonRasterizer {
         return 2;
     }
 
+    // Complex contours often have only two crossings per scan line. Retire
+    // finished edges and evaluate x using the original equation to avoid drift.
+    private void sortEdges(int n){
+        cursor=live=0;
+        for(int i=0;i<n;i++){
+            int k=i;
+            double low=Math.min(y[i],y[previous[i]]);
+            while(k>0){
+                int j=ordered[k-1];
+                if(Math.min(y[j],y[previous[j]])<=low)break;
+                ordered[k--]=j;
+            }
+            ordered[k]=i;
+        }
+    }
+
+    private int advance(int n,double sample){
+        while(cursor<n){
+            int i=ordered[cursor];
+            if(Math.min(y[i],y[previous[i]])>sample)break;
+            active[live++]=i;
+            cursor++;
+        }
+        int keep=0;
+        for(int k=0;k<live;k++){
+            int i=active[k];
+            if(Math.max(y[i],y[previous[i]])>sample)active[keep++]=i;
+        }
+        live=keep;
+        return keep;
+    }
+
     // Half-open edges count shared vertices exactly once. Sort crossings
     // together with their direction for nonzero winding and self-intersections.
-    private int intersections(int n,double sample){
+    private int intersections(int n,double sample,boolean sweep){
         int count=0;
-        for(int i=0;i<n;i++){
-            int j=previous[i];
-            if((y[j]>sample)==(y[i]>sample))continue;
+        for(int edge=0;edge<n;edge++){
+            int i=sweep?active[edge]:edge,j=previous[i];
+            if(!sweep&&(y[j]>sample)==(y[i]>sample))continue;
             double at=x[j]+(sample-y[j])*(x[i]-x[j])/(y[i]-y[j]);
             int k=count++;
             while(k>0&&cross[k-1]>at){

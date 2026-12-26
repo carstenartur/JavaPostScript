@@ -182,4 +182,15 @@ class PolygonRasterizerTest {
         assertEquals(0xff00ff00,result.getRGB(2,0));
         assertEquals(0,result.getRGB(4,0));
     }
+
+    @Test void activeEdgesPreserveHolesAndHorizontalTies(){
+        var p=path(1,1,31,1,31,31,1,31);
+        p.append(path(4,4,4,28,28,28,28,4),false);
+        p.append(path(8,8,24,8,24,24,8,24),false);
+        assertTrue(raster.fill(p,BLUE));
+        for(int y=0;y<32;y++)for(int x=0;x<32;x++)
+            assertEquals(p.contains(x+.5,31.5-y)?BLUE:0,image.getRGB(x,y));
+        assertTrue(raster.fill(path(0,0,32,0,32,32,0,32),RED));
+        assertEquals(RED,image.getRGB(16,16));
+    }
 }

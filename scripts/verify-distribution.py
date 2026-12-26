@@ -71,7 +71,7 @@ with tempfile.TemporaryDirectory() as folder:
             if archive.read(member) != (root / "src/main/java" / member).read_bytes():
                 raise SystemExit("Source differs from checkout")
             source_files.append(archive.extract(member, tmp))
-    subprocess.run(["javac", "-g", "-proc:none", "-encoding", "UTF-8", "--release", "25", "-d", "classes", *source_files],
+    subprocess.run(["javac", "-g", "-proc:none", "-encoding", "UTF-8", "--release", "25", "--add-modules", "jdk.incubator.vector", "-d", "classes", *source_files],
                    check=True, cwd=tmp, timeout=120)
     with zipfile.ZipFile(binary) as archive:
         classes = {file.relative_to(tmp / "classes").as_posix() for file in (tmp / "classes").rglob("*.class")}

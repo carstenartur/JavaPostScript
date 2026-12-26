@@ -94,6 +94,20 @@ exceeding those limits use Java2D. Edge pixels can differ. This is most useful f
 documents with many straight edges. Compare representative pages before
 using it in a production workflow.
 
+## SIMD output for raw RGB
+
+On JDK 25, launch with `java --add-modules jdk.incubator.vector` before
+the application arguments to enable SIMD conversion in
+`Java2DRenderer.writeRgb`. The output is still uncompressed, top-down RGB
+on white. Without the module the same JAR uses scalar conversion. Use
+`-Dpostscript.scalarRgb=true` to force the scalar path for comparisons.
+Short rows and the tail of each row use the scalar loop. This option is
+independent of polygon rendering and does not change PNG or browser output.
+
+The renderer reuses a bounded ARGB buffer across strips of one page. Glyph
+outline reuse and active-edge processing retain the existing preview
+coverage and geometry limits.
+
 ## PNG compression profiles
 
 The EPS raster CLI accepts `-Dpostscript.pngProfile=DEFAULT|COMPACT|BALANCED|FAST|UNCOMPRESSED|SPARSE`. All profiles are lossless. DEFAULT preserves the existing ImageIO behavior. For straight TYPE_INT_ARGB images, FAST streams RGBA scanlines with PNG filter None and zlib level 1 in IDAT chunks of at most 32 KiB. Other image types use ImageIO quality 0.9 for FAST. BALANCED uses 0.75, COMPACT 0.0, and UNCOMPRESSED 1.0. Compression quality controls encoding effort, not pixel fidelity. Java applications can use `PngOutput.write(image, path, profile)`. Faster profiles may produce larger files. See [benchmark guidance](../PERFORMANCE.md).

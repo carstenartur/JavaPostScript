@@ -86,4 +86,40 @@ class RasterWindowTest {
             assertEquals(0xff000000,image.getRGB(195*scale,61*scale));
         }
     }
+
+    @Test void repeatedMasksRespectColorAndStripPosition() throws Exception {
+        var mask=new RasterImage(2,2,RasterImage.Format.MASK8,new byte[]{-1,-1,-1,-1},
+                new Matrix(3,0,0,-10,2,27),4);
+        var page=new Page(List.of(Drawing.image(mask,BLACK,null),Drawing.image(mask,new Color(1,0,0),null)));
+        var renderer=new Java2DRenderer(1,4096);
+        var v=new Viewport(0,0,64,64);
+        var rows=new ByteArrayOutputStream();
+        renderer.writeRgb(page,v,5,4096,rows);
+        var image=renderer.render(page,v);
+        assertEquals(0xffff0000,image.getRGB(4,40));
+        var all=new ByteArrayOutputStream();
+        renderer.writeRgb(page,v,64,4096,all);
+        assertArrayEquals(all.toByteArray(),rows.toByteArray());
+    }
+
+    @Test void repeatedLargeGlyphCanReturnToSmallScale(){
+        var glyph=List.<Segment>of(new Move(new Point(0,0)),new Curve(new Point(0,1),
+                new Point(1,1),new Point(1,0)),new Close());
+        var drawings=new java.util.ArrayList<Drawing>();
+        int left=0;
+        for(int size:new int[]{96,96,24,24}){
+            var m=new Matrix(size,0,0,size,left,0);
+            drawings.add(new Drawing(new TextPath(glyph,m),Paint.FILL,BLACK,1,m));
+            left+=size;
+        }
+        var renderer=new Java2DRenderer(1,24000,Java2DRenderer.StrokeCoverage.PREVIEW);
+        var v=new Viewport(0,0,240,100);
+        var result=renderer.render(new Page(drawings),v);
+        for(var drawing:drawings){
+            var one=renderer.render(new Page(List.of(drawing)),v);
+            int x=(int)drawing.strokeMatrix().e(),w=(int)drawing.strokeMatrix().a();
+            assertEquals(0xff000000,result.getRGB(x+w/2,95));
+            assertArrayEquals(one.getRGB(x,0,w,100,null,0,w),result.getRGB(x,0,w,100,null,0,w));
+        }
+    }
 }

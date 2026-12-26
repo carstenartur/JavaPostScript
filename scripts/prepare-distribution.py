@@ -46,9 +46,12 @@ with tempfile.TemporaryDirectory(dir=target) as folder:
     stage = tmp / "review"
     stage.mkdir()
     api = tmp / "api"
-    run("javadoc", "-quiet", "-Werror", "-Xdoclint:all,-missing", "-notimestamp", "-d", api,
-        "-sourcepath", "src/main/java", "-subpackages", "io.github.carstenartur.postscript")
     sources = root / "src/main/java"
+    # VectorRgb is package-private. Keep the public API check independent of
+    # incubator warnings while shipping and verifying all Java sources.
+    internal = sources / "io/github/carstenartur/postscript/render/VectorRgb.java"
+    run("javadoc", "-quiet", "-Werror", "-Xdoclint:all,-missing", "-notimestamp", "-d", api,
+        *(p for p in sorted(sources.rglob("*.java")) if p != internal))
     tracked = subprocess.check_output(["git", "ls-files", "-z", "--", "src/main/java"], cwd=root)
     files = [root / name for name in tracked.decode().split("\0") if name.endswith(".java")]
     if set(files) != set(sources.rglob("*.java")) or not files or not (api / "index.html").is_file():

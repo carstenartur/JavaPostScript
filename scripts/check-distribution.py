@@ -20,6 +20,10 @@ with zipfile.ZipFile(jar) as z:
         raise SystemExit("Incorrect JAR license")
     metadata = "META-INF/maven/io.github.carstenartur/java-postscript/"
     allowed = {"META-INF/LICENSE", "META-INF/MANIFEST.MF", metadata+"pom.xml", metadata+"pom.properties"}
+    # Maven records the optional compile-time module alongside the classes.
+    if z.read("META-INF/jpms.args").splitlines() != [b"--add-modules", b"jdk.incubator.vector"]:
+        raise SystemExit("Unexpected compiler module arguments")
+    allowed.add("META-INF/jpms.args")
     if z.read(metadata+"pom.xml") != (root / "pom.xml").read_bytes():
         raise SystemExit("Stale JAR metadata")
     if len(set(z.namelist())) != len(z.namelist()):
