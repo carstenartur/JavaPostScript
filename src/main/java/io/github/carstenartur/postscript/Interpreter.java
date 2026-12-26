@@ -222,7 +222,7 @@ public final class Interpreter {
     private void executeCursor(State state,Lexer.Cursor cursor,int depth) {
         var frames=new ArrayDeque<List<Object>>();
         frames.push(new ArrayList<>());
-        for(Lexer.Token token;state.input==cursor&&(token=cursor.next())!=null;) {
+        for(Lexer.Token token;state.input==cursor&&(token=cursor.next(state.objectFormat!=0))!=null;) {
             parseToken(frames,token);
             if(frames.size()==1&&!frames.peek().isEmpty()) {
                 cursor.consumeTokenSeparator();
@@ -436,7 +436,7 @@ public final class Interpreter {
         }
         Object tokenObject(Lexer.Cursor cursor,int depth){
             var frames=new ArrayDeque<List<Object>>();frames.push(new ArrayList<>());
-            for(Lexer.Token token;(token=cursor.next())!=null;){
+            for(Lexer.Token token;(token=cursor.next(objectFormat!=0))!=null;){
                 tick();parseToken(frames,token);
                 if(frames.size()==1&&!frames.peek().isEmpty()){
                     cursor.consumeTokenSeparator();Object item=frames.peek().getFirst();
@@ -562,7 +562,7 @@ public final class Interpreter {
         boolean handlingError;
         int stoppedDepth;
         boolean packing;
-        int randomState=1;
+        final PostScriptRandom random=new PostScriptRandom();
         long allocatedUnits,globalUnits;
         final long hardVm=Math.max(4096,64L*limit);
         long maxLocalVm=hardVm,maxGlobalVm=hardVm;
@@ -946,12 +946,12 @@ public final class Interpreter {
             GState(){saved=graphics.snapshot();font=currentFont;}
             void update(){var previous=saved;var oldFont=font;if(undoLog.active())undoLog.record(()->{saved=previous;font=oldFont;});saved=graphics.snapshot();font=currentFont;}
         }
-        private record VmSave(VmUndoLog.Checkpoint token,long epoch,GraphicsState.Checkpoint graphics,Dictionary font,List<Dictionary> fontStack,long units) {}
+        private record VmSave(VmUndoLog.Checkpoint token,long epoch,GraphicsState.Checkpoint graphics,Dictionary font,List<Dictionary> fontStack,long units,boolean packing,boolean global,int format) {}
         private final ArrayList<VmSave> vmSaves=new ArrayList<>();
         private void saveVm() {
             var checkpoint=graphics.checkpoint();
             var token=undoLog.save();
-            var save=new VmSave(token,lifetime.checkpoint(),checkpoint,currentFont,new ArrayList<>(savedFonts),allocatedUnits);
+            var save=new VmSave(token,lifetime.checkpoint(),checkpoint,currentFont,new ArrayList<>(savedFonts),allocatedUnits,packing,globalAllocation,objectFormat);
             vmSaves.add(save);
             push(save);
         }
@@ -969,6 +969,9 @@ public final class Interpreter {
             runtimeProcedures.entrySet().removeIf(entry->lifetime.newerThan(save.epoch(),entry.getValue()));
             lifetime.discardAfter(save.epoch());
             allocatedUnits=save.units();
+            packing=save.packing();
+            globalAllocation=save.global();
+            objectFormat=save.format();
             vmSaves.subList(index,vmSaves.size()).clear();
         }
         private final VmObjectLifetime lifetime=new VmObjectLifetime();
@@ -1093,13 +1096,13 @@ public final class Interpreter {
         ExplicitImageMask explicitMask(Dictionary mask,int interleave,int bits,int width,int height,GraphicsModel.Matrix placement,int depth){
             readable(mask);
             if(integer(mask.get("ImageType"))!=1||integer(mask.get("BitsPerComponent"))!=(interleave==1?bits:1)||
-                    bool(mask.getOrDefault("MultipleDataSources",false))||bool(mask.getOrDefault("Interpolate",false)))
+                    bool(mask.getOrDefault("MultipleDataSources",false)))
                 throw error("rangecheck: expected an aligned mask");
             var pair=numberArray(mask.get("Decode"),2);
             if(!(pair[0]==0&&pair[1]==1||pair[0]==1&&pair[1]==0))throw error("rangecheck: mask Decode");
             if(mask.containsKey("DataSource")!=(interleave==3))throw error("rangecheck: mask DataSource");
             var result=new ExplicitImageMask(interleave,interleave==3?new ImageInput(mask.get("DataSource"),depth)::next:null,pair[0]==1,
-                    size(mask.get("Width")),size(mask.get("Height")));
+                    size(mask.get("Width")),size(mask.get("Height")),bool(mask.getOrDefault("Interpolate",false)));
             result.validate(width,height,placement,matrix(mask.get("ImageMatrix")));
             return result;
         }
@@ -1450,10 +1453,13 @@ public final class Interpreter {
             if(integer(cid.get("CIDFontType"))==0)return cidType0Char(parent,cid,index,code.end());
             Object mapping=cid.get("CIDMap");int glyph;
             if(mapping instanceof Double offset){long g=(long)index+integer(offset);if(g<0||g>Integer.MAX_VALUE)throw error("invalidfont");glyph=(int)g;}
-            else if(mapping instanceof List<?> list){if(index>=list.size())throw error("invalidfont");glyph=integer(list.get(index));}
             else{
-                String bytes=textOperand(mapping);int width=integer(cid.get("GDBytes"));long at=(long)index*width;
-                if(width<1||width>4||at+width>bytes.length())throw error("invalidfont: CIDMap");long g=cmapNumber(bytes,(int)at,width);if(g>Integer.MAX_VALUE)throw error("invalidfont");glyph=(int)g;
+                if(mapping==null)throw error("invalidfont: CIDMap");
+                readable(mapping);
+                if(mapping instanceof List<?> list&&!list.isEmpty()&&list.getFirst() instanceof Double){
+                    if(index>=list.size())throw error("invalidfont: CIDMap");
+                    glyph=integer(list.get(index));
+                }else glyph=CidGlyphMap.lookup(mapping,index,integer(cid.get("GDBytes")),this::readable,this::tick);
             }
             if(glyph<0)throw error("invalidfont");
             var leaf=new Dictionary();leaf.putAll(cid);leaf.put("FontType",42d);leaf.put("__CIDGlyph",(double)glyph);leaf.put("WMode",parent.getOrDefault("WMode",0d));
@@ -2692,9 +2698,9 @@ public final class Interpreter {
                     Object[] values=new Object[n];for(int j=n-1;j>=0;j--){tick();values[j]=pop();}
                     var array=allocated(new PackedArray(values));for(Object value:values)checkGlobalReference(array,value);makeReadonly(array);push(array);
                 }
-                case RAND -> {randomState=(int)((1103515245L*randomState+12345)&0x7fffffff);push((double)randomState);}
-                case SRAND -> randomState=integer(pop());
-                case RRAND -> push((double)randomState);
+                case RAND -> push((double)random.next());
+                case SRAND -> random.seed(integer(pop()));
+                case RRAND -> push((double)random.state());
                 case DEFINERESOURCE -> {
                     String cat=resourceName(pop());Object value=pop();String key=resourceName(pop());
                     if(cat.equals("Font")){var f=font(value);mutations.put(fonts,key,f);makeReadonly(f);}

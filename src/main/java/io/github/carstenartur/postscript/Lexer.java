@@ -199,7 +199,8 @@ public final class Lexer {
             if(!available(end-1))throw BinaryTokens.syntax();
             i=end;return new Token(Kind.BINARY,slice(start,end),start);
         }
-        public Token next(){
+        public Token next(){return next(true);}
+        Token next(boolean binaryEnabled){
         compact();
         while (available(i)) {
             char c = at(i);
@@ -210,7 +211,7 @@ public final class Lexer {
             }
             if (count++ >= maxTokens) throw new IllegalArgumentException("token limit");
             int start = i++;
-            if (BinaryTokens.binary(c))return binaryToken(c,start);
+            if (binaryEnabled&&BinaryTokens.binary(c))return binaryToken(c,start);
             if (c == '(') {
                 int depth = 1;
                 StringBuilder value = new StringBuilder();
@@ -242,7 +243,7 @@ public final class Lexer {
                 if (depth != 0) throw new IllegalArgumentException("unterminated string at " + start);
                 return new Token(Kind.STRING, value.toString(), start);
             } else if (c == '/') {
-                while (available(i) && !space(at(i)) && !delimiter(at(i))&&!BinaryTokens.binary(at(i))) i++;
+                while (available(i) && !space(at(i)) && !delimiter(at(i))&&(!binaryEnabled||!BinaryTokens.binary(at(i)))) i++;
                 return new Token(Kind.LITERAL_NAME, slice(start+1,i), start);
             } else if(c=='<'&&available(i)&&at(i)=='~') {
                 i++;
@@ -284,7 +285,7 @@ public final class Lexer {
                 int hash=c;
                 while(available(i)){
                     char next=at(i);
-                    if(space(next)||delimiter(next)||BinaryTokens.binary(next))break;
+                    if(space(next)||delimiter(next)||binaryEnabled&&BinaryTokens.binary(next))break;
                     hash=31*hash+next;
                     i++;
                 }

@@ -79,6 +79,14 @@ automatic additional CI workflow.
 
 ## Execution and output boundaries
 
+The interpreter keeps PostScriptRandom at job scope and the three restorable
+modes in VmSave. Streaming lexers consult the active binary mode at each
+token boundary. CidGlyphMap resolves segmented data through VM access checks.
+MaskResampler samples color and coverage independently before rendering.
+SampledCmykTransform implements the same color conversion interface as host
+transforms. The browser receives a bounded table of RGB samples, keeping ICC
+parsing and the choice of profiles outside the portable runtime.
+
 The state machine owns name lookup, access checks, restore and the work budget.
 BinaryObjectWriter traverses a graph with identity maps and emits records before
 file I/O. CieColor handles matrix arithmetic, white adaptation and table

@@ -4,7 +4,7 @@ import java.util.function.IntSupplier;
 import io.github.carstenartur.postscript.GraphicsModel.Matrix;
 
 /** ImageType 3 stencil with a common, lossless sample grid for separate sources. */
-record ExplicitImageMask(int interleave, IntSupplier source, boolean inverted, int width, int height) {
+record ExplicitImageMask(int interleave, IntSupplier source, boolean inverted, int width, int height, boolean interpolate) {
     boolean perPixel(){return interleave==1;}
     byte opacity(int sample){return (sample!=0)==inverted?(byte)255:0;}
 
@@ -37,7 +37,7 @@ record ExplicitImageMask(int interleave, IntSupplier source, boolean inverted, i
         for(int y=0;y<height;y++) {
             int packed=0;
             for(int x=0;x<width;x++) {
-                if((x&7)==0){tick.run();packed=packedRows==null?source.getAsInt():packedRows[y*((width+7)/8)+x/8]&255;}
+                if((x&7)==0){tick.run();packed=readByte(packedRows,x,y);}
                 byte a=opacity(packed&(128>>(x&7)));
                 for(int j=y*my;j<(y+1)*my;j++)for(int i=x*mx;i<(x+1)*mx;i++){
                     tick.run();
@@ -49,6 +49,9 @@ record ExplicitImageMask(int interleave, IntSupplier source, boolean inverted, i
         }
         Matrix transform=placement.concat(new Matrix(1d/dx,0,0,1d/dy,0,0));
         return RasterImage.takeOwnership(cols,rows,RasterImage.Format.RGBA8,output,transform,limit);
+    }
+    int readByte(byte[] rows,int x,int y){
+        return rows==null?source.getAsInt():rows[y*((width+7)/8)+x/8]&255;
     }
     void readRows(byte[] rows,int row,int dataHeight,IntSupplier data,Runnable tick){
         // A coarse mask row precedes the first row in its data group.

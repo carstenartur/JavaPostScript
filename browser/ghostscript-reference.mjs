@@ -10,6 +10,10 @@ const mask = `20 20 scale << /ImageType 3 /InterleaveType 3
     /ImageMatrix [2 0 0 -1 0 1] /Decode [0 1] /DataSource <40> >> >> image`;
 const cases = {
   stencil: mask,
+  restoredModes: 'save true setpacking 3 setobjectformat true setglobal restore currentobjectformat 2 eq currentpacking not and currentglobal not and {2 2 7 9 rectfill} if',
+  randomState: '1 srand rand 16807 eq rand 282475249 eq and {3 4 5 6 rectfill} if',
+  byteName: '0 setobjectformat /A\x88B 6 def 2 3 A\x88B 9 rectfill',
+  smoothMask: mask.replace('/MaskDict <<', '/MaskDict << /Interpolate true').replace('<0040>', '<0000>'),
   accent: readFileSync(new URL('./seac-fixture.ps', import.meta.url), 'ascii'),
   packed: 'true setpacking {1 2 7 9} dup cvlit eq {1 2 7 9 rectfill} if',
   packedInterval: '1 2 7 9 4 packedarray cvx 1 2 getinterval type /packedarraytype eq {2 4 6 8 rectfill} if',
@@ -53,17 +57,26 @@ const cases = {
 
 export async function compareReference(page) {
   const size = 20;
-  const outputs = await page.evaluate(async ({ cases, size }) => {
+  const table = process.env.POSTSCRIPT_CMYK_TABLE;
+  const inputs = { ...cases };
+  if (table) {
+    inputs.profileStencil = cases.blackStencil;
+    inputs.profileVector = '0 0 0 1 setcmykcolor 2 3 10 8 rectfill';
+    inputs.profileImage = '20 20 scale 2 1 8 [2 0 0 -1 0 1] <000000ff00000000> false 4 colorimage';
+    inputs.profilePatches = '20 20 scale 2 2 8 [2 0 0 -2 0 2] <ff00000000ff00000000ff00336699cc> false 4 colorimage';
+  }
+  const outputs = await page.evaluate(async ({ cases, size, grid }) => {
     const { renderSvg, createWasmRenderer } = await import('/index.js');
     const wasm = await createWasmRenderer();
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = size;
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     const outputs = {};
+    const cmykTable = grid ? { grid: 16, rgb: Uint8Array.from(atob(grid), c => c.charCodeAt(0)) } : undefined;
     for (const [name, ps] of Object.entries(cases)) {
       outputs[name] = [];
       for (const render of [renderSvg, wasm.renderSvg.bind(wasm)]) {
-        const svg = render(ps, { width: size, height: size });
+        const svg = render(ps, { width: size, height: size, cmykTable: name.startsWith("profile") ? cmykTable : undefined });
         const img = new Image();
         img.src = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
         try {
@@ -76,12 +89,12 @@ export async function compareReference(page) {
       }
     }
     return outputs;
-  }, { cases, size });
-  for (const [name, ps] of Object.entries(cases)) {
+  }, { cases: inputs, size, grid: table ? readFileSync(table).toString("base64") : null });
+  for (const [name, ps] of Object.entries(inputs)) {
     const reference = (...flags) => {
       const ppm = execFileSync('gs', ['-q', '-dSAFER', '-dBATCH', '-dNOPAUSE', '-dFIXEDMEDIA',
       ...flags, '-r72', '-g20x20', '-sDEVICE=ppmraw', '-sOutputFile=-', '-'],
-      { input: ps + '\nshowpage\n', timeout: 15000 });
+      { input: Buffer.from(ps + '\nshowpage\n', 'latin1'), timeout: 15000 });
       const start = ppm.length - size * size * 3;
       assert.match(ppm.toString('ascii', 0, start), /^P6\s+(?:#[^\n]*\n)*20 20\s+255\s$/);
       return ppm.subarray(start);
@@ -103,7 +116,16 @@ export async function compareReference(page) {
         }
       }
       console.log(name, engine ? 'Wasm' : 'JS', 'max RGB error', error);
-      assert.equal(error, 0, name);
+      if (name === 'smoothMask') {
+        // Ghostscript keeps a hard edge at 72 dpi. Check agreement outside
+        // the transition and verify the requested ramp independently.
+        for (let y=0; y<size; y++) for (let x=0; x<size; x++) {
+          const i=3*(y*size+x);
+          const expected=Math.round(255*Math.max(0,Math.min(1,(x-4.5)/10)));
+          for(let c=0;c<3;c++) assert.ok(Math.abs(pixels[i+c]-expected)<=1, name);
+          if(x<5 || x>=15) assert.equal(pixels[i],rgb[i],name);
+        }
+      } else assert.equal(error, 0, name);
     }
   }
 }

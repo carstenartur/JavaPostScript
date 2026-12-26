@@ -125,7 +125,11 @@ Add `--offline` to use cached build dependencies. For the extended corpus
 use `--corpus /path/to/eps --cmyk /path/to/reference.icc` and set
 POSTSCRIPT_SANS and POSTSCRIPT_SERIF to local font paths as in the
 [browser instructions](../browser/README.md#supply-a-host-font).
-Without this option, the rehearsal runs synthetic Ghostscript tests and
+To include the four calibrated browser comparisons, add
+`--rgb /path/to/default_rgb.icc` alongside `--cmyk`. Use the same profiles
+as the reference Ghostscript installation. Pillow with LittleCMS generates
+the temporary display table outside the package.
+Without `--corpus`, the rehearsal runs synthetic Ghostscript tests and
 skips the five external EPS documents. The script does not invoke a registry
 publish command, sign packages or change repository visibility.
 

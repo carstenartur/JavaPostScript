@@ -57,6 +57,8 @@ record ColorImageDecoder(int limit,int maxImagePixels,int maxImageSamples,CmykCo
                 int at=(y*width+x)*channels;rgb[at]=(byte)Math.round(color.red()*255);rgb[at+1]=(byte)Math.round(color.green()*255);rgb[at+2]=(byte)Math.round(color.blue()*255);
             }
         }
+        if(alpha!=null&&(alpha.interpolate()||interpolate))
+            return MaskResampler.render(alpha,rgb,width,height,placement,Math.min(maxImagePixels,maxImageSamples/4),tick,rows,interpolate);
         if(alpha!=null&&!pixelMask)
             return alpha.combine(rgb,width,height,placement,Math.min(maxImagePixels,maxImageSamples/4),tick,rows).withInterpolation(interpolate);
         return RasterImage.takeOwnership(width,height,channels==3?RasterImage.Format.RGB8:RasterImage.Format.RGBA8,rgb,placement,maxImagePixels).withInterpolation(interpolate);

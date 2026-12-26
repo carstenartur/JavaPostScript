@@ -13,7 +13,10 @@ parser.add_argument("--srgb", type=Path, required=True)
 parser.add_argument("--offline", action="store_true", help="use cached Maven and npm inputs")
 parser.add_argument("--corpus", type=Path, help="directory of five previously generated local EPS fixtures")
 parser.add_argument("--cmyk", type=Path, help="Ghostscript CMYK reference profile")
+parser.add_argument("--rgb", type=Path, help="sample --cmyk to the Ghostscript RGB output profile")
 args = parser.parse_args()
+if args.rgb and not args.cmyk:
+    parser.error("--rgb needs --cmyk")
 profile = args.srgb.resolve(strict=True)
 target = root / "target"
 destination = target / "distribution"
@@ -21,7 +24,7 @@ if destination.exists():
     raise SystemExit("Move the existing distribution aside before starting a new rehearsal")
 target.mkdir(exist_ok=True)
 env = dict(os.environ, NODE_PATH=str(root / "browser/node_modules"))
-for key in ("POSTSCRIPT_TEST_PACKAGE", "POSTSCRIPT_TEST_INSTANCE", "POSTSCRIPT_GS_REFERENCE", "POSTSCRIPT_EPS_CORPUS"):
+for key in ("POSTSCRIPT_TEST_PACKAGE", "POSTSCRIPT_TEST_INSTANCE", "POSTSCRIPT_CMYK_TABLE", "POSTSCRIPT_GS_REFERENCE", "POSTSCRIPT_EPS_CORPUS"):
     env.pop(key, None)
 maven = ["mvn", "-B", "-ntp"]
 if args.offline:
@@ -75,6 +78,11 @@ with tempfile.TemporaryDirectory(dir=target) as tmp:
     build(repeat, False)
     run(primary, sys.executable, "scripts/verify-instance.py", "--raster", "--browser")
     run(primary, sys.executable, "scripts/verify-cff2.py", "--browser")
+    if args.rgb:
+        table = Path(tmp) / "display.rgb"
+        run(primary, sys.executable, "scripts/sample-cmyk.py", args.cmyk.resolve(strict=True),
+            args.rgb.resolve(strict=True), table)
+        env["POSTSCRIPT_CMYK_TABLE"] = str(table)
     if args.corpus:
         env["POSTSCRIPT_EPS_CORPUS"] = "1"
     run(primary, sys.executable, "scripts/verify-distribution.py", "--browser", "--srgb", profile,

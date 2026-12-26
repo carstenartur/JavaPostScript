@@ -71,6 +71,10 @@ with tempfile.TemporaryDirectory() as tmp:
                                  .replace(" /DataSource <40>", "").replace("<0040>", "<4000408040>"))
     cases["offset"] = "<< /PageOffset [3 4] >> setpagedevice 1 7 10 5 rectfill showpage"
     cases["mutation"] = "/p { /p load 7 9 put 2 3 4 5 rectfill } def p showpage"
+    cases["mask-interpolate"] = cases["stencil"].replace("/MaskDict <<", "/MaskDict << /Interpolate true")
+    cases["color-interpolate"] = cases["stencil"].replace("/DataDict <<", "/DataDict << /Interpolate true")
+    cases["vertical-segments"] = cases["vertical"].replace("/CIDMap <0001> /GDBytes 1", "/CIDMap [<000000> <01>] /GDBytes 2")
+    cases["restore-mode"] = "save true setpacking 3 setobjectformat restore currentpacking not {1 2 7 9 rectfill} if showpage"
     shared = cases["stencil"].replace(" /DataSource <40>", "")
     cases["mask-rows"] = shared.replace("InterleaveType 3", "InterleaveType 2").replace("<0040>", "<400040>")
     cases["mask-pixels"] = (shared.replace("InterleaveType 3", "InterleaveType 1")
