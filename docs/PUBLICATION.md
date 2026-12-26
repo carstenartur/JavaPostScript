@@ -20,9 +20,8 @@ a binary release and publication to a package registry are separate decisions.
 - [ ] Review all branches, tags, commits, author metadata, issues, pull requests,
   attachments, Actions logs, caches and downloadable artifacts for secrets,
   personal material and third-party rights. The working tree alone cannot establish this.
-- [ ] Review historical **eps-corpus** uploads. Earlier workflows archived the
-  entire generated directory. Restricting future uploads leaves old artifacts
-  intact. Review access and retention before changing visibility.
+- [ ] Verify removal or expiry of the 262 [legacy EPS archives](legacy-eps.tsv)
+  with `python3 scripts/legacy-eps.py`. Keep the generators.
 - [ ] Check organization policy, enable private vulnerability reporting and
   verify the link in SECURITY.md. Restrict default Actions token permissions
   to read, require approval for first-time outside contributors and review
@@ -52,7 +51,7 @@ The packages exclude host profiles, FontTools and veraPDF.
 ## Visibility and retained artifacts
 
 Keep the repository private pending review. The [dated audit](PUBLICATION-AUDIT-2026-12-26.md)
-identified 179 EPS archives with embedded notices and 65 JFR archives with
+identified 262 EPS archives with Type 3 definitions and 65 JFR archives with
 process and environment events. Retention and access can change. Recheck
 availability before changing visibility and record the disposition of each
 affected group. Current packages exclude those archives. Keep historic

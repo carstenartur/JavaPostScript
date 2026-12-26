@@ -55,3 +55,36 @@ historic diagnostics have been reviewed or have expired.**
   rules, vulnerability reporting, outside-contributor permissions and the
   intended release scope with the owner. No visibility change or deletion
   was performed by this audit.
+
+## Disposition of generated EPS, 2026-12-26
+
+The follow-up inventory found 2,281 distinct Actions artifact IDs, including
+272 named eps-corpus. All 272 local ZIP digests matched GitHub. Ten recent
+archives held 186 report files and no EPS. Two of those reports' archives
+also matched the home-path indicator. Keep diagnostics private.
+
+The earlier count of 179 describes DSC markers only. All 262 older ZIPs
+contain a Matplotlib Type 3 DejaVu Sans font definition without a Bitstream
+notice in the EPS. See the [upstream terms](https://dejavu-fonts.github.io/License.html).
+We exclude these archives from redistribution without deciding whether a
+particular document subset legally requires a separate notice.
+
+In each of the 179 dvips files, the six Computer Modern font blocks carry
+OFL notices and each font has a consistent content hash across all files.
+After trimming outer whitespace the tex.pro, texps.pro and special.pro
+blocks match the installed TeX Live files. The l3backend-dvips.pro block
+differs from the local reference only in its copyright year and trailing
+blank line. Keep the synthetic test fonts and JPEG gradients. None of the
+three staged JARs or the npm tarball contains a standalone EPS, PS, font,
+ICC, JFR, JPEG or ZIP file of the reviewed types.
+
+**Decision:** retire the 262 generated archives in [the inventory](legacy-eps.tsv).
+Keep the source generators and reports outside that list. The inventory
+records IDs and digests only. Never remove entire runs for this cleanup.
+Local checks do not prove removal from GitHub.
+
+Run `python3 scripts/legacy-eps.py` with authenticated GitHub CLI to report
+remaining matches. With explicit approval for whole archives, add
+`--delete-reviewed` to remove those artifacts and recheck. For a local
+read-only rescan use `--archives DIRECTORY` with ZIPs named by artifact ID.
+The JFR findings above require separate handling before changing visibility.

@@ -15,6 +15,8 @@ patterns = {
     "token": rb"(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,}|AKIA[A-Z0-9]{16})",
     "home": rb"/(?:home|Users)/[A-Za-z0-9_.-]+/",
     "fonts": rb"(?m)^%%BeginFont:",
+    "type3-font": rb"/FontType\s+3\b",
+    "font-dictionary": rb"/FontName\s+/[^\s]+",
     "prologues": rb"(?m)^%%BeginProcSet:",
 }
 limit = 50_000_000
