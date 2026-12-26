@@ -134,9 +134,25 @@ if args.cmyk:
 if args.rgb:
     inputs["RGB profile"] = args.rgb
 if args.corpus:
+    for key in ("POSTSCRIPT_SANS", "POSTSCRIPT_SERIF"):
+        if not env.get(key) or not Path(env[key]).is_file():
+            parser.error(f"--corpus requires {key} pointing to a local font file")
+        inputs[key] = Path(env[key]).resolve()
+        env[key] = str(inputs[key])
     for name in fixtures:
         inputs[name] = args.corpus / (name + ".eps")
 initial = {label: digest(path) for label, path in inputs.items()}
+# Check the actual launcher, including system wrappers, before both Maven builds.
+run(root / "browser", "node", "-e", """
+require('playwright').chromium.launch({
+  executablePath: process.env.CHROMIUM_EXECUTABLE || undefined,
+  headless: true, args: ['--no-sandbox', '--disable-gpu']
+}).then(async browser => {
+  console.log('Chromium preflight', browser.version());
+  await browser.close();
+}).catch(error => { console.error(error); process.exitCode = 1; });
+""")
+run(root, "verapdf", "--version")
 tree = snapshot()
 print("Rehearsing Git tree", tree, flush=True)
 with tempfile.TemporaryDirectory(dir=target) as tmp:
