@@ -250,14 +250,29 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
             int w=(int)Math.ceil(bounds.getMaxX()+epsilon)-left,h=(int)Math.ceil(bounds.getMaxY()+epsilon)-top;
             if(w<1||h<1||area+w*h>524288||++count>24000)return false;
             area+=w*h;
-            // Reuse a small surface for dense pages without retaining large marks.
-            if(w<=64&&h<=64&&scratch==null)scratch=new BufferedImage(256,256,BufferedImage.TYPE_INT_ARGB);
+            // Sample large marks in bounded tiles.
+            final int tile=64;
+            if(scratch==null)scratch=new BufferedImage(tile*4,tile*4,BufferedImage.TYPE_INT_ARGB);
             double x=bounds.getCenterX();
             boolean shiftLeft=rectangle&&(x<Math.rint(x)||x>Math.floor(x)&&x-Math.floor(x)<0.5);
-            var image=sample(w<=64&&h<=64?scratch:null,shape,old,w,h,
-                    (shiftLeft?-epsilon:epsilon)-left,(rectangle?-epsilon:epsilon)-top,
-                    thin?128:1,g.getColor().getRGB()&0xffffff);
-            blit(g,image,left,top);
+            double dx=shiftLeft?-epsilon:epsilon,dy=rectangle?-epsilon:epsilon;
+            int rgb=g.getColor().getRGB()&0xffffff;
+            // Avoid replaying an arbitrarily complex path for each tile.
+            if(w>tile||h>tile){
+                var segments=shape.getPathIterator(null);
+                for(int n=0;n<1024&&!segments.isDone();n++)segments.next();
+                if(!segments.isDone()){
+                    blit(g,sample(null,shape,old,w,h,dx-left,dy-top,thin?128:1,rgb),left,top);
+                    return true;
+                }
+            }
+            for(int y=0;y<h;y+=tile){
+                for(int col=0;col<w;col+=tile){
+                    int tw=Math.min(tile,w-col),th=Math.min(tile,h-y);
+                    var image=sample(scratch,shape,old,tw,th,dx-left-col,dy-top-y,thin?128:1,rgb);
+                    blit(g,image,left+col,top+y);
+                }
+            }
             return true;
         }
     }

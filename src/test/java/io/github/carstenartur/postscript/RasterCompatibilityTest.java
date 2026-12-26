@@ -49,6 +49,13 @@ class RasterCompatibilityTest {
         assertEquals(new CMapIndex.Code(231,0,2),index.decode("\0"+"3",0,()->{}));
         assertEquals(new CMapIndex.Code(9,0,2),index.decode("\0z",0,()->{}));
     }
+    @Test void tiledPreviewHasNoSeamsAtTileBoundaries(){
+        var renderer=new Java2DRenderer(1,40000,Java2DRenderer.StrokeCoverage.PREVIEW);
+        var page=new Interpreter(100000).render("0 0 170 150 rectfill");
+        var image=renderer.render(page,new Viewport(0,0,180,160));
+        for(int y=11;y<159;y++)for(int x=1;x<169;x++)assertEquals(0xff000000,image.getRGB(x,y));
+        assertEquals(0,image.getRGB(171,100));
+    }
     @Test void reuseClearsPreviousPageAndRejectsAnIncompatibleBuffer(){
         var renderer=new Java2DRenderer(1,100);
         var viewport=new Viewport(0,0,10,10);
