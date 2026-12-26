@@ -55,6 +55,7 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
             BasicStroke stroke=null;
             io.github.carstenartur.postscript.GraphicsModel.Color previousColor=null;
             long shadingPixels=0;
+            var path=new Path2D.Double();
             for(var d:page.drawings()) {
                 if(d.clip()!=previousClip){
                     g.setClip(originalClip);
@@ -63,7 +64,7 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
                 }
                 if(d.shading()!=null){if((shadingPixels+=(long)image.getWidth()*image.getHeight())>Math.max(maxPixels,8000000L))throw new IllegalArgumentException("limitcheck: shading pixels");drawRaster(g,Drawing.image(d.shading().raster(v.x(),v.y(),v.width(),v.height(),image.getWidth(),image.getHeight(),maxPixels),d.color(),d.clip()));continue;}
                 if(d.raster()!=null){drawRaster(g,d);continue;}
-                var path=path(d.path(),d.paint()==Paint.EVEN_ODD_FILL);
+                append(path,d.path(),d.paint()==Paint.EVEN_ODD_FILL);
                 var c=d.color();
                 if(!c.equals(previousColor)){
                     g.setColor(new Color((float)c.red(),(float)c.green(),(float)c.blue()));
@@ -116,13 +117,19 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
             &&Double.compare(a.miterLimit(),b.miterLimit())==0&&Double.compare(a.dashOffset(),b.dashOffset())==0&&a.dash().equals(b.dash());
     }
     private static Path2D path(java.util.List<Segment> segments,boolean evenOdd) {
-        var path=new Path2D.Double(evenOdd?Path2D.WIND_EVEN_ODD:Path2D.WIND_NON_ZERO,segments.size());
+        var path=new Path2D.Double();
+        append(path,segments,evenOdd);
+        return path;
+    }
+    // Java2D consumes each path synchronously. Keep clip paths independent.
+    private static void append(Path2D.Double path,java.util.List<Segment> segments,boolean evenOdd){
+        path.reset();
+        path.setWindingRule(evenOdd?Path2D.WIND_EVEN_ODD:Path2D.WIND_NON_ZERO);
         io.github.carstenartur.postscript.GraphicsModel.traverse(segments,new PathSink(){
             public void move(double x,double y){path.moveTo(x,y);}
             public void line(double x,double y){path.lineTo(x,y);}
             public void curve(double x1,double y1,double x2,double y2,double x3,double y3){path.curveTo(x1,y1,x2,y2,x3,y3);}
             public void close(){path.closePath();}
         });
-        return path;
     }
 }

@@ -53,6 +53,17 @@ class PngOutputTest {
         }
     }
 
+    @Test void shortRowsFlushAcrossMultipleInputBlocks() throws Exception {
+        int width=127,height=149;
+        var image=new BufferedImage(width,height,BufferedImage.TYPE_INT_ARGB);
+        int[] pixels=new Random(216).ints(width*height).toArray();
+        image.setRGB(0,0,width,height,pixels,0,width);
+        Path path=directory.resolve("short-rows.png");
+        PngOutput.write(image,path,PngOutput.Profile.FAST);
+        assertArrayEquals(pixels,ImageIO.read(path.toFile()).getRGB(0,0,width,height,null,0,width));
+        checkChunks(path);
+    }
+
     private static void checkChunks(Path path) throws Exception {
         try (var in = new DataInputStream(Files.newInputStream(path))) {
             assertEquals(0x89504e470d0a1a0aL, in.readLong());

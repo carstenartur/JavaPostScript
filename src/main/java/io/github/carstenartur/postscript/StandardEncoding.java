@@ -25,5 +25,12 @@ final class StandardEncoding {
             throw new IllegalArgumentException("invalidfont: seac component");
         return NAMES[(int)code];
     }
-    static PsArray create(){Object[] names=new Object[NAMES.length];for(int i=0;i<names.length;i++)names[i]=new Interpreter.Name(NAMES[i]);return new PsArray(names);}
+    // Names are immutable. Each interpreter still owns a separate vector.
+    private static final Object[] TEMPLATE=template();
+    private static Object[] template(){
+        Object[] names=new Object[NAMES.length];
+        for(int i=0;i<names.length;i++)names[i]=new Interpreter.Name(NAMES[i]);
+        return names;
+    }
+    static PsArray create(){return new PsArray(TEMPLATE.clone());}
 }

@@ -48,6 +48,12 @@ def check(write=False):
             (ROOT / name).write_text(content, encoding="utf-8")
         if (ROOT / name).read_text(encoding="utf-8") != content:
             raise SystemExit(f"Stale {name}. Review scripts/release_metadata.py and regenerate with --write")
+    version = POM.findtext("{*}version")
+    lock = json.loads((ROOT / "browser/package-lock.json").read_text())
+    if PACKAGE["version"] != lock["version"] or PACKAGE["version"] != lock["packages"][""]["version"]:
+        raise SystemExit("npm package and lockfile versions differ")
+    if not version.endswith("-SNAPSHOT") and version != PACKAGE["version"]:
+        raise SystemExit("Release versions differ between Maven and npm")
     developer = POM.find("{*}developers/{*}developer")
     if (developer.findtext("{*}url") != ORCID or developer.findtext("{*}name") != AUTHOR or
             PACKAGE["author"] != f"{AUTHOR} ({ORCID})" or PACKAGE["license"] != "MIT" or

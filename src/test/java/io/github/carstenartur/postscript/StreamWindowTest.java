@@ -42,4 +42,21 @@ class StreamWindowTest {
         },1,1);
         assertThrows(UncheckedIOException.class,cursor::next);
     }
+
+    @Test void rawReadsKeepOffsetsAndHonorLimitBeforeResumingTokens() {
+        byte[] input=("a".repeat(16385)+" 123 ").getBytes(StandardCharsets.US_ASCII);
+        var cursor=Lexer.Cursor.fromStream(new ByteArrayInputStream(input),2,input.length);
+        for(int i=0;i<16385;i++)assertEquals('a',cursor.readByte());
+        assertEquals(new Lexer.Token(Lexer.Kind.NUMBER,"123",16386),cursor.next());
+        assertNull(cursor.next());
+        var limited=Lexer.Cursor.fromStream(new ByteArrayInputStream(input),2,8192);
+        for(int i=0;i<8192;i++)assertEquals('a',limited.readByte());
+        assertThrows(IllegalArgumentException.class,limited::readByte);
+    }
+
+    @Test void onlyAsciiHexDigitsAreAccepted() {
+        for(int i=0;i<256;i++)assertEquals(Character.digit(i,16),Lexer.hexDigit(i));
+        assertEquals(-1,Lexer.hexDigit(-1));
+        assertEquals(-1,Lexer.hexDigit(0x141));
+    }
 }

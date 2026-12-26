@@ -27,6 +27,6 @@ final class VmObjectLifetime {
         return birth!=null&&birth.longValue()>checkpoint;
     }
     void discardAfter(long checkpoint){
-        births.entrySet().removeIf(entry->entry.getValue()>checkpoint);
+        births.values().removeIf(epochOfObject->epochOfObject>checkpoint);
     }
 }

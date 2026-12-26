@@ -55,7 +55,9 @@ public final class PngOutput {
         int width=image.getWidth(),height=image.getHeight();
         RasterPng.header(out,width,height);
         int[] pixels=new int[Math.min(width,2048)];
-        byte[] rgba=new byte[1+4*pixels.length];
+        // Pack several short scanlines per native call, keeping scratch space bounded.
+        byte[] rgba=new byte[16384];
+        int at=0;
         byte[] compressed=new byte[32768];
         var raster=image.getRaster();
         try(var deflater=new Deflater(Deflater.BEST_SPEED)){
@@ -65,8 +67,7 @@ public final class PngOutput {
                     int count=Math.min(width-x,pixels.length);
                     // The raster accounts for offsets and scanline stride in subimages.
                     raster.getDataElements(x,y,count,1,pixels);
-                    int at=x==0?1:0;
-                    if(x==0)rgba[0]=0; // PNG filter None, once per row
+                    if(x==0)rgba[at++]=0; // PNG filter None, once per row
                     for(int i=0;i<count;i++){
                         int argb=pixels[i];
                         rgba[at++]=(byte)(argb>>>16);
@@ -75,8 +76,10 @@ public final class PngOutput {
                         rgba[at++]=(byte)(argb>>>24);
                     }
                     x+=count;
-                    deflater.setInput(rgba,0,at);
                     boolean last=x==width&&y==height-1;
+                    if(!last&&rgba.length-at>=1+4*pixels.length)continue;
+                    deflater.setInput(rgba,0,at);
+                    at=0;
                     if(last)deflater.finish();
                     while (last ? !deflater.finished() : !deflater.needsInput()){
                         used+=deflater.deflate(compressed,used,compressed.length-used);

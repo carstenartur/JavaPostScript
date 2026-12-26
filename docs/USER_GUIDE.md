@@ -134,8 +134,8 @@ glyph outlines rather than embedded PDF fonts. EPS bounds are taken from DSC;
 multi-page PostScript uses the supplied viewport in points unless the page specifies its own size.
 
 ```sh
-java -cp target/java-postscript-0.1.0-SNAPSHOT.jar io.github.carstenartur.postscript.render.EpsPdfCli input.eps output.pdf
-java -cp target/java-postscript-0.1.0-SNAPSHOT.jar io.github.carstenartur.postscript.render.PsPdfCli input.ps output.pdf 595 842
+java -cp target/java-postscript-0.1.0-alpha.1.jar io.github.carstenartur.postscript.render.EpsPdfCli input.eps output.pdf
+java -cp target/java-postscript-0.1.0-alpha.1.jar io.github.carstenartur.postscript.render.PsPdfCli input.ps output.pdf 595 842
 ```
 
 Java callers can use `PdfRenderer.render(page, viewport)`, or open a streaming

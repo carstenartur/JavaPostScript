@@ -1006,7 +1006,7 @@ public final class Interpreter {
             graphics.restoreCheckpoint(save.graphics());
             currentFont=save.font();
             savedFonts.clear();savedFonts.addAll(save.fontStack());
-            runtimeProcedures.entrySet().removeIf(entry->lifetime.newerThan(save.epoch(),entry.getValue()));
+            runtimeProcedures.values().removeIf(procedure->lifetime.newerThan(save.epoch(),procedure));
             lifetime.discardAfter(save.epoch());
             allocatedUnits=save.units();
             packing=save.packing();
@@ -2857,7 +2857,7 @@ public final class Interpreter {
                     if(opcode==Opcode.UNDEFINEUSEROBJECT)setArray(array,index,NullValue.INSTANCE);else executeValue(array.get(index),depth);
                 }
                 case PRODUCT -> push("JavaPostScript");
-                case VERSION -> push("0.1.0-SNAPSHOT");
+                case VERSION -> push("0.1.0-alpha.1");
                 case REVISION,SERIALNUMBER -> push(0.0);
                 case LANGUAGELEVEL -> push(3.0);
                 case REALTIME,USERTIME -> push((double)java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime()-started));

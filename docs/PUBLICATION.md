@@ -104,9 +104,11 @@ mvn -B -Pquality verify
 The staging script checks the tracked source inventory, JAR metadata and npm
 payload. It builds source and API documentation JARs, copies the POM, binary
 JAR and npm archive, and records checksums. It refuses to overwrite a previous
-bundle. The output is an unsigned snapshot for inspection. Select a release
-version, rerun on the intended revision, review the historical items above
-and sign the final Maven artifacts before any registry publication.
+bundle. For 0.1.0-alpha.1, compare the source tree ID in the rehearsal
+report with the intended Git tree. Rebuild if it changes. Check the
+registry coordinates and sign the verified Maven artifacts with the
+maintainer key before publication. Review repository history separately
+before changing repository visibility.
 
 The verification command needs Python 3.12 or later. It checks all seven
 checksums, recompiles the source JAR with JDK 25, compares every
