@@ -21,11 +21,51 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
             import './runtime.js'
             const vm = await globalThis.TeaVM.wasmGC.load('https://test.invalid/ps.wasm')
             export const renderVectorPdf = vm.exports.renderVectorPdf
+            export const renderRgbaBand = vm.exports.renderRgbaBand
             export const renderRgba = vm.exports.renderRgba
         """))
     page.goto("https://test.invalid/")
+    if os.getenv("RASTER_GS"):
+        errors=[]
+        for cap in range(3):
+            for join in range(3):
+                source=(f"{cap} setlinecap {join} setlinejoin 4 setlinewidth 3 setmiterlimit "
+                        "8 15 moveto 25 65 lineto 48 32 lineto 100 52 lineto stroke "
+                        "[14 5 3] 2 setdash 8 7 moveto 22 44 72 2 110 26 curveto stroke showpage")
+                pixels=base64.b64decode(page.evaluate("""async source=>{
+                    const {renderRgba}=await import('/ps.mjs')
+                    return btoa(renderRgba(source,100000,120,72,1000,600))
+                }""",source))
+                ref=subprocess.run(["gs","-q","-dSAFER","-dNOPAUSE","-dBATCH","-sDEVICE=pgmraw",
+                                    "-dGraphicsAlphaBits=4","-r600","-g1000x600","-sOutputFile=-","-"],
+                                    input=source.encode(),capture_output=True,check=True).stdout
+                assert ref.startswith(b'P5') and len(pixels)==2400000
+                expected=ref.split(b'\n255\n',1)[1]
+                assert len(expected)==600000
+                errors.append(sum(abs(a-b) for a,b in zip(pixels[::4],expected))/len(expected))
+        print(module,"600 dpi Ghostscript MAE mean/max",sum(errors)/len(errors),max(errors))
+        assert max(errors)<2
+    if os.getenv("RASTER_600"):
+        print(module,"4960x7016 ms",page.evaluate("""async ()=>{
+            const {renderRgbaBand}=await import('/ps.mjs')
+            const start=performance.now()
+            for(let top=0;top<7016;top+=128){
+                const n=Math.min(128,7016-top)
+                const raw=renderRgbaBand('2.4 834.72 24 2.4 rectfill showpage',100000,
+                    595.2,841.92,4960,7016,top,n)
+                if(raw.length!==4*n*4960 || raw.charCodeAt(4*4960*45+100)!==(top===0?0:255))
+                    throw Error('Bad output strip '+top)
+            }
+            return performance.now()-start
+        }"""))
     encoded = page.evaluate("""async profile => {
-        const {renderVectorPdf,renderRgba} = await import('/ps.mjs')
+        const {renderVectorPdf,renderRgba,renderRgbaBand} = await import('/ps.mjs')
+        const path='2 setlinewidth 1 setlinecap [3 2 1] 1 setdash 1 1 moveto 3 12 9 2 15 11 curveto stroke showpage'
+        const args=[path,100000,16,12,160,120]
+        const whole=renderRgba(...args)
+        let concat=''
+        for(let top=0;top<120;top+=17)concat+=renderRgbaBand(...args,top,Math.min(17,120-top))
+        if(whole!==concat || !whole.includes(String.fromCharCode(0)))throw Error('Stroke band mismatch')
         const raw=renderRgba('1 0 0 setrgbcolor 2 3 6 5 rectfill showpage',100000,16,12,32,24)
         if(raw.length!==32*24*4) throw Error('RGBA length')
         for(let y=0;y<24;y++)for(let x=0;x<32;x++){

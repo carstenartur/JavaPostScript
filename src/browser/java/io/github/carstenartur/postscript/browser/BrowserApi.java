@@ -38,14 +38,20 @@ public final class BrowserApi {
     @JSExport
     public static String renderRgba(String source,int budget,double width,double height,
                                     int columns,int rows) throws java.io.IOException {
+        return renderRgbaBand(source,budget,width,height,columns,rows,0,rows);
+    }
+
+    @JSExport
+    public static String renderRgbaBand(String source,int budget,double width,double height,
+                                        int columns,int rows,int top,int bandHeight) throws java.io.IOException {
         if(budget<=0 || budget>1_000_000 || source.length()>1_000_000 ||
                 !(width>0 && width<=20000 && height>0 && height<=20000))
             throw new IllegalArgumentException("browser limits");
         var pages=interpreter(budget).renderPagesStreaming(source);
         if(pages.size()!=1)throw new IllegalArgumentException("Expected one page");
-        return io.github.carstenartur.document.raster.RasterPage.rgba(
+        return io.github.carstenartur.document.raster.RasterPage.rgbaBand(
                 new io.github.carstenartur.postscript.render.PostScriptPage(pages.getFirst(),width,height),
-                columns,rows);
+                columns,rows,top,bandHeight,null,null);
     }
 
     private static byte[] bytes(String s,int limit) {

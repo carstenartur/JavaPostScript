@@ -38,10 +38,25 @@ The JS and Wasm modules also export
 `renderRgba(source,budget,width,height,columns,rows)` for a single page.
 Convert the returned binary string with Uint8ClampedArray.from and charCodeAt(0).
 Output uses four bytes per pixel, RGBA, white background, top row first.
-The portable renderer handles filled contours, simple straight lines,
-rectangular clips, nearest-neighbor raster images, axial and concentric
+The portable renderer handles filled contours, cubic paths, dashed affine strokes,
+caps, joins, winding and even-odd clips, nearest-neighbor raster images, axial and concentric
 radial gradients. Unsupported operations fail explicitly. The limit is
 four million pixels and 16,384 per axis.
+
+For high-resolution output use
+`renderRgbaBand(source,budget,width,height,columns,rows,top,bandHeight)`.
+Columns and rows describe the full page in pixels. Top is zero-based.
+Pass the remaining height for the final partial strip. Each call parses
+the source again and returns only the requested RGBA rows. Process one
+strip at a time and discard partial output on failure. The page limit is
+64 million pixels and the strip limit is four million. JVM callers can
+reuse one PostScriptPage with RasterPage.renderBands.
+
+Set RASTER_GS=1 for the optional Ghostscript comparison in
+scripts/check-vector-pdf.py. It covers nine combinations of caps and joins
+on 600 dpi pages with dashed curves. RASTER_600=1 adds a 4,960 × 7,016
+strip timing for one rule including source interpretation. Run both against
+the JavaScript and Wasm builds. Use a matching document-core build.
 
 PortableTrueType and CffOutline use the shared font primitives. The host decoder
 delegates JPEG and CCITT to the desktop package. The portable provider handles
