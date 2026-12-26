@@ -4,7 +4,7 @@ import java.util.*;
 import static io.github.carstenartur.postscript.GraphicsModel.*;
 
 final class GraphicsState {
-    record Saved(Matrix matrix,Color color,Space space,double cyan,double magenta,double yellow,double black,double width,double flatness,double miterLimit,int lineCap,int lineJoin,List<Double> dash,double dashOffset,Clip clip,PageSize pageSize,int copies,int orientation,Interpreter.PatternPaint pattern,boolean patternSpace,Space patternBase,List<Segment> path,Point current,Point start,List<ClipSlot> clipSaves,List<Point> declaredBounds,boolean nullDevice,boolean strokeAdjust,double smoothness,ColorSetup colors) {}
+    record Saved(Matrix matrix,Color color,Space space,double cyan,double magenta,double yellow,double black,double width,double flatness,double miterLimit,int lineCap,int lineJoin,List<Double> dash,double dashOffset,Clip clip,PageSize pageSize,int copies,int orientation,Boolean duplex,boolean tumble,Interpreter.PatternPaint pattern,boolean patternSpace,Space patternBase,List<Segment> path,Point current,Point start,List<ClipSlot> clipSaves,List<Point> declaredBounds,boolean nullDevice,boolean strokeAdjust,double smoothness,ColorSetup colors) {}
     private record ClipSlot(Clip value){}
     private final Deque<Saved> saved=new ArrayDeque<>();
     private final List<Drawing> drawings=new ArrayList<>();
@@ -44,10 +44,19 @@ final class GraphicsState {
     private Ink paintInk(){
         // Native process CMYK overprint is retained only when no host/profile conversion or transfer changes the display color.
         if(colors.spot!=null&&colors.transfer.isIdentity()&&cmykTransform==null)return new Ink(0,0,0,0,colors.overprintMode,colors.overprint,colors.spot);
-        return space==Space.DeviceCMYK&&colors.overprint&&cmykTransform==null&&colors.transfer.isIdentity()?new Ink(cyan,magenta,yellow,black,colors.overprintMode):null;
+        return space==Space.DeviceCMYK&&cmykTransform==null&&colors.transfer.isIdentity()?new Ink(cyan,magenta,yellow,black,colors.overprintMode,colors.overprint,null):null;
     }
     private PageSize pageSize;
     private int copies=1,orientation;
+    private Boolean duplex;
+    private boolean tumble;
+    Boolean duplex(){return duplex;}
+    boolean tumble(){return tumble;}
+    private Sides sides(){
+        if(duplex==null)return Sides.UNSPECIFIED;
+        if(!duplex)return Sides.SIMPLEX;
+        return tumble?Sides.SHORT_EDGE:Sides.LONG_EDGE;
+    }
     private Interpreter.PatternPaint pattern;
     private boolean patternSpace;
     private Space patternBase;
@@ -64,10 +73,10 @@ final class GraphicsState {
             default->Matrix.identity();
         };
     }
-    void pageDevice(PageSize size,int count,int angle){
+    void pageDevice(PageSize size,int count,int angle,Boolean twoSided,boolean flip){
         if(nullDevice){nullDevice=false;erasePage();initGraphics();}
         if(!Objects.equals(pageSize,size)||orientation!=angle){erasePage();pageSize=size;orientation=angle;initGraphics();}
-        copies=count;
+        copies=count;duplex=twoSided;tumble=flip;
     }
     boolean patternSpace(){return patternSpace;}
     Space patternBase(){return patternBase;}
@@ -126,16 +135,16 @@ final class GraphicsState {
     private final List<Page> pages=new ArrayList<>();
     Page page() {
         if(pages.size()>1||(!pages.isEmpty()&&!drawings.isEmpty()&&!copiedUnchanged)) throw new IllegalArgumentException("multiple pages: use renderPages");
-        return pages.isEmpty()?new Page(drawings,pageSize==null?null:physicalPageSize()):pages.getFirst();
+        return pages.isEmpty()?new Page(drawings,pageSize==null?null:physicalPageSize(),sides()):pages.getFirst();
     }
     List<Page> pages() {
         var result=new ArrayList<>(pages);
-        if(!drawings.isEmpty()&&!copiedUnchanged||result.isEmpty()) result.add(new Page(drawings,pageSize==null?null:physicalPageSize()));
+        if(!drawings.isEmpty()&&!copiedUnchanged||result.isEmpty()) result.add(new Page(drawings,pageSize==null?null:physicalPageSize(),sides()));
         return List.copyOf(result);
     }
     private void emitPage(){
         for(var drawing:drawings)tick.run();
-        var page=new Page(drawings,pageSize==null?null:physicalPageSize());
+        var page=new Page(drawings,pageSize==null?null:physicalPageSize(),sides());
         if(pageSink==null)pages.add(page);else pageSink.accept(page);
         emitted++;
     }
@@ -155,7 +164,7 @@ final class GraphicsState {
     }
     Saved snapshot() {
         for(int i=0;i<pathSize();i++) tick.run();
-        return new Saved(matrix,color,space,cyan,magenta,yellow,black,width,flatness,miterLimit,lineCap,lineJoin,dash,dashOffset,clip,pageSize,copies,orientation,pattern,patternSpace,patternBase,pathSnapshot(),current,start,List.copyOf(clipSaves),declaredBounds,nullDevice,strokeAdjust,smoothness,colors.copy());
+        return new Saved(matrix,color,space,cyan,magenta,yellow,black,width,flatness,miterLimit,lineCap,lineJoin,dash,dashOffset,clip,pageSize,copies,orientation,duplex,tumble,pattern,patternSpace,patternBase,pathSnapshot(),current,start,List.copyOf(clipSaves),declaredBounds,nullDevice,strokeAdjust,smoothness,colors.copy());
     }
     Checkpoint checkpoint() {
         for(var entry:saved) tick.run();
@@ -174,7 +183,7 @@ final class GraphicsState {
         apply(saved.pop());
     }
     void apply(Saved s) {
-        matrix=s.matrix();color=s.color();space=s.space();cyan=s.cyan();magenta=s.magenta();yellow=s.yellow();black=s.black();width=s.width();flatness=s.flatness();miterLimit=s.miterLimit();lineCap=s.lineCap();lineJoin=s.lineJoin();dash=s.dash();dashOffset=s.dashOffset();clip=s.clip();pageSize=s.pageSize();copies=s.copies();orientation=s.orientation();pattern=s.pattern();patternSpace=s.patternSpace();patternBase=s.patternBase();clipSaves.clear();clipSaves.addAll(s.clipSaves());declaredBounds=s.declaredBounds();nullDevice=s.nullDevice();strokeAdjust=s.strokeAdjust();smoothness=s.smoothness();colors=s.colors().copy();
+        matrix=s.matrix();color=s.color();space=s.space();cyan=s.cyan();magenta=s.magenta();yellow=s.yellow();black=s.black();width=s.width();flatness=s.flatness();miterLimit=s.miterLimit();lineCap=s.lineCap();lineJoin=s.lineJoin();dash=s.dash();dashOffset=s.dashOffset();clip=s.clip();pageSize=s.pageSize();copies=s.copies();orientation=s.orientation();duplex=s.duplex();tumble=s.tumble();pattern=s.pattern();patternSpace=s.patternSpace();patternBase=s.patternBase();clipSaves.clear();clipSaves.addAll(s.clipSaves());declaredBounds=s.declaredBounds();nullDevice=s.nullDevice();strokeAdjust=s.strokeAdjust();smoothness=s.smoothness();colors=s.colors().copy();
         if(packed==null)path=new ArrayList<>(s.path());else {packed.clear();GraphicsModel.traverse(s.path(),packed);}current=s.current();start=s.start();
     }
     Matrix matrix() {return matrix;}

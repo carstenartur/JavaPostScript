@@ -56,7 +56,7 @@ final class PdfArchive {
     void check(Page page,Viewport viewport){
         if(viewport.width()>14400||viewport.height()>14400)throw new IllegalArgumentException("PDF/A page size limit");
         for(var drawing:page.drawings()){
-            if(drawing.ink()!=null||drawing.threshold()!=null)
+            if(drawing.ink()!=null&&drawing.ink().requiresNativeOutput()||drawing.threshold()!=null)
                 throw new IllegalArgumentException("PDF/A sRGB requires resolved spot, overprint and halftone settings");
             if(drawing.shading()!=null&&drawing.shading().colorSpace().equals("DeviceCMYK")&&drawing.shading().transform()==null)
                 throw new IllegalArgumentException("PDF/A requires a source profile for CMYK shading");

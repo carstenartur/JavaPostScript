@@ -95,3 +95,15 @@ the host chooses whether and when to validate them. See the [archive guide](docs
 The largest remaining coupling is in Interpreter.State. Separate font resource
 resolution and binary decoding next, keeping save/restore, access checks and
 resource budgets explicit at each boundary.
+
+BinaryObjectReader now owns record boundaries, byte order, cycles and shared
+storage. Its Runtime interface delegates allocation, name lookup, procedure
+completion, lifetime tracking and work limits to the executing job. The
+writer emits only the union of referenced byte intervals.
+
+ColorImageDecoder receives bounded byte suppliers, a transform and a work
+counter. It tests color keys before scaling samples. GlyphVariations operates
+on sfnt tables without interpreter or AWT dependencies. The optional JVM
+InkPlateRenderer consumes the same immutable pages as PDF and SVG. Page
+sides are part of the page snapshot, while PDF enforces document-wide
+consistency. These components can be tested independently of operator dispatch.

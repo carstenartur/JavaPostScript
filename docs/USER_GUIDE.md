@@ -57,7 +57,9 @@ An optional DCT provider (Java ImageIO in the desktop CLI) decodes bounded
 8-bit grayscale, three-component and four-component CMYK/YCCK JPEG streams,
 including progressive JPEG. Adobe APP14 color transform is respected for four
 components; decoded ink polarity is preserved for the image Decode array.
-ImageType 1 accepts the Interpolate hint. The desktop rasterizer selects bilinear sampling when requested. PDF and SVG viewers control their own sampling. Other image types and arbitrary host filesystem access remain unsupported. See [conformance](CONFORMANCE.md).
+ImageType 4 uses a MaskColor array of one value or one inclusive range per
+component. Matching takes place before Decode. The resulting alpha mask
+is preserved in PNG, SVG and PDF. ImageTypes 1 and 4 accept Interpolate. The desktop rasterizer selects bilinear sampling when requested. PDF and SVG viewers control their own sampling. Other image types and arbitrary host filesystem access remain unsupported. See [conformance](CONFORMANCE.md).
 
 ## PDF output and color management
 
@@ -139,10 +141,25 @@ ingestion and visually compare it with an approved rendering. A passing file
 can still contain the wrong glyphs or colors. Browser builds produce SVG.
 
 Run `python3 scripts/verify-pdfa.py --srgb "$SRGB" --verapdf verapdf` from the root.
-The script checks five positive files, a deliberately ordinary PDF and two
+The script checks seven positive files, a deliberately ordinary PDF and two
 export errors. The validator and ICC profile are external inputs.
 
 ## Variable TrueType fonts
+
+On the JVM and in the browser, add `/VariationAxes << /wght 650 >>` to an
+embedded Type 42 or CIDFontType 2 dictionary containing a variable TrueType
+sfnt. This project extension uses four-character axis tags and design units.
+Omitted axes take their defaults. Unknown tags and values outside the axis
+range fail with invalidfont. The portable decoder uses fvar, optional avar
+version 1 and gvar, including sparse point interpolation and phantom-point
+advance adjustments. The face cache distinguishes axis maps.
+
+This path is unhinted. It does not evaluate separate HVAR/VVAR/MVAR tables,
+avar 2, CFF2, shaping or composite USE_MY_METRICS overrides. Cross-check
+production fonts against a trusted instance. The synthetic regression compares
+default, intermediate and maximum weight, without claiming general font parity.
+
+### Preparing a static instance
 
 For trusted fonts with suitable embedding and modification rights, use the
 optional Python helper with FontTools (tested with 4.61.1). Pin coordinates
@@ -162,4 +179,29 @@ or implement CFF2. The helper has no access to the interpreter's virtual files.
 
 Run `python3 scripts/verify-instance.py` after compilation. Add `--browser`
 after preparing the [browser build](../browser/README.md) to check the synthetic
-heavy triangle in Chromium. No third-party font is needed for these tests.
+heavy triangle in Chromium using runtime coordinates. Add `--raster` with
+Ghostscript and Pillow installed to compare 720 dpi output with a static
+FontTools instance rendered via Java2D. No third-party font is needed for these tests.
+
+## Duplex and vector plates
+
+Set `<< /Duplex true /Tumble false >> setpagedevice` for long-edge printing
+or use `/Tumble true` for short-edge printing. Explicit simplex and duplex
+settings become PDF viewer preferences. The PDF catalog declares version 1.7
+when required. The printer decides whether to honor them. Mixed preferences
+within one PDF are rejected.
+
+For a page made exclusively of native vector inks, use one JVM renderer per
+colorant. The following produces an opaque grayscale image at 300 dpi.
+
+```java
+var renderer = new InkPlateRenderer("Cyan", 300.0 / 72, 30_000_000);
+var plate = renderer.render(page, viewport);
+```
+
+Choose Cyan, Magenta, Yellow, Black or an exact Separation or DeviceN name.
+White means no ink. Overprint can leave an earlier mark intact. A uniform
+Type 3 threshold screen is tiled from the upper left of the raster. Mixed
+screens, raster images, shadings and marks without native ink data are
+rejected. The result is a plate preview. Verify actual print conditions on
+the target device. PDF/A export still requires resolved RGB appearance.

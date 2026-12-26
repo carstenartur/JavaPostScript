@@ -110,7 +110,9 @@ try {
     const interpolated = indexedImage.replace('/ImageType 1','/ImageType 1 /Interpolate true');
     const verticalType1 = '/C0 << /CIDFontType 0 /CIDCount 1 /FDBytes 0 /GDBytes 1 /FDArray [<< /Private << /lenIV -1 >> >>] /GlyphData <020a8b8b8bfe7c0c070e> >> /CIDFont defineresource pop /F /Identity-V [/C0] composefont 10 scalefont setfont 0 0 10 <0000> stringwidth neg exch pop rectfill';
     const filtered = '(34313E>) << /Filter [/ASCIIHexDecode /ASCIIHexDecode] >> /ReusableStreamDecode filter read pop 65 eq <80> <7f> gt and {0 0 10 10 rectfill} if';
-    const cases = [progressive,hole,stroke,grid,mesh,calculator,patternedStroke,cff,ttc,coons,tensor,cmyk,hairline,orient,composite(3),composite(8),userPath,cid,vertical,spot,binaryTokens,indexedImage,streamFont,executable,interpolated,verticalType1,filtered];
+    const keyMask = indexedImage.replace('/ImageType 1','/ImageType 4 /MaskColor [1]');
+    const duplex = '<< /Duplex true /Tumble true >> setpagedevice currentpagedevice dup /Duplex get exch /Tumble get and {0 0 10 10 rectfill} if';
+    const cases = [progressive,hole,stroke,grid,mesh,calculator,patternedStroke,cff,ttc,coons,tensor,cmyk,hairline,orient,composite(3),composite(8),userPath,cid,vertical,spot,binaryTokens,indexedImage,streamFont,executable,interpolated,verticalType1,filtered,keyMask,duplex];
     if (instance) {
       const rendered = wasm.renderSvg(instance,options);
       const [edge, outside] = await pixels(rendered,[[15,9],[18,9]]);
@@ -142,8 +144,8 @@ try {
     const fontBox = await pixels(actualCases[22], [[2,15],[7,15]]);
     const stringBox = await pixels(actualCases[23], [[5,15],[15,5]]);
     const smooth = await pixels(actualCases[24], [[10,10]]);
-    const [verticalBox, filteredBox] = await Promise.all(actualCases.slice(25).map(svg=>pixels(svg,[[5,15],[15,5]])));
-    const extended = [verticalBox,filteredBox].every(([inside,outside])=>inside[3]===255 && outside[3]===0) && fontBox[0][3]===255 && fontBox[1][3]===0 && stringBox[0][3]===255 && stringBox[1][3]===0 &&
+    const [verticalBox, filteredBox, maskBox, duplexBox] = await Promise.all(actualCases.slice(25).map(svg=>pixels(svg,[[5,15],[15,5]])));
+    const extended = [verticalBox,filteredBox,maskBox,duplexBox].every(([inside,outside])=>inside[3]===255 && outside[3]===0) && fontBox[0][3]===255 && fontBox[1][3]===0 && stringBox[0][3]===255 && stringBox[1][3]===0 &&
       smooth[0][0]>0 && smooth[0][1]>0 && ip[0][0]===255 && ip[0][1]===0 && ip[1][0]===0 && ip[1][1]===255 && vp[0][3]>0 && vp[1][3]>0 && vp[2][3]===0 && Math.abs(spotp[0][0]-191)<=1 && spotp[0][1]===0 && spotp[0][3]===255 && spotp[1][3]===0 && btp[0][3]===255 && btp[1][3]===0;
     const newCases = extended && userp[0][0]===255 && userp[0][1]===255 && userp[0][3]===255 && userp[1][0]===255 && userp[1][1]===0 && userp[2][3]===0 && cidp[0][3]===255 && cidp[1][3]===0 && actualCases.every((v,i)=>v===renderSvg(cases[i],options)) &&
       Math.abs(pp[0][0]-40)<=3 && Math.abs(pp[0][1]-160)<=3 && Math.abs(pp[0][2]-80)<=3 && pp[0][3]===255 &&

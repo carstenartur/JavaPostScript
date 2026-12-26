@@ -11,6 +11,8 @@ final class PsString {
         if(start<0||count<0||start>length||count>length-start)throw new IllegalArgumentException("rangecheck");
         return start==0&&count==length?this:new PsString(bytes,offset+start,count);
     }
+    Object storageIdentity(){return bytes;}
+    int storageOffset(){return offset;}
     int length(){return length;}
     void copyTo(int start,byte[] target,int destination,int count){
         java.util.Objects.checkFromIndexSize(start,count,length);

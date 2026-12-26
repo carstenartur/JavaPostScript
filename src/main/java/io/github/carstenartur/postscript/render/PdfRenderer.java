@@ -81,6 +81,7 @@ public final class PdfRenderer implements PageRenderer<byte[]> {
         private final ArrayList<Long> offsets=new ArrayList<>();
         private final ArrayList<Integer> pages=new ArrayList<>();
         private boolean finished;
+        private Sides sides;
         private Document(OutputStream destination)throws IOException{
             out=new Limited(destination,maxBytes);
             offsets.add(0L);reserve();reserve(); // catalog and page tree
@@ -169,6 +170,8 @@ public final class PdfRenderer implements PageRenderer<byte[]> {
         public void addPage(Page page,Viewport viewport)throws IOException{
             if(finished)throw new IllegalStateException("PDF finished");Objects.requireNonNull(page);Objects.requireNonNull(viewport);
             if(archive!=null)archive.check(page,viewport);
+            if(sides!=null&&sides!=page.sides())throw new IllegalArgumentException("PDF duplex preferences must be uniform");
+            sides=page.sides();
             var data=new ByteArrayOutputStream();var content=new Limited(data,maxBytes-out.count);var resources=new StringBuilder();var shades=new StringBuilder();var states=new StringBuilder();var colorSpaces=new StringBuilder();int imageIndex=0,shadeIndex=0,stateIndex=0,colorIndex=0;
             content.ascii("q\n"+matrix(new Matrix(1,0,0,1,-viewport.x(),-viewport.y())));
             var thresholds=new java.util.IdentityHashMap<Threshold,String>();
@@ -214,7 +217,7 @@ public final class PdfRenderer implements PageRenderer<byte[]> {
                     content.ascii(matrix(m)+"/"+name+" Do\n");
                 }else{
                     boolean stroke=drawing.paint()==Paint.STROKE;var c=drawing.color();
-                    if(drawing.ink()!=null){
+                    if(drawing.ink()!=null&&drawing.ink().requiresNativeOutput()){
                         var ink=drawing.ink();String name="GS"+(++stateIndex);int state=reserve();
                         object(state,"<< /Type /ExtGState /OP "+ink.overprint()+" /op "+ink.overprint()+" /OPM "+(ink.mode()?1:0)+" >>");states.append("/").append(name).append(" ").append(state).append(" 0 R ");
                         content.ascii("/"+name+" gs\n");
@@ -253,6 +256,15 @@ public final class PdfRenderer implements PageRenderer<byte[]> {
                 int intent=reserve();
                 object(intent,"<< /Type /OutputIntent /S /GTS_PDFA1 /OutputConditionIdentifier (sRGB) /DestOutputProfile "+profile+" 0 R >>");
                 catalog=" /Metadata "+metadata+" 0 R /OutputIntents ["+intent+" 0 R]";
+            }
+            if(sides!=Sides.UNSPECIFIED){
+                String preference=switch(sides){
+                    case LONG_EDGE->"DuplexFlipLongEdge";
+                    case SHORT_EDGE->"DuplexFlipShortEdge";
+                    case SIMPLEX->"Simplex";
+                    default->throw new IllegalStateException();
+                };
+                catalog+=(archive==null?" /Version /1.7":"")+" /ViewerPreferences << /Duplex /"+preference+" >>";
             }
             object(1,"<< /Type /Catalog /Pages 2 0 R"+catalog+" >>");
             long xref=out.count;out.ascii("xref\n0 "+offsets.size()+"\n0000000000 65535 f \n");

@@ -293,7 +293,7 @@ public final class Interpreter {
             if(objectFormat==0)throw BinaryTokens.syntax();
             int type=bytes.charAt(0);
             return switch(type){
-                case 128,129,130,131 -> new BinarySequence(bytes).decode();
+                case 128,129,130,131 -> decodeSequence(bytes);
                 case 132,133 -> (double)BinaryTokens.intAt(bytes,1,4,type==133);
                 case 134,135 -> (double)(short)BinaryTokens.intAt(bytes,1,2,type==135);
                 case 136 -> (double)(byte)bytes.charAt(1);
@@ -310,89 +310,19 @@ public final class Interpreter {
                 default -> throw BinaryTokens.syntax();
             };
         }
-        final class BinarySequence {
-            final String bytes;final boolean little;final int base,count;
-            int recordEnd,stringStart;
-            final Map<Integer,Object> decoded=new HashMap<>();
-            final Set<Integer> visiting=new HashSet<>();
-            final Map<Long,PsArray> arrays=new HashMap<>();
-            final Map<Long,Procedure> procedures=new HashMap<>();
-            final Map<Long,PsString> strings=new HashMap<>();
-            BinarySequence(String bytes){
-                this.bytes=bytes;little=(bytes.charAt(0)&1)!=0;
-                int shortCount=bytes.charAt(1);base=shortCount==0?8:4;
-                count=shortCount==0?BinaryTokens.intAt(bytes,2,2,little):shortCount;
-                if(count>limit||count>remaining||8L*count>bytes.length()-base)throw BinaryTokens.syntax();
-                recordEnd=count*8;stringStart=bytes.length()-base;
-            }
-            Procedure decode(){
-                var roots=new ArrayList<Object>(count);
-                for(int i=0;i<count;i++)roots.add(record(i*8,0));
-                if(recordEnd>stringStart)throw BinaryTokens.syntax();
-                var procedure=allocated(new Procedure(roots));runtimeProcedures.put(procedure,procedure);return procedure;
-            }
-            String text(int offset,int length){
-                if(length==0)return "";
-                if(offset<0||offset>bytes.length()-base-length)throw BinaryTokens.syntax();
-                stringStart=Math.min(stringStart,offset);
-                if(recordEnd>stringStart)throw BinaryTokens.syntax();
-                return bytes.substring(base+offset,base+offset+length);
-            }
-            Object record(int offset,int depth){
-                tick();if(depth>=128)throw error("limitcheck: binary nesting");
-                if(offset<0||offset%8!=0||offset>stringStart-8)throw BinaryTokens.syntax();
-                Object cached=decoded.get(offset);if(cached!=null)return cached;
-                if(!visiting.add(offset))throw error("limitcheck: cyclic binary array");
-                recordEnd=Math.max(recordEnd,offset+8);
-                int at=base+offset,raw=bytes.charAt(at),type=raw&127;
-                boolean executable=(raw&128)!=0;
-                // The second byte is a printobject tag. Allow a tag at top level for round trips.
-                if(offset>=count*8&&bytes.charAt(at+1)!=0)throw BinaryTokens.syntax();
-                int length=BinaryTokens.intAt(bytes,at+2,2,little),value=BinaryTokens.intAt(bytes,at+4,4,little);
-                Object result=switch(type){
-                    case 0 -> {if(length!=0||value!=0)throw BinaryTokens.syntax();yield NullValue.INSTANCE;}
-                    case 1 -> {if(length!=0)throw BinaryTokens.syntax();yield (double)value;}
-                    case 2 -> {if(length>31)throw BinaryTokens.syntax();yield finite(length==0?Float.intBitsToFloat(value):Math.scalb((double)value,-length));}
-                    case 3,6 -> {
-                        String name=length==65535?BinaryTokens.name(value):length==0?userBinaryName(value):length<32768?text(value,length):null;
-                        if(name==null)throw BinaryTokens.syntax();
-                        if(type==6){Object found=lookup(name);if(found==null)throw error("undefined: "+name);yield found;}
-                        yield executable?Command.of(name):new Name(name);
-                    }
-                    case 4 -> {if(length!=0||value<0||value>1)throw BinaryTokens.syntax();yield value!=0;}
-                    case 5 -> {
-                        long key=((long)value<<16)|length;
-                        PsString str=strings.get(key);
-                        if(str==null){
-                            str=(PsString)materializeObject(new LiteralString(text(value,length)),depth+1);
-                            if(length!=0)strings.put(key,str);
-                        }
-                        yield stringAccess(str,executable);
-                    }
-                    case 9 -> {
-                        if(length>remaining||length>limit)throw error("limitcheck: binary array");
-                        if(length!=0&&(value<count*8||value%8!=0||8L*length>stringStart-value))throw BinaryTokens.syntax();
-                        long key=((long)value<<16)|length;
-                        if(!executable&&length>0&&arrays.containsKey(key))yield arrays.get(key);
-                        if(executable&&length>0&&procedures.containsKey(key))yield procedures.get(key);
-                        Object[] a=new Object[length];
-                        if(executable){
-                            var proc=new Procedure(List.of());
-                            decoded.put(offset,proc);if(length>0)procedures.put(key,proc);
-                            for(int j=0;j<length;j++)a[j]=record(value+j*8,depth+1);
-                            proc.replaceBody(Arrays.asList(a));allocated(proc);runtimeProcedures.put(proc,proc);
-                            yield proc;
-                        }
-                        PsArray array=allocated(new PsArray(a));
-                        decoded.put(offset,array);if(length>0)arrays.put(key,array);
-                        for(int j=0;j<length;j++)a[j]=record(value+j*8,depth+1);
-                        yield array;
-                    }
-                    case 10 -> {if(length!=0||value!=0)throw BinaryTokens.syntax();yield Mark.ARRAY;}
-                    default -> throw BinaryTokens.syntax();
-                };
-                visiting.remove(offset);decoded.put(offset,result);return result;
-            }
+        Procedure decodeSequence(String bytes){
+            return new BinaryObjectReader(bytes,limit,remaining,new BinaryObjectReader.Runtime(){
+                @Override public void tick(){State.this.tick();}
+                @Override public int remaining(){return State.this.remaining;}
+                @Override public String userBinaryName(int index){return State.this.userBinaryName(index);}
+                @Override public Object lookup(String key){return State.this.lookup(key);}
+                @Override public PsString stringAccess(PsString value,boolean exec){return State.this.stringAccess(value,exec);}
+                @Override public PsString view(PsString value,int start,int n){return stringView(value,start,n);}
+                @Override public <T> T allocate(T value){return allocated(value);}
+                @Override public void complete(Procedure p,List<Object> body){
+                    p.replaceBody(body);allocated(p);runtimeProcedures.put(p,p);
+                }
+            }).decode();
         }
         void runBinary(BinaryLiteral literal,int depth){
             Object value=binaryValue(literal.bytes());
@@ -1097,7 +1027,8 @@ public final class Interpreter {
         };}
         void dictionaryImage(Dictionary dictionary,boolean mask,int depth){
             readable(dictionary);
-            if(integer(dictionary.get("ImageType"))!=1)throw error("rangecheck: unsupported ImageType");
+            int type=integer(dictionary.get("ImageType"));
+            if(type!=1&&(type!=4||mask))throw error("rangecheck: unsupported ImageType");
             ColorDefinition custom=!mask&&graphics.colors().customSpace instanceof ColorDefinition c?c:null;
             var format=mask?RasterImage.Format.MASK8:imageFormat();
             int components=custom==null?format.components():custom.inputs();
@@ -1119,43 +1050,29 @@ public final class Interpreter {
             if(multiple){if(!(source instanceof List<?> list)||list.size()!=components)throw error("rangecheck");readable(list);sources=list;}
             else {if(source==null)throw error("typecheck");sources=List.of(source);}
             var m=matrix(dictionary.get("ImageMatrix"));
-            if(custom!=null)customImage(custom,width,height,bits,m,sources,multiple,decode,depth,interpolate);
+            ImageColorKey key=null;
+            if(type==4){
+                if(!(dictionary.get("MaskColor") instanceof List<?> entries))throw error("typecheck: MaskColor");
+                readable(entries);
+                if(entries.size()!=components&&entries.size()!=2*components)throw error("rangecheck: MaskColor");
+                int[] keys=new int[entries.size()];
+                for(int j=0;j<keys.length;j++)keys[j]=integer(entries.get(j));
+                key=new ImageColorKey(components,bits,keys);
+            }
+            if(custom!=null||key!=null)customImage(custom,format,key,width,height,bits,m,sources,multiple,decode,depth,interpolate);
             else rasterImage(format,width,height,bits,m,sources,multiple,decode,depth,interpolate);
         }
-        void customImage(ColorDefinition custom,int width,int height,int bits,GraphicsModel.Matrix m,List<?> sources,boolean multiple,double[] decode,int depth,boolean interpolate){
-            int components=custom.inputs(),perSource=multiple?1:components;
-            if(bits!=1&&bits!=2&&bits!=4&&bits!=8&&bits!=12)throw error("rangecheck");
-            long pixels=(long)width*height,row=(long)width*components;
-            if(width==0||height==0||pixels>maxImagePixels||pixels>maxImageSamples/Math.max(3,components)||
-                    row>limit||((long)width*perSource*bits+7)/8*height*sources.size()>maxImageSamples)throw error("limitcheck");
-            double det=m.a()*m.d()-m.b()*m.c();if(det==0||!Double.isFinite(det))throw error("undefinedresult");
-            var placement=graphics.matrix().concat(new GraphicsModel.Matrix(m.d()/det,-m.b()/det,-m.c()/det,m.a()/det,
-                    (m.c()*m.f()-m.d()*m.e())/det,(m.b()*m.e()-m.a()*m.f())/det));
-            var inputs=new ArrayList<ImageInput>();for(var source:sources)inputs.add(new ImageInput(source,depth));
-            var scan=new double[(int)row];var componentsAtPixel=new double[components];var rgb=new byte[(int)pixels*3];
-            int max=(1<<bits)-1;
-            for(int y=0;y<height;y++){
-                for(int channel=0;channel<inputs.size();channel++){
-                    int buffer=0,available=0;var in=inputs.get(channel);
-                    for(int x=0;x<width*perSource;x++){
-                        tick();while(available<bits){buffer=(buffer<<8)|in.next();available+=8;}available-=bits;
-                        double fraction=(double)((buffer>>>available)&max)/max;int component=multiple?channel:x%components;
-                        scan[multiple?x*components+channel:x]=(1-fraction)*decode[2*component]+fraction*decode[2*component+1];
-                    }
-                }
-                for(int x=0;x<width;x++){
-                    tick();System.arraycopy(scan,x*components,componentsAtPixel,0,components);
-                    double[] alt=customAlternate(custom,componentsAtPixel);
-                    GraphicsModel.Color color=switch(custom.alternate()){
-                        case "DeviceGray"->new GraphicsModel.Color(alt[0],alt[0],alt[0]);
-                        case "DeviceRGB"->new GraphicsModel.Color(alt[0],alt[1],alt[2]);
-                        case "DeviceCMYK"->cmykTransform==null?GraphicsModel.Color.fromCmyk(alt[0],alt[1],alt[2],alt[3]):CmykColorTransform.convert(cmykTransform,alt[0],alt[1],alt[2],alt[3]);
-                        default->throw error("rangecheck");
-                    };
-                    int at=(y*width+x)*3;rgb[at]=(byte)Math.round(color.red()*255);rgb[at+1]=(byte)Math.round(color.green()*255);rgb[at+2]=(byte)Math.round(color.blue()*255);
-                }
-            }
-            if(!graphics.colors().noInk)graphics.image(RasterImage.takeOwnership(width,height,RasterImage.Format.RGB8,rgb,placement,maxImagePixels).withInterpolation(interpolate));
+        void customImage(ColorDefinition custom,RasterImage.Format format,ImageColorKey key,int width,int height,int bits,GraphicsModel.Matrix m,List<?> sources,boolean multiple,double[] decode,int depth,boolean interpolate){
+            String alternate=custom==null?switch(format){
+                case GRAY8->"DeviceGray";case RGB8->"DeviceRGB";case CMYK8->"DeviceCMYK";default->throw error("rangecheck");
+            }:custom.alternate();
+            int components=custom==null?format.components():custom.inputs();
+            var inputs=new ArrayList<java.util.function.IntSupplier>();
+            for(var source:sources)inputs.add(new ImageInput(source,depth)::next);
+            var decoder=new ColorImageDecoder(limit,maxImagePixels,maxImageSamples,cmykTransform,this::tick);
+            var raster=decoder.decode(components,alternate,key,width,height,bits,m,graphics.matrix(),inputs,multiple,
+                    decode,custom==null?null:values->customAlternate(custom,values),interpolate);
+            if(!graphics.colors().noInk)graphics.image(raster);
         }
         void colorImage(int depth){
             int components=integer(pop());boolean multiple=bool(pop());
@@ -1297,7 +1214,19 @@ public final class Interpreter {
         }
         final Type1FontProgram.Budget glyphBudget=new Type1FontProgram.Budget();
         final Map<Dictionary,Type1FontProgram> nativeFonts=new IdentityHashMap<>();
-        final Map<Object,Map<Integer,FontMetricsProvider.EmbeddedFont>> trueTypeFonts=new IdentityHashMap<>();
+        record FaceKey(int index,Map<String,Double> axes){}
+        FaceKey faceKey(int index){
+            if(!currentFont.containsKey("VariationAxes"))return new FaceKey(index,Map.of());
+            if(!(currentFont.get("VariationAxes") instanceof Dictionary axes))throw error("typecheck: VariationAxes");
+            readable(axes);if(axes.size()>32)throw error("limitcheck: VariationAxes");
+            var values=new HashMap<String,Double>();
+            for(var entry:axes.entrySet()){
+                tick();if(entry.getKey().length()!=4)throw error("invalidfont: axis tag");
+                values.put(entry.getKey(),number(entry.getValue()));
+            }
+            return new FaceKey(index,Map.copyOf(values));
+        }
+        final Map<Object,Map<FaceKey,FontMetricsProvider.EmbeddedFont>> trueTypeFonts=new IdentityHashMap<>();
         final Set<Dictionary> fontDependencies=Collections.newSetFromMap(new IdentityHashMap<>());
         void invalidateFontDictionary(Dictionary target){if(fontDependencies.contains(target))clearNativeFonts();}
         final Map<FontMetricsProvider.EmbeddedFont,Map<Long,FontMetricsProvider.Glyph>> outlinesByFace=new IdentityHashMap<>();
@@ -1500,7 +1429,8 @@ public final class Interpreter {
             int faceIndex=currentFont.containsKey("FontIndex")?integer(currentFont.get("FontIndex")):0;
             if(faceIndex<0||faceIndex>=128)throw error("invalidfont: font collection index");
             var faces=trueTypeFonts.computeIfAbsent(sfnts,unused->new HashMap<>());
-            var face=faces.get(faceIndex);
+            var selection=faceKey(faceIndex);
+            var face=faces.get(selection);
             if(face==null){
                 var data=new java.io.ByteArrayOutputStream();
                 for(Object chunk:sfnts){
@@ -1508,9 +1438,10 @@ public final class Interpreter {
                     if(bytes.length>maxSourceChars-data.size())throw error("limitcheck: embedded font");
                     data.write(bytes,0,bytes.length);
                 }
-                face=fontMetrics.embeddedTrueType(data.toByteArray(),faceIndex);
+                face=selection.axes().isEmpty()?fontMetrics.embeddedTrueType(data.toByteArray(),faceIndex):
+                        new PortableTrueType().instance(data.toByteArray(),faceIndex,selection.axes());
                 if(nativeFonts.size()+faceCount>=200){clearNativeFonts();faces=new HashMap<>();trueTypeFonts.put(sfnts,faces);}
-                faces.put(faceIndex,face);faceCount++;
+                faces.put(selection,face);faceCount++;
             }
             boolean vertical=integer(currentFont.getOrDefault("WMode",0d))==1;
             long key=((long)glyph<<2)|(vertical?2:0)|(outline?1:0);
@@ -3048,12 +2979,13 @@ public final class Interpreter {
                 case CURRENTPAGEDEVICE -> {
                     var d=allocated(new Dictionary());var size=graphics.pageSize();
                     d.put("PageSize",allocated(new PsArray(new Object[]{size.width(),size.height()})));d.put("NumCopies",(double)graphics.copies());d.put("Orientation",(double)graphics.orientation());
+                    d.put("Duplex",Boolean.TRUE.equals(graphics.duplex()));d.put("Tumble",graphics.tumble());
                     makeReadonly(d);push(d);
                 }
                 case SETPAGEDEVICE -> {
                     if(glyphMetrics!=null||paintingPattern)throw error("invalidaccess");
                     if(!(pop() instanceof Dictionary d))throw error("typecheck");
-                    for(String key:d.keySet())if(!key.equals("PageSize")&&!key.equals("NumCopies")&&!key.equals("Orientation"))throw error("unsupported page device key: "+key);
+                    for(String key:d.keySet())if(!key.equals("PageSize")&&!key.equals("NumCopies")&&!key.equals("Orientation")&&!key.equals("Duplex")&&!key.equals("Tumble"))throw error("unsupported page device key: "+key);
                     var size=graphics.pageSize();int copies=graphics.copies(),orientation=graphics.orientation();
                     if(d.containsKey("PageSize")){
                         var v=numberArray(d.get("PageSize"),2);
@@ -3061,7 +2993,10 @@ public final class Interpreter {
                     }
                     if(d.containsKey("NumCopies")){copies=integer(d.get("NumCopies"));if(copies<1||copies>100)throw error("rangecheck");}
                     if(d.containsKey("Orientation")){orientation=integer(d.get("Orientation"));if(orientation<0||orientation>3)throw error("rangecheck");}
-                    graphics.pageDevice(size,copies,orientation);
+                    Boolean duplex=graphics.duplex();
+                    if(d.containsKey("Duplex"))duplex=bool(d.get("Duplex"));
+                    boolean tumble=d.containsKey("Tumble")?bool(d.get("Tumble")):graphics.tumble();
+                    graphics.pageDevice(size,copies,orientation,duplex,tumble);
                 }
                 case STROKE -> paintCurrent(GraphicsModel.Paint.STROKE,depth);
                 case STROKEPATH -> {

@@ -30,7 +30,7 @@ def validate(pdf, expected):
     result = subprocess.run([args.verapdf, "--format", "text", "--flavour", "2b", pdf],
                             timeout=120, capture_output=True, text=True)
     lines = result.stdout.strip().splitlines()
-    if (len(lines) != 1 or lines[0].split() != [expected, str(pdf), "2b"]
+    if (len(lines) != 1 or lines[0] != f"{expected} {pdf} 2b"
             or (expected == "PASS" and result.returncode)):
         raise RuntimeError(result.stdout + result.stderr)
     print(expected, pdf.name, "2b")
@@ -41,6 +41,10 @@ with tempfile.TemporaryDirectory() as tmp:
     cases = {
         "pages": "0 .4 .8 setrgbcolor 5 5 90 40 rectfill showpage\n"
                  "10 10 moveto /Helvetica findfont 12 scalefont setfont (Hello) show showpage",
+        "duplex": "<< /PageSize [120 60] /Duplex true /Tumble true >> setpagedevice "
+                  "0 0 20 20 rectfill showpage 20 20 20 20 rectfill showpage",
+        "keymask": "40 40 scale << /ImageType 4 /Width 2 /Height 1 /BitsPerComponent 8 "
+                   "/Decode [1 0] /MaskColor [0 40] /ImageMatrix [2 0 0 -1 0 1] /DataSource <20ff> >> image showpage",
         "mask": "40 40 scale 1 0 0 setrgbcolor 2 2 true [2 0 0 -2 0 2] <8040> imagemask showpage",
         "vertical": Path("browser/vertical-fixture.ps").read_text() + " 10 40 moveto <00010001> show showpage",
         "gradient": "<< /ShadingType 2 /ColorSpace /DeviceRGB /Coords [0 0 120 0] "

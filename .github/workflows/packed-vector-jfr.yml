@@ -34,4 +34,11 @@ jobs:
         if: always()
         with:
           name: dense-vector-jfr
-          path: target/profiles/
+          # Raw recordings include environment and process events.
+          retention-days: 7
+          path: |
+            target/profiles/revision.txt
+            target/profiles/fixture.txt
+            target/profiles/*.summary.txt
+            target/profiles/*.hotspots.txt
+            target/profiles/*.heap.txt

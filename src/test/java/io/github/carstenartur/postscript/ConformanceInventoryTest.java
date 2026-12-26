@@ -16,4 +16,20 @@ class ConformanceInventoryTest {
   for(String name:names) assertTrue(rows.containsKey(name)&&!rows.get(name).equals("missing"),"Untracked "+name);
   for(var entry:rows.entrySet()) if(!entry.getValue().equals("missing")) assertTrue(names.contains(entry.getKey()),"Unregistered "+entry.getKey());
  }
+ @Test void transcribedNamesResolveInRunningInterpreter() throws Exception {
+  var names=new LinkedHashSet<String>();
+  for(String line:Files.readAllLines(Path.of("docs/plrm-8.1.txt"))){
+   if(line.startsWith("#")||line.isBlank())continue;
+   for(String name:line.strip().split("\\s+"))assertTrue(names.add(name),name);
+  }
+  assertEquals(343,names.size());
+  var job=new StringBuilder("0 1 defineuserobject ");
+  for(String name:names)job.append("(").append(name).append(") cvn where {pop true} {false} ifelse ");
+  var interpreter=new Interpreter(100000,new PortableTrueType());
+  for(var result:List.of(interpreter.executeObjects(job.toString()),interpreter.executeStreaming(job.toString()))){
+   assertEquals(names.size(),result.size());
+   int n=0;
+   for(String name:names)assertEquals(Boolean.TRUE,result.get(n++),name);
+  }
+ }
 }
