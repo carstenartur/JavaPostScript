@@ -73,3 +73,21 @@ extended sampling budget is reserved for graphics with few text marks.
 Repeated half-pixel origins in compact graphics can use a second glyph
 mask phase. Both phases share the same memory limit. These choices are
 heuristics. Report error changes for each page alongside pass counts.
+
+## Long color runs and raster spans
+
+For straight ARGB surfaces of at least 1,048,576 pixels, FAST samples 32
+scanlines to decide whether to use a specialized DEFLATE block. This path
+codes repetitions of the previous pixel at distance one (indexed) or four
+(RGBA). It computes Adler-32 directly over runs. PNG filter None and the
+decoded samples are unchanged. Sizes can increase on individual images.
+The general zlib path remains available for denser images and widths
+outside the 512 to 65536 range.
+
+PREVIEW chooses a shared horizontal glyph phase policy from a bounded
+scan of device origins. Grid alignment, orientation and rounding noise
+at half-pixel ties inform that choice. These thresholds were tuned on
+the regression corpus and need independent validation. Small circular
+markers can use a finer flattening tolerance. Wide triangle and quad
+rows with two crossings in each subrow bypass the coverage array in
+their fully covered interior. The edge bands retain four-by-four sampling.

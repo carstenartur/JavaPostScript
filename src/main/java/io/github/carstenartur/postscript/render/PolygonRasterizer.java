@@ -23,6 +23,7 @@ final class PolygonRasterizer {
     private final int width,height,offset,stride;
     private final double scale,tx,ty;
     private int[] coverage=new int[0];
+    private final int[] starts=new int[4],ends=new int[4];
 
     PolygonRasterizer(BufferedImage image,double scale,double left,double top){
         this.scale=scale;tx=-left*scale;ty=top*scale;
@@ -176,6 +177,8 @@ final class PolygonRasterizer {
         boolean rectangle=!sampled&&n==4&&previous[0]==3
                 &&((x[0]==x[1]&&x[2]==x[3]&&y[0]==y[3]&&y[1]==y[2])
                 ||(y[0]==y[1]&&y[2]==y[3]&&x[0]==x[3]&&x[1]==x[2]))&&x[0]!=x[2];
+        boolean wide=!rectangle&&!sampled&&n<=4&&end-first>=4
+                &&(Math.abs(x[0]-x[1])>=32||Math.abs(x[0]-x[2])>=32);
         boolean sweep=!sampled&&n>=12&&end-first>=8;
         if(sweep)sortEdges(n);
         for(int row=first;row<end;row++){
@@ -184,6 +187,7 @@ final class PolygonRasterizer {
                 rectangleRow(row,rgb);
                 continue;
             }
+            if(wide&&spanRow(row,n,rgb))continue;
             int left=width,right=0;
             for(int sub=0;sub<4;sub++){
                 double sample=row+(sub+.5)*.25;
@@ -223,6 +227,43 @@ final class PolygonRasterizer {
             }
         }
         return true;
+    }
+
+    // Two crossings imply the same filled interval for either winding
+    // rule. Validate all four subrows before writing anything. Fill their
+    // common interior once and count samples only in the two edge bands.
+    private boolean spanRow(int row,int n,int rgb){
+        int left=width,right=0,from=0,to=width;
+        for(int sub=0;sub<4;sub++){
+            if(intersections(n,row+(sub+.5)*.25,false)!=2||cross[0]>=cross[1])return false;
+            int a=Math.max(window.left*4,(int)Math.floor(cross[0]*4));
+            int b=Math.min(window.right*4,(int)Math.ceil(cross[1]*4));
+            starts[sub]=a;
+            ends[sub]=b;
+            from=Math.max(from,(a+3)>>2);
+            to=Math.min(to,b>>2);
+            left=Math.min(left,a>>2);
+            right=Math.max(right,(b+3)>>2);
+        }
+        if(to-from<8)return false;
+        int base=offset+row*stride;
+        Arrays.fill(data,base+from,base+to,rgb);
+        for(int x=left;x<from;x++){
+            int hits=0;
+            for(int a:starts)hits+=Math.clamp(4*x+4-a,0,4);
+            blend(base+x,hits,rgb);
+        }
+        for(int x=to;x<right;x++){
+            int hits=0;
+            for(int b:ends)hits+=Math.clamp(b-4*x,0,4);
+            blend(base+x,hits,rgb);
+        }
+        return true;
+    }
+
+    private void blend(int at,int hits,int rgb){
+        if(hits==16)data[at]=rgb;
+        else if(hits>0)data[at]=over(data[at],rgb,(hits*255+8)/16);
     }
 
     private void rectangleRow(int row,int rgb){

@@ -53,6 +53,39 @@ class PngOutputTest {
         }
     }
 
+    @Test void longRunsDecodeExactlyAcrossLengthAndChunkBoundaries() throws Exception {
+        int w=4097,h=260;
+        int[] pixels=new int[w*h];
+        var view=new BufferedImage(w+7,h+5,BufferedImage.TYPE_INT_ARGB).getSubimage(3,2,w,h);
+        for(int channels:new int[]{1,4}){
+            // Mix 258-byte matches, short tails and all literal values. Leave
+            // the sampled rows flat so this exercises the run encoder.
+            for(int y=0;y<h;y++){
+                int color=channels==4?Integer.rotateLeft(0x01234567*y,7):(y&255)<<24|0x004321ab;
+                java.util.Arrays.fill(pixels,y*w,y*w+1+y,color);
+                java.util.Arrays.fill(pixels,y*w+1+y,(y+1)*w,channels==4?0x00123456:0x004321ab);
+            }
+            if(channels==4){
+                var random=new Random(136);
+                for(int y=0;y<128;y+=8){
+                    for(int i=0;i<w;i++)pixels[y*w+i]=random.nextInt();
+                }
+            }
+            view.setRGB(0,0,w,h,pixels,0,w);
+            var file=directory.resolve("runs-"+channels+".png");
+            PngOutput.write(view,file,PngOutput.Profile.FAST);
+            var bytes=Files.readAllBytes(file);
+            assertEquals(channels==1?3:6,bytes[25]);
+            int chunk=8;
+            while(!"IDAT".equals(new String(bytes,chunk+4,4,StandardCharsets.US_ASCII))){
+                chunk+=12+java.nio.ByteBuffer.wrap(bytes,chunk,4).getInt();
+            }
+            assertEquals(5,bytes[chunk+10]&7);
+            assertArrayEquals(pixels,ImageIO.read(file.toFile()).getRGB(0,0,w,h,null,0,w));
+            if(channels==4)checkChunks(file);
+        }
+    }
+
     @Test void exactPaletteHandlesRunsStrideAndHiddenColors() throws Exception {
         int w=4099,h=66;
         var parent=new BufferedImage(w+7,h+5,BufferedImage.TYPE_INT_ARGB);

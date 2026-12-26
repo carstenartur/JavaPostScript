@@ -8,10 +8,7 @@ import java.util.zip.Adler32;
 
 /** RFC 1950/1951 stream for flat graphics. One fixed-code block, only distance 4
  * matches, no dictionary search. Keep the same unfiltered RGBA rows as FAST. */
-final class SparsePng {
-    private final DataOutputStream out;
-    private final byte[] buffer=new byte[32768];
-    private int used,bits,pending;
+final class SparsePng extends PngBitStream {
     private static final int[] LENGTH=new int[65];
     static {
         // RFC 1951 section 3.2.5. Prepack length, extra bits and distance for
@@ -30,7 +27,7 @@ final class SparsePng {
         }
     }
 
-    private SparsePng(DataOutputStream out){this.out=out;}
+    private SparsePng(DataOutputStream out){super(out);}
 
     static boolean suitable(BufferedImage image){
         int w=image.getWidth(),h=image.getHeight();
@@ -70,9 +67,7 @@ final class SparsePng {
             }
         }
         emit(0,7); // end of block
-        if(bits!=0)emit(0,8-bits);
-        for(int shift=24;shift>=0;shift-=8)emit((int)(adler.getValue()>>>shift)&255,8);
-        if(used>0)RasterPng.chunk(out,"IDAT",buffer,used);
+        trailer((int)adler.getValue());
     }
 
     private void runs(int[] pixels,int n,byte[] bytes)throws IOException{
@@ -96,19 +91,5 @@ final class SparsePng {
     private void literal(int value)throws IOException{
         if(value<144)emit(Integer.reverse(value+48)>>>24,8);
         else emit(Integer.reverse(value+256)>>>23,9);
-    }
-
-    private void emit(int value,int width)throws IOException{
-        pending|=value<<bits;
-        bits+=width;
-        while(bits>=8){
-            buffer[used++]=(byte)pending;
-            if(used==buffer.length){
-                RasterPng.chunk(out,"IDAT",buffer);
-                used=0;
-            }
-            pending>>>=8;
-            bits-=8;
-        }
     }
 }

@@ -30,7 +30,7 @@ final class PngPalette {
         return palette;
     }
 
-    private static int next(int[] pixels,int i,int end){
+    static int next(int[] pixels,int i,int end){
         if(i+1==end||pixels[i]!=pixels[i+1])return i+1;
         int run=Arrays.mismatch(pixels,i,end-1,pixels,i+1,end);
         return run<0?end:i+run+1;
@@ -65,10 +65,15 @@ final class PngPalette {
         RasterPng.chunk(out,"tRNS",alpha);
     }
 
+    int lookup(int pixel)throws IOException{
+        int entry=index(pixel,false);
+        if(entry<0)throw new IOException("Image changed during PNG encoding");
+        return entry;
+    }
+
     void pack(int[] pixels,int count,byte[] buffer,int offset)throws IOException{
         for(int i=0;i<count;){
-            int entry=index(pixels[i],false);
-            if(entry<0)throw new IOException("Image changed during PNG encoding");
+            int entry=lookup(pixels[i]);
             int end=next(pixels,i,count);
             Arrays.fill(buffer,offset+i,offset+end,(byte)entry);
             i=end;

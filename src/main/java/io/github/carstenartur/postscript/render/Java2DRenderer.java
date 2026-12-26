@@ -156,14 +156,14 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
             var path=new Path2D.Double();
             var scan=conversion==ScanConversion.POLYGON?new PolygonRasterizer(image,pixelsPerPoint,v.x(),top):null;
             var active=scan;
-            var glyphs=new GlyphMasks(page,pagePixels,v.x(),pixelsPerPoint);
+            var glyphs=new GlyphMasks(page,pagePixels,v.x(),v.y(),pixelsPerPoint);
             var stencils=new Stencils(w,h);
             // Only supersample compact graphics. Keep work and temporary storage bounded.
             // Reserve the extended sampling budget for dense graphics.
             // Text already has its own mask sampler and cache.
             int marks=page.drawings().size();
             boolean dense=edge!=null&&pagePixels<=3000000&&marks>=512&&marks<=24000
-                    &&glyphs.textMarks<=marks/4&&glyphs.textMarks<=256
+                    &&glyphs.textMarks<=marks/4&&glyphs.textMarks<=384
                     &&(marks<=12288||page.drawings().stream().limit(512)
                     .filter(d->!d.path().isEmpty()&&d.path().getLast() instanceof Close).count()>=128);
             boolean compact=pagePixels<=550000||dense&&pagePixels<=256L*page.drawings().size();
@@ -238,8 +238,7 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
                     if(edge!=null&&!glyph.isEmpty()){
                         var m=d.strokeMatrix();
                         double x=(m.e()-v.x())*pixelsPerPoint,y=(top-m.f())*pixelsPerPoint;
-                        double epsilon=(pagePixels<=550000&&GlyphMasks.onGrid(x,y)
-                                ||glyphs.large(m.a()*pixelsPerPoint))?1e-7:0;
+                        double epsilon=glyphs.roundingEpsilon;
                         path.transform(AffineTransform.getTranslateInstance((Math.floor(x+.5+epsilon)-x)/pixelsPerPoint,(y-Math.floor(y+.5+epsilon))/pixelsPerPoint));
                     }
                     if(strip&&outside(path,bottom,top,guard))continue;
@@ -334,10 +333,16 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
                         local=flattenWithTangents(local,scale);
                     }
                     if(sampleStroke&&!aligned&&scale>0&&deviceWidth<0.5&&d.path().size()<=64
-                            &&!d.path().isEmpty()&&d.path().getLast() instanceof Close&&sampler.flatten(d)){
+                            &&!d.path().isEmpty()&&d.path().getLast() instanceof Close
+                            &&sampler.flatten(d,deviceWidth)){
                         // Flatten thin closed curves before offsetting the two edges.
                         var flat=new Path2D.Double();
-                        flat.append(new java.awt.geom.FlatteningPathIterator(local.getPathIterator(null),0.5/scale,7),false);
+                        double tolerance=0.5;
+                        if(d.path().size()==6&&d.path().get(1) instanceof Curve&&d.path().get(4) instanceof Curve){
+                            var bounds=local.getBounds2D();
+                            if(Math.max(bounds.getWidth(),bounds.getHeight())*scale<=8)tolerance=0.0625;
+                        }
+                        flat.append(new java.awt.geom.FlatteningPathIterator(local.getPathIterator(null),tolerance/scale,7),false);
                         local=flat;
                     }
                     var outline=stroke.createStrokedShape(local);
@@ -420,11 +425,18 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
             budget=dense?4194304:524288;
         }
 
-        boolean flatten(Drawing d){
-            if(dense||d.lineJoin()==BasicStroke.JOIN_ROUND&&d.lineCap()==BasicStroke.CAP_ROUND)return true;
-            // Keep standalone strokes and mixed line/curve contours analytic.
+        boolean flatten(Drawing d,double deviceWidth){
+            if(dense)return true;
             var path=d.path();
-            return icon&&path.size()>=6&&path.subList(1,path.size()-1).stream().allMatch(Curve.class::isInstance);
+            int n=path.size();
+            if(icon&&n>=6&&path.subList(1,n-1).stream().allMatch(Curve.class::isInstance))return true;
+            if(deviceWidth<0.1)return false;
+            if(d.lineJoin()==BasicStroke.JOIN_ROUND&&d.lineCap()==BasicStroke.CAP_ROUND)return true;
+            // Preserve analytic edges in complex artwork. Flatten simple
+            // clipped outlines and short, broad circular markers.
+            if(n<6||n>12)return false;
+            return d.clip()!=null||n>10&&path.get(1) instanceof Line
+                    ||n==6&&path.get(1) instanceof Curve&&path.get(4) instanceof Curve&&deviceWidth>=0.4;
         }
 
         private int area,count;
@@ -534,34 +546,65 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
         private final java.util.IdentityHashMap<java.util.List<Segment>,Tile> tiles=new java.util.IdentityHashMap<>();
         private final java.util.IdentityHashMap<java.util.List<Segment>,Tile> halfTiles=new java.util.IdentityHashMap<>();
         private int area,segments;
-        // Keep the extra mask phase for small grid-fitted graphics and
-        // continuous-position, normalized glyphs. Long text runs share tiles.
-        private final boolean usePhase,compact,shortRun;
-        boolean large(double sx){
-            return shortRun&&Math.abs(sx)>0.125;
-        }
-        static boolean onGrid(double x,double y){
+        private final int textMarks;
+        private final boolean snapX;
+        private final double roundingEpsilon;
+
+        private static boolean onGrid(double x,double y){
             return Math.abs(x*2-Math.rint(x*2))<1e-7&&Math.abs(y*2-Math.rint(y*2))<1e-7;
         }
-        private final int textMarks;
 
-        GlyphMasks(Page page,long pixels,double left,double scale){
+        GlyphMasks(Page page,long pixels,double left,double bottom,double scale){
             int marks=page.drawings().size();
-            int text=0,ties=0;
+            int text=0,ties=0,grid=0,turn=0,above=0,yTies=0,below=0;
             // Spend cache space on a second phase when half-pixel origins
             // recur throughout a compact graphic. Bound the preflight pass.
-            if(pixels<=3000000&&marks<=24000){
+            if(marks<=24000){
                 for(var d:page.drawings()){
                     if(d.glyphOutline().isEmpty())continue;
                     text++;
                     double x=(d.strokeMatrix().e()-left)*scale;
-                    if(Math.abs(x-Math.floor(x)-.5)<1e-7)ties++;
+                    if(Math.abs(x-Math.floor(x)-.5)<1e-7){
+                        ties++;
+                        // Use the identical evaluation order as the AWT transform.
+                        double deviceX=d.strokeMatrix().e()*scale-left*scale;
+                        if(deviceX>Math.floor(x)+.5)above++;
+                        if(deviceX<Math.floor(x)+.5)below++;
+                    }
+                    double y=(d.strokeMatrix().f()-bottom)*scale;
+                    if(onGrid(x,y))grid++;
+                    if(Math.abs(y-Math.floor(y)-.5)<1e-7)yTies++;
+                    if(d.strokeMatrix().b()!=0)turn++;
                 }
             }
             textMarks=text;
-            compact=pixels<=2000000;
-            usePhase=marks<=32&&pixels<=131072||compact&&text>=32&&ties*8>=text;
-            shortRun=marks<=1024;
+            // Grid-fitted text keeps one glyph mask per scale. Continuous
+            // origins can use a second phase within the same tile budget.
+            boolean large=pixels>2000000;
+            boolean textGrid=large&&grid*10>=text*9&&turn*2<text&&marks*2<text*3;
+            boolean labels=pixels>550000&&grid==text&&marks>text*8&&text<32;
+            boolean offGrid=grid*2<text;
+            boolean longRun=large&&text>=512&&offGrid
+                    ||pixels<=550000&&text>256&&grid==0&&ties*32<text;
+            // Keep a consistent bias within a run if floating-point
+            // evaluation repeatedly displaces ties to the same side.
+            boolean displaced=ties==above&&(large||marks<128)
+                    ||large&&ties==below&&ties>=8&&yTies==0
+                    ||large&&offGrid&&ties>=16&&above*5>=ties*4&&yTies>0
+                    ||pixels>131072&&text<32&&offGrid&&ties<=2&&above>0;
+            boolean sparse=(text<=256||yTies>0)&&pixels>550000&&grid>0&&offGrid&&ties>=3&&ties*16<text
+                    &&yTies*3<text&&above*4<=ties&&(below>0||yTies>0&&yTies<ties);
+            // Sparse labels interleaved with linework often have no
+            // common grid. Avoid a second mask for isolated placements.
+            boolean isolated=yTies==0&&grid==0&&turn==0&&text>32&&ties<=2&&pixels<=131072;
+            boolean linework=large&&yTies==0&&marks>text*16&&offGrid&&ties*4<text;
+            boolean rotated=pixels>=8000000&&turn*10>text&&turn*2<text&&text>=64&&ties*8<text&&(grid>0||yTies>0);
+            boolean captions=large&&turn>0&&grid==0&&yTies==0&&ties*8<text&&above>0&&below>=above;
+            snapX=ties>0&&(textGrid||labels||longRun||displaced||sparse||isolated||linework||rotated||captions);
+            boolean pairedAxes=turn*2==text&&offGrid;
+            boolean snapY=textGrid&&pixels>=8000000&&ties*3>=text
+                    ||longRun&&text>1024||pairedAxes||snapX&&turn>0&&above>0&&large&&ties>=8;
+            roundingEpsilon=snapY?0:1e-7;
         }
         private io.github.carstenartur.postscript.GraphicsModel.Color lastPaint;
         private int rgb;
@@ -597,8 +640,7 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
                 lastPaint=color;
             }
             // Retain the half-pixel phase when a glyph lands exactly between columns.
-            boolean grid=onGrid(ox,oy);
-            boolean half=(usePhase||large(sx))&&Math.abs(ox-Math.floor(ox)-0.5)<1e-7;
+            boolean half=!snapX&&Math.abs(ox-Math.floor(ox)-0.5)<1e-7;
             var cache=half?halfTiles:tiles;
             var tile=cache.get(glyph);
             if(tile==null||Double.compare(tile.sx(),sx)!=0||Double.compare(tile.sy(),sy)!=0||tile.rgb()!=rgb){
@@ -625,8 +667,7 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
                 area+=w*h;cache.put(glyph,tile);
             }
             int left=(int)(half?Math.floor(ox):Math.ceil(ox-0.5));
-            double epsilon=(compact&&grid||usePhase||large(sx))?1e-7:0;
-            blit(g,tile.image(),left+tile.left(),(int)Math.floor(oy+0.5+epsilon)+tile.top());
+            blit(g,tile.image(),left+tile.left(),(int)Math.floor(oy+0.5+roundingEpsilon)+tile.top());
             return true;
         }
     }

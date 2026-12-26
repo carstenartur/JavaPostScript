@@ -89,6 +89,10 @@ public final class PngOutput {
             for(int i=0;i<256;i++)alpha[i]=(byte)i;
             RasterPng.chunk(out,"tRNS",alpha);
         }else RasterPng.header(out,width,height);
+        if(large&&RunPng.write(image,out,indexed,palette)){
+            RasterPng.chunk(out,"IEND",new byte[0]);
+            return;
+        }
         int channels=indexed?1:4;
         int[] pixels=new int[Math.min(width,2048)];
         // Pack several short scanlines per native call, keeping scratch space bounded.

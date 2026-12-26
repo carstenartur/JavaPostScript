@@ -23,6 +23,20 @@ class PolygonRasterizerTest {
         return result;
     }
 
+    @Test void wideSpansMatchTheGeneralWindingRule(){
+        var target=new BufferedImage(211,80,BufferedImage.TYPE_INT_ARGB);
+        var reference=new BufferedImage(211,80,BufferedImage.TYPE_INT_ARGB);
+        var direct=new PolygonRasterizer(target,1,0,80);
+        var general=new PolygonRasterizer(reference,1,0,80);
+        for(int i=0;i<32;i++){
+            double x=i*.125-1,y=i*.25+4;
+            int color=(i&1)==0?RED:BLUE;
+            assertTrue(direct.fill(path(x,y,222,y,101.125,79,31,45.125),color));
+            assertTrue(general.fill(path(x,y,50,y,222,y,101.125,79,31,45.125),color));
+            assertArrayEquals(reference.getRGB(0,0,211,80,null,0,211),target.getRGB(0,0,211,80,null,0,211));
+        }
+    }
+
     @Test void rectangleRowsMatchGeneralScanConversion(){
         var reference=new BufferedImage(32,32,BufferedImage.TYPE_INT_ARGB);
         var general=new PolygonRasterizer(reference,1,0,32);
