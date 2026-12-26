@@ -1,0 +1,132 @@
+package io.github.carstenartur.postscript;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import io.github.carstenartur.postscript.GraphicsModel.*;
+
+/** Bounded, AWT-free outline reader for glyf-based TrueType sfnt fonts.
+ *  Hinting, variations and CFF are intentionally not interpreted. */
+public final class PortableTrueType implements FontMetricsProvider {
+    @Override public Point advance(String fontName,String text){throw new IllegalArgumentException("unsupported font metrics: "+fontName);}
+    @Override public EmbeddedFont embeddedTrueType(byte[] sfnt){return new Face(sfnt);}
+    private record Table(int offset,int size){}
+    private record Vertex(double x,double y,boolean on){}
+    private static IllegalArgumentException invalid(){return new IllegalArgumentException("invalidfont: TrueType data");}
+    private static final class Face implements EmbeddedFont {
+        private final byte[] bytes;
+        private final Table glyf,hmtx,loca;
+        private final int units,glyphs,metrics,locationFormat;
+        Face(byte[] sfnt){
+            if(sfnt.length>1_000_000)throw new IllegalArgumentException("limitcheck: sfnt bytes");
+            bytes=sfnt;check(0,12,bytes.length);if(u32(0)!=0x10000)throw invalid();
+            int number=u16(4);if(number>128)throw invalid();check(12,number*16,bytes.length);
+            Map<String,Table> tables=new HashMap<>();
+            for(int i=0;i<number;i++){
+                int pos=12+16*i;String tag=new String(bytes,pos,4,java.nio.charset.StandardCharsets.ISO_8859_1);
+                long offset=u32(pos+8),length=u32(pos+12);
+                if(offset>bytes.length||length>bytes.length-offset||tables.put(tag,new Table((int)offset,(int)length))!=null)throw invalid();
+            }
+            Table head=table(tables,"head",54),maxp=table(tables,"maxp",6),hhea=table(tables,"hhea",36);
+            units=u16(head.offset+18);locationFormat=s16(head.offset+50);glyphs=u16(maxp.offset+4);metrics=u16(hhea.offset+34);
+            if(units<16||units>16384||glyphs<1||metrics<1||metrics>glyphs||locationFormat<0||locationFormat>1)throw invalid();
+            glyf=table(tables,"glyf",0);hmtx=table(tables,"hmtx",metrics*4+(glyphs-metrics)*2);
+            loca=table(tables,"loca",(glyphs+1)*(locationFormat==0?2:4));
+        }
+        private Table table(Map<String,Table> tables,String name,int min){Table t=tables.get(name);if(t==null||t.size<min)throw invalid();return t;}
+        private static void check(int p,int n,int end){if(p<0||n<0||p>end||n>end-p)throw invalid();}
+        private int u8(int p){return Byte.toUnsignedInt(bytes[p]);}
+        private int u16(int p){return u8(p)*256+u8(p+1);}
+        private int s16(int p){return (short)u16(p);}
+        private long u32(int p){return ((long)u16(p)<<16)|u16(p+2);}
+        private int location(int index){
+            long offset=locationFormat==0?2L*u16(loca.offset+2*index):u32(loca.offset+4*index);
+            if(offset>glyf.size)throw invalid();return glyf.offset+(int)offset;
+        }
+        @Override public Glyph glyph(int index,boolean outline){
+            if(index<0||index>=glyphs)throw invalid();
+            var advance=new Point((double)u16(hmtx.offset+Math.min(index,metrics-1)*4)/units,0);
+            if(!outline)return new Glyph(advance,List.of());
+            var contours=read(index,0,new int[]{100000});
+            var path=new ArrayList<Segment>();
+            for(var contour:contours)append(contour,path);
+            return new Glyph(advance,path);
+        }
+        private List<List<Vertex>> read(int index,int depth,int[] budget){
+            if(index<0||index>=glyphs)throw invalid();
+            if(depth>16||--budget[0]<0)throw new IllegalArgumentException("limitcheck: glyph components");
+            int p=location(index),end=location(index+1);
+            if(p==end)return List.of();
+            check(p,10,end);int count=s16(p);p+=10;
+            if(count>=0)return simple(count,p,end,budget);
+            if(count!=-1)throw invalid();
+            var result=new ArrayList<List<Vertex>>();var parentPoints=new ArrayList<Vertex>();int flags;
+            do{
+                check(p,4,end);flags=u16(p);int child=u16(p+2);p+=4;
+                boolean words=(flags&1)!=0,xy=(flags&2)!=0;int a,b;
+                if(words){check(p,4,end);a=xy?s16(p):u16(p);b=xy?s16(p+2):u16(p+2);p+=4;}
+                else{check(p,2,end);a=xy?(byte)u8(p):u8(p);b=xy?(byte)u8(p+1):u8(p+1);p+=2;}
+                double xx=1,yy=1,xyv=0,yx=0;
+                if((flags&8)!=0){check(p,2,end);xx=yy=s16(p)/16384.0;p+=2;}
+                else if((flags&64)!=0){check(p,4,end);xx=s16(p)/16384.0;yy=s16(p+2)/16384.0;p+=4;}
+                else if((flags&128)!=0){check(p,8,end);xx=s16(p)/16384.0;yx=s16(p+2)/16384.0;xyv=s16(p+4)/16384.0;yy=s16(p+6)/16384.0;p+=8;}
+                var childContours=read(child,depth+1,budget);var mapped=new ArrayList<List<Vertex>>();var points=new ArrayList<Vertex>();
+                for(var contour:childContours){
+                    var next=new ArrayList<Vertex>(contour.size());
+                    for(var v:contour){var m=new Vertex(xx*v.x+xyv*v.y,yx*v.x+yy*v.y,v.on);next.add(m);points.add(m);}
+                    mapped.add(next);
+                }
+                double dx,dy;
+                if(xy){dx=a;dy=b;if((flags&2048)!=0){dx=xx*a+xyv*b;dy=yx*a+yy*b;}if((flags&4)!=0){dx=Math.rint(dx);dy=Math.rint(dy);}}
+                else{if(a>=parentPoints.size()||b>=points.size())throw invalid();dx=parentPoints.get(a).x-points.get(b).x;dy=parentPoints.get(a).y-points.get(b).y;}
+                for(var contour:mapped){
+                    var next=new ArrayList<Vertex>(contour.size());
+                    for(var v:contour){var m=new Vertex(v.x+dx,v.y+dy,v.on);next.add(m);parentPoints.add(m);}
+                    result.add(next);
+                }
+            }while((flags&32)!=0);
+            if((flags&256)!=0){check(p,2,end);check(p+2,u16(p),end);}
+            return result;
+        }
+        private List<List<Vertex>> simple(int count,int p,int end,int[] budget){
+            check(p,count*2+2,end);int[] stops=new int[count];int last=-1;
+            for(int i=0;i<count;i++){int stop=u16(p);p+=2;if(stop<=last)throw invalid();stops[i]=last=stop;}
+            int n=last+1;if((budget[0]-=n)<0)throw new IllegalArgumentException("limitcheck: glyph points");
+            int instructions=u16(p);p+=2;check(p,instructions,end);p+=instructions;
+            byte[] flags=new byte[n];
+            for(int i=0;i<n;){check(p,1,end);int flag=u8(p++),repeat=1;if((flag&8)!=0){check(p,1,end);repeat+=u8(p++);}if(repeat>n-i)throw invalid();for(int j=0;j<repeat;j++)flags[i++]=(byte)flag;}
+            int[] xs=new int[n],ys=new int[n];
+            for(int axis=0;axis<2;axis++){
+                int total=0,shortBit=axis==0?2:4,same=axis==0?16:32;int[] coords=axis==0?xs:ys;
+                for(int i=0;i<n;i++){
+                    int flag=flags[i],delta=0;
+                    if((flag&shortBit)!=0){check(p,1,end);delta=u8(p++);if((flag&same)==0)delta=-delta;}
+                    else if((flag&same)==0){check(p,2,end);delta=s16(p);p+=2;}
+                    total+=delta;coords[i]=total;
+                }
+            }
+            var result=new ArrayList<List<Vertex>>();int start=0;
+            for(int stop:stops){var contour=new ArrayList<Vertex>();for(int i=start;i<=stop;i++)contour.add(new Vertex(xs[i],ys[i],(flags[i]&1)!=0));result.add(contour);start=stop+1;}
+            return result;
+        }
+        private static Vertex mid(Vertex a,Vertex b){return new Vertex((a.x+b.x)/2,(a.y+b.y)/2,true);}
+        private Point point(Vertex v){return new Point(v.x/units,v.y/units);}
+        private void append(List<Vertex> points,List<Segment> path){
+            int n=points.size();if(n==0)return;
+            Vertex first=points.getFirst(),last=points.getLast(),start=first.on?first:last.on?last:mid(last,first),current=start;
+            path.add(new Move(point(start)));int i=first.on?1:0,limit=first.on?n:last.on?n-1:n;
+            for(;i<limit;i++){
+                Vertex v=points.get(i);
+                if(v.on){path.add(new Line(point(v)));current=v;}
+                else {
+                    Vertex next=i+1<limit?points.get(i+1):start,end=next.on?next:mid(v,next);
+                    path.add(new Curve(new Point((current.x+2*v.x)/3/units,(current.y+2*v.y)/3/units),
+                        new Point((end.x+2*v.x)/3/units,(end.y+2*v.y)/3/units),point(end)));
+                    current=end;if(next.on&&i+1<limit)i++;
+                }
+            }
+            path.add(new Close());
+        }
+    }
+}

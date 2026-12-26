@@ -6,7 +6,7 @@ import io.github.carstenartur.postscript.GraphicsModel.Matrix;
 
 /** Immutable device-independent, row-major raster samples and image-to-page transform. */
 public final class RasterImage {
-    public enum Format { GRAY8(1), RGB8(3), CMYK8(4), MASK8(1);
+    public enum Format { GRAY8(1), RGB8(3), CMYK8(4), MASK8(1), RGBA8(4);
         private final int components;
         Format(int components){this.components=components;}
         public int components(){return components;}
@@ -48,7 +48,7 @@ public final class RasterImage {
         int first=sample(x,y,0);
         return switch(format){
             case GRAY8,MASK8 -> first*0x010101;
-            case RGB8 -> first<<16|sample(x,y,1)<<8|sample(x,y,2);
+            case RGB8,RGBA8 -> first<<16|sample(x,y,1)<<8|sample(x,y,2);
             case CMYK8 -> {int k=sample(x,y,3);yield (255-Math.min(255,first+k))<<16|(255-Math.min(255,sample(x,y,1)+k))<<8|(255-Math.min(255,sample(x,y,2)+k));}
         };
     }

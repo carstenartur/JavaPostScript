@@ -29,6 +29,18 @@ class DctDecodeTest {
             }
         }
     }
+    @Test void portableBaselineGrayscaleAndRgb() throws Exception {
+        var decoder=new PortableJpegDecoder();
+        for(int type:new int[]{BufferedImage.TYPE_BYTE_GRAY,BufferedImage.TYPE_INT_RGB}){
+            byte[] data=jpeg(type);int n=type==BufferedImage.TYPE_BYTE_GRAY?1:3;
+            byte[] actual=decoder.decode(data,12,7,n,-1),reference=new Java2DDctDecoder().decode(data,12,7,n,-1);
+            int error=0,max=0;
+            for(int j=0;j<actual.length;j++){int d=Math.abs((actual[j]&255)-(reference[j]&255));error+=d;max=Math.max(max,d);}
+            assertTrue(error/(double)actual.length<=2,"JPEG sample MAE "+error/(double)actual.length);
+            assertTrue(max<=8,"JPEG max sample error "+max);
+            assertThrows(IllegalArgumentException.class,()->decoder.decode(Arrays.copyOf(data,data.length-2),12,7,n,-1));
+        }
+    }
     @Test void exactEoiAndImageIntegration() throws Exception {
         byte[] image=jpeg(BufferedImage.TYPE_INT_RGB);
         var out=new ByteArrayOutputStream();out.write("12 7 8 [12 0 0 -7 0 7] currentfile /DCTDecode filter false 3 colorimage\n".getBytes(StandardCharsets.US_ASCII));out.write(image);out.write("\nshowpage".getBytes(StandardCharsets.US_ASCII));

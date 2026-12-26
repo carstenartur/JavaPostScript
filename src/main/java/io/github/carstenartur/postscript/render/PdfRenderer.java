@@ -3,6 +3,7 @@ package io.github.carstenartur.postscript.render;
 import io.github.carstenartur.postscript.GraphicsModel;
 import io.github.carstenartur.postscript.GraphicsModel.*;
 import io.github.carstenartur.postscript.RasterImage;
+import io.github.carstenartur.postscript.ContinuousShading;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
@@ -37,6 +38,7 @@ public final class PdfRenderer implements PageRenderer<byte[]> {
         return BigDecimal.valueOf(x).stripTrailingZeros().toPlainString();
     }
     private static String numbers(double... values){var result=new StringBuilder();for(double value:values)result.append(num(value)).append(' ');return result.toString();}
+    private static String array(List<Double> values){var result=new StringBuilder("[");for(double value:values)result.append(num(value)).append(' ');return result.append(']').toString();}
     private static String matrix(Matrix m){return numbers(m.a(),m.b(),m.c(),m.d(),m.e(),m.f())+"cm\n";}
     private static Matrix inverse(Matrix m){
         double det=m.a()*m.d()-m.b()*m.c();
@@ -81,6 +83,14 @@ public final class PdfRenderer implements PageRenderer<byte[]> {
         private int stream(String dict,byte[] data)throws IOException{
             int id=reserve();start(id);out.ascii("<< "+dict+" /Length "+data.length+" >>\nstream\n");out.write(data);out.ascii("\nendstream");end();return id;
         }
+    private String function(ContinuousShading.Function f)throws IOException{
+        String common=" /Domain "+array(f.domain())+(f.range().isEmpty()?"":" /Range "+array(f.range()));
+        return switch(f){
+            case ContinuousShading.Exponential e -> "<< /FunctionType 2"+common+" /C0 "+array(e.c0())+" /C1 "+array(e.c1())+" /N "+num(e.exponent())+" >>";
+            case ContinuousShading.Sampled t -> stream("/FunctionType 0"+common+" /Size ["+t.size()+"] /BitsPerSample "+t.bits()+" /Order 1 /Encode "+array(t.encode())+" /Decode "+array(t.decode()),t.data())+" 0 R";
+            case ContinuousShading.Stitching t -> {var b=new StringBuilder("<< /FunctionType 3"+common+" /Functions [");for(var child:t.functions())b.append(function(child)).append(' ');yield b+"] /Bounds "+array(t.bounds())+" /Encode "+array(t.encode())+" >>";}
+        };
+    }
         private int image(Drawing drawing,boolean alpha)throws IOException{
             var raster=drawing.raster();boolean gray=alpha||raster.format()==RasterImage.Format.GRAY8;
             var bytes=new ByteArrayOutputStream();
@@ -89,7 +99,7 @@ public final class PdfRenderer implements PageRenderer<byte[]> {
                 for(int y=0;y<raster.height();y++){
                     int at=0;
                     for(int x=0;x<raster.width();x++){
-                        if(gray)row[at++]=(byte)raster.sample(x,y,0);
+                        if(gray)row[at++]=(byte)raster.sample(x,y,alpha&&raster.format()==RasterImage.Format.RGBA8?3:0);
                         else {
                             int rgb=raster.format()==RasterImage.Format.MASK8?color(drawing.color()):raster.rgb(x,y);
                             row[at++]=(byte)(rgb>>>16);row[at++]=(byte)(rgb>>>8);row[at++]=(byte)rgb;
@@ -99,20 +109,25 @@ public final class PdfRenderer implements PageRenderer<byte[]> {
                 }
             }
             String mask="";
-            if(!alpha&&raster.format()==RasterImage.Format.MASK8)mask=" /SMask "+image(drawing,true)+" 0 R";
+            if(!alpha&&(raster.format()==RasterImage.Format.MASK8||raster.format()==RasterImage.Format.RGBA8))mask=" /SMask "+image(drawing,true)+" 0 R";
             return stream("/Type /XObject /Subtype /Image /Width "+raster.width()+" /Height "+raster.height()+" /BitsPerComponent 8 /ColorSpace "+(gray?"/DeviceGray":"/DeviceRGB")+" /Filter /FlateDecode"+mask,bytes.toByteArray());
         }
         private int color(Color color){return ((int)Math.round(color.red()*255)<<16)|((int)Math.round(color.green()*255)<<8)|(int)Math.round(color.blue()*255);}
         public void addPage(Page page,Viewport viewport)throws IOException{
             if(finished)throw new IllegalStateException("PDF finished");Objects.requireNonNull(page);Objects.requireNonNull(viewport);
-            var data=new ByteArrayOutputStream();var content=new Limited(data,maxBytes-out.count);var resources=new StringBuilder();int imageIndex=0;
+            var data=new ByteArrayOutputStream();var content=new Limited(data,maxBytes-out.count);var resources=new StringBuilder();var shades=new StringBuilder();int imageIndex=0,shadeIndex=0;
             content.ascii("q\n"+matrix(new Matrix(1,0,0,1,-viewport.x(),-viewport.y())));
             for(var drawing:page.drawings()){
                 content.ascii("q\n");
                 for(var clip=drawing.clip();clip!=null;clip=clip.parent()){
                     path(content,clip.path(),Matrix.identity());content.ascii(clip.evenOdd()?"W* n\n":"W n\n");
                 }
-                if(drawing.raster()!=null){
+                if(drawing.shading()!=null){
+                    var shade=drawing.shading();String name="Sh"+(++shadeIndex);int object=reserve();
+                    object(object,"<< /ShadingType "+shade.type()+" /ColorSpace /"+shade.colorSpace()+" /Coords "+array(shade.coords())+" /Domain "+array(shade.domain())+" /Extend ["+shade.extendStart()+" "+shade.extendEnd()+"] /Function "+function(shade.function())+" >>");
+                    shades.append("/").append(name).append(" ").append(object).append(" 0 R ");
+                    content.ascii(matrix(shade.matrix())+"/"+name+" sh\n");
+                }else if(drawing.raster()!=null){
                     var raster=drawing.raster();String name="Im"+(++imageIndex);int image=image(drawing,false);
                     resources.append('/').append(name).append(' ').append(image).append(" 0 R ");
                     var m=raster.imageToPage().concat(new Matrix(raster.width(),0,0,-raster.height(),0,raster.height()));
@@ -132,7 +147,7 @@ public final class PdfRenderer implements PageRenderer<byte[]> {
                 content.ascii("Q\n");
             }
             content.ascii("Q\n");int contents=stream("",data.toByteArray());int id=reserve();
-            object(id,"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 "+numbers(viewport.width(),viewport.height())+"] /Resources << /XObject << "+resources+" >> >> /Contents "+contents+" 0 R >>");pages.add(id);
+            object(id,"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 "+numbers(viewport.width(),viewport.height())+"] /Resources << /XObject << "+resources+" >> /Shading << "+shades+" >> >> /Contents "+contents+" 0 R >>");pages.add(id);
         }
         public void finish()throws IOException{
             if(finished)throw new IllegalStateException("PDF finished");

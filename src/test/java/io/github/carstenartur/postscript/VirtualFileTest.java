@@ -15,6 +15,10 @@ class VirtualFileTest {
         var values=i.executeObjects("/f (lines) (r) file def f bytesavailable f 4 string readline f 4 string readline f 4 string readline f status f resetfile f read f closefile f status (code) run");
         assertEquals(List.of(12.0,"abc",true,"def",true,"xyz",false,true,97.0,true,false,5.0),values.stream().map(v->v instanceof PsString?v.toString():v).toList());
     }
+    @Test void seekAndPosition(){
+        assertEquals(List.of(0.0,97.0,true,1.0,102.0,true,8.0),i.executeObjects("/f (lines) (r) file def f fileposition f read f fileposition f 7 setfileposition f read f fileposition"));
+        assertThrows(IllegalArgumentException.class,()->i.executeObjects("(lines) (r) file 99 setfileposition"));
+    }
     @Test void writesAreAuthorizedAndBounded(){
         i.executeObjects("/f (output) (w) file def f (abc) writestring f 10 write f closefile (hello) print flush");
         assertArrayEquals(bytes("abc\n"),files.output("output"));

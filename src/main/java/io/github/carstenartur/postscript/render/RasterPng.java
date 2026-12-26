@@ -31,6 +31,7 @@ final class RasterPng {
                         int first=raster.sample(x,y,0);
                         switch(raster.format()){
                             case GRAY8 -> {z.write(first);z.write(first);z.write(first);z.write(255);}
+                            case RGBA8 -> {z.write(first);z.write(raster.sample(x,y,1));z.write(raster.sample(x,y,2));z.write(raster.sample(x,y,3));}
                             case RGB8 -> {z.write(first);z.write(raster.sample(x,y,1));z.write(raster.sample(x,y,2));z.write(255);}
                             case CMYK8 -> {int rgb=raster.rgb(x,y);z.write(rgb>>>16);z.write(rgb>>>8);z.write(rgb);z.write(255);}
                             case MASK8 -> {z.write((int)Math.round(c.red()*255));z.write((int)Math.round(c.green()*255));z.write((int)Math.round(c.blue()*255));z.write(first);}

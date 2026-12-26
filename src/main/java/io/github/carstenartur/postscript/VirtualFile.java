@@ -37,7 +37,9 @@ final class VirtualFile {
         if(output.size()>=outputLimit)throw new IllegalArgumentException("limitcheck: virtual file output");
         output.write(value);
     }
-    void reset(){cursor();cursor=new Lexer.Cursor(source,tokenLimit,inputLimit);}
+    int position(){return cursor().position();}
+    void seek(int position){cursor().seek(position);}
+    void reset(){seek(0); }
     boolean isOutput(){return output!=null;}
     void flush(){if(!open||output==null)throw new IllegalArgumentException("invalidaccess");policy.commit(name,output.toByteArray());}
     void close(){

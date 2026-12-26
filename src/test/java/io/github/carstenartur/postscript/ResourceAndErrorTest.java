@@ -21,6 +21,13 @@ class ResourceAndErrorTest {
         assertEquals(List.of(true,new Interpreter.Name("undefined")),i.executeObjects("{missingName} stopped $error /errorname get"));
         assertThrows(IllegalArgumentException.class,()->new Interpreter(100).executeObjects("{{} loop} stopped"));
     }
+    @Test void customHandlersAndGlobalResources(){
+        assertEquals(List.of(1.0,0.0,99.0,false),i.executeObjects("errordict /undefinedresult {pop 99} put {1 0 div} stopped"));
+        assertEquals(List.of(7.0),i.executeObjects("errordict /undefined {pop 7} put missingName"));
+        assertEquals(List.of(42.0),i.executeObjects("/s save def true setglobal /shared 42 /ProcSet defineresource pop false setglobal s restore /shared /ProcSet findresource"));
+        assertEquals(List.of(8.0,42.0),i.executeObjects("true setglobal /shared 42 /ProcSet defineresource pop false setglobal /s save def /shared 8 /ProcSet defineresource pop /shared /ProcSet findresource s restore /shared /ProcSet findresource"));
+        assertThrows(IllegalArgumentException.class,()->i.executeObjects("/local 2 array def true setglobal /shared local /ProcSet defineresource"));
+    }
     @Test void vmAndPacking(){
         assertEquals(List.of(0.0,1.0,0.0),i.execute("vmstatus pop pop save vmstatus pop pop exch restore vmstatus pop pop"));
         assertEquals(List.of(false,true,1.0,2.0),i.executeObjects("currentpacking true setpacking currentpacking 1 2 2 packedarray aload pop"));

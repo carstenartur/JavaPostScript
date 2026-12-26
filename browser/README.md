@@ -11,10 +11,18 @@ From the repository root with Java 25, Maven 3.9+ and Node.js 22+:
 ```sh
 mvn -Pbrowser -DskipTests package
 cd browser
+npm ci
 npm run copy
 npm test
+npx playwright install chromium
+npm run test:browser
 npm pack
 ```
+
+The browser test serves the actual generated ES-module and Wasm files over
+HTTP and inspects rendered Canvas pixels in Chromium. Set
+`CHROMIUM_EXECUTABLE` to an existing compatible binary to avoid a download.
+Playwright is only a development dependency, not included in the npm archive.
 
 The generated npm archive installs locally with `npm install /path/to/archive.tgz`.
 No registry publication is part of these commands. The Wasm and JS products
@@ -52,10 +60,12 @@ worker.onmessage = ({ data }) => console.log(data.svg ?? data.error);
 ```
 
 SVG is generated from the same drawing model. The portable entry point
-deliberately lacks desktop-only JPEG decoding, host font metrics/Type 42
-loading, ICC conversion and general clip intersection providers. Embedded
-native Type 1 and supported Type 3 glyphs, paths, color, images and filters
-available in the portable core can be used. The result is a single explicit
+uses portable baseline JPEG decoding, embedded glyf-based unhinted TrueType
+outlines, convex polygon intersections and analytic axial/radial shading
+rasterization. Progressive or multiscan JPEG, desktop host standard-font metrics,
+ICC conversion, general clip geometry and stroke outlines require additional
+providers. Embedded native Type 1 and supported Type 3 glyphs, paths, color,
+images and filters available in the portable core can be used. The result is a single explicit
 viewport, rather than a complete browser print system. The input and step
 limits prevent common runaway loops but are not a complete security sandbox;
 use workers/timeouts and application-level resource limits.

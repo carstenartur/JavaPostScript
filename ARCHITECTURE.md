@@ -58,11 +58,15 @@ and operation budgets remain separate; caught language errors cannot swallow
 hard execution limits.
 
 Page-device metadata travels through the immutable Page record. Tiling fills
-execute the PostScript paint procedure in isolated graphics checkpoints; axial
-and nested radial shading tessellation lives in ShadingPainter and writes the
-same vector model. ClipPathResolver and the embedded TrueType font port keep
-optional desktop geometry/font implementations outside the interpreter.
-Desktop parser/geometry calls are bounded at their input, not a hard sandbox.
+execute the PostScript paint procedure in isolated graphics checkpoints; binary
+masks become bounded run rectangles and pattern strokes use a stroke-outline
+provider. ContinuousShading is an immutable analytic drawing operation.
+PDF emits native Gray/RGB axial and radial shadings; SVG and Java2D sample
+the same analytic parameterization. ShadingPainter retains color-managed CMYK
+tessellation. ClipPathResolver and FontMetricsProvider keep desktop
+geometry/font implementations outside the interpreter. The portable convex
+clip resolver, TrueType glyf outline reader and baseline JPEG decoder supply
+bounded AWT-free alternatives. Parser/geometry limits are not a hard sandbox.
 
 The optional browser Maven profile uses TeaVM to compile the existing core and
 SVG adapter into JS and Wasm GC; it uses separate build output from the regular

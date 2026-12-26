@@ -82,6 +82,7 @@ exit	implemented-unverified
 exp	implemented-unverified
 false	implemented-unverified
 file	partial
+fileposition	partial
 fill	implemented-unverified
 filter	partial
 findfont	partial
@@ -237,5 +238,6 @@ currenthsbcolor	partial
 statusdict	partial
 readhexstring	partial
 eexec	partial
+setfileposition	partial
 setflat	implemented-unverified
 currentflat	implemented-unverified

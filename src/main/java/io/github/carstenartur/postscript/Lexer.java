@@ -124,6 +124,7 @@ public final class Lexer {
             return slice(start,end);
         }
         public int position(){return i;}
+        void seek(int position){if(source==null)throw new IllegalArgumentException("invalidaccess");if(position<0||position>source.length())throw new IllegalArgumentException("rangecheck");i=position;}
         void consumeTokenSeparator(){if(available(i)&&space(at(i))){char c=at(i++);if(c==13&&available(i)&&at(i)==10)i++;}}
         int readHexInto(PsString target,Runnable tick){
             int n=0,high=-1;

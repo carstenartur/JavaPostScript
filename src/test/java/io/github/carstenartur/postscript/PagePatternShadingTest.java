@@ -29,16 +29,33 @@ class PagePatternShadingTest {
         assertEquals(0xff00ff00,image.getRGB(0,1));assertEquals(0,image.getRGB(3,1));
         assertThrows(IllegalArgumentException.class,()->i.render(pattern("2","1 setgray")+"[/Pattern /DeviceRGB] setcolorspace 0 1 0 p setcolor 0 0 8 8 rectfill"));
     }
+    @Test void patternStrokeAndMask(){
+        String ps=pattern("1","1 0 0 setrgbcolor")+"/Pattern setcolorspace p setpattern 2 setlinewidth 0 4 moveto 12 4 lineto stroke";
+        var image=new Java2DRenderer(1,1000).render(i.render(ps),new Viewport(0,0,12,8));
+        assertEquals(0xffff0000,image.getRGB(0,3));assertEquals(0,image.getRGB(3,3));assertEquals(0,image.getRGB(0,1));
+        ps=pattern("1","1 0 0 setrgbcolor")+"/Pattern setcolorspace p setpattern 8 8 scale 2 1 true [2 0 0 -1 0 1] <80> imagemask";
+        image=new Java2DRenderer(1,1000).render(i.render(ps),new Viewport(0,0,8,8));
+        assertEquals(0xffff0000,image.getRGB(0,1));assertEquals(0,image.getRGB(4,1));
+    }
+    @Test void portableConvexClip(){
+        var portable=new Interpreter(100000,new PortableTrueType(),100000,1000,1000,null,null,null,new ConvexClipPathResolver());
+        assertEquals(List.of(5.,5.,10.,10.),portable.execute("0 0 10 10 rectclip 5 5 10 10 rectclip clippath pathbbox"));
+    }
     private static final String FUNCTION="/Function << /FunctionType 2 /Domain [0 1] /C0 [0] /C1 [1] /N 1 >>";
     @Test void axial(){
         var page=i.render("<< /ShadingType 2 /ColorSpace /DeviceGray /Coords [0 0 20 0] /BBox [0 0 20 10] "+FUNCTION+" >> shfill");
-        assertEquals(256,page.drawings().size());
+        assertEquals(1,page.drawings().size());assertNotNull(page.drawings().getFirst().shading());
         var image=new Java2DRenderer(1,1000).render(page,new Viewport(0,0,20,10));
         assertTrue((image.getRGB(2,5)&255)<60);assertTrue((image.getRGB(17,5)&255)>190);
     }
+    @Test void sampledFunction(){
+        var page=i.render("<< /ShadingType 2 /ColorSpace /DeviceGray /Coords [0 0 20 0] /BBox [0 0 20 10] /Function << /FunctionType 0 /Domain [0 1] /Range [0 1] /Size [3] /BitsPerSample 8 /DataSource <00FF00> >> >> shfill");
+        var image=new Java2DRenderer(1,1000).render(page,new Viewport(0,0,20,10));
+        assertTrue((image.getRGB(10,5)&255)>220);assertTrue((image.getRGB(1,5)&255)<60);
+    }
     @Test void radial(){
         var page=i.render("<< /ShadingType 3 /ColorSpace /DeviceGray /Coords [10 10 0 10 10 10] /BBox [0 0 20 20] "+FUNCTION+" >> shfill");
-        assertEquals(256,page.drawings().size());
-        assertThrows(IllegalArgumentException.class,()->i.render("<< /ShadingType 3 /ColorSpace /DeviceGray /Coords [0 0 1 20 20 5] "+FUNCTION+" >> shfill"));
+        assertEquals(1,page.drawings().size());assertNotNull(page.drawings().getFirst().shading());
+        assertNotNull(i.render("<< /ShadingType 3 /ColorSpace /DeviceGray /Coords [0 0 1 20 20 5] "+FUNCTION+" >> shfill").drawings().getFirst().shading());
     }
 }
