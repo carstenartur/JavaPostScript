@@ -111,16 +111,26 @@ public final class PdfRenderer implements PageRenderer<byte[]> {
             if(profile.length>16*1024*1024)throw new IllegalArgumentException("limitcheck: ICC profile");
             return "[/ICCBased "+stream("/N 4 /Alternate /DeviceCMYK",profile)+" 0 R]";
         }
+        private static int quantize(double value,List<Double> decode,int offset,double maximum){
+            double low=decode.get(offset),high=decode.get(offset+1);
+            return (int)Math.round(Math.clamp((value-low)/(high-low),0,1)*maximum);
+        }
+        private static void writeCoordinates(java.io.DataOutputStream out,List<Double> decode,
+                                             double x,double y)throws IOException{
+            out.writeInt(quantize(x,decode,0,4294967295.0));
+            out.writeInt(quantize(y,decode,2,4294967295.0));
+        }
+        private static void writeChannels(java.io.DataOutputStream out,List<Double> decode,
+                                          List<Double> values,int channels)throws IOException{
+            for(int i=0;i<channels;i++)out.writeShort(quantize(values.get(i),decode,4+2*i,65535.0));
+        }
         private int patch(PatchShading mesh)throws IOException{
             var decode=mesh.decode();var data=new ByteArrayOutputStream();
             try(var encoded=new java.io.DataOutputStream(new Limited(data,maxBytes-out.count))){
                 for(var patch:mesh.patches()){
                     encoded.writeByte(0);
-                    for(var p:patch.points()){
-                        encoded.writeInt((int)Math.round(Math.clamp((p.x()-decode.get(0))/(decode.get(1)-decode.get(0)),0,1)*4294967295.0));
-                        encoded.writeInt((int)Math.round(Math.clamp((p.y()-decode.get(2))/(decode.get(3)-decode.get(2)),0,1)*4294967295.0));
-                    }
-                    for(var color:patch.colors())for(int i=0;i<mesh.channels();i++)encoded.writeShort((int)Math.round(Math.clamp((color.get(i)-decode.get(4+2*i))/(decode.get(5+2*i)-decode.get(4+2*i)),0,1)*65535.0));
+                    for(var p:patch.points())writeCoordinates(encoded,decode,p.x(),p.y());
+                    for(var color:patch.colors())writeChannels(encoded,decode,color,mesh.channels());
                 }
             }
             return stream("/ShadingType "+mesh.type()+" /ColorSpace "+colorSpace(mesh)+" /BitsPerCoordinate 32 /BitsPerComponent 16 /BitsPerFlag 8 /Decode "+array(decode)+(mesh.function()==null?"":" /Function "+function(mesh.function())),data.toByteArray());
@@ -132,9 +142,8 @@ public final class PdfRenderer implements PageRenderer<byte[]> {
                 for(var t:mesh.triangles())for(var v:List.of(t.a(),t.b(),t.c())){
                     // Encode independent triangles; winding and interpolation are preserved.
                     encoded.writeByte(0);
-                    encoded.writeInt((int)Math.round(Math.clamp((v.x()-decode.get(0))/(decode.get(1)-decode.get(0)),0,1)*4294967295.0));
-                    encoded.writeInt((int)Math.round(Math.clamp((v.y()-decode.get(2))/(decode.get(3)-decode.get(2)),0,1)*4294967295.0));
-                    for(int i=0;i<mesh.channels();i++)encoded.writeShort((int)Math.round(Math.clamp((v.values().get(i)-decode.get(4+2*i))/(decode.get(5+2*i)-decode.get(4+2*i)),0,1)*65535.0));
+                    writeCoordinates(encoded,decode,v.x(),v.y());
+                    writeChannels(encoded,decode,v.values(),mesh.channels());
                 }
             }
             return stream("/ShadingType 4 /ColorSpace "+colorSpace(mesh)+" /BitsPerCoordinate 32 /BitsPerComponent 16 /BitsPerFlag 8 /Decode "+array(decode)+(mesh.function()==null?"":" /Function "+function(mesh.function())),data.toByteArray());
@@ -178,6 +187,12 @@ public final class PdfRenderer implements PageRenderer<byte[]> {
             var out=new StringBuilder("/");String hex="0123456789ABCDEF";
             for(int i=0;i<name.length();i++){int b=name.charAt(i)&255;if(b>=33&&b<=126&&"()<>[]{}/%#".indexOf(b)<0)out.append((char)b);else out.append('#').append(hex.charAt(b>>>4)).append(hex.charAt(b&15));}
             return out.toString();
+        }
+        private static void drawImage(Limited content,StringBuilder resources,RasterImage raster,
+                                      String name,int image)throws IOException{
+            resources.append('/').append(name).append(' ').append(image).append(" 0 R ");
+            var m=raster.imageToPage().concat(new Matrix(raster.width(),0,0,-raster.height(),0,raster.height()));
+            content.ascii(matrix(m)+"/"+name+" Do\n");
         }
         public void addPage(Page page,Viewport viewport)throws IOException{
             if(finished)throw new IllegalStateException("PDF finished");Objects.requireNonNull(page);Objects.requireNonNull(viewport);
@@ -230,9 +245,7 @@ public final class PdfRenderer implements PageRenderer<byte[]> {
                     var raster=drawing.shading().raster(viewport.x(),viewport.y(),viewport.width(),viewport.height(),columns,rows,1000000);
                     var mapped=Drawing.image(raster,drawing.color(),drawing.clip());
                     String name="Im"+(++imageIndex);int image=image(mapped,false);
-                    resources.append('/').append(name).append(' ').append(image).append(" 0 R ");
-                    var m=raster.imageToPage().concat(new Matrix(raster.width(),0,0,-raster.height(),0,raster.height()));
-                    content.ascii(matrix(m)+"/"+name+" Do\n");
+                    drawImage(content,resources,raster,name,image);
                 }else if(drawing.shading()!=null){
                     var shade=drawing.shading();String name="Sh"+(++shadeIndex);int object;
                     if(shade instanceof ContinuousShading continuous){
@@ -245,9 +258,7 @@ public final class PdfRenderer implements PageRenderer<byte[]> {
                     content.ascii(matrix(shade.matrix())+"/"+name+" sh\n");
                 }else if(drawing.raster()!=null){
                     var raster=drawing.raster();String name="Im"+(++imageIndex);int image=stencil?stencilImage(raster):image(drawing,false);
-                    resources.append('/').append(name).append(' ').append(image).append(" 0 R ");
-                    var m=raster.imageToPage().concat(new Matrix(raster.width(),0,0,-raster.height(),0,raster.height()));
-                    content.ascii(matrix(m)+"/"+name+" Do\n");
+                    drawImage(content,resources,raster,name,image);
                 }else{
                     Matrix transform=Matrix.identity();
                     if(stroke){

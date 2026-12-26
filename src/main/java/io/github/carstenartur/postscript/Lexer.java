@@ -17,6 +17,7 @@ public final class Lexer {
         return c == 0 || c == 9 || c == 10 || c == 12 || c == 13 || c == 32;
     }
     private static boolean delimiter(char c) { return "()<>[]{}/%".indexOf(c) >= 0; }
+    static int hexDigit(int value){return value>='0'&&value<='9'?value-'0':value>='a'&&value<='f'?value-'a'+10:value>='A'&&value<='F'?value-'A'+10:-1;}
     private static boolean digit(char c){return c>='0'&&c<='9';}
     static boolean numberWord(String word){
         int n=word.length(),p=0;
@@ -190,7 +191,7 @@ public final class Lexer {
                     value=readByte();
                     if(value<0)break;
                 }
-                int digit=value>='0'&&value<='9'?value-'0':value>='a'&&value<='f'?value-'a'+10:value>='A'&&value<='F'?value-'A'+10:-1;
+                int digit=Lexer.hexDigit(value);
                 if(digit<0)continue;
                 if(high<0){high=digit;continue;}
                 target.set(n++,(high<<4)|digit);high=-1;

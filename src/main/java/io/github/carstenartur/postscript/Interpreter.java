@@ -1093,18 +1093,36 @@ public final class Interpreter {
             else mutations.set(p.sharedCells(),index,item);
         }
         Procedure bind(Procedure p,int depth,Set<Procedure> seen) {
-            if(!seen.add(p))return p;
-            if(!isWritable(p)&&(!p.packed||noAccessObjects.contains(p)||executeOnlyObjects.contains(p))) return p;
-            if(depth>=128) throw error("execution nesting limit");
-            var body=new ArrayList<Object>(p.body().size());
-            for(Object item:p.body()) {
+            if(seen!=null&&!seen.add(p))return p;
+            if(!isWritable(p)&&(!p.packed||noAccessObjects.contains(p)||executeOnlyObjects.contains(p)))return p;
+            if(depth>=128)throw error("execution nesting limit");
+            // Flat aliases are common in EPS prologues. Only nested procedures
+            // need cycle detection. Keep writes after the scan for VM rollback.
+            Object[] replacements=null;
+            int size=p.body.size();
+            for(int i=0;i<size;i++){
                 tick();
-                if(item instanceof Command c && lookup(c.text()) instanceof Opcode op) body.add(op);
-                else if(item instanceof Procedure nested) body.add(bind(nested,depth+1,seen));
-                else body.add(item);
+                Object item=p.body.get(i);
+                if(replacements!=null)replacements[i]=item;
+                if(item instanceof Command c&&lookup(c.text()) instanceof Opcode op){
+                    if(size==1){
+                        writeProcedure(p,0,op);
+                        return p;
+                    }
+                    if(replacements==null)replacements=p.body.toArray();
+                    replacements[i]=op;
+                }else if(item instanceof Procedure nested){
+                    if(seen==null){
+                        seen=Collections.newSetFromMap(new IdentityHashMap<>());
+                        seen.add(p);
+                    }
+                    // Nested views can alias the enclosing array.
+                    if(replacements==null)replacements=p.body.toArray();
+                    bind(nested,depth+1,seen);
+                }
             }
-            for(int i=0;i<body.size();i++)
-                if(body.get(i)!=p.body.get(i))writeProcedure(p,i,body.get(i));
+            if(replacements!=null)for(int i=0;i<size;i++)
+                if(replacements[i]!=p.body.get(i))writeProcedure(p,i,replacements[i]);
             return p;
         }
         GraphicsModel.Matrix matrix(Object value) {
@@ -1726,8 +1744,7 @@ public final class Interpreter {
             if(currentFont==null)throw error("invalidfont");
             int type=integer(currentFont.get("FontType"));
             if(type==42){
-                var advance=trueTypeText(text,false).advance();var m=matrix(currentFont.get("FontMatrix"));
-                return new GraphicsModel.Point(finite(m.a()*advance.x()+m.c()*advance.y()),finite(m.b()*advance.x()+m.d()*advance.y()));
+                return fontAdvance(trueTypeText(text,false).advance());
             }
             if(type==0){
                 var parent=currentFont;var previousRoot=rootFont;if(rootFont==null)rootFont=parent;double x=0,y=0;
@@ -1745,7 +1762,12 @@ public final class Interpreter {
             if(type!=1||!(currentFont.get("FontName") instanceof Name name))throw error("invalidfont");
             for(int i=0;i<text.length();i++)tick();
             var program=nativeFont();var advance=program==null?fontMetrics.advance(name.text(),text):nativeText(program,text,false).advance();
-            var m=matrix(currentFont.get("FontMatrix"));return new GraphicsModel.Point(finite(m.a()*advance.x()+m.c()*advance.y()),finite(m.b()*advance.x()+m.d()*advance.y()));
+            return fontAdvance(advance);
+        }
+        private GraphicsModel.Point fontAdvance(GraphicsModel.Point advance){
+            var m=matrix(currentFont.get("FontMatrix"));
+            return new GraphicsModel.Point(finite(m.a()*advance.x()+m.c()*advance.y()),
+                    finite(m.b()*advance.x()+m.d()*advance.y()));
         }
         void charPath(String text){
             if(currentFont==null)throw error("invalidfont");
@@ -1981,6 +2003,32 @@ public final class Interpreter {
                 graphics.shade(new ContinuousShading(type,space.name(),boxed(coords),boxed(domain),extend[0],extend[1],function,graphics.matrix(),cmykTransform));
             }finally{graphics.restoreCheckpoint(saved);}
         }
+        private static void validateMeshPrecision(int coordinate,int component,int flag,boolean flagged,String kind){
+            if(!validSampleBits(coordinate)&&coordinate!=24&&coordinate!=32||
+                    !validSampleBits(component)||flagged&&flag!=2&&flag!=4&&flag!=8)
+                throw error("rangecheck: "+kind+" precision");
+        }
+        private static boolean validSampleBits(int bits){
+            return switch(bits){case 1,2,4,8,12,16 -> true;default -> false;};
+        }
+        private byte[] meshData(Object source,String kind,String sourceLabel){
+            int maximum=Math.min(maxImageSamples,limit);
+            if(isFile(source)){
+                var data=new java.io.ByteArrayOutputStream();
+                for(int b;(b=readFile(source))>=0;){
+                    tick();
+                    if(data.size()>=maximum)throw error("limitcheck: "+kind+" data");
+                    data.write(b);
+                }
+                return data.toByteArray();
+            }
+            if(!(source instanceof PsString||source instanceof String))throw error("typecheck: "+sourceLabel);
+            String text=textOperand(source);
+            if(text.length()>maximum)throw error("limitcheck: "+kind+" data");
+            byte[] data=new byte[text.length()];
+            for(int i=0;i<data.length;i++){tick();data[i]=(byte)text.charAt(i);}
+            return data;
+        }
         void patchShade(Dictionary d,int type,GraphicsState.Space space,int components){
             var fn=d.containsKey("Function")?shadingFunction(d.get("Function"),components,1,0):null;
             int values=fn==null?components:1,points=type==6?12:16;
@@ -1989,14 +2037,9 @@ public final class Interpreter {
             if(array!=null)readable(array);
             else{
                 bc=integer(d.get("BitsPerCoordinate"));bv=integer(d.get("BitsPerComponent"));bf=integer(d.get("BitsPerFlag"));
-                if(bc!=1&&bc!=2&&bc!=4&&bc!=8&&bc!=12&&bc!=16&&bc!=24&&bc!=32||
-                   bv!=1&&bv!=2&&bv!=4&&bv!=8&&bv!=12&&bv!=16||bf!=2&&bf!=4&&bf!=8)throw error("rangecheck: patch precision");
+                validateMeshPrecision(bc,bv,bf,true,"patch");
                 decode=numberArray(d.get("Decode"),4+2*values);
-                var data=new java.io.ByteArrayOutputStream();
-                if(isFile(source)){for(int b;(b=readFile(source))>=0;){tick();if(data.size()>=maxImageSamples||data.size()>=limit)throw error("limitcheck: patch data");data.write(b);}}
-                else if(source instanceof PsString||source instanceof String){String t=textOperand(source);if(t.length()>maxImageSamples||t.length()>limit)throw error("limitcheck: patch data");for(int i=0;i<t.length();i++){tick();data.write(t.charAt(i)&255);}}
-                else throw error("typecheck: patch source");
-                binary=data.toByteArray();
+                binary=meshData(source,"patch","patch source");
             }
             var patches=new ArrayList<PatchShading.Patch>();long at=0, end=array!=null?array.size():(long)binary.length*8;
             while(at<end){
@@ -2059,17 +2102,10 @@ public final class Interpreter {
                 }
             }else{
                 int bc=integer(d.get("BitsPerCoordinate")),bv=integer(d.get("BitsPerComponent")),bf=type==4?integer(d.get("BitsPerFlag")):0;
-                if(bc!=1&&bc!=2&&bc!=4&&bc!=8&&bc!=12&&bc!=16&&bc!=24&&bc!=32||
-                   bv!=1&&bv!=2&&bv!=4&&bv!=8&&bv!=12&&bv!=16||type==4&&bf!=2&&bf!=4&&bf!=8)throw error("rangecheck: mesh precision");
+                validateMeshPrecision(bc,bv,bf,type==4,"mesh");
                 double[] decode=numberArray(d.get("Decode"),4+2*values);
-                java.io.ByteArrayOutputStream data=new java.io.ByteArrayOutputStream();
-                if(isFile(source)){
-                    for(int b;(b=readFile(source))>=0;){tick();if(data.size()>=maxImageSamples||data.size()>=limit)throw error("limitcheck: mesh data");data.write(b);}
-                }else if(source instanceof PsString||source instanceof String){
-                    String text=textOperand(source);if(text.length()>maxImageSamples||text.length()>limit)throw error("limitcheck: mesh data");
-                    for(int i=0;i<text.length();i++){tick();data.write(text.charAt(i)&255);}
-                }else throw error("typecheck: mesh data source");
-                byte[] bytes=data.toByteArray();int stride=(bf+2*bc+values*bv+7)/8;
+                byte[] bytes=meshData(source,"mesh","mesh data source");
+                int stride=(bf+2*bc+values*bv+7)/8;
                 if(bytes.length%stride!=0||bytes.length/stride>max)throw error("rangecheck: mesh data length");
                 for(int at=0;at<bytes.length;at+=stride){
                     tick();long offset=(long)at*8;int flag=type==4?(int)meshBits(bytes,offset,bf):0;offset+=bf;
@@ -2943,7 +2979,7 @@ public final class Interpreter {
                             int value=readFile(file);
                             if(value<0)break;
                             if(hex){
-                                int digit=value>='0'&&value<='9'?value-'0':value>='a'&&value<='f'?value-'a'+10:value>='A'&&value<='F'?value-'A'+10:-1;
+                                int digit=Lexer.hexDigit(value);
                                 if(digit<0)continue;
                                 if(high<0){high=digit;continue;}
                                 value=(high<<4)|digit;high=-1;
@@ -3564,7 +3600,7 @@ public final class Interpreter {
                 }
                 case RCHECK -> {Object value=pop();if(!composite(value)) throw error("typecheck");push(!noAccessObjects.contains(value)&&!executeOnlyObjects.contains(value));}
                 case WCHECK -> {Object value=pop();if(!composite(value)) throw error("typecheck");push(isWritable(value));}
-                case BIND -> push(bind(procedure(pop()),depth+1,Collections.newSetFromMap(new IdentityHashMap<>())));
+                case BIND -> push(bind(procedure(pop()),depth+1,null));
                 case CVX -> {
                     Object value=pop();
                     if(value instanceof PsString str)push(stringAccess(str,true));
