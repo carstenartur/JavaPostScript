@@ -22,7 +22,7 @@ public final class Interpreter {
         List<Object> binaryBody(){return body;}
         public Procedure(List<Object> body) {
             this.body=List.copyOf(body);
-            this.instructions=new Instructions(this.body);
+            // Build instructions on first execution, after materialization or binding.
         }
         public List<Object> body() {return body instanceof PsArray?Collections.unmodifiableList(body):body;}
         private void replaceBody(List<Object> replacement) {
@@ -1213,7 +1213,8 @@ public final class Interpreter {
         void rasterImage(RasterImage.Format format,int width,int height,int bits,GraphicsModel.Matrix m,List<?> sources,boolean multiple,double[] decode,int depth,boolean interpolate){
             int components=format.components();
             ImageSamples.validate(bits);
-            if(bits>8&&format==RasterImage.Format.CMYK8&&cmykTransform!=null){
+            boolean identity=ImageSamples.identity(decode);
+            if((bits>8||!identity)&&format==RasterImage.Format.CMYK8&&cmykTransform!=null){
                 // Apply the host transform before 8-bit output quantization.
                 customImage(null,format,null,null,width,height,bits,m,sources,multiple,
                         decode==null?new double[]{0,1,0,1,0,1,0,1}:decode,depth,interpolate);
@@ -1231,8 +1232,6 @@ public final class Interpreter {
             var inverse=new GraphicsModel.Matrix(m.d()/det,-m.b()/det,-m.c()/det,m.a()/det,
                 (m.c()*m.f()-m.d()*m.e())/det,(m.b()*m.e()-m.a()*m.f())/det);
             var placement=graphics.matrix().concat(inverse);
-            boolean identity=true;
-            if(decode!=null)for(int c=0;c<components;c++)if(decode[c*2]!=0||decode[c*2+1]!=1){identity=false;break;}
             byte[] samples=new byte[(int)count];
             if(bits==8&&!multiple&&identity){
                 new ImageInput(sources.getFirst(),depth).copy8(samples);
@@ -2874,7 +2873,11 @@ public final class Interpreter {
             if(file instanceof Lexer.Cursor cursor&&cursor==input)source=cursor;
             else if(file instanceof DecodeFilter||file instanceof VirtualFile)
                 source=new Lexer.Cursor(()->readFile(file),limit,maxSourceChars);
-            else source=new Lexer.Cursor(textOperand(file),limit,maxSourceChars);
+            else if(file instanceof PsString bytes){
+                readable(bytes);
+                if(bytes.length()>maxSourceChars)throw error("lexical limit");
+                source=new Lexer.Cursor(bytes.reader(),limit,maxSourceChars);
+            }else source=new Lexer.Cursor(textOperand(file),limit,maxSourceChars);
             var decoder=new EexecInput(source,this::tick);
             var filtered=new Lexer.Cursor(decoder::read,limit,maxSourceChars);
             var previous=input;

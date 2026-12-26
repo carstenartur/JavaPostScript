@@ -17,7 +17,7 @@ export async function compareCorpus(page) {
       '-r72', '-dGraphicsAlphaBits=4', '-dTextAlphaBits=4', '-sDEVICE=png16m',
       '-sOutputFile=-', '-'], { input: source, timeout: 30000 }).toString('base64');
     const font = name ? (await readFile(path)).toString('base64') : null;
-    const values = await page.evaluate(async ({ source, options, reference, name, font }) => {
+    const values = await page.evaluate(async ({ source, options, reference, name, font, file }) => {
       const { renderSvg, createWasmRenderer } = await import('/index.js');
       const wasm = await createWasmRenderer();
       const decode = text => Uint8Array.from(atob(text), c => c.charCodeAt(0));
@@ -43,13 +43,19 @@ export async function compareCorpus(page) {
         try {
           const actual = await pixels(url);
           if (!actual.some(v => v < 255)) throw Error('Blank canvas');
+          if (file === 'matplotlib-lines') {
+            for (const x of [98, 103, 107, 112, 116]) {
+              const i = 4 * ((h - 8) * w + x);
+              if (Math.abs(actual[i] - expected[i]) > 32) throw Error('PlotMarks mismatch at x=' + x);
+            }
+          }
           let sum = 0;
           for (let i = 0; i < actual.length; i++) sum += Math.abs(expected[i] - actual[i]);
           results.push(sum / (3 * w * h * 255));
         } finally { URL.revokeObjectURL(url); }
       }
       return results;
-    }, { source: source.toString('base64'), options, name, font, reference });
+    }, { source: source.toString('base64'), options, name, font, file, reference });
     console.log(file, 'normalized RGB MAE (JS, Wasm)', values);
     if (!values.every(v => v <= limit)) failures.push(file);
   }

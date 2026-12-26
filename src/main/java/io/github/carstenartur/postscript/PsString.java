@@ -18,6 +18,13 @@ final class PsString {
         java.util.Objects.checkFromIndexSize(start,count,length);
         System.arraycopy(bytes,offset+start,target,destination,count);
     }
+    /** Independent read position within this interval, without a text copy. */
+    java.util.function.IntSupplier reader(){
+        return new java.util.function.IntSupplier(){
+            private int position;
+            @Override public int getAsInt(){return position<length?get(position++):-1;}
+        };
+    }
     int get(int index){return Byte.toUnsignedInt(bytes[offset+java.util.Objects.checkIndex(index,length)]);}
     void set(int index,int value){bytes[offset+java.util.Objects.checkIndex(index,length)]=(byte)value;}
     @Override public String toString(){return new String(bytes,offset,length,StandardCharsets.ISO_8859_1);}

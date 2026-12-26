@@ -29,6 +29,12 @@ class CorpusIT {
                         assertEquals(compiled.interpret(interpreter),page,"Streaming/compiled graphics mismatch: "+file);
                     }
                     var image=new Java2DRenderer(1,10_000_000).render(page,streaming.viewport());
+                    if(file.getFileName().toString().equals("matplotlib-lines.eps")){
+                        // The three tiny Type 3 glyphs could vanish below the page-wide error threshold.
+                        int y=image.getHeight()-8;
+                        for(int x:new int[]{98,107,116})assertEquals(0xff000000,image.getRGB(x,y),"Missing PlotMarks ink");
+                        for(int x:new int[]{103,112})assertEquals(0xffffffff,image.getRGB(x,y),"Joined PlotMarks glyphs");
+                    }
                     javax.imageio.ImageIO.write(image,"png",directory.resolve(file.getFileName()+".png").toFile());
                     report.add(file.getFileName()+"\tRENDERED\t"+page.drawings().size()+" drawings");
                 } catch(IllegalArgumentException e) {

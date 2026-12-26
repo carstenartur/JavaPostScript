@@ -10,6 +10,12 @@ final class ImageSamples {
     private int buffer;
     private int available;
 
+    static boolean identity(double[] decode){
+        if(decode!=null)for(int i=0;i<decode.length;i+=2)
+            if(decode[i]!=0||decode[i+1]!=1)return false;
+        return true;
+    }
+
     static void validate(int bits){
         if(bits!=1&&bits!=2&&bits!=4&&bits!=8&&bits!=12&&bits!=16)
             throw new IllegalArgumentException("rangecheck: image sample depth");
