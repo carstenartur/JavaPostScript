@@ -221,7 +221,13 @@ final class GraphicsState {
         if(!Double.isFinite(p.x())||!Double.isFinite(p.y())) throw new IllegalArgumentException("undefinedresult");
         return p;
     }
-    void move(double x,double y) { current=point(x,y);start=current;if(packed==null)path.add(new Move(current));else packed.move(current.x(),current.y()); }
+    void move(double x,double y) {
+        current=point(x,y);start=current;
+        // A moveto supersedes an empty subpath, including a previous text advance.
+        if(packed!=null)packed.moveTo(current.x(),current.y());
+        else if(!path.isEmpty()&&path.getLast() instanceof Move)path.set(path.size()-1,new Move(current));
+        else path.add(new Move(current));
+    }
     void line(double x,double y) { requireCurrent();current=point(x,y);if(packed==null)path.add(new Line(current));else packed.line(current.x(),current.y()); }
     void curve(double x1,double y1,double x2,double y2,double x3,double y3) {
         requireCurrent();var a=point(x1,y1);var b=point(x2,y2);current=point(x3,y3);
@@ -326,6 +332,14 @@ final class GraphicsState {
         clip=new Clip(segments,evenOdd,clip);
     }
     void shade(Shading shade){if(!nullDevice&&suppressPaint==0){drawings.add(Drawing.shade(colors.transfer.isIdentity()?shade:new TransferredShading(shade,colors.transfer),clip).withThreshold(colors.threshold));copiedUnchanged=false;}}
+    int drawingCount(){return drawings.size();}
+    RasterImage singleStencil(int before){
+        if(drawings.size()!=before+1||!colors.transfer.isIdentity()||patternSpace)return null;
+        var drawing=drawings.getLast();
+        var image=drawing.raster();
+        return image!=null&&image.format()==RasterImage.Format.MASK8&&drawing.clip()==clip
+                &&drawing.color().equals(paintColor())?image:null;
+    }
     void image(RasterImage raster){
         boolean stencil=raster.format()==RasterImage.Format.MASK8;
         if(nullDevice||colors.noInk&&stencil||suppressPaint!=0)return;
@@ -338,9 +352,10 @@ final class GraphicsState {
         drawings.add(Drawing.image(image,paintColor(),clip,ink).withThreshold(colors.threshold));
         copiedUnchanged=false;
     }
-    void paint(Paint paint) {
+    void paint(Paint paint){paint(paint,false);}
+    void paint(Paint paint,boolean text) {
         for(int i=0;i<pathSize();i++) tick.run();
-        if(!nullDevice&&!colors.noInk&&suppressPaint==0&&pathSize()!=0){drawings.add(new Drawing(packed==null?path:packed.snapshot(),paint,paintColor(),width,matrix,miterLimit,lineCap,lineJoin,dash,dashOffset,clip,null,null,paintInk(),colors.threshold));copiedUnchanged=false;}
+        if(!nullDevice&&!colors.noInk&&suppressPaint==0&&pathSize()!=0){var segments=packed==null?path:packed.snapshot();drawings.add(new Drawing(text?new TextPath(segments):segments,paint,paintColor(),width,matrix,miterLimit,lineCap,lineJoin,dash,dashOffset,clip,null,null,paintInk(),colors.threshold));copiedUnchanged=false;}
         clear();
     }
     private static int lineStyle(double value) {

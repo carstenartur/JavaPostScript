@@ -17,6 +17,11 @@ public final class RasterImage {
         this.width=image.width;this.height=image.height;this.samples=image.samples;
         this.format=image.format;this.imageToPage=image.imageToPage;this.interpolate=interpolate;
     }
+    RasterImage translated(double x,double y){
+        var m=imageToPage;
+        var placement=new Matrix(m.a(),m.b(),m.c(),m.d(),m.e()+x,m.f()+y);
+        return takeOwnership(width,height,format,samples,placement,(long)width*height).withInterpolation(interpolate);
+    }
     RasterImage withInterpolation(boolean enabled){return enabled==interpolate?this:new RasterImage(this,enabled);}
     private final int width,height;
     private final Format format;

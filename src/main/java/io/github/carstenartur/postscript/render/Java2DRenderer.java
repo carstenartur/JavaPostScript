@@ -14,7 +14,7 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
     private final double pixelsPerPoint;
     private final long maxPixels;
     /** Geometric outlines or approximate quarter-pixel scan conversion for preview. */
-    public enum StrokeCoverage { GEOMETRIC, QUARTER_PIXEL }
+    public enum StrokeCoverage { GEOMETRIC, QUARTER_PIXEL, PREVIEW }
     private final StrokeCoverage coverage;
     public Java2DRenderer(double pixelsPerPoint,long maxPixels) {
         this(pixelsPerPoint,maxPixels,StrokeCoverage.GEOMETRIC);
@@ -56,6 +56,7 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
             g.scale(pixelsPerPoint,-pixelsPerPoint);
             g.translate(-v.x(),-v.y()-v.height());
+            var edge=coverage==StrokeCoverage.PREVIEW?new BasicStroke((float)(0.25/pixelsPerPoint),0,1):null;
             var originalClip=g.getClip();
             Clip previousClip=null;
             Drawing previousStroke=null;
@@ -84,7 +85,7 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
                     try {
                         boolean identity=t.isIdentity();
                         var local=identity?path:t.createInverse().createTransformedShape(path);
-                        if(previousStroke==null||!sameStroke(previousStroke,d)) {
+                        if(previousStroke==null||!sameStroke(previousStroke,d)||coverage!=StrokeCoverage.GEOMETRIC&&!previousStroke.strokeMatrix().equals(m)) {
                         float[] dash=null;float phase=0;
                         if(!d.dash().isEmpty()) {
                             dash=new float[d.dash().size()];double period=0;
@@ -93,7 +94,7 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
                             phase=(float)(((d.dashOffset()%period)+period)%period);
                         }
                         double width=d.lineWidth();
-                        if(coverage==StrokeCoverage.QUARTER_PIXEL&&width>0){
+                        if(coverage!=StrokeCoverage.GEOMETRIC&&width>0){
                             // Conservative coverage of both edges adds one subpixel on average.
                             // The area scale is an approximation for anisotropic transforms.
                             double scale=pixelsPerPoint*Math.sqrt(Math.abs(t.getDeterminant()));
@@ -109,23 +110,80 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
                             var outline=stroke.createStrokedShape(local);g.fill(identity?outline:t.createTransformedShape(outline));
                         }
                     } catch(NoninvertibleTransformException e) {throw new IllegalArgumentException("Singular stroke",e);}
-                } else g.fill(path);
+                } else {
+                    g.fill(path);
+                    if(edge!=null&&!d.textOutline()&&hasSlopingEdge(d.path())){
+                        // Approximate conservative subpixel coverage only on graphic contours.
+                        // Preserve axis-aligned bars, text hinting boundaries and hairline settings.
+                        g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL,RenderingHints.VALUE_STROKE_PURE);
+                        g.setStroke(edge);
+                        g.draw(path);
+                        g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL,RenderingHints.VALUE_STROKE_DEFAULT);
+                    }
+                }
             }
         } finally {g.dispose();}
         return image;
+    }
+    private static boolean hasSlopingEdge(java.util.List<Segment> segments){
+        Point last=null;
+        for(var segment:segments){
+            if(segment instanceof Curve)return true;
+            if(segment instanceof Move m)last=m.point();
+            else if(segment instanceof Line l){
+                var p=l.point();
+                if(last!=null&&Double.compare(last.x(),p.x())!=0&&Double.compare(last.y(),p.y())!=0)return true;
+                last=p;
+            }else last=null;
+        }
+        return false;
     }
     private void drawRaster(java.awt.Graphics2D g,Drawing drawing){
         var raster=drawing.raster();
         if((long)raster.width()*raster.height()>Math.min(maxPixels,Integer.MAX_VALUE/4))
             throw new IllegalArgumentException("Raster limit");
-        var image=new BufferedImage(raster.width(),raster.height(),BufferedImage.TYPE_INT_ARGB);
-        int[] pixels=((java.awt.image.DataBufferInt)image.getRaster().getDataBuffer()).getData();
         var c=drawing.color();
         int maskColor=new Color((float)c.red(),(float)c.green(),(float)c.blue()).getRGB()&0xffffff;
-        raster.copyArgb(pixels,maskColor);
         var m=raster.imageToPage();
+        var placement=new AffineTransform(m.a(),m.b(),m.c(),m.d(),m.e(),m.f());
+        if(coverage==StrokeCoverage.PREVIEW&&!raster.interpolate()
+                &&raster.format()==io.github.carstenartur.postscript.RasterImage.Format.MASK8
+                &&drawSmallStencil(g,raster,placement,maskColor))return;
+        var image=new BufferedImage(raster.width(),raster.height(),BufferedImage.TYPE_INT_ARGB);
+        int[] pixels=((java.awt.image.DataBufferInt)image.getRaster().getDataBuffer()).getData();
+        raster.copyArgb(pixels,maskColor);
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,raster.interpolate()?RenderingHints.VALUE_INTERPOLATION_BILINEAR:RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
-        g.drawImage(image,new AffineTransform(m.a(),m.b(),m.c(),m.d(),m.e(),m.f()),null);
+        g.drawImage(image,placement,null);
+    }
+    // Downsample small axis-aligned bitmap glyphs on a four-by-four device grid.
+    // Allocate at output size and preserve the device clip during the blit.
+    private boolean drawSmallStencil(java.awt.Graphics2D g,io.github.carstenartur.postscript.RasterImage mask,
+                                     AffineTransform placement,int rgb){
+        var device=g.getTransform();
+        device.concatenate(placement);
+        double sx=device.getScaleX(),sy=device.getScaleY(),tx=device.getTranslateX(),ty=device.getTranslateY();
+        if(!(sx>0&&sy>0&&sx<=0.5&&sy<=0.5&&Math.abs(tx)<1e8&&Math.abs(ty)<1e8)
+                ||Double.compare(Math.abs(device.getShearX()),0)!=0||Double.compare(Math.abs(device.getShearY()),0)!=0)return false;
+        int left=(int)Math.floor(tx),top=(int)Math.floor(ty);
+        int width=(int)Math.ceil(tx+sx*mask.width())-left,height=(int)Math.ceil(ty+sy*mask.height())-top;
+        if(width<1||height<1||(long)width*height>Math.min(4096,maxPixels))return false;
+        var image=new BufferedImage(width,height,BufferedImage.TYPE_INT_ARGB);
+        int[] pixels=((java.awt.image.DataBufferInt)image.getRaster().getDataBuffer()).getData();
+        int[] columns=new int[width*4];
+        for(int i=0;i<columns.length;i++)columns[i]=(int)Math.floor((left-tx+(i+0.5)/4)/sx);
+        for(int y=0;y<height*4;y++){
+            int row=(int)Math.floor((top-ty+(y+0.5)/4)/sy);
+            if(row<0||row>=mask.height())continue;
+            for(int x=0;x<columns.length;x++){
+                int column=columns[x];
+                if(column>=0&&column<mask.width())pixels[(y/4)*width+x/4]+=mask.sample(column,row,0);
+            }
+        }
+        for(int i=0;i<pixels.length;i++)pixels[i]=((pixels[i]+8)/16<<24)|rgb;
+        var old=g.getTransform();
+        try{g.setTransform(new AffineTransform());g.drawImage(image,left,top,null);}
+        finally{g.setTransform(old);}
+        return true;
     }
     private static boolean sameStroke(Drawing a,Drawing b){
         return Double.compare(a.lineWidth(),b.lineWidth())==0&&a.lineCap()==b.lineCap()&&a.lineJoin()==b.lineJoin()

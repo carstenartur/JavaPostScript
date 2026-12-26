@@ -27,3 +27,28 @@ The original invocation keeps geometric stroke widths, the single-page API, 12 m
 Installed URW Base 35 fonts improve the Java2D metrics on Linux. Use benchmarks/Widths.java with the release JAR on the class path to check the widths against the local Ghostscript installation. The tested characters are the 95 codes from 32 to 126 in each of 16 faces. Results depend on available host fonts. The face aliases for Fixed, LetterGothic, CourierNewBold, Century, GaramondNo8 and dialog are approximations.
 
 The Java host can decode bounded Group 4 strips through its TIFF provider. Arbitrary CCITT options, automatic font distribution and native PDF Type 4 serialization of PostScript scratch arrays remain outside this subset. The PostScript version string is numeric for version cvr and version cvx exec. The package version remains available as systemdict /productversion get.
+
+## Graphics coverage, color and multi-page runs
+
+The PREVIEW setting preserves text outlines as a distinct path type, applies an approximate edge adjustment on sloping graphic contours and averages small reduced stencil masks on a four-by-four device grid. Keep QUARTER_PIXEL as the earlier comparison. Neither option changes GEOMETRIC. For CMYK, generate a host-side relative colorimetric table with black point compensation. Use the same input and output profiles as the reference installation.
+
+```sh
+python3 scripts/sample-cmyk.py "$ICC/default_cmyk.icc" "$ICC/srgb.icc" grid.bin --grid 21
+javac -cp "$JAR" -d classes benchmarks/RealRaster.java
+jar cf harness.jar -C classes .
+java -XX:ActiveProcessorCount=1 -Xms16m -Xmx256m -Djava.awt.headless=true \
+  -Dpostscript.firstPage=true -Dpostscript.steps=120000000 \
+  -Dpostscript.previewTable=grid.bin -Dpostscript.strokeCoverage=PREVIEW \
+  -cp "$JAR:harness.jar" RealRaster input.ps output.png 0 0 595 842 72
+```
+
+For complete manuals replace the first-page and step options with
+`-Dpostscript.maxPages=200 -Dpostscript.steps=100000000` and give an output prefix.
+Use a fresh directory per document. A bounded private stdout is available for diagnostics.
+Compare all pages, recording partial outputs separately. The step ceiling is cumulative.
+
+For repeated cold starts on JDK 25, train once on trusted, separate examples by adding
+`-XX:AOTCacheOutput=renderer.aot` to a training invocation. Run measurements with
+`-XX:AOTCache=renderer.aot -XX:AOTMode=on` and the identical JDK, class path and VM options.
+Regenerate the cache after a build or JDK change. Report training cost and cache size separately.
+Do not distribute locally trained caches or third-party color tables.

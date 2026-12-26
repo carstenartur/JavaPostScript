@@ -39,6 +39,7 @@ public final class GraphicsModel {
         void close();
     }
     public static void traverse(List<Segment> path,PathSink sink){
+        if(path instanceof TextPath text)path=text.data;
         if(path instanceof PackedPath packed){packed.traverse(sink);return;}
         for(Segment segment:path)switch(segment){
             case Move m -> sink.move(m.point().x(),m.point().y());
@@ -48,11 +49,18 @@ public final class GraphicsModel {
         }
     }
     public enum Paint { STROKE,FILL,EVEN_ODD_FILL }
+    /** Preserve the distinction between text and graphics for scan conversion. */
+    static final class TextPath extends java.util.AbstractList<Segment> implements java.util.RandomAccess {
+        private final List<Segment> data;
+        TextPath(List<Segment> segments){data=immutablePath(segments);}
+        @Override public int size(){return data.size();}
+        @Override public Segment get(int index){return data.get(index);}
+    }
     private static List<Segment> readPath(List<Segment> path){
-        return path instanceof PackedPath ? path : List.copyOf(path);
+        return path instanceof PackedPath||path instanceof TextPath ? path : List.copyOf(path);
     }
     private static List<Segment> immutablePath(List<Segment> path){
-        if(path instanceof PackedPath)return path;
+        if(path instanceof PackedPath||path instanceof TextPath)return path;
         return Boolean.getBoolean("postscript.packedPaths")?new PackedPath(path):List.copyOf(path);
     }
     public record Clip(List<Segment> path,boolean evenOdd,Clip parent) {
@@ -104,6 +112,7 @@ public final class GraphicsModel {
             this(path,paint,color,lineWidth,strokeMatrix,10);
         }
         @Override public List<Segment> path(){return readPath(path);}
+        public boolean textOutline(){return path instanceof TextPath;}
         public Drawing { path=immutablePath(path);dash=List.copyOf(dash);if(raster!=null&&!path.isEmpty())throw new IllegalArgumentException("Mixed path and raster drawing"); }
     }
     public record PageSize(double width,double height) {

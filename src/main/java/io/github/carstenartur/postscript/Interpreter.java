@@ -706,10 +706,10 @@ public final class Interpreter {
 
         private static final Set<String> CATCHABLE=Set.of("typecheck","rangecheck","stackunderflow","stackoverflow","undefined","undefinedresult","invalidaccess","invalidrestore","invalidfont","invalidexit","nocurrentpoint","unmatchedmark","syntaxerror","ioerror","undefinedfilename","invalidfileaccess","undefinedresource","dictstackunderflow","dictstackoverflow");
         final Procedure defaultReport=new Procedure(List.of());
-        final Procedure defaultNoPoint=new Procedure(List.of(Opcode.STOP));
+        final Procedure defaultStop=new Procedure(List.of(Opcode.STOP));
         private boolean defaultHandlers(){
-            return errorHandlers.size()==2&&errorHandlers.containsKey("handleerror")
-                    &&errorHandlers.get("nocurrentpoint")==defaultNoPoint;
+            return errorHandlers.size()==3&&errorHandlers.containsKey("handleerror")
+                    &&errorHandlers.get("nocurrentpoint")==defaultStop&&errorHandlers.get("rangecheck")==defaultStop;
         }
         void protectedOperator(Opcode op,int depth){
             if(handlingError||stoppedDepth==0&&(errorHandlers.isEmpty()||defaultHandlers())){operatorBody(op,depth);return;}
@@ -727,7 +727,7 @@ public final class Interpreter {
         void languageError(String name,Object command,int depth){
             if(handlingError)throw error(name);
             Object handler=errorHandlers.get(name);
-            if(handler!=null&&handler!=defaultNoPoint){
+            if(handler!=null&&handler!=defaultStop){
                 handlingError=true;
                 try{push(command);executeValue(handler,depth+1);}finally{handlingError=false;}
                 return;
@@ -827,9 +827,16 @@ public final class Interpreter {
         final Map<Dictionary,Object> globalFontKeys=new IdentityHashMap<>();
         private static final class GlyphMetrics {
             double x,y;
-            boolean defined;
+            boolean defined,cacheable;
         }
         GlyphMetrics glyphMetrics;
+        // Only cache single stencils declared reusable by setcachedevice. Reapply the
+        // caller's color and clip on each hit. Never share entries between jobs.
+        record StencilKey(Object code,GraphicsModel.Matrix scale,GraphicsModel.Matrix font){}
+        record Stencil(RasterImage mask,GraphicsModel.Point origin,double x,double y){}
+        final Map<Dictionary,Map<StencilKey,Stencil>> stencils=new IdentityHashMap<>();
+        int stencilBytes;
+        void clearStencils(){stencils.clear();stencilBytes=0;}
         void glyphShow(Name name,int depth) {
             if(currentFont==null)throw error("invalidfont");
             if(number(currentFont.get("FontType"))==42){
@@ -853,6 +860,19 @@ public final class Interpreter {
             if(glyphMetrics!=null)throw error("limitcheck");
             var origin=graphics.currentPoint();
             var fontMatrix=matrix(currentFont.get("FontMatrix"));
+            var ctm=graphics.matrix();
+            var key=new StencilKey(argument,new GraphicsModel.Matrix(ctm.a(),ctm.b(),ctm.c(),ctm.d(),0,0),fontMatrix);
+            var position=ctm.apply(origin.x(),origin.y());
+            var entries=stencils.get(currentFont);
+            var cached=entries==null?null:entries.get(key);
+            if(cached!=null&&!graphics.patternSpace()&&graphics.colors().transfer.isIdentity()){
+                var mask=cached.mask();
+                for(int i=0;i<mask.height();i++)tick();
+                graphics.image(mask.translated(position.x()-cached.origin().x(),position.y()-cached.origin().y()));
+                advanceText(origin,fontMatrix,new GraphicsModel.Point(cached.x(),cached.y()));
+                return;
+            }
+            int before=graphics.drawingCount();
             var metrics=new GlyphMetrics();
             var previousFont=currentFont;
             graphics.save();
@@ -867,8 +887,15 @@ public final class Interpreter {
             } finally {
                 glyphMetrics=null;currentFont=previousFont;graphics.restore();
             }
-            graphics.move(origin.x()+fontMatrix.a()*metrics.x+fontMatrix.c()*metrics.y,
-                          origin.y()+fontMatrix.b()*metrics.x+fontMatrix.d()*metrics.y);
+            RasterImage image;
+            if(metrics.cacheable&&cached==null&&(image=graphics.singleStencil(before))!=null){
+                long size=192L+(long)image.width()*image.height();
+                if(size<=cacheUpper&&size<=Math.min(1_000_000,cacheMax)-stencilBytes){
+                    stencils.computeIfAbsent(currentFont,k->new HashMap<>()).put(key,new Stencil(image,position,metrics.x,metrics.y));
+                    stencilBytes+=(int)size;
+                }
+            }
+            advanceText(origin,fontMatrix,new GraphicsModel.Point(metrics.x,metrics.y));
         }
         void glyphWidth(double x,double y) {
             if(glyphMetrics==null||glyphMetrics.defined) throw error("undefined");
@@ -926,10 +953,7 @@ public final class Interpreter {
                         localFontKeys.getOrDefault(dictionary,globalFontKeys.get(dictionary));
                 return font(value);
             }
-            String name;
-            if(key instanceof Name n) name=n.text();
-            else if(key instanceof String||key instanceof PsString) name=textOperand(key);
-            else throw error("typecheck");
+            String name=operandKey(key);
             Object value=globalAllocation?globalFonts.get(name):fonts.getOrDefault(name,globalFonts.get(name));
             if(value==null&&name.endsWith("-ISOLatin1")){
                 String family=name.substring(0,name.length()-"-ISOLatin1".length());
@@ -984,9 +1008,10 @@ public final class Interpreter {
             status.put("version",system.get("version"));
             system.put("FontDirectory",fonts);globalFonts.readOnly=true;globalObjects.add(globalFonts);system.put("GlobalFontDirectory",globalFonts);system.put("SharedFontDirectory",globalFonts);
             system.put("statusdict",status);
-            readOnlyObjects.add(defaultReport);readOnlyObjects.add(defaultNoPoint);
+            readOnlyObjects.add(defaultReport);readOnlyObjects.add(defaultStop);
             errorHandlers.put("handleerror",defaultReport);
-            errorHandlers.put("nocurrentpoint",defaultNoPoint);
+            errorHandlers.put("nocurrentpoint",defaultStop);
+            errorHandlers.put("rangecheck",defaultStop);
             errorDictionary.put("newerror",false);errorDictionary.put("recordstacks",false);system.put("$error",errorDictionary);system.put("errordict",errorHandlers);
             var encoding=Latin1Encoding.create();
             readOnlyObjects.add(encoding);
@@ -1039,6 +1064,14 @@ public final class Interpreter {
             return null;
         }
         final IdentityHashMap<Procedure,Procedure> runtimeProcedures=new IdentityHashMap<>();
+        final IdentityHashMap<Procedure,Procedure> localTemplates=new IdentityHashMap<>();
+        void discardObject(Object value){
+            if(value instanceof Procedure procedure){
+                runtimeProcedures.remove(procedure);
+                var template=localTemplates.remove(procedure);
+                if(template!=null)runtimeProcedures.remove(template);
+            }
+        }
         Procedure materialize(Procedure template,int depth) {
             if(depth>=128) throw error("execution nesting limit");
             var existing=runtimeProcedures.get(template);
@@ -1051,6 +1084,7 @@ public final class Interpreter {
             var result=allocated(new Procedure(body));
             if(globalAllocation)for(Object item:body)checkGlobalReference(result,item);
             result.packed=packing;
+            if(undoLog.active()&&!globalAllocation)localTemplates.put(result,template);
             runtimeProcedures.put(template,result);
             runtimeProcedures.put(result,result);
             return result;
@@ -1208,12 +1242,12 @@ public final class Interpreter {
             lifetime.validate(save.epoch(),dictionaries,this::tick);
             restoreLimits(save.limits());
             undoLog.restore(save.token());
+            if(glyphMetrics==null)clearStencils();
             clearNativeFonts();clearPathCache();
             graphics.restoreCheckpoint(save.graphics());
             currentFont=save.font();
             savedFonts.clear();savedFonts.addAll(save.fontStack());
-            runtimeProcedures.values().removeIf(procedure->lifetime.newerThan(save.epoch(),procedure));
-            lifetime.discardAfter(save.epoch());
+            lifetime.discardAfter(save.epoch(),this::discardObject);
             allocatedUnits=save.units();
             packing=save.packing();
             globalAllocation=save.global();
@@ -2066,7 +2100,8 @@ public final class Interpreter {
                                 case GraphicsModel.Close ignored -> graphics.close();
                             }
                         }
-                        paintCurrent(GraphicsModel.Paint.FILL,depth);
+                        if(graphics.patternSpace())paintCurrent(GraphicsModel.Paint.FILL,depth);
+                        else graphics.paint(GraphicsModel.Paint.FILL,true);
                     } finally {graphics.restore();}
                     advanceText(origin,m,advance);
                 }
@@ -3128,7 +3163,7 @@ public final class Interpreter {
                             globalFontKeys.put(dictionary,font);
                         }else mutations.put(localFontKeys,dictionary,font);
                     }else{
-                        String name=dictionaryKey(key);
+                        String name=operandKey(key);
                         if(globalObject(font))globalFonts.put(name,font);else mutations.put(fonts,name,font);
                     }
                     clearNativeFonts();makeReadonly(font);push(font);
@@ -3178,7 +3213,7 @@ public final class Interpreter {
                 case STRINGWIDTH -> {var width=textWidth(textOperand(pop()),depth);push(width.x());push(width.y());}
                 case GLYPHSHOW -> {if(!(pop() instanceof Name n)) throw error("typecheck");glyphShow(n,depth);}
                 case SETCHARWIDTH -> {double y=stack.popNumber(),x=stack.popNumber();glyphWidth(x,y);}
-                case SETCACHEDEVICE -> {for(int i=0;i<4;i++)stack.popNumber();double y=stack.popNumber(),x=stack.popNumber();glyphWidth(x,y);}
+                case SETCACHEDEVICE -> {for(int i=0;i<4;i++)stack.popNumber();double y=stack.popNumber(),x=stack.popNumber();glyphWidth(x,y);glyphMetrics.cacheable=true;}
                 case SETCACHEDEVICE2 -> {
                     double vy=stack.popNumber(),vx=stack.popNumber(),w1y=stack.popNumber(),w1x=stack.popNumber();
                     for(int i=0;i<4;i++)stack.popNumber();double w0y=stack.popNumber(),w0x=stack.popNumber();
@@ -3202,7 +3237,7 @@ public final class Interpreter {
                     if(key instanceof Dictionary dictionary){
                         if(globalAllocation)globalFontKeys.remove(dictionary);else mutations.remove(localFontKeys,dictionary);
                     }else{
-                        String name=dictionaryKey(key);
+                        String name=operandKey(key);
                         if(globalAllocation)globalFonts.remove(name);else mutations.remove(fonts,name);
                     }
                 }
@@ -3242,11 +3277,11 @@ public final class Interpreter {
                 case SETUCACHEPARAMS -> {int n=stack.countToMark(Mark.ARRAY);if(n>1)throw error("rangecheck");if(n==1){userPathItem=parameterInt(pop(),0,limit);clearPathCache();}pop();}
                 case CACHESTATUS -> {for(double v:new double[]{glyphBudget.bytes,cacheMax,nativeFonts.size()+faceCount,200,glyphBudget.entries,5000,cacheUpper})push(v);}
                 case CURRENTCACHEPARAMS -> {push(Mark.ARRAY);push((double)cacheMax);push((double)cacheLower);push((double)cacheUpper);}
-                case SETCACHELIMIT -> {cacheUpper=parameterInt(pop(),0,limit);clearNativeFonts();}
+                case SETCACHELIMIT -> {clearStencils();cacheUpper=parameterInt(pop(),0,limit);clearNativeFonts();}
                 case SETCACHEPARAMS -> {
                     int n=stack.countToMark(Mark.ARRAY);if(n>3)throw error("rangecheck");
                     int[] values={cacheMax,cacheLower,cacheUpper};for(int i=2;i>=3-n;i--)values[i]=parameterInt(pop(),0,limit);pop();
-                    cacheMax=values[0];cacheLower=values[1];cacheUpper=values[2];clearNativeFonts();
+                    clearStencils();cacheMax=values[0];cacheLower=values[1];cacheUpper=values[2];clearNativeFonts();
                 }
                 case CURRENTUSERPARAMS -> push(allocated(userParams()));
                 case CURRENTSYSTEMPARAMS -> push(allocated(systemParams()));
@@ -3257,7 +3292,7 @@ public final class Interpreter {
                 case SETSYSTEMPARAMS -> {
                     Object value=pop();if(!(value instanceof Dictionary d))throw error("typecheck");
                     readable(d);
-                    int next=cacheMax,path=userPathMax;for(var entry:d.entrySet()){if(entry.getKey().equals("MaxFontCache"))next=parameterInt(entry.getValue(),0,limit);else if(entry.getKey().equals("MaxUPathCache"))path=parameterInt(entry.getValue(),0,limit);else throw error("invalidaccess: privileged system parameter");}if(cacheMax!=next){cacheMax=next;clearNativeFonts();}userPathMax=path;trimPathCache(0);
+                    int next=cacheMax,path=userPathMax;for(var entry:d.entrySet()){if(entry.getKey().equals("MaxFontCache"))next=parameterInt(entry.getValue(),0,limit);else if(entry.getKey().equals("MaxUPathCache"))path=parameterInt(entry.getValue(),0,limit);else throw error("invalidaccess: privileged system parameter");}if(cacheMax!=next){clearStencils();cacheMax=next;clearNativeFonts();}userPathMax=path;trimPathCache(0);
                 }
                 case SETVMTHRESHOLD -> vmThreshold=parameterInt(pop(),-1,Integer.MAX_VALUE);
                 case VMRECLAIM -> {
@@ -3874,7 +3909,15 @@ public final class Interpreter {
                 case CURRENTCOLORRENDERING -> {Object value=graphics.colors().rendering;if(value==null){var d=new Dictionary();d.put("ColorRenderingType",1d);value=d;}push(value);}
                 case SETCOLORSPACE -> {
                     checkColorChange();Object value=pop();if(value instanceof List<?> array){
-                        if(array.size()==2&&array.getFirst() instanceof Name n&&n.text().equals("Pattern")&&array.get(1) instanceof Name base){graphics.setPatternSpace(GraphicsState.Space.valueOf(base.text()));break;}
+                        if(array.size()==2&&array.getFirst() instanceof Name n&&n.text().equals("Pattern")){
+                            readable(array);
+                            Object base=array.get(1);
+                            if(base instanceof List<?> nested&&nested.size()==1){readable(nested);base=nested.getFirst();}
+                            if(!(base instanceof Name device))throw error("rangecheck: pattern base");
+                            try{graphics.setPatternSpace(GraphicsState.Space.valueOf(device.text()));}
+                            catch(IllegalArgumentException ex){throw error("rangecheck: pattern base");}
+                            break;
+                        }
                         if(array.size()>1){var definition=customColor(array);double[] defaults=new double[definition.inputs()];if(definition.transform()!=null)Arrays.fill(defaults,1);setCustomColor(definition,defaults);break;}
                         if(array.size()!=1)throw error("rangecheck");value=array.getFirst();
                     }
