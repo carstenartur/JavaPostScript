@@ -49,6 +49,7 @@ public final class BrowserApi {
     private record Cached(String source,int budget,double width,double height,
                           io.github.carstenartur.document.Page page){}
     private static Cached cached;
+    private static io.github.carstenartur.document.raster.RasterPage.BandReader reader;
     private static io.github.carstenartur.postscript.CmykColorTransform rasterColors;
 
     @JSExport public static void setRasterCmyk(int grid,String table){
@@ -92,11 +93,16 @@ public final class BrowserApi {
     @JSExport public static String readRasterBand(int columns,int rows,int top,int count)
             throws java.io.IOException {
         if(cached==null)throw new IllegalStateException("No prepared page");
-        return io.github.carstenartur.document.raster.RasterPage.rgbaBand(
-                cached.page,columns,rows,top,count,null,null);
+        if(reader==null || !reader.fits(columns,rows,count))
+            reader=new io.github.carstenartur.document.raster.RasterPage.BandReader(cached.page,columns,rows,count);
+        var active=reader;
+        reader=null;
+        String band=active.read(top,count);
+        reader=active;
+        return band;
     }
 
-    @JSExport public static void clearRasterPage(){cached=null;}
+    @JSExport public static void clearRasterPage(){cached=null;reader=null;}
 
     private static io.github.carstenartur.document.Page prepare(String source,int budget,double width,double height)
             throws java.io.IOException {
@@ -105,7 +111,7 @@ public final class BrowserApi {
             throw new IllegalArgumentException("browser limits");
         if(cached!=null && cached.budget==budget && cached.width==width && cached.height==height
                 && source.equals(cached.source))return cached.page;
-        cached=null;
+        cached=null;reader=null;
         var vm=rasterInterpreter(budget,source.length(),(long)(width*height*16),null);
         var pages=vm.renderPagesStreaming(source);
         if(pages.size()!=1)throw new IllegalArgumentException("Expected one page");

@@ -15,13 +15,22 @@ public final class HostFontMap implements FontMetricsProvider {
         final io.github.carstenartur.document.font.UnicodeCmap cmap;
         final Map<Integer,Glyph> cache=new HashMap<>();
         int segments;
-        Face(byte[] data){
+        final Map<Integer,Integer> legacy=new HashMap<>();
+        Face(String name,byte[] data){
             var loaded=PortableTrueType.unicodeFace(data.clone());
             font=loaded.font();
             cmap=loaded.cmap();
+            // Some Symbol faces expose the PostScript byte slots as a Unicode cmap.
+            if(name.equals("Symbol") && cmap.glyph('α')==0 && cmap.glyph('a')!=0){
+                var encoding=HostGlyphs.symbol();
+                for(int i=0;i<encoding.size();i++){
+                    String text=HostGlyphs.text(((Interpreter.Name)encoding.get(i)).text());
+                    if(text!=null && cmap.glyph(i)!=0)legacy.putIfAbsent(text.codePointAt(0),i);
+                }
+            }
         }
         Glyph glyph(int code){
-            int index=cmap.glyph(code);
+            int index=cmap.glyph(legacy.isEmpty()?code:legacy.getOrDefault(code,code));
             Glyph cached=cache.get(index);
             if(cached!=null)return cached;
             var result=font.glyph(index,true);
@@ -39,7 +48,7 @@ public final class HostFontMap implements FontMetricsProvider {
             byte[] data=entry.getValue();
             total+=data.length;
             if(total>8_000_000||data.length>1_000_000)throw new IllegalArgumentException("limitcheck: host font bytes");
-            faces.put(entry.getKey(),new Face(data));
+            faces.put(entry.getKey(),new Face(entry.getKey(),data));
         }
     }
     @Override public boolean individualGlyphs(){return true;}

@@ -153,3 +153,74 @@ and reference comparison. Concurrent local tests can affect timings.
 Sampled peak PSS was 694.8–739.7 MiB per Chromium process tree with the
 streaming reference comparison active. See the AFP raster report for
 separate export measurements.
+
+### 99.5% acceptance check
+
+The new default for the comparison script is 192 rows. The prepared page
+retains a reusable band reader including the pixel array, masks and binary
+transfer buffer. A short final strip returns exactly its valid rows. Drop
+the prepared page after each case. This matters when comparing hundreds
+of pages in one tab. The reader is local to the current worker and page.
+
+Legacy Symbol cmaps that encode Greek letters at PostScript byte slots
+now use the Symbol encoding to look up Unicode requests. Ordinary Unicode
+faces retain their Unicode lookup. The print preview combines the touched
+quarter-pixel edge samples of graphical contours with the interior before
+applying opacity and clipping. Text uses separate outline coverage. A
+raster preview can display a page requesting duplex. The physical sheet
+setting still requires a native output path. Curves wholly above or below
+a strip keep their endpoints and skip unnecessary subdivision.
+
+Run the following from the corpus directory with the two checkouts as
+siblings. Set PS to the absolute JavaPostScript checkout. Use the same
+host fonts and CMYK table as above. The optional Linux memory probe needs
+psutil. Each JSONL row includes its index and source, RGB error, relative
+ink error, output ink mass and milliseconds, or an explicit failure.
+
+```sh
+export PYTHONPATH="$PS/../afp/tools"
+for start in 0 1 2; do
+  python "$PS/scripts/check-raster-corpus.py" "$PS/target/browser" \
+    --fonts urw --cmyk cmyk21.bin --runtime wasm --measure \
+    --start "$start" --step 3 > "shard-$start.jsonl" &
+done
+wait
+python "$PS/scripts/verify-raster-results.py" shard-{0,1,2}.jsonl
+```
+
+The verifier requires 1,000 distinct inputs and at least 995 passes.
+Every first page must be accounted for. A missing image counts against
+the pass rate. Interrupted or duplicate shards fail verification.
+Use `--runtime js --indices 15 114 169 273 317 371 376 387 407 532 611 640 669 699 793 893 978 981 983`
+to check the same 19 targeted cases in JavaScript. Omit the sharding flags
+for this subset. The full-corpus claim applies to Wasm GC.
+
+### Measured 600 dpi results
+
+The final three-process Chromium run passed 1,000/1,000 in a single sweep
+without replacing failed entries. The worst mean RGB error was 1.445%
+of full scale and the worst error relative to reference ink was 15.419%.
+All 982 prior passes were retained. Of the 996 previously rendered cases,
+618 had a smaller MAE, 366 were unchanged and 12 had a larger MAE.
+The largest increase was 0.342 percentage points on cdda.eps. Four more
+inputs produced images. Mean per-page MAE was 0.10764% across all 1,000.
+
+| Three workers, 600 dpi | Previous | New |
+| --- | ---: | ---: |
+| Completed images | 996 | 1000 |
+| Median parse, raster and transfer (ms) | 148.25 | 140.25 |
+| Nearest-rank p95 (ms) | 1569.0 | 1333.9 |
+| Peak PSS per Chromium tree (MiB), shard 0 | 739.7 | 638.2 |
+| Shard 1 | 694.8 | 565.9 |
+| Shard 2 | 708.0 | 527.4 |
+
+This includes streaming the reference in the process memory measurements,
+but only interpretation and RGBA band delivery in the timer. PSS is
+sampled, not an allocation counter. The peak values occur at different
+times. Other concurrent work and the difference in completed inputs limit
+speed comparisons. An early run was interrupted by browser crashes during
+a concurrent build. A two-worker control run passed 999/1,000 with one tab
+crash at index 15. The other 999 results agreed exactly in MAE, ink ratio
+and output mass with the final run. The separate 19-case test passed in
+both JS and Wasm with identical error metrics. The nine small stroke tests
+averaged 0.2961 gray levels of error against Ghostscript in both runtimes.

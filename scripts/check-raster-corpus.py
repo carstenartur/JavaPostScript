@@ -24,6 +24,10 @@ faces.add_argument('--fonts', type=Path)
 faces.add_argument('--base35', type=Path, help='local URW Base35 OTF directory')
 parser.add_argument('--cmyk', type=Path, help='optional 21^4 sampled CMYK table')
 parser.add_argument('--budget', type=int, default=120_000_000)
+parser.add_argument('--rows', type=int, default=192)
+parser.add_argument('--runtime', choices=['js','wasm'], default='wasm')
+parser.add_argument('--measure', action='store_true', help='use AFP tools/measure_process.py on PYTHONPATH')
+parser.add_argument('--indices', type=int, nargs='+')
 parser.add_argument('--start', type=int, default=0)
 parser.add_argument('--step', type=int, default=1)
 args = parser.parse_args()
@@ -57,8 +61,10 @@ def base_fonts(directory):
     return bytes(data)
 
 
-if args.step < 1 or args.start < 0:
-    parser.error('Invalid start or step')
+if args.rows < 1 or args.step < 1 or args.start < 0:
+    parser.error('Invalid row count, start or step')
+if args.indices and (len(set(args.indices))!=len(args.indices) or any(i<0 or i>=len(rows) for i in args.indices)):
+    parser.error('Expected distinct zero-based manifest indices')
 fonts = base_fonts(args.base35) if args.base35 else args.fonts.read_bytes() if args.fonts else b''
 
 
@@ -74,7 +80,7 @@ class Handler(BaseHTTPRequestHandler):
             data = fonts
         elif self.path == '/colors':
             data = args.cmyk.read_bytes() if args.cmyk else b''
-        elif self.path in ('/postscript.wasm', '/classes.wasm-runtime.js'):
+        elif self.path in ('/postscript.js', '/postscript.wasm', '/classes.wasm-runtime.js'):
             data = (args.modules / self.path[1:]).read_bytes()
             mime = 'application/wasm' if self.path.endswith('.wasm') else 'text/javascript'
         elif self.path[:2] in ('/s', '/r') and self.path[2:].isdigit() and int(self.path[2:]) < len(rows):
@@ -108,12 +114,23 @@ class Handler(BaseHTTPRequestHandler):
 with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server, sync_playwright() as pw:
     Thread(target=server.serve_forever, daemon=True).start()
     browser = pw.chromium.launch(executable_path=os.getenv('CHROME_BIN'))
+    if args.measure:
+        import psutil
+        from measure_process import ProcessPeaks
+        pid = next(p.pid for p in psutil.Process().children(recursive=True)
+                   if '--remote-debugging-pipe' in p.cmdline())
+        peaks = ProcessPeaks(pid)
+        peaks.__enter__()
+
     def fresh_page():
         page = browser.new_page()
         page.goto('http://127.0.0.1:%d/' % server.server_port)
-        page.evaluate("""async () => {
-            await import('/classes.wasm-runtime.js')
-            window.mod=(await TeaVM.wasmGC.load('/postscript.wasm')).exports
+        page.evaluate("""async runtime => {
+            if(runtime==='js') window.mod=await import('/postscript.js')
+            else {
+                await import('/classes.wasm-runtime.js')
+                window.mod=(await TeaVM.wasmGC.load('/postscript.wasm')).exports
+            }
             window.binary=async path=>{
                 const response=await fetch(path)
                 if(!response.ok) throw Error(path)
@@ -125,23 +142,23 @@ with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server, sync_playwright()
             mod.setRasterFonts(await binary('/fonts'))
             const colors=await binary('/colors')
             if(colors)mod.setRasterCmyk(21,colors)
-        }""")
+        }""", args.runtime)
         return page
 
     page = None
-    for ordinal, n in enumerate(range(args.start, len(rows), args.step)):
+    for ordinal, n in enumerate(args.indices or range(args.start, len(rows), args.step)):
         if page is None or ordinal % 30 == 0:
             if page:
                 page.close()
             page = fresh_page()
         filename, x, y, width, height = rows[n]
         try:
-            result = page.evaluate(r"""async ([n,x,y,w,h,budget])=>{
+            result = page.evaluate(r"""async ([n,x,y,w,h,budget,rows])=>{
                 const source=((x||y)?(-x)+' '+(-y)+' translate\n':'')+await binary('/s'+n)
                 const start=performance.now()
                 mod.openFirstRaster(source,budget,w,h,600)
                 let ms=performance.now()-start,error=0,ink=0,mass=0,reader,chunk,offset=0
-                const band=Math.min(512,Math.floor(4000000/w))
+                const band=Math.min(rows,Math.floor(4000000/w))
                 for(let top=0;top<h;top+=band){
                     const count=Math.min(band,h-top),before=performance.now()
                     const raw=mod.readRasterBand(w,h,top,count)
@@ -169,12 +186,14 @@ with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server, sync_playwright()
                 if(offset!==chunk.length || !(await reader.read()).done)throw Error('Extra reference data')
                 mod.clearRasterPage()
                 const mae=error/(w*h*3*255)
-                return {ms,mae,inkError:error/ink,pass:mae<=.02 && error<=ink*.2 && mass>0}
-            }""", [n, int(x), int(y), extent(width), extent(height), args.budget])
+                return {ms,mae,inkError:error/ink,mass,pass:mae<=.02 && error<=ink*.2 && mass>0}
+            }""", [n, int(x), int(y), extent(width), extent(height), args.budget, args.rows])
         except Exception as exc:
             result = {'pass': False, 'error': str(exc).splitlines()[0][:160]}
             if page.is_closed() or 'crashed' in str(exc):
                 page = None
         print(json.dumps({'index': n, 'file': filename, **result}), flush=True)
+    if args.measure:
+        peaks.__exit__()
     browser.close()
     server.shutdown()

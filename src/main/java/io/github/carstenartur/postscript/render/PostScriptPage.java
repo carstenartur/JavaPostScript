@@ -61,7 +61,7 @@ public record PostScriptPage(GraphicsModel.Page model, double width, double heig
 
     @Override
     public void replay(Canvas canvas) throws IOException {
-        if (model.sides() != GraphicsModel.Sides.UNSPECIFIED)
+        if (model.sides() != GraphicsModel.Sides.UNSPECIFIED && canvas.band()==null)
             throw new IOException("Duplex requires native output");
         canvas.transform(1, 0, 0, -1, 0, height);
         GraphicsModel.Clip active=null;
@@ -116,7 +116,7 @@ public record PostScriptPage(GraphicsModel.Page model, double width, double heig
             } else if (d.paint() == GraphicsModel.Paint.STROKE) {
                 var m = d.strokeMatrix();
                 canvas.transform(m.a(), m.b(), m.c(), m.d(), m.e(), m.f());
-                canvas.path(
+                canvas.graphic(
                         shape(d.path(), m.inverse()),
                         false,
                         null,
@@ -128,13 +128,12 @@ public record PostScriptPage(GraphicsModel.Page model, double width, double heig
                                 d.miterLimit(),
                                 d.dash(),
                                 d.dashOffset()));
-            } else
-                canvas.path(
-                        shape(d.path(), Matrix.identity()),
-                        d.paint() == GraphicsModel.Paint.EVEN_ODD_FILL,
-                        rgb,
-                        null,
-                        null);
+            } else {
+                var outline=shape(d.path(),Matrix.identity());
+                boolean evenOdd=d.paint()==GraphicsModel.Paint.EVEN_ODD_FILL;
+                if(d.textOutline())canvas.path(outline,evenOdd,rgb,null,null);
+                else canvas.graphic(outline,evenOdd,rgb,null,null);
+            }
             canvas.restore();
         }
         if(active!=null)canvas.restore();
