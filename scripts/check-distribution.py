@@ -42,6 +42,8 @@ with tarfile.open(archive, "r:gz") as t:
             raise SystemExit("Unexpected or duplicate package member: " + name)
         expected.remove(name)
         data = license_bytes if name == "LICENSE" else (browser / name).read_bytes()
+        if name.startswith("dist/") and data != (root / "target/browser" / Path(name).name).read_bytes():
+            raise SystemExit("Packaged browser engine differs from TeaVM output: " + name)
         if not data or t.extractfile(member).read() != data:
             raise SystemExit("Missing or stale packaged data: " + name)
     if expected:

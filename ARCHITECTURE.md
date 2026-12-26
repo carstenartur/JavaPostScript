@@ -112,8 +112,9 @@ BinaryArrayLayout assigns shared cells after object discovery and relocates
 references before serialization. It never follows Java list equality through
 cyclic graphs. BinaryObjectReader checks the reachable record and
 string ranges before constructing shared views. Its array backing store
-excludes the string payload. ExplicitImageMask reads interleaved rows in
-place. For independent sources it validates the common footprint, expands
+excludes the string payload. ExplicitImageMask keeps interleaved rows packed
+until the corresponding color samples are available. For both independent
+and row-interleaved sources it validates the common footprint, expands
 samples onto a bounded common grid and scales the image transform once.
 The plate renderer delegates process channel extraction to RasterImage so
 it can reuse clipping, interpolation and compositing in the Java2D adapter. VariationStore evaluates the per-instance
@@ -123,6 +124,8 @@ retains access checks and delegates all three formats to portable code.
 VariationStore supplies CFF2 blend weights and OpenType advance deltas.
 PsArray views share a revision counter. Writes and undo operations increment
 that counter so the next procedure invocation refreshes cached instructions.
+Running frames retain their own revision and switch to live cell reads on
+a mismatch. This avoids recompiling a long procedure on every self-write.
 The VM owns access and save lifetimes. VirtualFileSystem exposes copies of
 host output while the interpreter works with its synchronized store.
 ColorAdaptation isolates the PQR matrix and reference points from the
@@ -133,3 +136,11 @@ ByteCmap handles the Unicode mapping separately from portable outline decoding.
 The worker and main-thread wrappers pass font bytes as a length-delimited
 argument separate from the PostScript source. They share the same bounds
 and do not modify currentfile offsets or add font bytes to the document.
+
+
+PageDevice is an immutable part of each graphics checkpoint. It owns the
+media dimensions, copy policy, physical offset, rotation and duplex settings.
+The interpreter validates dictionary entries before installing a new device.
+GraphicsState resets the transform and clipping only on a geometry change
+or when returning from the null device. SubsVector handles unsigned Type 0
+range decoding separately from font selection and matrix composition.

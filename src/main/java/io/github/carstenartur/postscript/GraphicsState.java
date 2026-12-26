@@ -4,7 +4,7 @@ import java.util.*;
 import static io.github.carstenartur.postscript.GraphicsModel.*;
 
 final class GraphicsState {
-    record Saved(Matrix matrix,Color color,Space space,double cyan,double magenta,double yellow,double black,double width,double flatness,double miterLimit,int lineCap,int lineJoin,List<Double> dash,double dashOffset,Clip clip,PageSize pageSize,int copies,int orientation,Boolean duplex,boolean tumble,Interpreter.PatternPaint pattern,boolean patternSpace,Space patternBase,List<Segment> path,Point current,Point start,List<ClipSlot> clipSaves,List<Point> declaredBounds,boolean nullDevice,boolean strokeAdjust,double smoothness,ColorSetup colors) {}
+    record Saved(Matrix matrix,Color color,Space space,double cyan,double magenta,double yellow,double black,double width,double flatness,double miterLimit,int lineCap,int lineJoin,List<Double> dash,double dashOffset,Clip clip,PageDevice device,Interpreter.PatternPaint pattern,boolean patternSpace,Space patternBase,List<Segment> path,Point current,Point start,List<ClipSlot> clipSaves,List<Point> declaredBounds,boolean nullDevice,boolean strokeAdjust,double smoothness,ColorSetup colors) {}
     private record ClipSlot(Clip value){}
     private final Deque<Saved> saved=new ArrayDeque<>();
     private final List<Drawing> drawings=new ArrayList<>();
@@ -46,37 +46,16 @@ final class GraphicsState {
         if(colors.spot!=null&&colors.transfer.isIdentity()&&cmykTransform==null)return new Ink(0,0,0,0,colors.overprintMode,colors.overprint,colors.spot);
         return space==Space.DeviceCMYK&&cmykTransform==null&&colors.transfer.isIdentity()?new Ink(cyan,magenta,yellow,black,colors.overprintMode,colors.overprint,null):null;
     }
-    private PageSize pageSize;
-    private int copies,orientation;
-    private Boolean duplex;
-    private boolean tumble;
-    Boolean duplex(){return duplex;}
-    boolean tumble(){return tumble;}
-    private Sides sides(){
-        if(duplex==null)return Sides.UNSPECIFIED;
-        if(!duplex)return Sides.SIMPLEX;
-        return tumble?Sides.SHORT_EDGE:Sides.LONG_EDGE;
-    }
+    private PageDevice device=PageDevice.DEFAULT;
+    PageDevice device(){return device;}
     private Interpreter.PatternPaint pattern;
     private boolean patternSpace;
     private Space patternBase;
-    PageSize pageSize(){return pageSize==null?new PageSize(612,792):pageSize;}
-    int copies(){return copies;}
-    int orientation(){return orientation;}
-    PageSize physicalPageSize(){var size=pageSize();return orientation%2==0?size:new PageSize(size.height(),size.width());}
-    Matrix defaultMatrix(){
-        var size=pageSize();
-        return switch(orientation){
-            case 1->new Matrix(0,1,-1,0,size.height(),0);
-            case 2->new Matrix(-1,0,0,-1,size.width(),size.height());
-            case 3->new Matrix(0,-1,1,0,0,size.width());
-            default->Matrix.identity();
-        };
-    }
-    void pageDevice(PageSize size,int count,int angle,Boolean twoSided,boolean flip){
-        if(nullDevice){nullDevice=false;erasePage();initGraphics();}
-        if(!Objects.equals(pageSize,size)||orientation!=angle){erasePage();pageSize=size;orientation=angle;initGraphics();}
-        copies=count;duplex=twoSided;tumble=flip;
+    Matrix defaultMatrix(){return device.defaultMatrix();}
+    void pageDevice(PageDevice next){
+        boolean reset=nullDevice||!device.sameGeometry(next);
+        device=next;
+        if(reset){nullDevice=false;erasePage();initGraphics();}
     }
     boolean patternSpace(){return patternSpace;}
     Space patternBase(){return patternBase;}
@@ -86,7 +65,7 @@ final class GraphicsState {
     void clearPattern(){pattern=null;patternSpace=false;patternBase=null;}
     Clip clip(){return clip;}
     List<Segment> devicePath(){
-        var size=physicalPageSize();
+        var size=device.physicalPageSize();
         return List.of(new Move(new Point(0,0)),new Line(new Point(size.width(),0)),new Line(new Point(size.width(),size.height())),new Line(new Point(0,size.height())),new Close());
     }
     void clipPathOutline(ClipPathResolver resolver,int limit){
@@ -100,7 +79,7 @@ final class GraphicsState {
         replacePath(result);
     }
     double[] clipBounds(){
-        var size=physicalPageSize();
+        var size=device.physicalPageSize();
         double[] box={0,0,size.width(),size.height()};
         for(var c=clip;c!=null;c=c.parent()){
             var b=pageBounds(c.path());
@@ -135,16 +114,16 @@ final class GraphicsState {
     private final List<Page> pages=new ArrayList<>();
     Page page() {
         if(pages.size()>1||(!pages.isEmpty()&&!drawings.isEmpty()&&!copiedUnchanged)) throw new IllegalArgumentException("multiple pages: use renderPages");
-        return pages.isEmpty()?new Page(drawings,pageSize==null?null:physicalPageSize(),sides()):pages.getFirst();
+        return pages.isEmpty()?new Page(drawings,device.media()==null?null:device.physicalPageSize(),device.sides()):pages.getFirst();
     }
     List<Page> pages() {
         var result=new ArrayList<>(pages);
-        if(!drawings.isEmpty()&&!copiedUnchanged||result.isEmpty()) result.add(new Page(drawings,pageSize==null?null:physicalPageSize(),sides()));
+        if(!drawings.isEmpty()&&!copiedUnchanged||result.isEmpty()) result.add(new Page(drawings,device.media()==null?null:device.physicalPageSize(),device.sides()));
         return List.copyOf(result);
     }
     private void emitPage(){
         for(int n=drawings.size();n>0;n--)tick.run();
-        var page=new Page(drawings,pageSize==null?null:physicalPageSize(),sides());
+        var page=new Page(drawings,device.media()==null?null:device.physicalPageSize(),device.sides());
         if(pageSink==null)pages.add(page);else pageSink.accept(page);
         emitted++;
     }
@@ -153,7 +132,7 @@ final class GraphicsState {
     void showPage(int count){if(!nullDevice)emitCopies(count);erasePage();initGraphics();}
     void copyPage(int count){if(nullDevice)return;emitCopies(count);copiedUnchanged=true;}
     void erasePage(){drawings.clear();copiedUnchanged=false;}
-    void initClip(){clip=pageSize==null?null:new Clip(devicePath(),false,null);}
+    void initClip(){clip=device.media()==null?null:new Clip(devicePath(),false,null);}
     void initGraphics(){
         clear();matrix=defaultMatrix();gray(0);width=1;flatness=1;miterLimit=10;
         lineCap=0;lineJoin=0;dash=List.of();dashOffset=0;smoothness=.02;clipSaves.clear();initClip();
@@ -165,7 +144,7 @@ final class GraphicsState {
     }
     Saved snapshot() {
         for(int i=0;i<pathSize();i++) tick.run();
-        return new Saved(matrix,color,space,cyan,magenta,yellow,black,width,flatness,miterLimit,lineCap,lineJoin,dash,dashOffset,clip,pageSize,copies,orientation,duplex,tumble,pattern,patternSpace,patternBase,pathSnapshot(),current,start,List.copyOf(clipSaves),declaredBounds,nullDevice,strokeAdjust,smoothness,colors.copy());
+        return new Saved(matrix,color,space,cyan,magenta,yellow,black,width,flatness,miterLimit,lineCap,lineJoin,dash,dashOffset,clip,device,pattern,patternSpace,patternBase,pathSnapshot(),current,start,List.copyOf(clipSaves),declaredBounds,nullDevice,strokeAdjust,smoothness,colors.copy());
     }
     Checkpoint checkpoint() {
         for(int n=saved.size();n>0;n--) tick.run();
@@ -184,7 +163,7 @@ final class GraphicsState {
         apply(saved.pop());
     }
     void apply(Saved s) {
-        matrix=s.matrix();color=s.color();space=s.space();cyan=s.cyan();magenta=s.magenta();yellow=s.yellow();black=s.black();width=s.width();flatness=s.flatness();miterLimit=s.miterLimit();lineCap=s.lineCap();lineJoin=s.lineJoin();dash=s.dash();dashOffset=s.dashOffset();clip=s.clip();pageSize=s.pageSize();copies=s.copies();orientation=s.orientation();duplex=s.duplex();tumble=s.tumble();pattern=s.pattern();patternSpace=s.patternSpace();patternBase=s.patternBase();clipSaves.clear();clipSaves.addAll(s.clipSaves());declaredBounds=s.declaredBounds();nullDevice=s.nullDevice();strokeAdjust=s.strokeAdjust();smoothness=s.smoothness();colors=s.colors().copy();
+        matrix=s.matrix();color=s.color();space=s.space();cyan=s.cyan();magenta=s.magenta();yellow=s.yellow();black=s.black();width=s.width();flatness=s.flatness();miterLimit=s.miterLimit();lineCap=s.lineCap();lineJoin=s.lineJoin();dash=s.dash();dashOffset=s.dashOffset();clip=s.clip();device=s.device();pattern=s.pattern();patternSpace=s.patternSpace();patternBase=s.patternBase();clipSaves.clear();clipSaves.addAll(s.clipSaves());declaredBounds=s.declaredBounds();nullDevice=s.nullDevice();strokeAdjust=s.strokeAdjust();smoothness=s.smoothness();colors=s.colors().copy();
         if(packed==null)path=new ArrayList<>(s.path());else {packed.clear();GraphicsModel.traverse(s.path(),packed);}current=s.current();start=s.start();
     }
     Matrix matrix() {return matrix;}

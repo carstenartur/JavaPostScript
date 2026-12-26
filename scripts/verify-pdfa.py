@@ -61,6 +61,10 @@ with tempfile.TemporaryDirectory() as tmp:
                           .replace("[2 0 0 -1 0 1] /Decode [0 1] /DataSource <40>", "[4 0 0 -1 0 1] /Decode [0 1] /DataSource <50>"))
     cases["legacy-copies"] = "<< /NumCopies null >> setpagedevice /#copies 2 def 5 5 12 12 rectfill showpage"
     cases["cmyk-image"] = "40 40 scale 2 1 8 [2 0 0 -1 0 1] <ff000000000000ff> false 4 colorimage showpage"
+    cases["mask-rows-fine"] = (cases["mask-fine"].replace("InterleaveType 3", "InterleaveType 2")
+                               .replace(" /DataSource <50>", "").replace("<0040>", "<500040>"))
+    cases["offset"] = "<< /PageOffset [3 4] >> setpagedevice 1 7 10 5 rectfill showpage"
+    cases["mutation"] = "/p { /p load 7 9 put 2 3 4 5 rectfill } def p showpage"
     shared = cases["stencil"].replace(" /DataSource <40>", "")
     cases["mask-rows"] = shared.replace("InterleaveType 3", "InterleaveType 2").replace("<0040>", "<400040>")
     cases["mask-pixels"] = (shared.replace("InterleaveType 3", "InterleaveType 1")

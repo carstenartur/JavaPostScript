@@ -1,5 +1,6 @@
 """Verify staged release candidates in a temporary directory, without registry access."""
 import argparse
+import os
 import hashlib
 from pathlib import Path
 import shutil
@@ -15,6 +16,8 @@ release_metadata.check()
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--srgb", type=Path, required=True)
 parser.add_argument("--verapdf", default="verapdf")
+parser.add_argument("--browser", action="store_true", help="compare the unpacked browser engines with Ghostscript")
+parser.add_argument("--compare-with", type=Path, help="directory of a second independently staged build")
 options = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
 stage = root / "target/distribution"
@@ -33,6 +36,17 @@ for artifact, bom in zip([binary, npm], boms, strict=True):
 expected = "".join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n" for p in files)
 if expected != (stage / "SHA256SUMS").read_text(encoding="ascii"):
     raise SystemExit("Release checksum mismatch")
+if options.compare_with:
+    other = options.compare_with.resolve(strict=True)
+    if other.samefile(stage):
+        raise SystemExit("Expected an independent build directory")
+    if sorted(p.name for p in other.iterdir()) != sorted(p.name for p in stage.iterdir()):
+        raise SystemExit("Different build inventories")
+    for path in stage.iterdir():
+        candidate = other / path.name
+        if candidate.is_symlink() or not candidate.is_file() or candidate.samefile(path) or candidate.read_bytes() != path.read_bytes():
+            raise SystemExit(f"Independent build differs for {path.name}")
+    print("Both staged builds are byte-identical", flush=True)
 if pom.read_bytes() != (root / "pom.xml").read_bytes():
     raise SystemExit("Release POM differs from checkout")
 for package in (binary, npm):
@@ -74,5 +88,8 @@ with tempfile.TemporaryDirectory() as folder:
         archive.extractall(tmp, filter="data")
     shutil.copyfile(root / "browser/test.mjs", tmp / "package/test.mjs")
     subprocess.run(["node", "--test", "test.mjs"], cwd=tmp / "package", check=True, timeout=120)
+    if options.browser:
+        env = dict(os.environ, POSTSCRIPT_TEST_PACKAGE=str(tmp / "package"), POSTSCRIPT_GS_REFERENCE="1")
+        subprocess.run(["node", "test-browser.mjs"], cwd=root / "browser", env=env, check=True, timeout=180)
     subprocess.run([sys.executable, root / "scripts/verify-pdfa.py", "--srgb", options.srgb.resolve(strict=True),
                     "--verapdf", options.verapdf, "--classpath", binary], cwd=tmp, check=True, timeout=300)

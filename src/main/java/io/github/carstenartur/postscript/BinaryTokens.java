@@ -25,6 +25,9 @@ final class BinaryTokens {
         Helvetica-Bold Helvetica-BoldOblique Helvetica-Oblique Symbol Times-Bold Times-BoldItalic Times-Italic Times-Roman execuserobject currentcolor currentcolorspace currentglobal
         execform filter findresource globaldict makepattern setcolor setcolorspace setglobal setpagedevice setpattern
         """).strip().split("\\s+");
+    private static final java.util.Map<String,Integer> INDICES=new java.util.HashMap<>();
+    static {for(int i=0;i<NAMES.length;i++)INDICES.put(NAMES[i],i);}
+    static int index(String name){return INDICES.getOrDefault(name,-1);}
     static String name(int index){
         if(index<0||index>=NAMES.length)throw syntax();
         return NAMES[index];

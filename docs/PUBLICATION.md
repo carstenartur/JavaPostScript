@@ -110,14 +110,14 @@ with npm ci in browser/. Set CHROMIUM_EXECUTABLE for a system installation
 and SRGB_PROFILE to a local sRGB ICC file. Run from the repository root.
 
 ```sh
-mvn -B -Pghostscript -Dit.test=NumericDifferentialIT,ErrorDifferentialIT,DecoderDifferentialIT,PdfDifferentialIT,ExtendedDifferentialIT verify
+mvn -B -Pghostscript -Dit.test=IndexedNamesIT,NumericDifferentialIT,ErrorDifferentialIT,DecoderDifferentialIT,PdfDifferentialIT,ExtendedDifferentialIT verify
 mvn -B -Pbrowser -DskipTests package
 (cd browser && npm run copy && npm test && POSTSCRIPT_GS_REFERENCE=1 npm run test:browser && npm pack)
 python3 scripts/verify-instance.py --raster --browser
 python3 scripts/verify-cff2.py --browser
 python3 scripts/verify-pdfa.py --srgb "$SRGB_PROFILE"
 python3 scripts/prepare-distribution.py
-python3 scripts/verify-distribution.py --srgb "$SRGB_PROFILE"
+python3 scripts/verify-distribution.py --browser --srgb "$SRGB_PROFILE"
 mvn -B -Pquality verify
 ```
 
@@ -133,7 +133,16 @@ checksums, recompiles the source JAR with JDK 25, compares every
 class file byte for byte with the binary and checks the Javadoc ZIP. It runs the Node
 suite against the unpacked tarball and the veraPDF suite against the
 staged binary JAR in a temporary directory. Use the same JDK build for both steps.
-Archive timestamps and signatures are outside this comparison. Use only locally built inputs.
+With `--browser`, Chromium loads JavaScript, the worker and Wasm GC from
+the unpacked tarball. PostScript fixtures and Playwright come from the
+checkout. Ghostscript provides reference pixels.
+
+For a reproducibility check, repeat staging in an independent clean checkout
+using the same tool versions and add `--compare-with /path/to/second/target/distribution`
+to the verification command. The check rejects shared files, extra members
+and differences in any archive, POM, SBOM or checksum. All three JARs use
+the fixed ZIP timestamp from project.build.outputTimestamp. This timestamp
+is unrelated to the publication date. Sign after comparing unsigned builds. Use only locally built inputs.
 
 For the optional browser EPS corpus run, use the
 [host font test instructions](../browser/README.md#supply-a-host-font).

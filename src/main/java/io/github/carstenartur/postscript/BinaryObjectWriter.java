@@ -54,6 +54,10 @@ final class BinaryObjectWriter {
                 if(array instanceof PsArray view)layout.add(view,objects.size());
                 data=8*objects.size();offsets.put(value,data);objects.addAll(array);
             }
+            if(bytes!=null&&(type==3||type==131||type==6)){
+                int index=BinaryTokens.index(bytes);
+                if(index>=0){data=index;length=65535;bytes=null;}
+            }
             if(bytes!=null){
                 length=bytes.length();
                 if((type==3||type==131||type==6)&&(length==0||length>32767))throw error("rangecheck: binary name length");
@@ -90,7 +94,7 @@ final class BinaryObjectWriter {
         else{out.write(1);writeBinaryInt(out,total,2,little);}
         for(var record:records){
             tick.run();out.write(record.type());out.write(record.tag());writeBinaryInt(out,record.length(),2,little);
-            int kind=record.type()&127;writeBinaryInt(out,record.value()+(kind==3||kind==5||kind==6?base:0),4,little);
+            int kind=record.type()&127;writeBinaryInt(out,record.value()+(kind==5||(kind==3||kind==6)&&record.length()!=65535?base:0),4,little);
         }
         byte[] data=strings.toByteArray();out.write(data,0,data.length);return out.toByteArray();
     }

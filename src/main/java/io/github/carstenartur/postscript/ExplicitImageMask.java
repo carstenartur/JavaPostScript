@@ -10,7 +10,7 @@ record ExplicitImageMask(int interleave, IntSupplier source, boolean inverted, i
 
     void validate(int w,int h,Matrix data,Matrix mask){
         if(w<=0||h<=0||width<=0||height<=0||
-                (interleave!=3&&(width!=w||height!=h))||
+                (interleave==1&&(width!=w||height!=h))||interleave==2&&height%h!=0||
                 !scaled(data.a(),mask.a(),w,width)||!scaled(data.c(),mask.c(),w,width)||
                 !scaled(data.e(),mask.e(),w,width)||!scaled(data.b(),mask.b(),h,height)||
                 !scaled(data.d(),mask.d(),h,height)||!scaled(data.f(),mask.f(),h,height))
@@ -28,7 +28,7 @@ record ExplicitImageMask(int interleave, IntSupplier source, boolean inverted, i
         if(value>limit)throw new IllegalArgumentException("limitcheck: mask grid");
         return (int)value;
     }
-    RasterImage combine(byte[] data,int w,int h,Matrix placement,int limit,Runnable tick){
+    RasterImage combine(byte[] data,int w,int h,Matrix placement,int limit,Runnable tick,byte[] packedRows){
         int cols=common(w,width,limit),rows=common(h,height,limit);
         long pixels=(long)cols*rows;
         if(pixels>limit||pixels>Integer.MAX_VALUE/4)throw new IllegalArgumentException("limitcheck: mask grid");
@@ -37,7 +37,7 @@ record ExplicitImageMask(int interleave, IntSupplier source, boolean inverted, i
         for(int y=0;y<height;y++) {
             int packed=0;
             for(int x=0;x<width;x++) {
-                if((x&7)==0){tick.run();packed=source.getAsInt();}
+                if((x&7)==0){tick.run();packed=packedRows==null?source.getAsInt():packedRows[y*((width+7)/8)+x/8]&255;}
                 byte a=opacity(packed&(128>>(x&7)));
                 for(int j=y*my;j<(y+1)*my;j++)for(int i=x*mx;i<(x+1)*mx;i++){
                     tick.run();
@@ -50,11 +50,11 @@ record ExplicitImageMask(int interleave, IntSupplier source, boolean inverted, i
         Matrix transform=placement.concat(new Matrix(1d/dx,0,0,1d/dy,0,0));
         return RasterImage.takeOwnership(cols,rows,RasterImage.Format.RGBA8,output,transform,limit);
     }
-    void readRow(byte[] rgba,int row,IntSupplier data,Runnable tick){
-        int packed=0;
-        for(int x=0;x<width;x++){
-            if((x&7)==0){tick.run();packed=data.getAsInt();}
-            rgba[4*(row*width+x)+3]=opacity(packed&(128>>(x&7)));
+    void readRows(byte[] rows,int row,int dataHeight,IntSupplier data,Runnable tick){
+        int length=rows.length/dataHeight;
+        for(int i=0;i<length;i++){
+            tick.run();
+            rows[row*length+i]=(byte)data.getAsInt();
         }
     }
 }

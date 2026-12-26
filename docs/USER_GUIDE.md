@@ -59,10 +59,11 @@ including progressive JPEG. Adobe APP14 color transform is respected for four
 components; decoded ink polarity is preserved for the image Decode array.
 ImageType 3 accepts aligned Type 1 DataDict and MaskDict grids. For
 InterleaveType 1, each pixel starts with a mask sample at the data bit
-depth. For type 2, each byte-aligned mask row precedes its data row.
+depth. For type 2, one or more byte-aligned mask rows precede each data row.
+The mask height must be a positive multiple of the data height.
 Type 3 uses independent sources. Types 2 and 3 use a one-bit stencil.
 Decode [0 1] paints zero samples and [1 0] reverses the polarity.
-Independent sources can have different resolutions when both ImageMatrix
+Types 2 and 3 can have different resolutions when both ImageMatrix
 values describe the same footprint and axes. The raster uses the least common
 multiple of the two sample counts on each axis. Relatively prime dimensions
 can exceed the pixel budget. Interpolated stencils remain unsupported.
@@ -139,7 +140,9 @@ verapdf --format text --flavour 2b target/example-2b.pdf
 For multiple pages use the same JVM options with `PsPdfCli input.ps output.pdf 595 842`.
 The last two arguments specify fallback page dimensions in points. The Java API
 is `PdfRenderer.pdfA2b(Files.readAllBytes(profile)).render(page, viewport)`.
-The default constructor continues to produce ordinary PDF 1.4.
+The default constructor produces ordinary PDF 1.4. Unconverted CMYK images
+retain all four channels and the overprint graphics state. Supplying a host
+color conversion or using the sRGB archive path produces RGB image data.
 The archival renderer emits PDF 1.7 with XMP identification, a document ID
 and an embedded RGB output intent. Glyphs become outlines. Do not expect
 searchable text, tagging, a faithful substitute for missing fonts or PDF/A-2u.
@@ -153,7 +156,7 @@ ingestion and visually compare it with an approved rendering. A passing file
 can still contain the wrong glyphs or colors. Browser builds produce SVG.
 
 Run `python3 scripts/verify-pdfa.py --srgb "$SRGB" --verapdf verapdf` from the root.
-The script checks seven positive files, a deliberately ordinary PDF and two
+The script checks seventeen positive files, a deliberately ordinary PDF and two
 export errors. The validator and ICC profile are external inputs.
 
 ## Variable TrueType fonts
@@ -215,6 +218,10 @@ or use `/Tumble true` for short-edge printing. Explicit simplex and duplex
 settings become PDF viewer preferences. The PDF catalog declares version 1.7
 when required. The printer decides whether to honor them. Mixed preferences
 within one PDF are rejected.
+
+Use `<< /PageOffset [3 4] >> setpagedevice` to move the default origin
+three points right and four points down in physical page coordinates.
+The offset survives initmatrix and initgraphics. The physical clip stays fixed.
 
 An explicit NumCopies from 1 to 100 overrides the legacy #copies value.
 Use /NumCopies null to resume lookup on each showpage and copypage.
