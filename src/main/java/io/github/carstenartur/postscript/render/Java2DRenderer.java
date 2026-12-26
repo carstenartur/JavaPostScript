@@ -61,7 +61,60 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
     /** Reuse a caller-owned ARGB surface after its previous page has been consumed.
      * Passing null allocates a new surface. The returned image is the destination. */
     public BufferedImage renderInto(Page page,Viewport v,BufferedImage destination) {
-        double w=pixelExtent(v.width()),h=pixelExtent(v.height());
+        int width=pixelExtent(v.width()),height=pixelExtent(v.height());
+        return paint(page,v,destination,width,height,(long)width*height);
+    }
+
+    /** Stream headerless RGB rows, top first, composited over white. The caller owns
+     * the stream. maxPixels limits each strip, maxPagePixels limits total output.
+     * Each strip replays the page. Java2D clipping can change edge antialiasing. */
+    public void writeRgb(Page page,Viewport v,int stripRows,long maxPagePixels,java.io.OutputStream out)
+            throws java.io.IOException {
+        java.util.Objects.requireNonNull(out);
+        int width=pixelExtent(v.width()),height=pixelExtent(v.height());
+        long pixels=(long)width*height;
+        int rows=Math.min(stripRows,height);
+        if(rows<1||pixels>maxPagePixels||(long)width*rows>Math.min(maxPixels,Integer.MAX_VALUE/4))
+            throw new IllegalArgumentException("Raster limit");
+        byte[] row=new byte[3*width];
+        BufferedImage strip=null;
+        double top=v.y()+v.height();
+        for(int start=0;start<height;start+=rows){
+            rows=Math.min(rows,height-start);
+            if(strip!=null&&strip.getHeight()!=rows)strip=null;
+            // Subtract whole pixel rows before dividing. A rounding change at a
+            // half-pixel tie can shift a fitted glyph by an entire device pixel.
+            double bottom=coverage==StrokeCoverage.PREVIEW?v.y()+(height-start-rows)/pixelsPerPoint
+                    :top-(start+rows)/pixelsPerPoint;
+            Viewport part=rows==height?v:new Viewport(v.x(),bottom,
+                    v.width(),rows/pixelsPerPoint);
+            strip=paint(page,part,strip,width,rows,pixels);
+            writeRows(strip,row,out);
+        }
+    }
+
+    private static void writeRows(BufferedImage strip,byte[] row,java.io.OutputStream out)
+            throws java.io.IOException {
+        int width=strip.getWidth();
+        // Only our own freshly allocated TYPE_INT_ARGB surfaces have this layout.
+        int[] data=((java.awt.image.DataBufferInt)strip.getRaster().getDataBuffer()).getData();
+        for(int offset=0;offset<data.length;offset+=width){
+            for(int x=0,i=0;x<width;x++){
+                int argb=data[offset+x],alpha=argb>>>24;
+                if(alpha==0){
+                    row[i++]=-1;row[i++]=-1;row[i++]=-1;
+                }else if(alpha==255){
+                    row[i++]=(byte)(argb>>>16);row[i++]=(byte)(argb>>>8);row[i++]=(byte)argb;
+                }else{
+                    for(int shift=16;shift>=0;shift-=8)
+                        row[i++]=(byte)(255-alpha+(((argb>>>shift)&255)*alpha+127)/255);
+                }
+            }
+            out.write(row);
+        }
+    }
+
+    private BufferedImage paint(Page page,Viewport v,BufferedImage destination,double w,double h,long pagePixels) {
         if(w>Integer.MAX_VALUE||h>Integer.MAX_VALUE||w*h>Math.min(maxPixels,Integer.MAX_VALUE/4)||w<1||h<1)
             throw new IllegalArgumentException("Raster limit");
         if(destination!=null&&(destination.getType()!=BufferedImage.TYPE_INT_ARGB
@@ -89,7 +142,7 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
             var glyphs=new GlyphMasks();
             var stencils=new Stencils(w,h);
             // Only supersample compact graphics. Keep work and temporary storage bounded.
-            var sampler=edge!=null&&w*h<=550000&&page.drawings().size()<=24000?new ShapeSampler():null;
+            var sampler=edge!=null&&pagePixels<=550000&&page.drawings().size()<=24000?new ShapeSampler():null;
             for(var d:page.drawings()) {
                 if(d.clip()!=previousClip){
                     g.setClip(originalClip);

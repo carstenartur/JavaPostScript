@@ -121,3 +121,32 @@ separately. A smaller allocation volume need not reduce RSS.
 Check CMap operators inside /CIDInit /ProcSet findresource begin. Include
 overlapping inherited ranges, notdef fallback and vertical writing mode.
 This does not validate all CID font resources or vertical punctuation.
+
+### Large RGB output on the JVM
+
+For a 595 × 842 point page at 1,200 dpi, the following writes 9,917 × 14,034
+RGB triples in scanline order over white. Supply a buffered binary stream.
+The caller closes it. A raw file has no header or embedded color profile.
+
+```java
+var renderer = new Java2DRenderer(1200 / 72.0, 20_000_000,
+        Java2DRenderer.StrokeCoverage.PREVIEW);
+renderer.writeRgb(page, new Viewport(0, 0, 595, 842), 384, 150_000_000L, out);
+```
+
+The renderer checks both the strip pixel budget and the separate full-page
+budget before writing. It reuses the full-size strips. A short final strip
+has its own surface. Smaller strips replay more drawing operations. Select
+the strip size for the available heap and bound the output size separately.
+A rendering or I/O error can leave partial output.
+
+For a matched comparison, run each variant in a fresh JVM with
+`-XX:ActiveProcessorCount=1 -Xms16m -Xmx96m`. Keep interpretation, page
+selection, color table, output device and buffering identical. For the
+baseline, render successive strips using `render` with bottom
+`(height - start - rows) / scale`, height `rows / scale`, and the same width
+in points. Read each pixel with getRGB and composite each channel as
+`255 - a + (channel * a + 127) / 255` using integer division. Compare raw
+bytes before interpreting timings. Clipping and preview sampling can differ
+from a single full-size render. The new path uses the full page area when
+deciding whether to supersample compact graphics, even for the last strip.

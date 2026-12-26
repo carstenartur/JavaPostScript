@@ -89,4 +89,35 @@ class RasterCompatibilityTest {
         assertEquals(.25,preview.execute(source).getFirst(),.00001);
         assertEquals(.5,new Interpreter(100000).execute(source).getFirst(),.00001);
     }
+    @Test void rgbStripsMatchWhiteCompositeWithFractionalOriginAndShortLastStrip() throws java.io.IOException {
+        var page=new Interpreter(100000).render("1 0.25 0 setrgbcolor -2 6 4 2 rectfill 0 0 1 setrgbcolor 1 4 1 3 rectfill");
+        var viewport=new Viewport(-2.25,2.25,6,6.25);
+        for(var mode:Java2DRenderer.StrokeCoverage.values()){
+            var image=new Java2DRenderer(2,156,mode).render(page,viewport);
+            var expected=new java.io.ByteArrayOutputStream();
+            for(int y=0;y<13;y++)for(int x=0;x<12;x++){
+                var color=new java.awt.Color(image.getRGB(x,y),true);
+                int alpha=color.getAlpha();
+                for(int channel:List.of(color.getRed(),color.getGreen(),color.getBlue()))
+                    expected.write(255-alpha+Math.round(channel*alpha/255f));
+            }
+            var renderer=new Java2DRenderer(2,36,mode);
+            var actual=new java.io.ByteArrayOutputStream();
+            renderer.writeRgb(page,viewport,3,156,actual);
+            assertArrayEquals(expected.toByteArray(),actual.toByteArray(),mode.name());
+        }
+    }
+    @Test void rgbLimitsApplyBeforeWritingAndIoFailuresPropagate(){
+        var page=new Interpreter(1000).render("0 0 1 1 rectfill");
+        var viewport=new Viewport(0,0,10,10);
+        var renderer=new Java2DRenderer(1,20);
+        var out=new java.io.ByteArrayOutputStream();
+        for(int rows:List.of(0,-1,3,Integer.MAX_VALUE))
+            assertThrows(IllegalArgumentException.class,()->renderer.writeRgb(page,viewport,rows,100,out));
+        assertThrows(IllegalArgumentException.class,()->renderer.writeRgb(page,viewport,2,99,out));
+        assertEquals(0,out.size());
+        var closed=java.io.OutputStream.nullOutputStream();
+        assertDoesNotThrow(closed::close);
+        assertThrows(java.io.IOException.class,()->renderer.writeRgb(page,viewport,2,100,closed));
+    }
 }
