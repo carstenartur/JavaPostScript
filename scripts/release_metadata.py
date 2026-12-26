@@ -1,0 +1,104 @@
+"""Offline publication metadata and CycloneDX inventories of shipped software."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import xml.etree.ElementTree as ET
+
+ROOT = Path(__file__).resolve().parents[1]
+POM = ET.parse(ROOT / "pom.xml")
+PACKAGE = json.loads((ROOT / "browser/package.json").read_text())
+URL = "https://github.com/carstenartur/JavaPostScript"
+ORCID = "https://orcid.org/0009-0005-1047-6381"
+AUTHOR = "Carsten Hammer"
+TITLE = "JavaPostScript"
+DESCRIPTION = "Java 25 interpreter for rendering EPS and PostScript on the JVM and in browsers."
+
+
+def encoded(data):
+    return json.dumps(data, indent=2, ensure_ascii=False) + "\n"
+
+
+def metadata():
+    yield "CITATION.cff", f"""cff-version: 1.2.0
+message: Please cite this software and identify the release or commit you used.
+type: software
+title: {TITLE}
+abstract: {DESCRIPTION}
+authors:
+  - family-names: Hammer
+    given-names: Carsten
+    orcid: "{ORCID}"
+repository-code: "{URL}"
+license: MIT
+"""
+    yield ".zenodo.json", encoded(dict(title=TITLE, description=DESCRIPTION, upload_type="software",
+        license="MIT", creators=[dict(name="Hammer, Carsten", orcid=ORCID.split("/")[-1])],
+        keywords=["PostScript", "EPS", "Java", "WebAssembly"]))
+    yield "codemeta.json", encoded({
+        "@context": "https://doi.org/10.5063/schema/codemeta-2.0", "@type": "SoftwareSourceCode",
+        "name": TITLE, "description": DESCRIPTION, "codeRepository": URL,
+        "license": "https://spdx.org/licenses/MIT", "programmingLanguage": ["Java", "JavaScript"],
+        "author": [{"@type": "Person", "@id": ORCID, "givenName": "Carsten", "familyName": "Hammer"}]})
+
+
+def check(write=False):
+    for name, content in metadata():
+        if write:
+            (ROOT / name).write_text(content, encoding="utf-8")
+        if (ROOT / name).read_text(encoding="utf-8") != content:
+            raise SystemExit(f"Stale {name}. Review scripts/release_metadata.py and regenerate with --write")
+    developer = POM.find("{*}developers/{*}developer")
+    if (developer.findtext("{*}url") != ORCID or developer.findtext("{*}name") != AUTHOR or
+            PACKAGE["author"] != f"{AUTHOR} ({ORCID})" or PACKAGE["license"] != "MIT" or
+            POM.findtext("{*}licenses/{*}license/{*}name") != "MIT License" or
+            PACKAGE["repository"]["url"] != f"git+{URL}.git" or POM.findtext("{*}scm/{*}url") != URL):
+        raise SystemExit("Check publication identity, license and repository links")
+    if any(d.findtext("{*}scope") != "test" for d in POM.findall("{*}dependencies/{*}dependency")) or any(
+            PACKAGE.get(key) for key in ("dependencies", "optionalDependencies", "bundledDependencies", "peerDependencies")):
+        raise SystemExit("Review changed runtime dependencies before staging")
+
+
+def component(group, name, version, license_id, ecosystem="maven"):
+    purl = f"pkg:{ecosystem}/{group.replace('@', '%40')}/{name}@{version}"
+    return {"type": "library", "group": group, "name": name, "version": version,
+            "bom-ref": purl, "purl": purl, "licenses": [{"license": {"id": license_id}}]}
+
+
+def inventory(path):
+    components = []
+    edges = {}
+    if path.suffix == ".jar":
+        product = component(POM.findtext("{*}groupId"), POM.findtext("{*}artifactId"),
+                            POM.findtext("{*}version"), "MIT")
+        edges[product["purl"]] = []
+    elif path.suffix == ".tgz":
+        product = component(*PACKAGE["name"].split("/"), PACKAGE["version"], "MIT", "npm")
+        version = POM.findtext(".//{*}teavm.version")
+        notices = (ROOT / "browser/THIRD_PARTY_NOTICES.md").read_text()
+        components = [component("org.teavm", "teavm-classlib", version, "Apache-2.0"),
+                      component("com.jcraft", "jzlib", "1.1.3", "BSD-3-Clause"),
+                      component("joda-time", "joda-time", "2.12.2", "Apache-2.0")]
+        for item in components:
+            if item["version"] not in notices:
+                raise SystemExit("Review browser notices and SBOM versions")
+        runtime = {"type": "library", "name": "TeaVM generated runtime", "version": version,
+                   "bom-ref": "teavm-runtime", "licenses": [{"license": {"id": "Apache-2.0"}}]}
+        components.append(runtime)
+        lib, zlib, joda, runtime_id = [c["bom-ref"] for c in components]
+        edges = {product["purl"]: [lib, runtime_id], lib: [zlib, joda], zlib: [], joda: [], runtime_id: []}
+        product["description"] = "Conservative input inventory. Tree shaking may remove classes. See THIRD_PARTY_NOTICES.md."
+    else:
+        raise ValueError(path)
+    product["hashes"] = [{"alg": "SHA-256", "content": hashlib.sha256(path.read_bytes()).hexdigest()}]
+    product["authors"] = [{"name": AUTHOR}]
+    product["externalReferences"] = [{"type": "vcs", "url": URL}]
+    return encoded({"bomFormat": "CycloneDX", "specVersion": "1.6", "version": 1,
+                    "metadata": {"component": product}, "components": components,
+                    "dependencies": [{"ref": key, "dependsOn": deps} for key, deps in edges.items()]})
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--write", action="store_true", help="regenerate citation files")
+    check(parser.parse_args().write)

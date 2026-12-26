@@ -59,6 +59,17 @@ public final class RasterImage {
             case CMYK8 -> {int k=sample(x,y,3);yield (255-Math.min(255,first+k))<<16|(255-Math.min(255,sample(x,y,1)+k))<<8|(255-Math.min(255,sample(x,y,2)+k));}
         };
     }
+    /** Grayscale proof of a native CMYK channel. An absent spot knocks out to paper. */
+    public RasterImage processPlate(String name,long limit){
+        if(format!=Format.CMYK8)throw new IllegalArgumentException("Expected CMYK");
+        if((long)width*height>limit)throw new IllegalArgumentException("Raster limit");
+        int channel=switch(name){
+            case "Cyan"->0;case "Magenta"->1;case "Yellow"->2;case "Black"->3;default->-1;
+        };
+        byte[] plate=new byte[width*height];
+        for(int i=0;i<plate.length;i++)plate[i]=channel<0?(byte)255:(byte)~samples[4*i+channel];
+        return takeOwnership(width,height,Format.GRAY8,plate,imageToPage,limit).withInterpolation(interpolate);
+    }
     public byte[] samples(){return samples.clone();}
     @Override public boolean equals(Object other){
         return other instanceof RasterImage image&&interpolate==image.interpolate&&width==image.width&&height==image.height&&

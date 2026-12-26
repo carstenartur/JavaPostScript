@@ -40,7 +40,34 @@ final class BinaryObjectReader {
         if(count>limit||count>initialBudget||8L*count>bytes.length()-base)throw BinaryTokens.syntax();
         recordEnd=count*8;stringStart=bytes.length()-base;
     }
+    // Bound the two shared stores independently before creating any VM aliases.
+    // A long string must not allocate an equally long table of object references.
+    private int firstString;
+    private void measure(int offset,int depth,BitSet seen){
+        if(depth>=128)throw error("limitcheck: binary nesting");
+        if(seen.get(offset/8))return;
+        vm.tick();
+        seen.set(offset/8);
+        int at=base+offset,type=bytes.charAt(at)&127;
+        int length=BinaryTokens.intAt(bytes,at+2,2,little);
+        if(length==0)return;
+        int value=BinaryTokens.intAt(bytes,at+4,4,little);
+        if(type==5){
+            checkRange(value,length);
+            firstString=Math.min(firstString,value);
+        }else if(type==9){
+            if(value<count*8||value%8!=0||8L*length>stringStart-value)throw BinaryTokens.syntax();
+            recordEnd=Math.max(recordEnd,value+8*length);
+            for(int j=0;j<length;j++){
+                vm.tick();
+                measure(value+8*j,depth+1,seen);
+            }
+        }
+    }
     Procedure decode(){
+        firstString=bytes.length()-base;
+        var seen=new BitSet();
+        for(int i=0;i<count;i++)measure(8*i,0,seen);
         var roots=new ArrayList<Object>(count);
         for(int i=0;i<count;i++)roots.add(record(i*8,0));
         if(recordEnd>stringStart)throw BinaryTokens.syntax();
@@ -85,10 +112,10 @@ final class BinaryObjectReader {
                     if(length==0)yield vm.stringAccess(vm.allocate(new PsString(0)),executable);
                     checkRange(value,length);
                     if(storage==null){
-                        storage=vm.allocate(new PsString(bytes.length()-base));
-                        for(int i=0;i<storage.length();i++){vm.tick();storage.set(i,bytes.charAt(base+i)&255);}
+                        storage=vm.allocate(new PsString(bytes.length()-base-firstString));
+                        for(int i=0;i<storage.length();i++){vm.tick();storage.set(i,bytes.charAt(base+firstString+i)&255);}
                     }
-                    str=vm.view(storage,value,length);
+                    str=vm.view(storage,value-firstString,length);
                     strings.put(key,str);
                 }
                 yield vm.stringAccess(str,executable);
@@ -99,8 +126,8 @@ final class BinaryObjectReader {
                 long key=((long)value<<16)|length;
                 if(!executable&&length>0&&arrays.containsKey(key))yield arrays.get(key);
                 if(executable&&length>0&&procedures.containsKey(key))yield procedures.get(key);
-                if(cells==null)cells=new PsArray(new Object[(bytes.length()-base)/8]);
-                PsArray view=length==0?new PsArray(new Object[0]):cells.subList(value/8,value/8+length);
+                if(length>0&&cells==null)cells=new PsArray(new Object[recordEnd/8-count]);
+                PsArray view=length==0?new PsArray(new Object[0]):cells.subList(value/8-count,value/8-count+length);
                 if(executable){
                     var proc=new Procedure(List.of());
                     decoded.put(offset,proc);if(length>0)procedures.put(key,proc);

@@ -799,6 +799,12 @@ public final class Interpreter {
             }
             return null;
         }
+        int outputCopies(){
+            if(graphics.copies()!=0)return graphics.copies();
+            Object value=lookup("#copies");
+            if(!(value instanceof Number n)||n.doubleValue()<1||Double.compare(n.doubleValue(),Math.rint(n.doubleValue()))!=0)return 1;
+            return parameterInt(value,1,100);
+        }
         Object lookup(String name) {
             if(dictionaries.size()==3){
                 Object value=user.isEmpty()?null:user.get(name);
@@ -1052,14 +1058,15 @@ public final class Interpreter {
         ExplicitImageMask explicitMask(Dictionary mask,int interleave,int bits,int width,int height,GraphicsModel.Matrix placement,int depth){
             readable(mask);
             if(integer(mask.get("ImageType"))!=1||integer(mask.get("BitsPerComponent"))!=(interleave==1?bits:1)||
-                    size(mask.get("Width"))!=width||size(mask.get("Height"))!=height||
-                    !matrix(mask.get("ImageMatrix")).equals(placement)||
                     bool(mask.getOrDefault("MultipleDataSources",false))||bool(mask.getOrDefault("Interpolate",false)))
                 throw error("rangecheck: expected an aligned mask");
             var pair=numberArray(mask.get("Decode"),2);
             if(!(pair[0]==0&&pair[1]==1||pair[0]==1&&pair[1]==0))throw error("rangecheck: mask Decode");
             if(mask.containsKey("DataSource")!=(interleave==3))throw error("rangecheck: mask DataSource");
-            return new ExplicitImageMask(interleave,interleave==3?new ImageInput(mask.get("DataSource"),depth)::next:null,pair[0]==1);
+            var result=new ExplicitImageMask(interleave,interleave==3?new ImageInput(mask.get("DataSource"),depth)::next:null,pair[0]==1,
+                    size(mask.get("Width")),size(mask.get("Height")));
+            result.validate(width,height,placement,matrix(mask.get("ImageMatrix")));
+            return result;
         }
         void dictionaryImage(Dictionary dictionary,boolean mask,int depth){
             readable(dictionary);
@@ -3079,15 +3086,15 @@ public final class Interpreter {
                     var tangents=graphics.tangentArc(x1,y1,x2,y2,radius);if(opcode==Opcode.ARCTO)for(double value:tangents)push(value);
                 }
                 case CLOSEPATH -> graphics.close();
-                case SHOWPAGE -> {if(glyphMetrics!=null||paintingPattern)throw error("invalidaccess");graphics.showPage();}
-                case COPYPAGE -> {if(glyphMetrics!=null||paintingPattern)throw error("invalidaccess");graphics.copyPage();}
+                case SHOWPAGE -> {if(glyphMetrics!=null||paintingPattern)throw error("invalidaccess");graphics.showPage(outputCopies());}
+                case COPYPAGE -> {if(glyphMetrics!=null||paintingPattern)throw error("invalidaccess");graphics.copyPage(outputCopies());}
                 case ERASEPAGE -> {if(glyphMetrics!=null||paintingPattern)throw error("invalidaccess");graphics.erasePage();}
                 case INITCLIP -> graphics.initClip();
                 case CLIPPATH -> graphics.clipPathOutline(clipResolver,limit);
                 case INITGRAPHICS -> graphics.initGraphics();
                 case CURRENTPAGEDEVICE -> {
                     var d=allocated(new Dictionary());var size=graphics.pageSize();
-                    d.put("PageSize",allocated(new PsArray(new Object[]{size.width(),size.height()})));d.put("NumCopies",(double)graphics.copies());d.put("Orientation",(double)graphics.orientation());
+                    d.put("PageSize",allocated(new PsArray(new Object[]{size.width(),size.height()})));d.put("NumCopies",graphics.copies()==0?NullValue.INSTANCE:(double)graphics.copies());d.put("Orientation",(double)graphics.orientation());
                     d.put("Duplex",Boolean.TRUE.equals(graphics.duplex()));d.put("Tumble",graphics.tumble());
                     makeReadonly(d);push(d);
                 }
@@ -3101,7 +3108,7 @@ public final class Interpreter {
                         var v=numberArray(d.get("PageSize"),2);
                         size=new GraphicsModel.PageSize(v[0],v[1]);
                     }
-                    if(d.containsKey("NumCopies")){copies=integer(d.get("NumCopies"));if(copies<1||copies>100)throw error("rangecheck");}
+                    if(d.containsKey("NumCopies")){copies=d.get("NumCopies")==NullValue.INSTANCE?0:parameterInt(d.get("NumCopies"),1,100);}
                     if(d.containsKey("Orientation")){orientation=integer(d.get("Orientation"));if(orientation<0||orientation>3)throw error("rangecheck");}
                     Boolean duplex=graphics.duplex();
                     if(d.containsKey("Duplex"))duplex=bool(d.get("Duplex"));
@@ -3373,6 +3380,8 @@ public final class Interpreter {
                     looping(()->{
                         if(target instanceof List<?> a) {
                             for(int i=0;i<a.size();i++) {tick();push(a.get(i));runProcedure(p,depth+1);}
+                        } else if(target instanceof PsString bytes) {
+                            for(int i=0;i<bytes.length();i++){tick();push((double)bytes.get(i));runProcedure(p,depth+1);}
                         } else if(target instanceof String s) {
                             for(int i=0;i<s.length();i++) {tick();push((double)s.charAt(i));runProcedure(p,depth+1);}
                         } else if(target instanceof Dictionary d) {

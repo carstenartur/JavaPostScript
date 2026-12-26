@@ -8,6 +8,9 @@ import sys
 import tempfile
 import xml.etree.ElementTree as ET
 import zipfile
+import release_metadata
+
+release_metadata.check()
 
 root = Path(__file__).resolve().parents[1]
 target = root / "target"
@@ -47,6 +50,8 @@ with tempfile.TemporaryDirectory(dir=target) as folder:
     shutil.copyfile(root / "pom.xml", stage / f"{stem}.pom")
     shutil.copyfile(target / f"{stem}.jar", stage / f"{stem}.jar")
     shutil.copyfile(root / "browser" / npm, stage / npm)
+    for artifact in [stage / f"{stem}.jar", stage / npm]:
+        artifact.with_suffix(".cdx.json").write_text(release_metadata.inventory(artifact), encoding="utf-8")
     sums = "".join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n" for p in sorted(stage.iterdir()))
     (stage / "SHA256SUMS").write_text(sums, encoding="ascii")
     stage.rename(destination)

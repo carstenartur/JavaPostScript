@@ -56,6 +56,11 @@ with tempfile.TemporaryDirectory() as tmp:
         "gradient": "<< /ShadingType 2 /ColorSpace /DeviceRGB /Coords [0 0 120 0] "
                     "/Function << /FunctionType 2 /Domain [0 1] /C0 [1 0 0] /C1 [0 0 1] /N 1 >> >> shfill showpage",
     }
+    cases["mask-fine"] = (cases["stencil"]
+                          .replace("Width 2 /Height 1 /BitsPerComponent 1", "Width 4 /Height 1 /BitsPerComponent 1")
+                          .replace("[2 0 0 -1 0 1] /Decode [0 1] /DataSource <40>", "[4 0 0 -1 0 1] /Decode [0 1] /DataSource <50>"))
+    cases["legacy-copies"] = "<< /NumCopies null >> setpagedevice /#copies 2 def 5 5 12 12 rectfill showpage"
+    cases["cmyk-image"] = "40 40 scale 2 1 8 [2 0 0 -1 0 1] <ff000000000000ff> false 4 colorimage showpage"
     shared = cases["stencil"].replace(" /DataSource <40>", "")
     cases["mask-rows"] = shared.replace("InterleaveType 3", "InterleaveType 2").replace("<0040>", "<400040>")
     cases["mask-pixels"] = (shared.replace("InterleaveType 3", "InterleaveType 1")

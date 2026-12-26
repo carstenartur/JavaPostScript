@@ -4,6 +4,7 @@
   "description": "Browser and WebAssembly GC build of the JavaPostScript interpreter",
   "type": "module",
   "license": "MIT",
+  "author": "Carsten Hammer (https://orcid.org/0009-0005-1047-6381)",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/carstenartur/JavaPostScript.git",

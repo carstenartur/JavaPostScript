@@ -46,7 +46,7 @@ equivalent output and controlled comparisons, not smoke measurements.
 
 ## Extended operators and limits
 
-342 operator names are registered (223 partial, 119 implemented-unverified).
+362 operator names are registered (243 partial, 119 implemented-unverified).
 All 88 formerly missing names now have an implementation, plus eight CMap construction
 operators. Zero names in this inventory are classified as missing. This is **not**
 complete Level 3 conformance: partial marks limitations, not certification. None has
@@ -73,7 +73,7 @@ been independently certified as fully conforming. The partial entries include:
   current extent (append remains append-only); output is committed
   at explicit flush/close.
 - Page device PageSize, NumCopies, Duplex, Tumble and Orientation (0–3), including multi-page PDF using explicit
-  device sizes, NumCopies on showpage and copypage, rotated physical pages and initmatrix, other keys and device
+  device sizes, nullable NumCopies with #copies fallback on showpage and copypage, rotated physical pages and initmatrix, other keys and device
   policies are rejected. Clippath uses an
   optional Java2D intersection provider and a portable bounded polygon
   arrangement supporting concave/self-intersecting paths, multiple contours,
@@ -129,13 +129,15 @@ been independently certified as fully conforming. The partial entries include:
   retained; physical halftone screening and general CRD execution are not
   reproduced. Indexed palettes, Separation and DeviceN with bounded calculator
   tint transforms, and CIEBasedA/ABC matrix conversion and CIEBasedDEF/DEFG table interpolation with white-point adaptation
-  are supported for vector marks and bounded ImageType 1, aligned Type 3 and Type 4 dictionary images. Native PDF can preserve vector spot names and tint
+  are supported for vector marks and bounded ImageType 1, coextensive Type 3 and Type 4 dictionary images. Native PDF can preserve vector spot names and tint
   functions; SVG/Java2D use alternate contone colors, not physical plates.
   Custom-space images are converted to contone RGB; native separation image
   planes and arbitrary CIE decode procedures remain open.
   Device CMYK overprint is retained for unprofiled native PDF vector marks.
   [InkPlateRenderer](USER_GUIDE.md#duplex-and-vector-plates) supports explicit
-  vector colorants and successive Type 3 threshold screens on a plate.
+  vector colorants, native CMYK rasters, painted stencils and successive
+  Type 3 threshold screens on a plate. Separate ImageType 3 mask sources
+  may have different resolutions within a bounded common grid.
 - Binary-object input and output support short and extended-length sequences,
   numeric/name/string/boolean/null/mark/array/procedure records in formats 1–4,
   including nested arrays. Binary scalar tokens, homogeneous numeric arrays and
@@ -148,7 +150,8 @@ been independently certified as fully conforming. The partial entries include:
   at the receiver can still change semantics. Literal and executable views share storage
   across cvx, cvlit, getinterval and binary sequences. A write invalidates
   compiled code for the next invocation. An invocation already in progress
-  continues with its instruction snapshot.
+  continues with its instruction snapshot. Mutable byte strings and their
+  intervals are read one byte at a time by forall, including writes to later bytes.
 - Composefont supports multiple TrueType CIDFontType 2 descendants, Identity-H
   and Identity-V, explicit code spaces, CID char/range and notdef char/range,
   usefont and usecmap. TrueType vertical metrics use vhea/vmtx. A bounded

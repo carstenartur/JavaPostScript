@@ -128,12 +128,12 @@ bundle. The output is an unsigned snapshot for inspection. Select a release
 version, rerun on the intended revision, review the historical items above
 and sign the final Maven artifacts before any registry publication.
 
-The verification command needs Python 3.12 or later. It checks all five
-checksums, recompiles the source JAR with JDK 25, compares the class name
-inventory with the binary and checks the Javadoc ZIP. It runs the Node
+The verification command needs Python 3.12 or later. It checks all seven
+checksums, recompiles the source JAR with JDK 25, compares every
+class file byte for byte with the binary and checks the Javadoc ZIP. It runs the Node
 suite against the unpacked tarball and the veraPDF suite against the
-staged binary JAR in a temporary directory. Class name equality does
-not establish byte-for-byte reproducibility. Use only locally built inputs.
+staged binary JAR in a temporary directory. Use the same JDK build for both steps.
+Archive timestamps and signatures are outside this comparison. Use only locally built inputs.
 
 For the optional browser EPS corpus run, use the
 [host font test instructions](../browser/README.md#supply-a-host-font).
@@ -141,3 +141,28 @@ Keep reference EPS documents, system fonts, temporary profiles and recordings
 outside the release inventory. The release checker runs the Node tests
 from the actual package, without installing npm dependencies in the test
 directory.
+
+## Software bills of materials
+
+The staging command creates two CycloneDX 1.6 JSON sidecars. Each root
+component carries the SHA-256 of the corresponding JAR or npm tarball.
+The verifier regenerates both inventories from local metadata and the
+staged archives before reviewing all seven checksums.
+
+- The standard JVM build ships no third-party runtime JARs.
+- The npm inventory includes the generated TeaVM runtime and conservative
+  class library inputs. JZlib and Joda-Time may be partly or entirely
+  removed by the compiler. Consult the packaged notices for embedded
+  data and source attributions. Review the class library POM and notices
+  when upgrading TeaVM.
+- Build plugins, test runners, external reference tools and user-provided
+  fonts and profiles are outside these product inventories. GitHub's
+  [dependency graph export](https://github.com/carstenartur/JavaPostScript/dependency-graph/sbom)
+  provides a separate repository inventory when enabled.
+
+Run `python3 scripts/release_metadata.py` to check the POM, npm identity,
+runtime dependency assumptions and [citation metadata](../CITATION.md).
+After reviewing identity changes, use `--write` to regenerate the CFF,
+CodeMeta and Zenodo records. Keep release identifiers specific to this
+repository. Attach the final inventories and checksums to the matching
+release after rebuilding and signing the selected version.

@@ -47,7 +47,7 @@ final class GraphicsState {
         return space==Space.DeviceCMYK&&cmykTransform==null&&colors.transfer.isIdentity()?new Ink(cyan,magenta,yellow,black,colors.overprintMode,colors.overprint,null):null;
     }
     private PageSize pageSize;
-    private int copies=1,orientation;
+    private int copies,orientation;
     private Boolean duplex;
     private boolean tumble;
     Boolean duplex(){return duplex;}
@@ -149,9 +149,9 @@ final class GraphicsState {
         emitted++;
     }
     void finishPages(){if(pageSink!=null&&(!drawings.isEmpty()&&!copiedUnchanged||emitted==0)){emitPage();drawings.clear();}}
-    private void emitCopies(){for(int i=0;i<copies;i++){tick.run();emitPage();}}
-    void showPage(){if(!nullDevice)emitCopies();erasePage();initGraphics();}
-    void copyPage(){if(nullDevice)return;emitCopies();copiedUnchanged=true;}
+    private void emitCopies(int count){for(int i=0;i<count;i++){tick.run();emitPage();}}
+    void showPage(int count){if(!nullDevice)emitCopies(count);erasePage();initGraphics();}
+    void copyPage(int count){if(nullDevice)return;emitCopies(count);copiedUnchanged=true;}
     void erasePage(){drawings.clear();copiedUnchanged=false;}
     void initClip(){clip=pageSize==null?null:new Clip(devicePath(),false,null);}
     void initGraphics(){
@@ -349,7 +349,18 @@ final class GraphicsState {
         clip=new Clip(segments,evenOdd,clip);
     }
     void shade(Shading shade){if(!nullDevice&&suppressPaint==0){drawings.add(Drawing.shade(colors.transfer.isIdentity()?shade:new TransferredShading(shade,colors.transfer),clip).withThreshold(colors.threshold));copiedUnchanged=false;}}
-    void image(RasterImage raster){if(!nullDevice&&(!colors.noInk||raster.format()!=RasterImage.Format.MASK8)&&suppressPaint==0){drawings.add(Drawing.image(colors.transfer.raster(raster),paintColor(),clip).withThreshold(colors.threshold));copiedUnchanged=false;}}
+    void image(RasterImage raster){
+        boolean stencil=raster.format()==RasterImage.Format.MASK8;
+        if(nullDevice||colors.noInk&&stencil||suppressPaint!=0)return;
+        var image=colors.transfer.raster(raster);
+        Ink ink=switch(image.format()){
+            case CMYK8 -> new Ink(0,0,0,0,colors.overprintMode,colors.overprint,null);
+            case MASK8 -> paintInk();
+            default -> null;
+        };
+        drawings.add(Drawing.image(image,paintColor(),clip,ink).withThreshold(colors.threshold));
+        copiedUnchanged=false;
+    }
     void paint(Paint paint) {
         for(int i=0;i<pathSize();i++) tick.run();
         if(!nullDevice&&!colors.noInk&&suppressPaint==0&&pathSize()!=0){drawings.add(new Drawing(packed==null?path:packed.snapshot(),paint,paintColor(),width,matrix,miterLimit,lineCap,lineJoin,dash,dashOffset,clip,null,null,paintInk(),colors.threshold));copiedUnchanged=false;}

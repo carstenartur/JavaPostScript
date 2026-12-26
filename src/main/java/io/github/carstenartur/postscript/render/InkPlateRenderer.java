@@ -1,11 +1,12 @@
 package io.github.carstenartur.postscript.render;
 
 import io.github.carstenartur.postscript.GraphicsModel.*;
+import io.github.carstenartur.postscript.RasterImage;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.Objects;
 
-/** One grayscale plate for a vector page with explicit native colorants. */
+/** One grayscale plate for a page with explicit native colorants. */
 public final class InkPlateRenderer implements PageRenderer<BufferedImage> {
     private final String colorant;
     private final Java2DRenderer rasterizer;
@@ -40,10 +41,15 @@ public final class InkPlateRenderer implements PageRenderer<BufferedImage> {
         Threshold screen=null;
         BufferedImage result=null;
         long remaining=Math.max(8_000_000L,maxPixels);
+        long rasterBudget=remaining;
         for(var mark:page.drawings()){
-            if(mark.ink()==null||mark.raster()!=null||mark.shading()!=null)
-                throw new IllegalArgumentException("Plate requires native CMYK, Separation or DeviceN vector marks");
+            if(mark.ink()==null||mark.shading()!=null)
+                throw new IllegalArgumentException("Plate requires native CMYK, Separation or DeviceN marks");
+            var raster=mark.raster();
+            boolean process=raster!=null&&raster.format()==RasterImage.Format.CMYK8;
+            // OPM 1 does not suppress zero process components in sampled images.
             double tint=coverage(mark.ink());
+            if(process&&java.util.List.of("Cyan","Magenta","Yellow","Black").contains(colorant))tint=0;
             if(tint<0)continue;
             if(marks.isEmpty())screen=mark.threshold();
             else if(!Objects.equals(screen,mark.threshold())){
@@ -55,6 +61,13 @@ public final class InkPlateRenderer implements PageRenderer<BufferedImage> {
                 screen=mark.threshold();
             }
             double v=1-Math.clamp(tint,0,1);
+            if(raster!=null){
+                if(!process&&raster.format()!=RasterImage.Format.MASK8)throw new IllegalArgumentException("Unsupported plate raster");
+                rasterBudget-=(long)raster.width()*raster.height();
+                if(rasterBudget<0)throw new IllegalArgumentException("limitcheck: plate samples");
+                marks.add(Drawing.image(process?raster.processPlate(colorant,maxPixels):raster,new Color(v,v,v),mark.clip()));
+                continue;
+            }
             marks.add(new Drawing(mark.path(),mark.paint(),new Color(v,v,v),mark.lineWidth(),mark.strokeMatrix(),
                     mark.miterLimit(),mark.lineCap(),mark.lineJoin(),mark.dash(),mark.dashOffset(),mark.clip()));
         }

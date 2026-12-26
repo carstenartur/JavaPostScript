@@ -8,6 +8,9 @@ import sys
 import tarfile
 import tempfile
 import zipfile
+import release_metadata
+
+release_metadata.check()
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--srgb", type=Path, required=True)
@@ -20,9 +23,13 @@ npm, = stage.glob("*.tgz")
 binary = pom.with_suffix(".jar")
 sources = stage / f"{pom.stem}-sources.jar"
 docs = stage / f"{pom.stem}-javadoc.jar"
-files = sorted([pom, npm, binary, sources, docs])
+boms = [artifact.with_suffix(".cdx.json") for artifact in [binary, npm]]
+files = sorted([pom, npm, binary, sources, docs, *boms])
 if sorted(stage.iterdir()) != sorted(files + [stage / "SHA256SUMS"]) or any(p.is_symlink() for p in stage.iterdir()):
     raise SystemExit("Unexpected release inventory")
+for artifact, bom in zip([binary, npm], boms, strict=True):
+    if bom.read_text(encoding="utf-8") != release_metadata.inventory(artifact):
+        raise SystemExit(f"SBOM mismatch for {artifact.name}")
 expected = "".join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n" for p in files)
 if expected != (stage / "SHA256SUMS").read_text(encoding="ascii"):
     raise SystemExit("Release checksum mismatch")
@@ -36,6 +43,11 @@ subprocess.run([sys.executable, root / "scripts/check-distribution.py"], check=T
 with tempfile.TemporaryDirectory() as folder:
     tmp = Path(folder)
     with zipfile.ZipFile(sources) as archive:
+        expected_sources = {p.relative_to(root / "src/main/java").as_posix()
+                            for p in (root / "src/main/java").rglob("*.java")}
+        expected_sources.add("META-INF/LICENSE")
+        if sorted(archive.namelist()) != sorted(expected_sources) or archive.read("META-INF/LICENSE") != (root / "LICENSE").read_bytes():
+            raise SystemExit("Incorrect source inventory or license")
         source_files = []
         for member in archive.namelist():
             if member == "META-INF/LICENSE":
@@ -45,16 +57,19 @@ with tempfile.TemporaryDirectory() as folder:
             if archive.read(member) != (root / "src/main/java" / member).read_bytes():
                 raise SystemExit("Source differs from checkout")
             source_files.append(archive.extract(member, tmp))
-    subprocess.run(["javac", "-proc:none", "-encoding", "UTF-8", "--release", "25", "-d", "classes", *source_files],
+    subprocess.run(["javac", "-g", "-proc:none", "-encoding", "UTF-8", "--release", "25", "-d", "classes", *source_files],
                    check=True, cwd=tmp, timeout=120)
     with zipfile.ZipFile(binary) as archive:
         classes = {file.relative_to(tmp / "classes").as_posix() for file in (tmp / "classes").rglob("*.class")}
         if classes != {name for name in archive.namelist() if name.endswith(".class")}:
             raise SystemExit("Compiled class inventory differs from binary JAR")
+        for name in sorted(classes):
+            if (tmp / "classes" / name).read_bytes() != archive.read(name):
+                raise SystemExit(f"Bytecode differs for {name}. Check the compiler version and build flags.")
     with zipfile.ZipFile(docs) as archive:
         if "index.html" not in archive.namelist() or archive.testzip() is not None:
             raise SystemExit("Invalid API archive")
-    print("Verified", len(source_files), "sources and", len(classes), "class names", flush=True)
+    print("Verified", len(source_files), "sources and", len(classes), "byte-identical class files", flush=True)
     with tarfile.open(npm, "r:gz") as archive:
         archive.extractall(tmp, filter="data")
     shutil.copyfile(root / "browser/test.mjs", tmp / "package/test.mjs")
