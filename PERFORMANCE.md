@@ -91,3 +91,22 @@ the regression corpus and need independent validation. Small circular
 markers can use a finer flattening tolerance. Wide triangle and quad
 rows with two crossings in each subrow bypass the coverage array in
 their fully covered interior. The edge bands retain four-by-four sampling.
+
+## Sequential pages with different sizes
+
+For synchronous output, create one batch per worker and use it for the
+whole job. The limit below retains at most 160 MB of pixel storage.
+
+```java
+var batch = renderer.batch(40_000_000);
+// For each page, finish encoding before the next render call.
+PngOutput.write(batch.render(page, viewport), path, PngOutput.Profile.FAST);
+```
+
+The borrowed image is valid only until the next render call. The ARGB
+array may be larger than the image. Only read the active rectangle.
+Never share a batch between trust domains or enqueue borrowed images
+for asynchronous processing. Use render for independent images.
+Pages above the retention limit still allocate their own image under
+the renderer's page limit. Allow heap space for both buffers. For a
+fixed size, renderInto with a caller-owned image is also available.

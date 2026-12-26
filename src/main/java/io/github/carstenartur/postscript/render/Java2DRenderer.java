@@ -75,6 +75,42 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
         return paint(page,v,destination,width,height,(long)width*height,new RasterBuffer());
     }
 
+    /**
+     * Create a single-threaded renderer for sequential pages of varying sizes.
+     * Each returned image is borrowed until the next render call. Consume it
+     * synchronously and never share this renderer across trust boundaries:
+     * unused backing storage may still contain pixels from earlier pages.
+     * Pages above the retention limit use an independent temporary surface.
+     * Drop the renderer after the batch to release its buffer.
+     * @param retainedPixels maximum number of ARGB pixels to keep between calls
+     * @return an independent batch renderer
+     */
+    public PageRenderer<BufferedImage> batch(int retainedPixels) {
+        if(retainedPixels<1)throw new IllegalArgumentException("Invalid retention limit");
+        return new PageRenderer<>(){
+            private int[] storage;
+            @Override public BufferedImage render(Page page,Viewport v){
+                int width=pixelExtent(v.width()),height=pixelExtent(v.height());
+                long count=(long)width*height;
+                if(count>retainedPixels||count>maxPixels||count>Integer.MAX_VALUE/4)
+                    return Java2DRenderer.this.render(page,v);
+                if(storage==null||storage.length<count){
+                    // Grow only on demand. A new ARGB image is already clear.
+                    storage=null;
+                    var image=Java2DRenderer.this.render(page,v);
+                    storage=((java.awt.image.DataBufferInt)image.getRaster().getDataBuffer()).getData();
+                    return image;
+                }
+                var buffer=new java.awt.image.DataBufferInt(storage,(int)count);
+                var model=java.awt.image.ColorModel.getRGBdefault();
+                var raster=java.awt.image.Raster.createPackedRaster(buffer,width,height,width,
+                        new int[]{0xff0000,0xff00,0xff,0xff000000},null);
+                var image=new BufferedImage(model,raster,false,null);
+                return paint(page,v,image,width,height,count,new RasterBuffer());
+            }
+        };
+    }
+
     /** Stream headerless RGB rows, top first, composited over white. The caller owns
      * the stream. maxPixels limits each strip, maxPagePixels limits total output.
      * Each strip replays the page. Java2D clipping can change edge antialiasing. */
