@@ -141,15 +141,19 @@ public final class PdfRenderer implements PageRenderer<byte[]> {
             return stream("/ShadingType 4 /ColorSpace "+colorSpace(mesh)+" /BitsPerCoordinate 32 /BitsPerComponent 16 /BitsPerFlag 8 /Decode "+array(decode)+(mesh.function()==null?"":" /Function "+function(mesh.function())),data.toByteArray());
         }
         private int image(Drawing drawing,boolean alpha)throws IOException{
-            var raster=drawing.raster();boolean gray=alpha||raster.format()==RasterImage.Format.GRAY8;
+            var raster=drawing.raster();
+            boolean cmyk=archive==null&&raster.format()==RasterImage.Format.CMYK8;
+            boolean gray=alpha||raster.format()==RasterImage.Format.GRAY8;
             var bytes=new ByteArrayOutputStream();
             try(var zip=new DeflaterOutputStream(new Limited(bytes,maxBytes-out.count))){
-                int rowSize=Math.multiplyExact(raster.width(),gray?1:3);if(rowSize>maxBytes-out.count)throw new IllegalArgumentException("limitcheck: PDF raster row");byte[] row=new byte[rowSize];
+                int rowSize=Math.multiplyExact(raster.width(),gray?1:cmyk?4:3);if(rowSize>maxBytes-out.count)throw new IllegalArgumentException("limitcheck: PDF raster row");byte[] row=new byte[rowSize];
                 for(int y=0;y<raster.height();y++){
                     int at=0;
                     for(int x=0;x<raster.width();x++){
                         if(gray)row[at++]=(byte)raster.sample(x,y,alpha&&raster.format()==RasterImage.Format.RGBA8?3:0);
-                        else {
+                        else if(cmyk){
+                            for(int k=0;k<4;k++)row[at++]=(byte)raster.sample(x,y,k);
+                        }else {
                             int rgb=raster.format()==RasterImage.Format.MASK8?color(drawing.color()):raster.rgb(x,y);
                             row[at++]=(byte)(rgb>>>16);row[at++]=(byte)(rgb>>>8);row[at++]=(byte)rgb;
                         }
@@ -159,7 +163,7 @@ public final class PdfRenderer implements PageRenderer<byte[]> {
             }
             String mask="";
             if(!alpha&&(raster.format()==RasterImage.Format.MASK8||raster.format()==RasterImage.Format.RGBA8))mask=" /SMask "+image(drawing,true)+" 0 R";
-            return stream("/Type /XObject /Subtype /Image "+(raster.interpolate()?"/Interpolate true ":"")+"/Width "+raster.width()+" /Height "+raster.height()+" /BitsPerComponent 8 /ColorSpace "+(gray?"/DeviceGray":"/DeviceRGB")+" /Filter /FlateDecode"+mask,bytes.toByteArray());
+            return stream("/Type /XObject /Subtype /Image "+(raster.interpolate()?"/Interpolate true ":"")+"/Width "+raster.width()+" /Height "+raster.height()+" /BitsPerComponent 8 /ColorSpace "+(gray?"/DeviceGray":cmyk?"/DeviceCMYK":"/DeviceRGB")+" /Filter /FlateDecode"+mask,bytes.toByteArray());
         }
         private int color(Color color){return ((int)Math.round(color.red()*255)<<16)|((int)Math.round(color.green()*255)<<8)|(int)Math.round(color.blue()*255);}
         private String pdfName(String name){
@@ -177,6 +181,13 @@ public final class PdfRenderer implements PageRenderer<byte[]> {
             var thresholds=new java.util.IdentityHashMap<Threshold,String>();
             for(var drawing:page.drawings()){
                 content.ascii("q\n");
+                var ink=drawing.ink();
+                if(ink!=null&&ink.requiresNativeOutput()&&
+                        (drawing.raster()==null||drawing.raster().format()==RasterImage.Format.CMYK8)){
+                    String name="GS"+(++stateIndex);int state=reserve();
+                    object(state,"<< /Type /ExtGState /OP "+ink.overprint()+" /op "+ink.overprint()+" /OPM "+(ink.mode()?1:0)+" >>");states.append("/").append(name).append(" ").append(state).append(" 0 R ");
+                    content.ascii("/"+name+" gs\n");
+                }
                 if(drawing.threshold()!=null){
                     var t=drawing.threshold();String resource=thresholds.get(t);
                     if(resource==null){
@@ -217,10 +228,7 @@ public final class PdfRenderer implements PageRenderer<byte[]> {
                     content.ascii(matrix(m)+"/"+name+" Do\n");
                 }else{
                     boolean stroke=drawing.paint()==Paint.STROKE;var c=drawing.color();
-                    if(drawing.ink()!=null&&drawing.ink().requiresNativeOutput()){
-                        var ink=drawing.ink();String name="GS"+(++stateIndex);int state=reserve();
-                        object(state,"<< /Type /ExtGState /OP "+ink.overprint()+" /op "+ink.overprint()+" /OPM "+(ink.mode()?1:0)+" >>");states.append("/").append(name).append(" ").append(state).append(" 0 R ");
-                        content.ascii("/"+name+" gs\n");
+                    if(ink!=null&&ink.requiresNativeOutput()){
                         if(ink.spot()!=null){
                             var spot=ink.spot();String resource="CS"+(++colorIndex);
                             StringBuilder names=new StringBuilder();for(String colorant:spot.names())names.append(pdfName(colorant)).append(' ');

@@ -1,5 +1,6 @@
 """Stage an unsigned local review bundle from a fresh build. Never publish or sign."""
 from pathlib import Path
+from datetime import datetime
 import hashlib
 import json
 import shutil
@@ -23,6 +24,17 @@ if destination.exists():
     raise SystemExit("Use a fresh build directory to avoid mixing review bundles")
 
 
+epoch = ET.parse(root / "pom.xml").findtext("{*}properties/{*}project.build.outputTimestamp")
+timestamp = datetime.fromisoformat(epoch).timetuple()[:6]
+
+
+def add_entry(jar, path, name):
+    info = zipfile.ZipInfo(name, timestamp)
+    info.create_system = 3
+    info.external_attr = 0o100644 << 16
+    jar.writestr(info, path.read_bytes(), compress_type=zipfile.ZIP_DEFLATED)
+
+
 def run(*command):
     subprocess.run(command, cwd=root, check=True)
 
@@ -43,10 +55,10 @@ with tempfile.TemporaryDirectory(dir=target) as folder:
         raise SystemExit("Check source inventory and Javadoc output")
     for classifier, base, entries in [("sources", sources, files), ("javadoc", api, api.rglob("*"))]:
         with zipfile.ZipFile(stage / f"{stem}-{classifier}.jar", "w", zipfile.ZIP_DEFLATED) as jar:
-            jar.write(root / "LICENSE", "META-INF/LICENSE")
+            add_entry(jar, root / "LICENSE", "META-INF/LICENSE")
             for path in sorted(entries):
                 if path.is_file():
-                    jar.write(path, path.relative_to(base).as_posix())
+                    add_entry(jar, path, path.relative_to(base).as_posix())
     shutil.copyfile(root / "pom.xml", stage / f"{stem}.pom")
     shutil.copyfile(target / f"{stem}.jar", stage / f"{stem}.jar")
     shutil.copyfile(root / "browser" / npm, stage / npm)

@@ -53,6 +53,7 @@ using the streaming API described in the [user guide](docs/USER_GUIDE.md).
 | Select variable font axes | [Embedded fonts](docs/USER_GUIDE.md#variable-truetype-fonts) |
 | Preview a process or spot plate | [Duplex and plates](docs/USER_GUIDE.md#duplex-and-vector-plates) |
 | Use JavaScript, WebAssembly or a worker | [Browser guide](browser/README.md) |
+| Review the unsigned packages | [Pre-release notes](docs/RELEASE-NOTES.md) and [publication checks](docs/PUBLICATION.md) |
 | Check language support | [Compatibility](COMPATIBILITY.md) and [conformance](docs/CONFORMANCE.md) |
 | Build, test or contribute | [Developer guide](DEVELOPMENT.md), [architecture](ARCHITECTURE.md) and [contributing](CONTRIBUTING.md) |
 | Reproduce measurements | [Benchmarks](BENCHMARKS.md) and [performance](PERFORMANCE.md) |

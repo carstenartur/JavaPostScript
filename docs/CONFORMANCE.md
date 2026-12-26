@@ -38,7 +38,7 @@ equivalent output and controlled comparisons, not smoke measurements.
   full cache semantics remain open. Type 3 setcachedevice2 supports WMode 1
   advance and vertical origin displacement.
 - PDF 1.4 is an output adapter, not a PostScript operator or PDF interpreter.
-  It emits path outlines, device-RGB raster images and masks, and native
+  It emits path outlines, native CMYK and device-RGB raster images and masks, and native
   Gray/RGB/CMYK Types 1–7 shadings (Type 5 converted to Type 4). Explicit
   host CMYK ICC profiles are embedded for native shadings; a custom conversion
   without profile bytes uses a bounded raster. No embedded fonts, PDF/X, general
@@ -72,7 +72,7 @@ been independently certified as fully conforming. The partial entries include:
   use the same host-authorized virtual namespace; input files cannot be changed. Virtual reads and writes support seek/position within the
   current extent (append remains append-only); output is committed
   at explicit flush/close.
-- Page device PageSize, NumCopies, Duplex, Tumble and Orientation (0–3), including multi-page PDF using explicit
+- Page device PageSize, PageOffset, NumCopies, Duplex, Tumble and Orientation (0–3), including multi-page PDF using explicit
   device sizes, nullable NumCopies with #copies fallback on showpage and copypage, rotated physical pages and initmatrix, other keys and device
   policies are rejected. Clippath uses an
   optional Java2D intersection provider and a portable bounded polygon
@@ -97,7 +97,9 @@ been independently certified as fully conforming. The partial entries include:
   portable display conversion without profile uses the core CMYK approximation.
   Folded/degenerate patches, exact raster tessellation, broader function variants,
   and exact stroke-adjustment and hairline outline semantics remain open.
-- Composite Type 0 FMapTypes 2, 4 and 5 including nesting, root FMapTypes 3/8
+- Composite Type 0 FMapTypes 2, 4, 5 and 6 including nesting. SubsVector
+  accepts one to four bytes per code with a byte-sized residual for the descendant.
+  Also supported are root FMapTypes 3/8
   (escape/shift state within each string), Type 42 embedded glyf-based TrueType
   (portable unhinted outlines and desktop host provider),
   filled charpath, and vertical Type 3 cache-device metrics. An explicit
@@ -133,15 +135,19 @@ been independently certified as fully conforming. The partial entries include:
   functions; SVG/Java2D use alternate contone colors, not physical plates.
   Custom-space images are converted to contone RGB; native separation image
   planes and arbitrary CIE decode procedures remain open.
-  Device CMYK overprint is retained for unprofiled native PDF vector marks.
+  Device CMYK overprint is retained for unprofiled native PDF vector marks and CMYK images.
   [InkPlateRenderer](USER_GUIDE.md#duplex-and-vector-plates) supports explicit
   vector colorants, native CMYK rasters, painted stencils and successive
-  Type 3 threshold screens on a plate. Separate ImageType 3 mask sources
-  may have different resolutions within a bounded common grid.
+  Type 3 threshold screens on a plate. Separate and row-interleaved ImageType 3 masks
+  can use a bounded common grid. Row interleaving needs an integral
+  number of mask rows per data row.
 - Binary-object input and output support short and extended-length sequences,
   numeric/name/string/boolean/null/mark/array/procedure records in formats 1–4,
   including nested arrays. Binary scalar tokens, homogeneous numeric arrays and
-  standard indexed system names are supported; native real tokens choose the
+  standard indexed system names are supported. Output uses system indices
+  for the 226 known names. Use tag zero for Ghostscript input. Nonzero
+  response tags are accepted by this reader for local round trips.
+  For real numbers, native real tokens choose the
   little-endian convention. Job-local user name indices, executable strings and shared or cyclic
   literal arrays are supported. Executable array cycles survive decoding and bind.
   Overlapping string and literal array intervals preserve aliasing on input and output.
@@ -149,8 +155,8 @@ been independently certified as fully conforming. The partial entries include:
   Bound operators use immediate name lookup at decode time. A redefined name
   at the receiver can still change semantics. Literal and executable views share storage
   across cvx, cvlit, getinterval and binary sequences. A write invalidates
-  compiled code for the next invocation. An invocation already in progress
-  continues with its instruction snapshot. Mutable byte strings and their
+  compiled code for the next invocation. A running frame reads subsequent
+  cells directly after a write, including writes through overlapping aliases. Mutable byte strings and their
   intervals are read one byte at a time by forall, including writes to later bytes.
 - Composefont supports multiple TrueType CIDFontType 2 descendants, Identity-H
   and Identity-V, explicit code spaces, CID char/range and notdef char/range,

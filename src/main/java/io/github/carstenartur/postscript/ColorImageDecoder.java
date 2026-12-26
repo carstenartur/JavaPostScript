@@ -22,9 +22,10 @@ record ColorImageDecoder(int limit,int maxImagePixels,int maxImageSamples,CmykCo
                 (m.c()*m.f()-m.d()*m.e())/det,(m.b()*m.e()-m.a()*m.f())/det));
 
         var scan=new double[(int)row];var componentsAtPixel=new double[components];var rgb=new byte[(int)pixels*channels];
+        byte[] rows=alpha!=null&&alpha.interleave()==2?new byte[Math.toIntExact(alpha.packedSize())]:null;
         int max=(1<<bits)-1;
         for(int y=0;y<height;y++){
-            if(alpha!=null&&alpha.interleave()==2)alpha.readRow(rgb,y,inputs.getFirst(),tick);
+            if(rows!=null)alpha.readRows(rows,y,height,inputs.getFirst(),tick);
             for(int channel=0;channel<inputs.size();channel++){
                 int buffer=0,available=0;var in=inputs.get(channel);
                 for(int slot=0,x=0;slot<width*stride;slot++){
@@ -56,8 +57,8 @@ record ColorImageDecoder(int limit,int maxImagePixels,int maxImageSamples,CmykCo
                 int at=(y*width+x)*channels;rgb[at]=(byte)Math.round(color.red()*255);rgb[at+1]=(byte)Math.round(color.green()*255);rgb[at+2]=(byte)Math.round(color.blue()*255);
             }
         }
-        if(alpha!=null&&alpha.interleave()==3)
-            return alpha.combine(rgb,width,height,placement,Math.min(maxImagePixels,maxImageSamples/4),tick).withInterpolation(interpolate);
+        if(alpha!=null&&!pixelMask)
+            return alpha.combine(rgb,width,height,placement,Math.min(maxImagePixels,maxImageSamples/4),tick,rows).withInterpolation(interpolate);
         return RasterImage.takeOwnership(width,height,channels==3?RasterImage.Format.RGB8:RasterImage.Format.RGBA8,rgb,placement,maxImagePixels).withInterpolation(interpolate);
     }
 }

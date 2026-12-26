@@ -2,9 +2,14 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
+import { resolve, sep } from 'node:path';
 import { once } from 'node:events';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
+const packageUrl = process.env.POSTSCRIPT_TEST_PACKAGE
+  ? pathToFileURL(resolve(process.env.POSTSCRIPT_TEST_PACKAGE) + sep)
+  : import.meta.url;
 const product = new Map([
   ['/index.js', 'text/javascript'],
   ['/triangle-fixture.ps', 'text/plain'],
@@ -26,7 +31,7 @@ const server = createServer(async (req, res) => {
   }
   if (!product.has(path)) { res.writeHead(404); return res.end(); }
   try {
-    const bytes = await readFile(new URL('.' + path, import.meta.url));
+    const bytes = await readFile(new URL('.' + path, path.endsWith('.ps') ? import.meta.url : packageUrl));
     res.writeHead(200, { 'Content-Type': product.get(path) }); res.end(bytes);
   } catch { res.writeHead(500); res.end(); }
 });

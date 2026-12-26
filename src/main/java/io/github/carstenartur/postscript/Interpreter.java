@@ -237,7 +237,7 @@ public final class Interpreter {
         Objects.requireNonNull(program);
         if(program.tokenCount>limit) throw error("token limit");
         var state = new State();
-        try {try{state.run(program.body, 0);}catch(QuitSignal ignored){/* isolated job ended */}state.finishIo();}finally{state.closeFilters();}
+        try {try{state.run(program.body,0,null);}catch(QuitSignal ignored){/* isolated job ended */}state.finishIo();}finally{state.closeFilters();}
         return state;
     }
     private static IllegalArgumentException error(String message) { return new IllegalArgumentException(message); }
@@ -800,7 +800,7 @@ public final class Interpreter {
             return null;
         }
         int outputCopies(){
-            if(graphics.copies()!=0)return graphics.copies();
+            if(graphics.device().copies()!=0)return graphics.device().copies();
             Object value=lookup("#copies");
             if(!(value instanceof Number n)||n.doubleValue()<1||Double.compare(n.doubleValue(),Math.rint(n.doubleValue()))!=0)return 1;
             return parameterInt(value,1,100);
@@ -868,11 +868,21 @@ public final class Interpreter {
         }
         void runProcedure(Procedure p,int depth){
             executionFrames.add(p);
-            try{run(p.executable(),depth);}finally{executionFrames.removeLast();}
+            try{run(p.executable(),depth,p);}finally{executionFrames.removeLast();}
         }
-        void run(Instructions body, int depth) {
+        void run(Instructions body,int depth,Procedure owner) {
             if (depth >= maxExecStack) throw error("execution nesting limit");
+            long revision=owner==null?0:owner.compiledRevision;
             for(int i=0;i<body.kinds.length;i++) {
+                // A write can change the kind of the next cell. Execute live cells
+                // for this frame without recompiling the entire procedure per write.
+                if(owner!=null&&owner.body instanceof PsArray cells&&cells.revision()!=revision){
+                    Object item=cells.get(i);
+                    if(item instanceof Opcode op){tick();operator(op,depth);}
+                    else if(item instanceof PsString str&&executableStrings.contains(str)){tick();runString(str,depth);}
+                    else runSingle(item,depth);
+                    continue;
+                }
                 tick();
                 switch(body.kinds[i]) {
                     case Instructions.NUMBER -> push(body.numbers[i]);
@@ -1587,7 +1597,10 @@ public final class Interpreter {
                 if(!(child.get("FDepVector") instanceof List<?> descendants)||!(child.get("Encoding") instanceof List<?> encoding))throw error("invalidfont");
                 int type=integer(child.get("FMapType")),code=character,selector;
                 if(level==0&&rootSelector>=0&&(type==3||type==8))selector=rootSelector;
-                else{
+                else if(type==6){
+                    var decoded=SubsVector.decode(textOperand(child.get("SubsVector")),encoding.size(),source,character,at,this::tick);
+                    selector=decoded.selector();character=decoded.character();at=decoded.end();
+                }else{
                     if(type==2||type==5){if(at>=source.length())throw error("rangecheck: truncated composite character");code=code*256+source.charAt(at++);}
                     else if(type!=4)throw error("unsupported composite font mapping: "+type);
                     selector=type==2?code>>>8:code>>>7;character=type==2?code&255:code&127;
@@ -3093,27 +3106,34 @@ public final class Interpreter {
                 case CLIPPATH -> graphics.clipPathOutline(clipResolver,limit);
                 case INITGRAPHICS -> graphics.initGraphics();
                 case CURRENTPAGEDEVICE -> {
-                    var d=allocated(new Dictionary());var size=graphics.pageSize();
-                    d.put("PageSize",allocated(new PsArray(new Object[]{size.width(),size.height()})));d.put("NumCopies",graphics.copies()==0?NullValue.INSTANCE:(double)graphics.copies());d.put("Orientation",(double)graphics.orientation());
-                    d.put("Duplex",Boolean.TRUE.equals(graphics.duplex()));d.put("Tumble",graphics.tumble());
+                    var d=allocated(new Dictionary());var size=graphics.device().pageSize();
+                    d.put("PageSize",allocated(new PsArray(new Object[]{size.width(),size.height()})));d.put("NumCopies",graphics.device().copies()==0?NullValue.INSTANCE:(double)graphics.device().copies());d.put("Orientation",(double)graphics.device().orientation());
+                    var offset=graphics.device().offset();
+                    d.put("PageOffset",allocated(new PsArray(new Object[]{offset.x(),offset.y()})));
+                    d.put("Duplex",Boolean.TRUE.equals(graphics.device().duplex()));d.put("Tumble",graphics.device().tumble());
                     makeReadonly(d);push(d);
                 }
                 case SETPAGEDEVICE -> {
                     if(glyphMetrics!=null||paintingPattern)throw error("invalidaccess");
                     if(!(pop() instanceof Dictionary d))throw error("typecheck");
                     readable(d);
-                    for(String key:d.keySet())if(!key.equals("PageSize")&&!key.equals("NumCopies")&&!key.equals("Orientation")&&!key.equals("Duplex")&&!key.equals("Tumble"))throw error("unsupported page device key: "+key);
-                    var size=graphics.pageSize();int copies=graphics.copies(),orientation=graphics.orientation();
+                    for(String key:d.keySet())if(!key.equals("PageOffset")&&!key.equals("PageSize")&&!key.equals("NumCopies")&&!key.equals("Orientation")&&!key.equals("Duplex")&&!key.equals("Tumble"))throw error("unsupported page device key: "+key);
+                    var size=graphics.device().pageSize();int copies=graphics.device().copies(),orientation=graphics.device().orientation();
                     if(d.containsKey("PageSize")){
                         var v=numberArray(d.get("PageSize"),2);
                         size=new GraphicsModel.PageSize(v[0],v[1]);
                     }
                     if(d.containsKey("NumCopies")){copies=d.get("NumCopies")==NullValue.INSTANCE?0:parameterInt(d.get("NumCopies"),1,100);}
                     if(d.containsKey("Orientation")){orientation=integer(d.get("Orientation"));if(orientation<0||orientation>3)throw error("rangecheck");}
-                    Boolean duplex=graphics.duplex();
+                    Boolean duplex=graphics.device().duplex();
                     if(d.containsKey("Duplex"))duplex=bool(d.get("Duplex"));
-                    boolean tumble=d.containsKey("Tumble")?bool(d.get("Tumble")):graphics.tumble();
-                    graphics.pageDevice(size,copies,orientation,duplex,tumble);
+                    boolean tumble=d.containsKey("Tumble")?bool(d.get("Tumble")):graphics.device().tumble();
+                    var offset=graphics.device().offset();
+                    if(d.containsKey("PageOffset")){
+                        var pair=numberArray(d.get("PageOffset"),2);
+                        offset=new GraphicsModel.Point(pair[0],pair[1]);
+                    }
+                    graphics.pageDevice(new PageDevice(size,copies,orientation,duplex,tumble,offset));
                 }
                 case STROKE -> paintCurrent(GraphicsModel.Paint.STROKE,depth);
                 case STROKEPATH -> {

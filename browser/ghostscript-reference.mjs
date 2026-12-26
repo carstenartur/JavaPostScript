@@ -9,6 +9,17 @@ const mask = `20 20 scale << /ImageType 3 /InterleaveType 3
     /ImageMatrix [2 0 0 -1 0 1] /Decode [0 1] /DataSource <40> >> >> image`;
 const cases = {
   stencil: mask,
+  liveProc: '/p { /p load 7 9 put 2 3 4 5 rectfill } def p',
+  pageOffset: '<< /PageOffset [3 4] >> setpagedevice 1 7 10 5 rectfill',
+  rowGrid: mask.replace('InterleaveType 3', 'InterleaveType 2')
+    .replace('Width 2 /Height 1 /BitsPerComponent 1', 'Width 4 /Height 2 /BitsPerComponent 1')
+    .replace('[2 0 0 -1 0 1] /Decode [0 1] /DataSource <40>', '[4 0 0 -2 0 2] /Decode [0 1]')
+    .replace('<0040>', '<50a00040>'),
+  subsVector: '/enc 256 array def 0 1 255 {enc exch /A put} for ' +
+    '/F << /FontType 3 /FontName /F /FontMatrix [1 0 0 1 0 0] /FontBBox [0 0 4 6] /Encoding enc ' +
+    '/BuildGlyph {pop pop 5 0 setcharwidth 0 0 4 6 rectfill} >> definefont pop ' +
+    '/Comp << /FontType 0 /FontMatrix [1 0 0 1 0 0] /FMapType 6 /SubsVector <010080> ' +
+    '/Encoding [0 1] /FDepVector [/F findfont /F findfont 2 scalefont] >> definefont setfont 1 1 moveto <004100c2> show',
   fineMask: mask.replace('Width 2 /Height 1 /BitsPerComponent 1', 'Width 4 /Height 1 /BitsPerComponent 1')
     .replace('[2 0 0 -1 0 1] /Decode [0 1] /DataSource <40>', '[4 0 0 -1 0 1] /Decode [0 1] /DataSource <50>'),
   coarseMask: mask.replace('Width 2 /Height 1 /BitsPerComponent 1', 'Width 1 /Height 1 /BitsPerComponent 1')
