@@ -1,4 +1,6 @@
 package io.github.carstenartur.postscript;
+import io.github.carstenartur.document.font.TrueTypeGrid;
+import io.github.carstenartur.document.font.TrueTypeControl;
 
 import io.github.carstenartur.postscript.render.Java2DRenderer;
 import io.github.carstenartur.postscript.render.Viewport;

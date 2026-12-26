@@ -677,7 +677,7 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
         return scale<=0.25?Math.min(scale/2,0.25-scale):scale>0.5&&scale<=1.01?0.125:0;
     }
     static int opacity(int count){
-        return Math.min(255,(count>8?count-1:count)*17+(count>=8?1:0));
+        return PolygonRasterizer.opacity(count);
     }
     // Downsample small axis-aligned bitmap glyphs on a four-by-four device grid.
     // Allocate at output size and preserve the device clip during the blit.

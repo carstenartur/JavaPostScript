@@ -4,14 +4,13 @@ import io.github.carstenartur.postscript.GraphicsModel.*;
 
 /** Binary device clip. Each convex contour contributes one half-open interval
  * at the row centre. Validate the entire chain before enabling direct writes. */
-final class ClipWindow {
+final class ClipWindow extends io.github.carstenartur.document.desktop.PolygonRasterizer.Window {
     private static final int DEPTH=8;
     private final double[] x=new double[4*DEPTH],y=new double[4*DEPTH];
     private final int[] count=new int[DEPTH];
     private int depth,min,max;
-    int top,bottom,left,right;
 
-    void reset(int width,int height){
+    @Override public void reset(int width,int height){
         depth=0;
         min=top=0;
         max=width;
@@ -77,7 +76,7 @@ final class ClipWindow {
         return Double.compare(x[i]+0.0,u+0.0)==0&&Double.compare(y[i]+0.0,v+0.0)==0;
     }
 
-    boolean row(int row){
+    @Override public boolean row(int row){
         left=min;right=max;
         double at=row+.5;
         for(int k=0;k<depth;k++){

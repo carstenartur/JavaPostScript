@@ -1,4 +1,5 @@
 package io.github.carstenartur.postscript;
+import io.github.carstenartur.document.font.UnicodeCmap;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -22,12 +23,12 @@ class HostFontMapTest {
     @Test void cmap12AndTruncatedGroups(){
         var data=HexFormat.of().parseHex("000000010003000a0000000c000c00000000001c0000000000000001000000410000004200000003");
         int[] mapping=new int[256];
-        ByteCmap.decode(data,mapping);
+        UnicodeCmap.decodeBytes(data,mapping);
         assertEquals(3,mapping[65]);
         assertEquals(4,mapping[66]);
         for(int i=0;i<data.length;i++){
             byte[] truncated=java.util.Arrays.copyOf(data,i);
-            assertThrows(IllegalArgumentException.class,()->ByteCmap.decode(truncated,mapping));
+            assertThrows(IllegalArgumentException.class,()->UnicodeCmap.decodeBytes(truncated,mapping));
         }
     }
 }

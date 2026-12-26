@@ -1,4 +1,8 @@
 package io.github.carstenartur.postscript;
+import io.github.carstenartur.document.font.VariationStore;
+import io.github.carstenartur.document.font.TrueTypeGrid;
+import io.github.carstenartur.document.font.TrueTypeControl;
+import io.github.carstenartur.document.font.UnicodeCmap;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -16,7 +20,7 @@ public final class PortableTrueType implements FontMetricsProvider {
     static EmbeddedFont hostFace(byte[] font,int[] indices){
         var face=new Face(font,0,Map.of());
         if(face.cmap==null)throw invalid();
-        ByteCmap.decode(face.copy(face.cmap),indices);
+        UnicodeCmap.decodeBytes(face.copy(face.cmap),indices);
         return face;
     }
     private record Table(int offset,int size){}

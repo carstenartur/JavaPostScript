@@ -8,6 +8,39 @@ import org.teavm.jso.JSExport;
 public final class BrowserApi {
     private BrowserApi(){}
     public static void main(String[] args) {}
+    /** Binary strings transport raw ICC and ID bytes. Returns a binary PDF string.
+     * Use null for both parameters for ordinary PDF. */
+    @JSExport
+    public static String renderVectorPdf(String source,int budget,double width,double height,
+                                         String profile,String id) throws java.io.IOException {
+        if(budget<=0 || budget>1_000_000 || source.length()>1_000_000 ||
+                !(width>0 && width<=20000 && height>0 && height<=20000) ||
+                (profile==null)!=(id==null))
+            throw new IllegalArgumentException("browser limits");
+        var out=new java.io.ByteArrayOutputStream();
+        var pdf=new io.github.carstenartur.document.pdf.PdfDocument(out,null,
+                bytes(profile,1<<24),bytes(id,16),32L<<20);
+        var interpreter=new io.github.carstenartur.postscript.Interpreter(budget,
+                new io.github.carstenartur.postscript.PortableTrueType(),1000000,budget,budget,
+                new io.github.carstenartur.postscript.PortableJpegDecoder(),null,null,
+                new io.github.carstenartur.postscript.PortablePathResolver(),MaskSampling.HONOR_HINT);
+        for(var page:interpreter.renderPagesStreaming(source))
+            pdf.accept(new io.github.carstenartur.postscript.render.PostScriptPage(page,width,height));
+        pdf.finish();
+        return out.toString(java.nio.charset.StandardCharsets.ISO_8859_1);
+    }
+
+    private static byte[] bytes(String s,int limit) {
+        if(s==null)return null;
+        if(s.length()>limit)throw new IllegalArgumentException("binary input too large");
+        var data=new byte[s.length()];
+        for(int i=0;i<data.length;i++){
+            if(s.charAt(i)>255)throw new IllegalArgumentException("invalid binary string");
+            data[i]=(byte)s.charAt(i);
+        }
+        return data;
+    }
+
     @JSExport
     public static String renderSvg(String source,int budget,double x,double y,double width,double height,String fonts,int grid,String samples,boolean nearestMask){
         if(budget<=0||budget>1_000_000||source.length()>1_000_000||width>20000||height>20000)
