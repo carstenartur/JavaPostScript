@@ -25,4 +25,9 @@ jobs:
         if: always()
         with:
           name: raster-jfr
-          path: target/profiles/
+          # Raw recordings include environment and process events.
+          retention-days: 7
+          path: |
+            target/profiles/revision.txt
+            target/profiles/fixture.txt
+            target/profiles/hotspots.txt

@@ -48,11 +48,12 @@ public final class GraphicsModel {
     public record Clip(List<Segment> path,boolean evenOdd,Clip parent) {
         public Clip {path=immutablePath(path);}
     }
-    /** Native unprofiled process inks for overprinting vector marks. */
+    /** Native process inks and named colorants for vector marks. */
     public record Spot(List<String> names,List<Double> tints,String alternate,CalculatorFunction transform,boolean separation){
         public Spot{names=List.copyOf(names);tints=List.copyOf(tints);}
     }
     public record Ink(double cyan,double magenta,double yellow,double black,boolean mode,boolean overprint,Spot spot){
+        public boolean requiresNativeOutput(){return overprint||spot!=null;}
         public Ink(double cyan,double magenta,double yellow,double black,boolean mode){this(cyan,magenta,yellow,black,mode,true,null);}
     }
     public record Threshold(int width,int height,String values) {}
@@ -93,8 +94,10 @@ public final class GraphicsModel {
     public record PageSize(double width,double height) {
         public PageSize {if(!Double.isFinite(width)||!Double.isFinite(height)||width<=0||height<=0||width>20000||height>20000)throw new IllegalArgumentException("rangecheck: page size");}
     }
-    public record Page(List<Drawing> drawings,PageSize pageSize) {
+    public enum Sides { UNSPECIFIED, SIMPLEX, LONG_EDGE, SHORT_EDGE }
+    public record Page(List<Drawing> drawings,PageSize pageSize,Sides sides) {
+        public Page(List<Drawing> drawings,PageSize size){this(drawings,size,Sides.UNSPECIFIED);}
         public Page(List<Drawing> drawings){this(drawings,null);}
-        public Page { drawings=List.copyOf(drawings); }
+        public Page { java.util.Objects.requireNonNull(sides);drawings=List.copyOf(drawings); }
     }
 }

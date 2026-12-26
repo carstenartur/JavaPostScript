@@ -36,7 +36,36 @@ with tempfile.TemporaryDirectory() as folder:
                           "10 10 moveto <0001> show showpage")
         subprocess.run(["java", "-cp", "target/classes", "io.github.carstenartur.postscript.render.PsPdfCli",
                         source, root / "test.pdf", "40", "40"], check=True, timeout=30)
-        print("PASS", args, width)
+        # Select the same design coordinate at runtime in the uninstanced sfnt.
+        raw = api["resource"](font)
+        axis_value = args[0].split("=")[1] if args else "400"
+        raw = raw.replace("/CIDMap 0", f"/CIDMap 0 /VariationAxes << /wght {axis_value} >>")
+        source.write_text(raw + "\n/F /Identity-H [/Instance] composefont 10 scalefont setfont "
+                          f"<0001> stringwidth pop {width/100} sub abs .01 gt {{badwidth}} if "
+                          "10 10 moveto <0001> show showpage")
+        subprocess.run(["java", "-cp", "target/classes", "io.github.carstenartur.postscript.render.PsPdfCli",
+                        source, root / "dynamic.pdf", "40", "40"], check=True, timeout=30)
+        drawing = (root / "dynamic.pdf").read_bytes().split(b"stream\n")[1]
+        right = 10 + (width-100)/100
+        expected = f"10 10 m\n{right:g} 10 l\n{(10+right)/2:g} 17 l\nh\nf".encode()
+        if expected not in drawing:
+            raise RuntimeError("Runtime contour differs from the reference design")
+        if "--raster" in sys.argv:
+            from PIL import Image, ImageChops
+            images = []
+            for name in ("test", "dynamic"):
+                path = root / (name + ".png")
+                subprocess.run(["gs", "-q", "-dSAFER", "-dBATCH", "-dNOPAUSE", "-sDEVICE=pnggray",
+                                "-r720", "-sOutputFile=" + str(path), root / (name + ".pdf")],
+                               check=True, timeout=30)
+                with Image.open(path) as image:
+                    images.append(image.copy())
+            difference = ImageChops.difference(*images)
+            changed = sum(difference.histogram()[1:])
+            if changed > 160:
+                raise RuntimeError(f"Unexpected raster difference of {changed} pixels")
+            print("Differing pixels at 720 dpi", changed)
+        print("PASS static + runtime", args, width)
     if "--browser" in sys.argv:
         subprocess.run(["npm", "run", "test:browser"], cwd="browser", check=True, timeout=90,
                        env={**os.environ, "POSTSCRIPT_TEST_INSTANCE": str(source)})

@@ -106,7 +106,7 @@ been independently certified as fully conforming. The partial entries include:
   CID-keyed CFF FDSelect 0/3 parsing). Full PostScript CID resource/CMap
   composition (beyond the bounded CID implementations described
   below), nested stateful mappings, other FMapTypes, CFF2 and seac,
-  nonstandard CFF FontMatrix, stroked glyph paths, variable fonts, sfnt
+  nonstandard CFF FontMatrix, stroked glyph paths, advanced variation metrics, sfnt
   padding variants, and full font-cache/device semantics remain open.
 - Literal strings now materialize as independent mutable execution objects, with
   shared views for search/anchorsearch/getinterval, overlap-safe putinterval, and
@@ -129,27 +129,31 @@ been independently certified as fully conforming. The partial entries include:
   retained; physical halftone screening and general CRD execution are not
   reproduced. Indexed palettes, Separation and DeviceN with bounded calculator
   tint transforms, and CIEBasedA/ABC matrix conversion and CIEBasedDEF/DEFG table interpolation with white-point adaptation
-  are supported for vector marks and bounded ImageType 1 dictionary images. Native PDF can preserve vector spot names and tint
+  are supported for vector marks and bounded ImageType 1 and 4 dictionary images. Native PDF can preserve vector spot names and tint
   functions; SVG/Java2D use alternate contone colors, not physical plates.
   Custom-space images are converted to contone RGB; native separation image
   planes and arbitrary CIE decode procedures remain open.
   Device CMYK overprint is retained for unprofiled native PDF vector marks.
+  [InkPlateRenderer](USER_GUIDE.md#duplex-and-vector-plates) supports explicit
+  vector colorants and one uniform threshold screen per plate.
 - Binary-object input and output support short and extended-length sequences,
   numeric/name/string/boolean/null/mark/array/procedure records in formats 1–4,
   including nested arrays. Binary scalar tokens, homogeneous numeric arrays and
   standard indexed system names are supported; native real tokens choose the
   little-endian convention. Job-local user name indices, executable strings and shared or cyclic
   literal arrays are supported. Executable array cycles survive decoding and bind.
-  Shared strings with identical offsets and lengths preserve data aliasing.
+  Overlapping string intervals preserve aliasing on input and output.
+  Unreferenced gaps in backing strings are excluded from serialization.
   Bound operators use immediate name lookup at decode time. A redefined name
-  at the receiver and overlapping string intervals can still change semantics.
+  at the receiver can still change semantics. Partial array overlaps remain open.
 - Composefont supports multiple TrueType CIDFontType 2 descendants, Identity-H
   and Identity-V, explicit code spaces, CID char/range and notdef char/range,
   usefont and usecmap. TrueType vertical metrics use vhea/vmtx. A bounded
   CIDFontType 0 path accepts direct GlyphData Type 1 charstrings with FDArray
   and CIDMapOffset. Streaming Binary and Hex StartData and Private SubrMap
   offsets are supported. Type 0 Identity-V uses explicit sbw displacement.
-  Other vertical metrics and direct runtime variation selection remain open.
+  For embedded glyf fonts, VariationAxes selects a bounded runtime instance.
+  See [font limits](USER_GUIDE.md#variable-truetype-fonts) for metric limitations.
   A [preprocessing helper](USER_GUIDE.md#variable-truetype-fonts) pins glyf axes. CIDMap string, array or numeric offset mapping is
   supported for Type 2.
 - SubFileDecode supports bounded streaming byte counts and marker-delimited
@@ -194,6 +198,7 @@ This check does not validate operand combinations or error behavior.
 ## Reference inventory and execution limits
 
 Run `python3 scripts/audit-plrm.py` for the section 8.1 transcription.
+ConformanceInventoryTest resolves these names in both execution modes.
 338 of 343 distinct names have operator registrations, including partial
 implementations. The remaining five are dictionary entries. The bounded
 executive reads one host-provided virtual %stdin stream per invocation.

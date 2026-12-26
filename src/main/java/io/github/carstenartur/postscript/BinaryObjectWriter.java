@@ -11,6 +11,7 @@ final class BinaryObjectWriter {
     private BinaryObjectWriter(){}
     private static IllegalArgumentException error(String message){return new IllegalArgumentException(message);}
     record BinaryRecord(int type,int tag,int length,int value){}
+    private record Slice(int record,PsString value){}
     static byte[] encode(Object root,int tag,int objectFormat,int maxSourceChars, Runnable tick,java.util.function.Consumer<Object> readable,Set<PsString> executableStrings){
         if(objectFormat==0)throw error("undefined");
         if(tag<0||tag>255)throw error("rangecheck");
@@ -18,7 +19,8 @@ final class BinaryObjectWriter {
         var objects=new ArrayList<Object>();objects.add(root);
         var records=new ArrayList<BinaryRecord>();var offsets=new IdentityHashMap<Object,Integer>();
         var strings=new java.io.ByteArrayOutputStream();
-        var stringOffsets=new IdentityHashMap<PsString,Integer>();
+        var byStorage=new IdentityHashMap<Object,List<Slice>>();
+        var groups=new ArrayList<List<Slice>>();
         for(int i=0;i<objects.size();i++){
             tick.run();Object value=objects.get(i);readable.accept(value);
             int type,length=0,data=0;String bytes=null;List<?> array=null;
@@ -31,7 +33,15 @@ final class BinaryObjectWriter {
                 case Command c->{type=131;bytes=c.text();}
                 case Opcode op->{type=6;bytes=op.text;}
                 case String str->{type=5;bytes=str;}
-                case PsString str->{type=executableStrings.contains(str)?133:5;bytes=str.toString();}
+                case PsString str->{
+                    type=executableStrings.contains(str)?133:5;
+                    length=str.length();
+                    if(length>65535)throw error("limitcheck: binary string");
+                    var group=byStorage.computeIfAbsent(str.storageIdentity(),k->{
+                        var slices=new ArrayList<Slice>();groups.add(slices);return slices;
+                    });
+                    group.add(new Slice(i,str));
+                }
                 case List<?> list->{type=9;array=list;}
                 case Procedure proc->{type=137;array=proc.body();}
                 case Mark ignored->type=10;
@@ -45,10 +55,6 @@ final class BinaryObjectWriter {
             }
             if(bytes!=null){
                 length=bytes.length();
-                if(value instanceof PsString str){
-                    Integer prior=stringOffsets.putIfAbsent(str,strings.size());
-                    if(prior!=null){records.add(new BinaryRecord(type,0,length,prior));continue;}
-                }
                 if((type==3||type==131||type==6)&&(length==0||length>32767))throw error("rangecheck: binary name length");
                 if(length>65535||8L*objects.size()+strings.size()+length+4>maxSourceChars)throw error("limitcheck: binary object sequence");
                 data=strings.size();for(int j=0;j<length;j++){tick.run();strings.write(bytes.charAt(j)&255);}
@@ -56,6 +62,22 @@ final class BinaryObjectWriter {
             records.add(new BinaryRecord(type,i==0?tag:0,length,data));
         }
         int base=records.size()*8;
+        // Pack only referenced intervals. Adjacent and overlapping slices share bytes.
+        for(var group:groups){
+            group.sort(java.util.Comparator.comparingInt(slice->slice.value().storageOffset()));
+            int start=0,end=-1,position=0;
+            for(var slice:group){
+                tick.run();
+                var str=slice.value();int offset=str.storageOffset();
+                if(offset>end){start=offset;end=offset;position=strings.size();}
+                int extra=Math.max(0,offset+str.length()-end);
+                if((long)base+strings.size()+extra+4>maxSourceChars)throw error("limitcheck: binary object sequence");
+                for(int j=0;j<extra;j++){tick.run();strings.write(str.get(end-offset+j));}
+                end+=extra;
+                var old=records.get(slice.record());
+                records.set(slice.record(),new BinaryRecord(old.type(),old.tag(),old.length(),position+(offset-start)));
+            }
+        }
         long fullSize=(long)base+strings.size()+4;boolean extended=fullSize>65535;
         if(extended)fullSize+=4;
         if(fullSize>maxSourceChars||fullSize>Integer.MAX_VALUE)throw error("limitcheck: binary object sequence");

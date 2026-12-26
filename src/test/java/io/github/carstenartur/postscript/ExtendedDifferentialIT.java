@@ -65,6 +65,12 @@ class ExtendedDifferentialIT {
             error+=Math.abs(((reference.getRGB(x,y)>>shift)&255)-((candidate.getRGB(x,y)>>shift)&255));
         double mae=error/(40.0*40*3*255);System.out.println(name+" normalized RGB MAE "+mae);return mae;
     }
+    @Test void maskedImage() throws Exception {
+        String ps="1 0 0 setrgbcolor 0 0 40 40 rectfill /DeviceGray setcolorspace 40 40 scale "+
+                "<< /ImageType 4 /Width 2 /Height 1 /BitsPerComponent 8 /ImageMatrix [2 0 0 -1 0 1] "+
+                "/Decode [1 0] /MaskColor [0 40] /DataSource <20ff> >> image";
+        assertTrue(compare(ps,"image-type4")<.001);
+    }
     @Test void configuredIccProfile() throws Exception {
         // The integration environment may supply a licensed local CMYK profile;
         // never bundle a system profile into this repository.
