@@ -242,3 +242,26 @@ FAST file SHA-256 for comparison with the previous build. A dash indicates
 a failed raster. Each SPARSE file is decoded with ImageIO and checked
 against every ARGB pixel outside the timers. The combined costs use
 the same interpretation and rasterization times for both profiles.
+
+### Straight-edge scan conversion
+
+For a focused comparison compile `benchmarks/ScanPrimitives.java` against
+the candidate JAR. Use JDK 25 with `-Xbatch -XX:ActiveProcessorCount=1
+-Xms128m -Xmx512m`. Each seeded page contains 4,096 solid marks. The first
+column identifies lines (2), triangles (3) and seven-sided polygons (7).
+Subsequent fields are DPI, iteration, mode (0 Java2D, 1 polygon), main-thread
+CPU nanoseconds and an image hash. There are four warmup pairs followed by
+eight measured pairs in alternating order. This measures a prebuilt page
+including allocation. A hash tests repeatability within a mode. Compare RGB
+pixels separately for fidelity.
+
+For the full comparison use the same 1,000 first pages and DSC viewports at
+72, 144, 300 and 600 dpi. Both Java modes use PREVIEW on the same display
+list. Compare uncompressed top-down RGB over white to Ghostscript ppmraw
+with four-bit text and graphics antialiasing and one rendering thread.
+Use the same per-document mean error and ink-relative criteria as above.
+Record Java raster time separately from interpretation plus RGB file output.
+For Ghostscript report process CPU and CPU after initialization separately.
+The latter still includes device finalization. Avoid interpreting differences
+between Java main-thread CPU and Ghostscript process CPU as a portable
+throughput ratio.

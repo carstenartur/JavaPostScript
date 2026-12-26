@@ -72,9 +72,27 @@ Type 1 seac resolves base and accent names through StandardEncoding even
 when the font uses a custom text encoding. The two components must be simple
 glyphs in the same font. See the [accent example](../browser/seac-fixture.ps).
 
+## Polygon preview
+
+Use the following JVM options with EpsRasterCli to try the experimental
+scan converter for straight-edged artwork.
+
+```text
+-Dpostscript.strokeCoverage=PREVIEW -Dpostscript.scanConversion=POLYGON
+```
+
+Java callers can pass `Java2DRenderer.ScanConversion.POLYGON` as the fourth
+constructor argument with `Java2DRenderer.StrokeCoverage.PREVIEW`. The
+default remains `JAVA2D`. The polygon option uses quarter-pixel sampling for
+eligible line segments and solid polygon fills. It shares the existing
+preview budget and delegates unsupported shapes, text, curves and clips to
+the existing renderer. Edge pixels can differ. This is most useful for
+documents with many straight edges. Compare representative pages before
+using it in a production workflow.
+
 ## PNG compression profiles
 
-The EPS raster CLI accepts `-Dpostscript.pngProfile=DEFAULT|COMPACT|BALANCED|FAST|UNCOMPRESSED`. All profiles are lossless. DEFAULT preserves the existing ImageIO behavior. For straight TYPE_INT_ARGB images, FAST streams RGBA scanlines with PNG filter None and zlib level 1 in IDAT chunks of at most 32 KiB. Other image types use ImageIO quality 0.9 for FAST. BALANCED uses 0.75, COMPACT 0.0, and UNCOMPRESSED 1.0. Compression quality controls encoding effort, not pixel fidelity. Java applications can use `PngOutput.write(image, path, profile)`. Faster profiles may produce larger files. See [benchmark guidance](../PERFORMANCE.md).
+The EPS raster CLI accepts `-Dpostscript.pngProfile=DEFAULT|COMPACT|BALANCED|FAST|UNCOMPRESSED|SPARSE`. All profiles are lossless. DEFAULT preserves the existing ImageIO behavior. For straight TYPE_INT_ARGB images, FAST streams RGBA scanlines with PNG filter None and zlib level 1 in IDAT chunks of at most 32 KiB. Other image types use ImageIO quality 0.9 for FAST. BALANCED uses 0.75, COMPACT 0.0, and UNCOMPRESSED 1.0. Compression quality controls encoding effort, not pixel fidelity. Java applications can use `PngOutput.write(image, path, profile)`. Faster profiles may produce larger files. See [benchmark guidance](../PERFORMANCE.md).
 
 ## Bounded file input and image decoding
 

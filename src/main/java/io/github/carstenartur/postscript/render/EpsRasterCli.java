@@ -30,7 +30,8 @@ public final class EpsRasterCli {
         long parsed=System.nanoTime();
         var page=doc.interpret(interpreter);
         long interpreted=System.nanoTime();
-        var image=new Java2DRenderer(1,10_000_000,coverage).render(page,doc.viewport());
+        var conversion=Java2DRenderer.ScanConversion.valueOf(System.getProperty("postscript.scanConversion","JAVA2D"));
+        var image=new Java2DRenderer(1,10_000_000,coverage,conversion).render(page,doc.viewport());
         long rendered=System.nanoTime();
         var profile=PngOutput.Profile.valueOf(System.getProperty("postscript.pngProfile","DEFAULT").toUpperCase(java.util.Locale.ROOT));
         PngOutput.write(image,Path.of(args[1]),profile);
