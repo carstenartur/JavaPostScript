@@ -17,6 +17,7 @@ import javax.imageio.IIOImage;
 public final class PngOutput {
     public enum Profile { DEFAULT, COMPACT, BALANCED, FAST, UNCOMPRESSED, SPARSE }
     private PngOutput(){}
+    private static final boolean VECTOR_PNG=Java2DRenderer.VECTOR_RGB&&Boolean.getBoolean("postscript.vectorPng");
     private static final java.lang.invoke.VarHandle RGBA=java.lang.invoke.MethodHandles
             .byteArrayViewVarHandle(int[].class,java.nio.ByteOrder.BIG_ENDIAN);
     public static void write(BufferedImage image,Path path,Profile profile) throws IOException {
@@ -93,6 +94,7 @@ public final class PngOutput {
         RasterPng.chunk(out,"IEND",new byte[0]);
     }
     static void pack(int[] pixels,int count,byte[] rgba,int at){
-        for(int i=0;i<count;i++)RGBA.set(rgba,at+4*i,Integer.rotateLeft(pixels[i],8));
+        int start=VECTOR_PNG&&count>=32?VectorRgb.pack(pixels,count,rgba,at):0;
+        for(int i=start;i<count;i++)RGBA.set(rgba,at+4*i,Integer.rotateLeft(pixels[i],8));
     }
 }

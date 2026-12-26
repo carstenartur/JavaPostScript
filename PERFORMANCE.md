@@ -37,3 +37,10 @@ The lexer reuses short spellings within one cursor. Dictionary bindings
 remain dynamic. Raster expansion uses consecutive format-specific loops
 without requiring an incubator module. Measure the actual JVM and CPU
 before attributing any improvement to vectorization.
+
+With `--add-modules jdk.incubator.vector`, the JVM renderer also expands
+RGB8 and RGBA8 images of at least 256 pixels. Add `-Dpostscript.vectorPng=true` to pack straight ARGB
+for the FAST PNG writer and shared SPARSE packing routine. The scalar
+tail never reads past the input. Use `-Dpostscript.scalarRgb=true` to
+disable all three vector paths in a fresh JVM. Time compression separately
+from packing. This switch does not change zlib or the ImageIO profiles.

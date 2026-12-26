@@ -20,6 +20,16 @@ class BitmapPlacementTest {
     private final Interpreter vm=new Interpreter(100000,new PortableTrueType());
     private final Java2DRenderer preview=new Java2DRenderer(1,128,Java2DRenderer.StrokeCoverage.PREVIEW);
 
+    @Test void enlargedGrayImageBreaksCenterTiesTowardsNextSample(){
+        var page=vm.render("2 2 8 [1 0 0 -1 0 2] <00ffff00> image");
+        var image=new Java2DRenderer(1.5,16,Java2DRenderer.StrokeCoverage.PREVIEW)
+                .render(page,new Viewport(0,0,2,2));
+        assertEquals(0xff000000,image.getRGB(0,0));
+        assertEquals(0xffffffff,image.getRGB(1,0));
+        assertEquals(0xffffffff,image.getRGB(0,1));
+        assertEquals(0xff000000,image.getRGB(1,1));
+    }
+
     @Test void glyphPhasesRetainOriginalCoordinates(){
         var page=vm.render(BITMAP+"1.1 2.1 moveto (AA) show 9.35 2.4 moveto (A) show");
         var first=page.drawings().getFirst().raster();

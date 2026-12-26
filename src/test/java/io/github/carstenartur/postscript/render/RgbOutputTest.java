@@ -1,5 +1,7 @@
 package io.github.carstenartur.postscript.render;
 
+import io.github.carstenartur.postscript.GraphicsModel.Matrix;
+import io.github.carstenartur.postscript.RasterImage;
 import java.awt.image.BufferedImage;
 import java.awt.image.DataBufferInt;
 import java.io.ByteArrayOutputStream;
@@ -11,6 +13,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class RgbOutputTest {
     @Test void allAlphaValuesAndVectorTails() throws Exception {
         checkRows();
+        checkPacking();
     }
 
     @Test void optionalModuleAndExplicitFallback() throws Exception {
@@ -18,7 +21,7 @@ class RgbOutputTest {
                 +java.io.File.pathSeparator+Path.of(RgbOutputTest.class.getProtectionDomain().getCodeSource().getLocation().toURI());
         for(boolean scalar:new boolean[]{false,true}){
             var process=new ProcessBuilder(Path.of(System.getProperty("java.home"),"bin","java").toString(),
-                    "--add-modules","jdk.incubator.vector","-Dpostscript.scalarRgb="+scalar,
+                    "--add-modules","jdk.incubator.vector","-Dpostscript.scalarRgb="+scalar,"-Dpostscript.vectorPng=true",
                     "-cp",classes,RgbOutputTest.class.getName()).inheritIO().start();
             assertEquals(0,process.waitFor());
         }
@@ -27,6 +30,44 @@ class RgbOutputTest {
     public static void main(String[] args) throws Exception {
         if(Java2DRenderer.VECTOR_RGB==Boolean.getBoolean("postscript.scalarRgb"))throw new AssertionError("RGB mode");
         checkRows();
+        checkPacking();
+    }
+
+    private static void checkPacking() throws Exception {
+        var random=new Random(731);
+        for(int count:new int[]{1,31,32,33,255,256,257,2047,2048,2049}){
+            int[] pixels=random.ints(count).toArray();
+            byte[] output=new byte[4*count+7];
+            PngOutput.pack(pixels,count,output,3);
+            var expected=java.nio.ByteBuffer.allocate(output.length);
+            expected.position(3);
+            for(int pixel:pixels)expected.putInt(Integer.rotateLeft(pixel,8));
+            if(!java.util.Arrays.equals(expected.array(),output))throw new AssertionError("PNG "+count);
+            for(var format:new RasterImage.Format[]{RasterImage.Format.RGB8,RasterImage.Format.RGBA8}){
+                byte[] input=new byte[count*format.components()];
+                random.nextBytes(input);
+                var raster=new RasterImage(count,1,format,input,Matrix.identity(),count);
+                var view=raster.sampleView();
+                if(!view.isReadOnly()||view.hasArray())throw new AssertionError("mutable view");
+                if(Java2DRenderer.VECTOR_RGB){
+                    int[] reference=new int[count];
+                    raster.copyArgb(reference,0);
+                    VectorRgb.expand(view,format.components(),pixels);
+                    if(!java.util.Arrays.equals(reference,pixels))throw new AssertionError(format+" "+count);
+                }
+            }
+        }
+        var image=new BufferedImage(2072,8,BufferedImage.TYPE_INT_ARGB);
+        int[] data=((DataBufferInt)image.getRaster().getDataBuffer()).getData();
+        java.util.Arrays.setAll(data,i->random.nextInt());
+        var sub=image.getSubimage(7,2,2049,5);
+        var path=java.nio.file.Files.createTempFile("rgba",".png");
+        try{
+            PngOutput.write(sub,path,PngOutput.Profile.FAST);
+            var decoded=javax.imageio.ImageIO.read(path.toFile());
+            for(int y=0;y<5;y++)for(int x=0;x<2049;x++)
+                if(sub.getRGB(x,y)!=decoded.getRGB(x,y))throw new AssertionError("subimage");
+        }finally{java.nio.file.Files.deleteIfExists(path);}
     }
 
     private static void checkRows() throws Exception {

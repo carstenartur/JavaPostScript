@@ -487,6 +487,8 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
         private record Tile(double sx,double sy,int rgb,BufferedImage image,int left,int top){}
         private final java.util.IdentityHashMap<java.util.List<Segment>,Tile> tiles=new java.util.IdentityHashMap<>();
         private int area,segments;
+        private io.github.carstenartur.postscript.GraphicsModel.Color lastPaint;
+        private int rgb;
         private BufferedImage scratch;
         private final java.util.IdentityHashMap<java.util.List<Segment>,Path2D.Double> outlines=new java.util.IdentityHashMap<>();
         private record Oversize(double sx,double sy){}
@@ -497,7 +499,7 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
         Path2D.Double source(java.util.List<Segment> glyph){
             var outline=outlines.get(glyph);
             if(outline==null){
-                outline=new Path2D.Double();
+                outline=new Path2D.Double(Path2D.WIND_NON_ZERO,Math.min(1024,glyph.size()));
                 append(outline,glyph,false);
                 if(outlines.size()<1024&&glyph.size()<=32768-segments){
                     outlines.put(glyph,outline);
@@ -514,7 +516,10 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
             double ox=old.getScaleX()*m.e()+old.getTranslateX(),oy=old.getScaleY()*m.f()+old.getTranslateY();
             if(!(Math.abs(ox)<1e8&&Math.abs(oy)<1e8))return false;
             var color=d.color();
-            int rgb=new Color((float)color.red(),(float)color.green(),(float)color.blue()).getRGB()&0xffffff;
+            if(!color.equals(lastPaint)){
+                rgb=new Color((float)color.red(),(float)color.green(),(float)color.blue()).getRGB()&0xffffff;
+                lastPaint=color;
+            }
             var tile=tiles.get(glyph);
             if(tile==null||Double.compare(tile.sx(),sx)!=0||Double.compare(tile.sy(),sy)!=0||tile.rgb()!=rgb){
                 if(area>=131072||tiles.size()>=1024)return false;
@@ -570,9 +575,10 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
                 &&(stencils.draw(g,raster,placement,maskColor)||drawSmallStencil(g,raster,placement,maskColor)))return;
         var image=rasters.expand(raster,maskColor);
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,raster.interpolate()?RenderingHints.VALUE_INTERPOLATION_BILINEAR:RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
-        // Resolve exact source pixel boundaries towards the next sample on reduction.
-        if(coverage==StrokeCoverage.PREVIEW&&!raster.interpolate()&&raster.format()==RasterImage.Format.RGB8
-                &&m.a()>0&&m.d()<0&&m.a()*pixelsPerPoint<1&&-m.d()*pixelsPerPoint<1&&m.b()==0&&m.c()==0)placement.translate(-1e-6,-1e-6);
+        // Resolve exact source pixel boundaries towards the next sample for axis-aligned images.
+        if(coverage==StrokeCoverage.PREVIEW&&!raster.interpolate()
+                &&(raster.format()==RasterImage.Format.RGB8||raster.format()==RasterImage.Format.GRAY8)
+                &&m.a()>0&&m.d()<0&&m.a()*pixelsPerPoint<16&&-m.d()*pixelsPerPoint<16&&m.b()==0&&m.c()==0)placement.translate(-1e-6,-1e-6);
         g.drawImage(image,placement,null);
     }
     // A render call owns the buffer, including all its strip replays. ARGB
@@ -588,7 +594,10 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
             var image=expansion;
             if(image==null||image.getWidth()!=w||image.getHeight()!=h)
                 image=new BufferedImage(w,h,BufferedImage.TYPE_INT_ARGB);
-            raster.copyArgb(((java.awt.image.DataBufferInt)image.getRaster().getDataBuffer()).getData(),maskColor);
+            int[] pixels=((java.awt.image.DataBufferInt)image.getRaster().getDataBuffer()).getData();
+            if(VECTOR_RGB&&pixels.length>=256&&(raster.format()==RasterImage.Format.RGB8||raster.format()==RasterImage.Format.RGBA8))
+                VectorRgb.expand(raster.sampleView(),raster.format().components(),pixels);
+            else raster.copyArgb(pixels,maskColor);
             if((long)w*h<=1048576){
                 expansion=image;
                 last=raster;

@@ -188,6 +188,18 @@ public final class Lexer {
         int readHexInto(PsString target,Runnable tick){
             int n=0,high=-1;
             while(n<target.length()){
+                // Consume adjacent hex pairs directly from the current stream window.
+                // Keep both ticks before their respective reads, even on budget exhaustion.
+                if(high<0&&stream!=null&&buffered-(i-base)>=2){
+                    int offset=i-base;
+                    int a=HEX[buffer[offset]&255],b=HEX[buffer[offset+1]&255];
+                    if((a|b)>=0){
+                        tick.run();i++;
+                        tick.run();i++;
+                        target.set(n++,(a<<4)|b);
+                        continue;
+                    }
+                }
                 tick.run();
                 int value;
                 if(source!=null){

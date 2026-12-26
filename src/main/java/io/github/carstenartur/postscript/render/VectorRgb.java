@@ -14,7 +14,36 @@ final class VectorRgb {
     private static final VectorShuffle<Byte> RGB=VectorShuffle.fromOp(BYTES,
             i->i>=3*INTS.length()?0:i/3*4+2-i%3);
 
+    private static final VectorShuffle<Byte> SWAP_RB=VectorShuffle.fromOp(BYTES,
+            i->(i&1)==0?i^2:i);
+    private static final VectorShuffle<Byte> EXPAND=VectorShuffle.fromOp(BYTES,
+            i->i%4==3?0:i/4*3+2-i%4);
+
     private VectorRgb(){}
+
+    static int pack(int[] pixels,int count,byte[] rgba,int at){
+        int end=INTS.loopBound(count);
+        for(int i=0;i<end;i+=INTS.length())
+            IntVector.fromArray(INTS,pixels,i).reinterpretAsBytes().rearrange(SWAP_RB).intoArray(rgba,at+4*i);
+        return end;
+    }
+
+    // RGB loads overlap. Stop before a full register would cross the sample boundary.
+    static void expand(java.nio.ByteBuffer samples,int components,int[] pixels){
+        var bytes=java.lang.foreign.MemorySegment.ofBuffer(samples);
+        boolean opaque=components==3;
+        var shuffle=opaque?EXPAND:SWAP_RB;
+        int alpha=opaque?0xff000000:0;
+        int i=0,j=0;
+        for(;j<=samples.limit()-BYTES.length();j+=components*INTS.length(),i+=INTS.length()){
+            var v=ByteVector.fromMemorySegment(BYTES,bytes,j,java.nio.ByteOrder.LITTLE_ENDIAN);
+            v.rearrange(shuffle).reinterpretAsInts().or(alpha).intoArray(pixels,i);
+        }
+        for(;j<samples.limit();j+=components){
+            int a=opaque?alpha:samples.get(j+3)<<24;
+            pixels[i++]=a|((samples.get(j)&255)<<16)|((samples.get(j+1)&255)<<8)|(samples.get(j+2)&255);
+        }
+    }
 
     static int convert(int[] pixels,int offset,byte[] row){
         int x=0;

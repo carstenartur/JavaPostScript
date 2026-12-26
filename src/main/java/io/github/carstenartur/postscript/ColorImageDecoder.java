@@ -19,25 +19,43 @@ record ColorImageDecoder(int limit,int maxImagePixels,int maxImageSamples,CmykCo
                 row>limit||((long)width*stride*bits+7)/8*inputs.size()*height+(alpha==null?0:alpha.packedSize())>maxImageSamples)throw new IllegalArgumentException("limitcheck");
         var placement=ctm.concat(m.inverse());
         var rgb=new byte[(int)pixels*channels];
-        // Interleaved device CMYK needs only one pixel of scratch storage.
+        // Interleaved device CMYK can be converted without staging a full scanline.
         // Preserve row ordering for procedures and masks on the general path.
         if(!multiple&&key==null&&alpha==null&&convert==null&&"DeviceCMYK".equals(alternate)&&cmykTransform!=null){
             var input=new ImageSamples(inputs.getFirst(),bits);
             double[] ink=new double[4];
             int max=(1<<bits)-1;
+            // A sampled grid is immutable. Arbitrary host callbacks must still see every pixel.
+            // Cache the raw four-byte tuple only within this image and Decode array.
+            long[] cache=bits==8&&pixels>=4096&&cmykTransform instanceof SampledCmykTransform?new long[4096]:null;
             for(int y=0,at=0;y<height;y++){
                 input.beginRow();
                 for(int x=0;x<width;x++){
+                    int tuple=0;
                     for(int j=0;j<4;j++){
                         tick.run();
-                        double fraction=(double)input.next()/max;
+                        int sample=input.next();
+                        tuple=(tuple<<8)|sample;
+                        double fraction=(double)sample/max;
                         ink[j]=Math.clamp((1-fraction)*decode[2*j]+fraction*decode[2*j+1],0,1);
                     }
                     tick.run();
+                    int slot=(tuple*0x9e3779b9)>>>20;
+                    if(cache!=null){
+                        long hit=cache[slot];
+                        if(hit!=0&&(int)(hit>>>32)==tuple){
+                            rgb[at++]=(byte)(hit>>>16);
+                            rgb[at++]=(byte)(hit>>>8);
+                            rgb[at++]=(byte)hit;
+                            continue;
+                        }
+                    }
                     var color=CmykColorTransform.convert(cmykTransform,ink[0],ink[1],ink[2],ink[3]);
                     rgb[at++]=(byte)Math.round(color.red()*255);
                     rgb[at++]=(byte)Math.round(color.green()*255);
                     rgb[at++]=(byte)Math.round(color.blue()*255);
+                    if(cache!=null)cache[slot]=((long)tuple<<32)|0x01000000L
+                            |((rgb[at-3]&255)<<16)|((rgb[at-2]&255)<<8)|(rgb[at-1]&255);
                 }
             }
             return RasterImage.takeOwnership(width,height,RasterImage.Format.RGB8,rgb,placement,maxImagePixels).withInterpolation(interpolate);

@@ -67,6 +67,8 @@ public final class RasterImage {
     public int height(){return height;}
     public Format format(){return format;}
     public Matrix imageToPage(){return imageToPage;}
+    /** Independent read-only view of the interleaved samples in row-major order. */
+    public java.nio.ByteBuffer sampleView(){return java.nio.ByteBuffer.wrap(samples).asReadOnlyBuffer();}
     public int sample(int x,int y,int component){
         Objects.checkIndex(x,width);Objects.checkIndex(y,height);Objects.checkIndex(component,format.components);
         return Byte.toUnsignedInt(samples[(y*width+x)*format.components+component]);
