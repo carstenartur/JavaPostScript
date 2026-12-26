@@ -150,8 +150,7 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
             var edge=coverage==StrokeCoverage.PREVIEW?new BasicStroke((float)(0.25/pixelsPerPoint),0,1):null;
             var originalClip=g.getClip();
             Clip previousClip=null,scanClip=null;
-            Drawing previousStroke=null;
-            BasicStroke stroke=null;
+            var strokes=new StrokePainter();
             io.github.carstenartur.postscript.GraphicsModel.Color previousColor=null;
             long shadingPixels=0;
             var path=new Path2D.Double();
@@ -160,7 +159,11 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
             var glyphs=new GlyphMasks();
             var stencils=new Stencils(w,h);
             // Only supersample compact graphics. Keep work and temporary storage bounded.
-            var sampler=edge!=null&&pagePixels<=550000&&page.drawings().size()<=24000?new ShapeSampler((int)w,(int)h):null;
+            boolean dense=page.drawings().size()>=512;
+            // Larger pages qualify only for dense clusters of small marks.
+            boolean compact=pagePixels<=550000||pagePixels<=3000000&&pagePixels<=256L*page.drawings().size();
+            var sampler=edge!=null&&compact&&page.drawings().size()<=24000
+                    ?new ShapeSampler((int)w,(int)h,dense?4194304:524288):null;
             // The sampler charges invisible marks against the page budget.
             // Only cull replays when no sampling decisions depend on them.
             boolean strip=sampler==null&&pagePixels>w*h;
@@ -225,80 +228,12 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
                 }
                 var polygon=!d.textOutline()&&glyph.isEmpty()?active:null;
                 if(d.paint()==Paint.STROKE) {
-                    boolean sampleStroke=sampler!=null&&(d.clip()==null||!d.clip().evenOdd());
-                    var m=d.strokeMatrix();
-                    var t=new AffineTransform(m.a(),m.b(),m.c(),m.d(),m.e(),m.f());
-                    if(d.lineWidth()<0||d.lineWidth()>Float.MAX_VALUE) throw new IllegalArgumentException("Unsupported stroke width");
-                    try {
-                        boolean identity=t.isIdentity();
-                        // A subpixel-wide line must retain a single sample
-                        // across its width, even when it straddles two grid cells.
-                        double scale=pixelsPerPoint*Math.sqrt(Math.abs(t.getDeterminant()));
-                        double deviceWidth=scale*d.lineWidth();
-                        boolean aligned=sampleStroke&&!hasSlopingEdge(d.path());
-                        boolean thin=aligned&&d.lineWidth()>0&&scale>0&&deviceWidth<0.25;
-                        if(!aligned&&sampleStroke)sampleStroke=(deviceWidth<0.5||d.path().isEmpty()||!(d.path().getLast() instanceof Close))&&sampler.fits(g,path);
-                        var local=identity?path:t.createInverse().createTransformedShape(path);
-                        if(sampler!=null||previousStroke==null||!StrokeStyle.matches(previousStroke,d)||coverage!=StrokeCoverage.GEOMETRIC&&!previousStroke.strokeMatrix().equals(m)) {
-                        float[] dash=null;float phase=0;
-                        if(!d.dash().isEmpty()) {
-                            dash=new float[d.dash().size()];double period=0;
-                            for(int i=0;i<dash.length;i++) {dash[i]=d.dash().get(i).floatValue();period+=dash[i];}
-                            if(dash.length%2!=0) period*=2;
-                            phase=(float)(((d.dashOffset()%period)+period)%period);
-                        }
-                        double width=d.lineWidth();
-                        if(sampleStroke&&deviceWidth<0.25&&scale>0)width=Math.min(Float.MAX_VALUE,0.25/scale);
-                        else if(aligned&&deviceWidth>=0.25&&deviceWidth<=0.5){
-                            width=Math.min(Float.MAX_VALUE,Math.floor(deviceWidth*4+0.5)/(4*scale));
-                        }else if(coverage!=StrokeCoverage.GEOMETRIC&&width>0&&!sampleStroke){
-                            // Conservative coverage of both edges adds one subpixel on average.
-                            // The area scale is an approximation for anisotropic transforms.
-                            if(scale>0&&Double.isFinite(scale))width+=0.25/scale;
-                            if(width>Float.MAX_VALUE)throw new IllegalArgumentException("Unsupported stroke width");
-                        }
-                        stroke=new BasicStroke((float)width,d.lineCap(),d.lineJoin(),(float)Math.min(Float.MAX_VALUE,d.miterLimit()),dash,phase);
-                        previousStroke=d;
-                        }
-                        if(polygon!=null&&sampler==null&&d.lineWidth()>0&&polygon.line(d,stroke,g.getColor().getRGB()))continue;
-                        if(edge!=null&&d.clip()!=null&&d.clip().stencilTile()&&deviceWidth>=1&&d.dash().isEmpty()){
-                            // Uncoloured pattern cells have binary coverage. Include both edges.
-
-                            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_OFF);
-                            g.setStroke(new BasicStroke((float)Math.min(Float.MAX_VALUE,(deviceWidth+1)/pixelsPerPoint),
-                                    d.lineCap(),d.lineJoin(),stroke.getMiterLimit()));
-                            g.draw(path);
-                            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
-                        }else if(d.lineWidth()==0){
-                            if(edge!=null&&d.dash().isEmpty()&&!path.getBounds2D().isEmpty()){
-                                g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL,RenderingHints.VALUE_STROKE_PURE);
-                                g.setStroke(new BasicStroke((float)(0.5/pixelsPerPoint),d.lineCap(),d.lineJoin(),stroke.getMiterLimit()));
-                                g.draw(path);
-                                g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL,RenderingHints.VALUE_STROKE_DEFAULT);
-                            }else{
-                                var old=g.getTransform();try{g.transform(t);g.setStroke(stroke);g.draw(local);}finally{g.setTransform(old);}
-                            }
-                        }else{
-                            if(strip&&m.b()==0&&m.c()==0&&Math.abs(m.f())<1e7){
-                                // Full width bounds square caps. Include even the longest
-                                // permitted miter, after applying the vertical scale.
-                                double reach=Math.abs(m.d())*stroke.getLineWidth()*Math.max(1,stroke.getMiterLimit());
-                                if(outside(path,bottom,top,guard+reach))continue;
-                            }
-                            if(sampleStroke&&scale>0&&d.path().size()==2&&d.path().getLast() instanceof Curve
-                                    &&d.lineCap()==BasicStroke.CAP_ROUND&&d.dash().isEmpty()){
-                                local=flattenWithTangents(local,scale);
-                            }
-                            var outline=stroke.createStrokedShape(local);
-                            var deviceShape=identity?outline:t.createTransformedShape(outline);
-                            if(!sampleStroke||!sampler.draw(polygon,g,deviceShape,true,thin,aligned&&deviceWidth>0.5&&d.path().size()<=6&&d.path().size()>=5&&d.path().getLast() instanceof Close))g.fill(deviceShape);
-                        }
-                    } catch(NoninvertibleTransformException e) {throw new IllegalArgumentException("Singular stroke",e);}
+                    strokes.draw(d,g,path,polygon,sampler,strip,bottom,top,guard);
                 } else {
                     if(edge!=null&&!glyph.isEmpty()){
                         var m=d.strokeMatrix();
                         double x=(m.e()-v.x())*pixelsPerPoint,y=(top-m.f())*pixelsPerPoint;
-                        path.transform(AffineTransform.getTranslateInstance((Math.floor(x+.5)-x)/pixelsPerPoint,(y-Math.floor(y+.5))/pixelsPerPoint));
+                        path.transform(AffineTransform.getTranslateInstance((Math.floor(x+.5+1e-7)-x)/pixelsPerPoint,(y-Math.floor(y+.5+1e-7))/pixelsPerPoint));
                     }
                     if(strip&&outside(path,bottom,top,guard))continue;
                     if(edge!=null&&!d.textOutline()&&sampler!=null&&sampler.draw(polygon,g,path,false,false,false))continue;
@@ -319,6 +254,93 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
         } finally {if(contour!=null)contour.dispose();g.dispose();}
         return image;
     }
+    // Keep the stroke pipeline out of the hot page loop. Fill-only pages
+    // need neither its compiled branches nor a global stroke cache.
+    private final class StrokePainter {
+        private Drawing previousStroke;
+        private BasicStroke stroke;
+
+        void draw(Drawing d,java.awt.Graphics2D g,Path2D.Double path,PolygonRasterizer polygon,
+                  ShapeSampler sampler,boolean strip,double bottom,double top,double guard){
+            boolean sampleStroke=sampler!=null&&(d.clip()==null||!d.clip().evenOdd());
+            var m=d.strokeMatrix();
+            var t=new AffineTransform(m.a(),m.b(),m.c(),m.d(),m.e(),m.f());
+            if(d.lineWidth()<0||d.lineWidth()>Float.MAX_VALUE) throw new IllegalArgumentException("Unsupported stroke width");
+            try {
+                boolean identity=t.isIdentity();
+                // A subpixel-wide line must retain a single sample
+                // across its width, even when it straddles two grid cells.
+                double scale=pixelsPerPoint*Math.sqrt(Math.abs(t.getDeterminant()));
+                double deviceWidth=scale*d.lineWidth();
+                boolean aligned=sampleStroke&&!hasSlopingEdge(d.path());
+                boolean thin=aligned&&d.lineWidth()>0&&scale>0&&deviceWidth<0.25;
+                if(!aligned&&sampleStroke)sampleStroke=(deviceWidth<0.5||d.path().isEmpty()||!(d.path().getLast() instanceof Close))&&sampler.fits(g,path);
+                var local=identity?path:t.createInverse().createTransformedShape(path);
+                if(sampler!=null||previousStroke==null||!StrokeStyle.matches(previousStroke,d)||coverage!=StrokeCoverage.GEOMETRIC&&!previousStroke.strokeMatrix().equals(m)) {
+                    float[] dash=null;float phase=0;
+                    if(!d.dash().isEmpty()) {
+                        dash=new float[d.dash().size()];double period=0;
+                        for(int i=0;i<dash.length;i++) {dash[i]=d.dash().get(i).floatValue();period+=dash[i];}
+                        if(dash.length%2!=0) period*=2;
+                        phase=(float)(((d.dashOffset()%period)+period)%period);
+                    }
+                    double width=d.lineWidth();
+                    if(sampleStroke&&deviceWidth<0.25&&scale>0)width=Math.min(Float.MAX_VALUE,0.25/scale);
+                    else if(aligned&&deviceWidth>=0.25&&deviceWidth<=0.5){
+                        width=Math.min(Float.MAX_VALUE,Math.floor(deviceWidth*4+0.5)/(4*scale));
+                    }else if(coverage!=StrokeCoverage.GEOMETRIC&&width>0&&!sampleStroke){
+                        // Conservative coverage of both edges adds one subpixel on average.
+                        // The area scale is an approximation for anisotropic transforms.
+                        if(scale>0&&Double.isFinite(scale))width+=0.25/scale;
+                        if(width>Float.MAX_VALUE)throw new IllegalArgumentException("Unsupported stroke width");
+                    }
+                    stroke=new BasicStroke((float)width,d.lineCap(),d.lineJoin(),(float)Math.min(Float.MAX_VALUE,d.miterLimit()),dash,phase);
+                    previousStroke=d;
+                }
+                if(polygon!=null&&sampler==null&&d.lineWidth()>0&&polygon.line(d,stroke,g.getColor().getRGB()))return;
+                if(coverage==StrokeCoverage.PREVIEW&&d.clip()!=null&&d.clip().stencilTile()&&deviceWidth>=1&&d.dash().isEmpty()){
+                    // Uncoloured pattern cells have binary coverage. Include both edges.
+
+                    g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_OFF);
+                    g.setStroke(new BasicStroke((float)Math.min(Float.MAX_VALUE,(deviceWidth+1)/pixelsPerPoint),
+                            d.lineCap(),d.lineJoin(),stroke.getMiterLimit()));
+                    g.draw(path);
+                    g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
+                }else if(d.lineWidth()==0){
+                    if(coverage==StrokeCoverage.PREVIEW&&d.dash().isEmpty()&&!path.getBounds2D().isEmpty()){
+                        g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL,RenderingHints.VALUE_STROKE_PURE);
+                        g.setStroke(new BasicStroke((float)(0.5/pixelsPerPoint),d.lineCap(),d.lineJoin(),stroke.getMiterLimit()));
+                        g.draw(path);
+                        g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL,RenderingHints.VALUE_STROKE_DEFAULT);
+                    }else{
+                        var old=g.getTransform();try{g.transform(t);g.setStroke(stroke);g.draw(local);}finally{g.setTransform(old);}
+                    }
+                }else{
+                    if(strip&&m.b()==0&&m.c()==0&&Math.abs(m.f())<1e7){
+                        // Full width bounds square caps. Include even the longest
+                        // permitted miter, after applying the vertical scale.
+                        double reach=Math.abs(m.d())*stroke.getLineWidth()*Math.max(1,stroke.getMiterLimit());
+                        if(outside(path,bottom,top,guard+reach))return;
+                    }
+                    if(sampleStroke&&scale>0&&d.path().size()==2&&d.path().getLast() instanceof Curve
+                            &&d.lineCap()==BasicStroke.CAP_ROUND&&d.dash().isEmpty()){
+                        local=flattenWithTangents(local,scale);
+                    }
+                    if(sampleStroke&&!aligned&&scale>0&&deviceWidth<0.5&&d.path().size()<=64
+                            &&!d.path().isEmpty()&&d.path().getLast() instanceof Close){
+                        // Flatten thin closed curves before offsetting the two edges.
+                        var flat=new Path2D.Double();
+                        flat.append(new java.awt.geom.FlatteningPathIterator(local.getPathIterator(null),0.5/scale,7),false);
+                        local=flat;
+                    }
+                    var outline=stroke.createStrokedShape(local);
+                    var deviceShape=identity?outline:t.createTransformedShape(outline);
+                    if(!sampleStroke||!sampler.draw(polygon,g,deviceShape,true,thin,aligned&&deviceWidth>0.5&&d.path().size()<=6&&d.path().size()>=5&&d.path().getLast() instanceof Close))g.fill(deviceShape);
+                }
+            } catch(NoninvertibleTransformException e) {throw new IllegalArgumentException("Singular stroke",e);}
+        }
+    }
+
     private static boolean outside(Path2D.Double path,double bottom,double top,double margin){
         var bounds=path.getBounds2D();
         return bounds.getMaxY()<bottom-margin||bounds.getMinY()>top+margin;
@@ -380,12 +402,13 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
     }
     private static final class ShapeSampler {
         private final int width,height;
-        ShapeSampler(int width,int height){this.width=width;this.height=height;}
+        final int budget;
+        ShapeSampler(int width,int height,int budget){this.width=width;this.height=height;this.budget=budget;}
         private int area,count;
         private BufferedImage scratch,output;
         boolean fits(java.awt.Graphics2D g,java.awt.Shape shape){
             var bounds=g.getTransform().createTransformedShape(shape).getBounds2D();
-            return fitsTile(bounds,750)&&area+(bounds.getWidth()+6)*(bounds.getHeight()+6)<524288;
+            return fitsTile(bounds,750)&&area+(bounds.getWidth()+6)*(bounds.getHeight()+6)<budget;
         }
         boolean draw(PolygonRasterizer scan,java.awt.Graphics2D g,java.awt.Shape shape,boolean stroke,boolean thin,boolean rectangle){
             var old=g.getTransform();
@@ -396,7 +419,7 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
             // Raster rows run in the opposite direction to page y.
             double epsilon=stroke?1.0/48:0;
             int w=(int)Math.ceil(bounds.getMaxX()+epsilon)-left,h=(int)Math.ceil(bounds.getMaxY()+epsilon)-top;
-            if(w<1||h<1||area+w*h>524288||++count>24000)return false;
+            if(w<1||h<1||area+w*h>budget||++count>24000)return false;
             area+=w*h;
             // Preserve the sampling budget even for invisible marks. Later marks
             // must make the same coverage choices as a full replay.
@@ -486,6 +509,7 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
     private static final class GlyphMasks {
         private record Tile(double sx,double sy,int rgb,BufferedImage image,int left,int top){}
         private final java.util.IdentityHashMap<java.util.List<Segment>,Tile> tiles=new java.util.IdentityHashMap<>();
+        private final java.util.IdentityHashMap<java.util.List<Segment>,Tile> halfTiles=new java.util.IdentityHashMap<>();
         private int area,segments;
         private io.github.carstenartur.postscript.GraphicsModel.Color lastPaint;
         private int rgb;
@@ -520,12 +544,15 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
                 rgb=new Color((float)color.red(),(float)color.green(),(float)color.blue()).getRGB()&0xffffff;
                 lastPaint=color;
             }
-            var tile=tiles.get(glyph);
+            // Retain the half-pixel phase when a glyph lands exactly between columns.
+            boolean half=Math.abs(ox-Math.floor(ox)-0.5)<1e-7;
+            var cache=half?halfTiles:tiles;
+            var tile=cache.get(glyph);
             if(tile==null||Double.compare(tile.sx(),sx)!=0||Double.compare(tile.sy(),sy)!=0||tile.rgb()!=rgb){
-                if(area>=131072||tiles.size()>=1024)return false;
+                if(area>=131072||tiles.size()+halfTiles.size()>=1024)return false;
                 var miss=rejected.get(glyph);
                 if(miss!=null&&Double.compare(miss.sx(),sx)==0&&Double.compare(miss.sy(),sy)==0)return false;
-                var outline=new Path2D.Double(source(glyph),AffineTransform.getScaleInstance(sx,sy));
+                var outline=new Path2D.Double(source(glyph),new AffineTransform(sx,0,0,sy,half?0.5:0,0));
                 var bounds=outline.getBounds2D();
                 if(!fitsTile(bounds,64)){
                     if(rejected.size()<1024)rejected.put(glyph,new Oversize(sx,sy));
@@ -542,9 +569,9 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
                 }
                 var image=sample(scratch,null,outline,null,w,h,-left,-top,112,rgb);
                 tile=new Tile(sx,sy,rgb,image,left,top);
-                area+=w*h;tiles.put(glyph,tile);
+                area+=w*h;cache.put(glyph,tile);
             }
-            blit(g,tile.image(),(int)Math.ceil(ox-0.5)+tile.left(),(int)Math.floor(oy+0.5)+tile.top());
+            blit(g,tile.image(),(int)Math.floor(ox+(half?0:0.5))+tile.left(),(int)Math.floor(oy+0.5+1e-7)+tile.top());
             return true;
         }
     }
@@ -622,14 +649,14 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
             double x=t.getScaleX()*origin.x()+t.getTranslateX(),y=t.getScaleY()*origin.y()+t.getTranslateY();
             t.concatenate(placement);
             double sx=t.getScaleX(),sy=t.getScaleY();
-            // Preserve exact area averaging for masks reduced to two samples per source pixel.
-            if(sx>0.25&&sy>0.25&&sx<=0.5&&sy<=0.5)return false;
             if(!(sx>0&&sy>0&&sx<=2.01&&sy<=2.01&&Math.abs(x)<1e8&&Math.abs(y)<1e8)
                     ||Math.abs(t.getShearX())+Math.abs(t.getShearY())>0)return false;
             // Skip wholly invisible glyphs before allocating any coverage tile.
             double u=t.getTranslateX(),v=t.getTranslateY();
             if(u>width+2||v>height+2||u+sx*mask.width()<-2||v+sy*mask.height()<-2)return true;
-            int quarter=(int)Math.round(x*4),baseX=quarter>>2,baseY=(int)Math.round(y);
+            int quarter=(int)Math.round(x*4),baseX=quarter>>2;
+            // Do not let round-off in a two-to-one reduction flip the baseline.
+            int baseY=(int)Math.floor(y+0.5+(Math.abs(sy-0.5)<1e-8?1e-7:0));
             var key=new Key(mask.glyphPrototype(),quarter&3,rgb);
             var tile=tiles.get(key);
             if(tile==null){
@@ -670,10 +697,19 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
                     pixels[y/4*w+x/4]++;
             }
         }
-        for(int i=0;i<pixels.length;i++)pixels[i]=(opacity(pixels[i])<<24)|rgb;
+        // At exactly two source samples per destination pixel the four
+        // quadrants have exact area weights, including half coverage (128).
+        boolean exact=Math.abs(sx-0.5)<1e-8&&Math.abs(sy-0.5)<1e-8;
+        for(int i=0;i<pixels.length;i++){
+            int alpha=exact?(pixels[i]*255+8)/16:opacity(pixels[i]);
+            pixels[i]=(alpha<<24)|rgb;
+        }
         return image;
     }
     private static double extent(double scale){
+        // Near a two-to-one reduction the source grid can miss an entire
+        // subpixel. Expand by one quarter of a sample except at exact alignment.
+        if(scale>0.25&&scale<0.5-1e-8)return 0.0625;
         return scale<=0.25?Math.min(scale/2,0.25-scale):scale>0.5&&scale<=1.01?0.125:0;
     }
     static int opacity(int count){

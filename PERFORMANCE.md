@@ -44,3 +44,24 @@ for the FAST PNG writer and shared SPARSE packing routine. The scalar
 tail never reads past the input. Use `-Dpostscript.scalarRgb=true` to
 disable all three vector paths in a fresh JVM. Time compression separately
 from packing. This switch does not change zlib or the ImageIO profiles.
+
+## Short-lived EPS previews on JDK 25
+
+Run `python3 scripts/train-raster-cache.py target/java-postscript-0.1.0-alpha.1.jar target/preview.aot`
+with a local JAR and an unused cache path. The script runs EpsRasterCli on
+the bundled EPS, checks the PNG against a second launch with the cache
+required, and prints the command for subsequent files. Use `--sample` for
+a representative EPS. Keep the same JDK, class path and launch options.
+Generate a fresh local cache after upgrading the JAR or JDK. The cache
+contains JVM training data and is excluded from distribution. Training
+cost is separate from preview latency. The script uses the portable path
+to allow archiving the boot layer without extra incubator modules.
+
+For batch tests, report both a fresh JVM and steady state. Compare the
+same document order and include the first 100 pages separately. Keep the
+same heap, processor limit and compilation settings for each pair.
+
+FAST writes an indexed PNG for straight black ARGB images of at least
+262144 pixels. The index represents the original alpha byte. Any nonzero
+RGB component, even at alpha zero, selects the usual RGBA stream. Consumers
+should compare decoded pixels because PNG color type and bytes may change.

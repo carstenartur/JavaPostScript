@@ -53,6 +53,26 @@ class PngOutputTest {
         }
     }
 
+    @Test void indexedBlackPreservesEveryAlphaAndRejectsLateHiddenColor() throws Exception {
+        int w=2051,h=131;
+        var parent=new BufferedImage(w+7,h+5,BufferedImage.TYPE_INT_ARGB);
+        parent.setRGB(1,2,0xffff0000);
+        var view=parent.getSubimage(3,2,w,h);
+        var random=new Random(218);
+        int[] pixels=random.ints(w*h).map(i->i<<24).toArray();
+        for(int i=0;i<256;i++)pixels[i]=i<<24;
+        var path=directory.resolve("coverage.png");
+        for(boolean indexed:new boolean[]{true,false}){
+            if(!indexed)pixels[pixels.length-1]=0x00010203;
+            view.setRGB(0,0,w,h,pixels,0,w);
+            PngOutput.write(view,path,PngOutput.Profile.FAST);
+            checkChunks(path);
+            assertEquals(indexed?3:6,Files.readAllBytes(path)[25]);
+            var decoded=ImageIO.read(path.toFile());
+            assertArrayEquals(pixels,decoded.getRGB(0,0,w,h,null,0,w));
+        }
+    }
+
     @Test void shortRowsFlushAcrossMultipleInputBlocks() throws Exception {
         int width=127,height=149;
         var image=new BufferedImage(width,height,BufferedImage.TYPE_INT_ARGB);

@@ -51,11 +51,14 @@ final class RasterPng {
         }catch(IOException e){throw new UncheckedIOException(e);}
     }
     static void header(DataOutputStream out,int width,int height)throws IOException{
+        header(out,width,height,6);
+    }
+    static void header(DataOutputStream out,int width,int height,int colorType)throws IOException{
         out.writeLong(0x89504e470d0a1a0aL);
         var header=new ByteArrayOutputStream();
         var h=new DataOutputStream(header);
         h.writeInt(width);h.writeInt(height);
-        h.write(new byte[]{8,6,0,0,0});
+        h.write(new byte[]{8,(byte)colorType,0,0,0});
         chunk(out,"IHDR",header.toByteArray());
     }
     static void chunk(DataOutputStream out,String name,byte[] data)throws IOException{

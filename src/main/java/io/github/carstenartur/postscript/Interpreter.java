@@ -2086,7 +2086,7 @@ public final class Interpreter {
                 var m=graphics.matrix().concat(matrix(currentFont.get("FontMatrix")));
                 double em=m.a()*rasterDevice.pixelsPerPoint();
                 if(Math.abs(m.b())+Math.abs(m.c())+Math.abs(m.a()-m.d())<1e-8
-                        &&em>=1&&em<=256&&Math.abs(em-Math.rint(em))<1e-8)ppem=(int)Math.rint(em);
+                        &&em>=1&&em<=256)ppem=(int)Math.rint(em);
             }
             long key=((long)ppem<<35)|((long)glyph<<2)|(vertical?2:0)|(outline?1:0);
             var cached=outlinesByFace.computeIfAbsent(face,unused->new HashMap<>());
@@ -4293,11 +4293,26 @@ public final class Interpreter {
         private GraphicsModel.Matrix toDevice(GraphicsModel.Matrix page){
             return rasterDevice==null?page:rasterDevice.transform().concat(page);
         }
+        // Device prologs often round currentmatrix translations to whole pixels.
+        // Resolve half-pixel ties in device precision, retaining the double CTM
+        // for drawing, inverses and general affine transformations.
+        private GraphicsModel.Matrix currentDeviceMatrix(){
+            var m=graphics.matrix();
+            var t=toDevice(m);
+            if(rasterDevice==null||m.b()!=0||m.c()!=0||m.a()==0||m.d()==0)return t;
+            float p=(float)rasterDevice.pixelsPerPoint();
+            double x=p*(float)m.a()*(float)(m.e()/m.a())-p*(float)rasterDevice.x();
+            double y=(rasterDevice.height()+p*(float)rasterDevice.y())-p*(float)m.d()*(float)(m.f()/m.d());
+            return new GraphicsModel.Matrix(t.a(),t.b(),t.c(),t.d(),deviceTie(t.e(),x),deviceTie(t.f(),y));
+        }
+        private static double deviceTie(double value,double device){
+            return Math.floor(value+0.5)!=Math.floor(device+0.5)&&Math.abs(value-device)<1.0/256?device:value;
+        }
         private void transformOperator(Opcode opcode){
             switch(opcode){
                 case IDENTMATRIX -> writeMatrix(pop(),GraphicsModel.Matrix.identity());
                 case MATRIX -> push(allocated(new ArrayList<>(List.of(1.0,0.0,0.0,1.0,0.0,0.0))));
-                case CURRENTMATRIX -> writeMatrix(pop(),toDevice(graphics.matrix()));
+                case CURRENTMATRIX -> writeMatrix(pop(),currentDeviceMatrix());
                 case DEFAULTMATRIX -> writeMatrix(pop(),toDevice(graphics.defaultMatrix()));
                 case INITMATRIX -> graphics.setMatrix(graphics.defaultMatrix());
                 case SETMATRIX -> {

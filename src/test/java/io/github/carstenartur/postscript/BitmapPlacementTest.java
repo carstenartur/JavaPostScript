@@ -67,6 +67,18 @@ class BitmapPlacementTest {
     @Test void legacyPrologsDetectColor(){
         assertEquals(List.of(3d),vm.execute("statusdict /processcolors get exec"));
     }
+    @Test void devicePrologRoundsHalfPixelTranslationsInDevicePrecision(){
+        // Precision loss can move an entire drawing if a prolog rounds the
+        // origin after scaling from its own coordinate system.
+        for(int left:new int[]{117,189}){
+            var device=new Interpreter.RasterDevice(left,0,300d/72,1000,1000);
+            var raster=new Interpreter(100000,new PortableTrueType(),1000000,1000000,1000000,
+                    null,null,null,null,Interpreter.MaskSampling.HONOR_HINT,device);
+            String program="72 600 div dup neg scale 600 0 translate matrix currentmatrix 4 get round";
+            assertEquals(List.of(left==117?-187d:-488d),raster.execute(program));
+        }
+    }
+
     @Test void deviceCoordinatesRoundTrip(){
         var device=new Interpreter.RasterDevice(10,20,2,100,80);
         var raster=new Interpreter(100000,new PortableTrueType(),1000000,1000000,1000000,

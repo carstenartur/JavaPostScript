@@ -54,10 +54,36 @@ public final class PngOutput {
         }finally{writer.dispose();}
     }
 
+    // Check every pixel before committing the PNG color type. Reject even
+    // invisible non-black samples. Scan only the selected rectangle of a view.
+    private static boolean blackOnly(BufferedImage image){
+        var raster=image.getRaster();
+        var data=(java.awt.image.DataBufferInt)raster.getDataBuffer();
+        var model=(java.awt.image.SinglePixelPackedSampleModel)raster.getSampleModel();
+        int[] pixels=data.getData();
+        int start=data.getOffset()+model.getOffset(-raster.getSampleModelTranslateX(),-raster.getSampleModelTranslateY());
+        for(int y=0;y<image.getHeight();y++,start+=model.getScanlineStride()){
+            int or=0;
+            for(int i=start,end=start+image.getWidth();i<end;i++)or|=pixels[i];
+            if((or&0xffffff)!=0)return false;
+        }
+        return true;
+    }
+
     /** Stream one zlib stream across bounded IDAT chunks, independent of image size. */
     private static void writeArgb(BufferedImage image,DataOutputStream out)throws IOException{
         int width=image.getWidth(),height=image.getHeight();
-        RasterPng.header(out,width,height);
+        boolean indexed=(long)width*height>=262144&&blackOnly(image);
+        if(indexed){
+            RasterPng.header(out,width,height,3);
+            // The palette index is the exact alpha. Every entry has RGB zero,
+            // including the fully transparent entry, so hidden color is preserved.
+            RasterPng.chunk(out,"PLTE",new byte[768]);
+            byte[] alpha=new byte[256];
+            for(int i=0;i<256;i++)alpha[i]=(byte)i;
+            RasterPng.chunk(out,"tRNS",alpha);
+        }else RasterPng.header(out,width,height);
+        int channels=indexed?1:4;
         int[] pixels=new int[Math.min(width,2048)];
         // Pack several short scanlines per native call, keeping scratch space bounded.
         byte[] rgba=new byte[16384];
@@ -72,11 +98,13 @@ public final class PngOutput {
                     // The raster accounts for offsets and scanline stride in subimages.
                     raster.getDataElements(x,y,count,1,pixels);
                     if(x==0)rgba[at++]=0; // PNG filter None, once per row
-                    pack(pixels,count,rgba,at);
-                    at+=4*count;
+                    if(indexed){
+                        for(int i=0;i<count;i++)rgba[at+i]=(byte)(pixels[i]>>>24);
+                    }else pack(pixels,count,rgba,at);
+                    at+=channels*count;
                     x+=count;
                     boolean last=x==width&&y==height-1;
-                    if(!last&&rgba.length-at>=1+4*pixels.length)continue;
+                    if(!last&&rgba.length-at>=1+channels*pixels.length)continue;
                     deflater.setInput(rgba,0,at);
                     at=0;
                     if(last)deflater.finish();
