@@ -1,0 +1,44 @@
+package io.github.carstenartur.postscript;
+
+import io.github.carstenartur.postscript.render.Java2DClipPathResolver;
+import io.github.carstenartur.postscript.render.Java2DRenderer;
+import io.github.carstenartur.postscript.render.Viewport;
+import org.junit.jupiter.api.Test;
+import java.util.List;
+import static org.junit.jupiter.api.Assertions.*;
+
+class PagePatternShadingTest {
+    private final Interpreter i=new Interpreter(100000,(name,text)->new GraphicsModel.Point(0,0),100000,1000,1000,null,null,null,new Java2DClipPathResolver());
+    @Test void deviceAndClip(){
+        var pages=i.renderPages("<< /PageSize [40 30] /NumCopies 2 >> setpagedevice 0 0 40 30 rectfill showpage << /PageSize [20 10] /NumCopies 1 >> setpagedevice 0 0 20 10 rectfill showpage");
+        assertEquals(3,pages.size());assertEquals(new GraphicsModel.PageSize(40,30),pages.getFirst().pageSize());assertEquals(new GraphicsModel.PageSize(20,10),pages.getLast().pageSize());
+        assertEquals(List.of(5.,5.,10.,10.),i.execute("0 0 10 10 rectclip 5 5 10 10 rectclip clippath pathbbox"));
+        assertEquals(List.of(40.,30.),i.execute("<< /PageSize [40 30] >> setpagedevice currentpagedevice /PageSize get aload pop"));
+    }
+    private static String pattern(String paintType,String paint){
+        return "/p << /PatternType 1 /PaintType "+paintType+" /TilingType 1 /BBox [0 0 4 4] /XStep 4 /YStep 4 /PaintProc {pop "+paint+" 0 0 2 4 rectfill} >> matrix makepattern def ";
+    }
+    @Test void coloredTiling(){
+        String ps=pattern("1","1 0 0 setrgbcolor")+"/Pattern setcolorspace p setpattern 0 0 12 8 rectfill";
+        var image=new Java2DRenderer(1,1000).render(i.render(ps),new Viewport(0,0,12,8));
+        assertEquals(0xffff0000,image.getRGB(0,1));assertEquals(0,image.getRGB(3,1));assertEquals(0xffff0000,image.getRGB(4,1));assertEquals(0,image.getRGB(7,1));
+    }
+    @Test void uncoloredTilingAndRestore(){
+        String ps=pattern("2","")+"[/Pattern /DeviceRGB] setcolorspace 0 1 0 p setcolor 0 0 8 8 rectfill";
+        var image=new Java2DRenderer(1,1000).render(i.render(ps),new Viewport(0,0,8,8));
+        assertEquals(0xff00ff00,image.getRGB(0,1));assertEquals(0,image.getRGB(3,1));
+        assertThrows(IllegalArgumentException.class,()->i.render(pattern("2","1 setgray")+"[/Pattern /DeviceRGB] setcolorspace 0 1 0 p setcolor 0 0 8 8 rectfill"));
+    }
+    private static final String FUNCTION="/Function << /FunctionType 2 /Domain [0 1] /C0 [0] /C1 [1] /N 1 >>";
+    @Test void axial(){
+        var page=i.render("<< /ShadingType 2 /ColorSpace /DeviceGray /Coords [0 0 20 0] /BBox [0 0 20 10] "+FUNCTION+" >> shfill");
+        assertEquals(256,page.drawings().size());
+        var image=new Java2DRenderer(1,1000).render(page,new Viewport(0,0,20,10));
+        assertTrue((image.getRGB(2,5)&255)<60);assertTrue((image.getRGB(17,5)&255)>190);
+    }
+    @Test void radial(){
+        var page=i.render("<< /ShadingType 3 /ColorSpace /DeviceGray /Coords [10 10 0 10 10 10] /BBox [0 0 20 20] "+FUNCTION+" >> shfill");
+        assertEquals(256,page.drawings().size());
+        assertThrows(IllegalArgumentException.class,()->i.render("<< /ShadingType 3 /ColorSpace /DeviceGray /Coords [0 0 1 20 20 5] "+FUNCTION+" >> shfill"));
+    }
+}

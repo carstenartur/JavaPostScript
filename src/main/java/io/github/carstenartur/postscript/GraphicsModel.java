@@ -69,7 +69,11 @@ public final class GraphicsModel {
         }
         public Drawing { path=immutablePath(path);dash=List.copyOf(dash);if(raster!=null&&!path.isEmpty())throw new IllegalArgumentException("Mixed path and raster drawing"); }
     }
-    public record Page(List<Drawing> drawings) {
+    public record PageSize(double width,double height) {
+        public PageSize {if(!Double.isFinite(width)||!Double.isFinite(height)||width<=0||height<=0||width>20000||height>20000)throw new IllegalArgumentException("rangecheck: page size");}
+    }
+    public record Page(List<Drawing> drawings,PageSize pageSize) {
+        public Page(List<Drawing> drawings){this(drawings,null);}
         public Page { drawings=List.copyOf(drawings); }
     }
 }

@@ -20,8 +20,10 @@ DeviceGray/RGB/CMYK data. Only the simple device color spaces are supported;
 CMYK uses an unprofiled subtractive fallback by default. Flate and LZW support
 TIFF horizontal differencing and PNG row predictors with bounded row buffers.
 An optional DCT provider (Java ImageIO in the desktop CLI) decodes bounded
-8-bit grayscale and three-component JPEG streams, including progressive JPEG.
-Four-component JPEG, other image types, arbitrary PostScript file access and
+8-bit grayscale, three-component and four-component CMYK/YCCK JPEG streams,
+including progressive JPEG. Adobe APP14 color transform is respected for four
+components; decoded ink polarity is preserved for the image Decode array.
+Other image types, arbitrary PostScript host filesystem access and
 image interpolation remain unsupported. See [conformance](docs/CONFORMANCE.md).
 
 ### PDF output and color management
@@ -44,3 +46,26 @@ CMYK input, pass a host-selected profile using
 DeviceCMYK path and image colors are converted to display RGB consistently;
 the PostScript file cannot select a host path. This is input-profile conversion,
 not PDF/X, output-intent or separation-preserving output.
+
+
+### Extended language and portable builds
+
+The current operator inventory registers every previously listed name, including
+resource lookup/registration, stop/stopped, logical VM accounting, additional
+read/write/token operators, page devices, clippath, tiling patterns and shfill.
+Registration is not full operator conformance. See [the limitations and
+verification inventory](docs/CONFORMANCE.md).
+
+- Virtual files: construct a `VirtualFileSystem` with an explicit input map and
+  output-name allowlist, and pass it to the interpreter. Names do not resolve
+  to host paths. Output is bounded; explicitly close or flush an output file
+  before reading it from the host.
+- Composite Type 0 FMapType 2/4/5 and host-decoded Type 42 TrueType outlines
+  support show, stringwidth and filled charpath. Other mappings and nested
+  composite fonts are not yet supported.
+- PageSize / NumCopies, colored and uncolored tiling fills, and Type 2/3
+  exponential-function shadings are implemented. Shading uses bounded vector
+  tessellation, not native continuous PDF shading.
+- The [browser/npm package](browser/README.md) compiles the same portable
+  interpreter to both JavaScript and WebAssembly GC using an optional Maven
+  profile. Desktop-only services are not implicitly available in the browser.

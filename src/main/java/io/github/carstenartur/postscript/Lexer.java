@@ -147,6 +147,8 @@ public final class Lexer {
             if(n<target.length()&&high>=0)target.set(n++,high<<4);
             return n;
         }
+        int peekByte(){return available(i)?at(i):-1;}
+        int bytesAvailable(){return source==null?-1:source.length()-i;}
         public int readByte(){
             if(source!=null){
                 if(i>=source.length())return -1;

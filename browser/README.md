@@ -1,0 +1,63 @@
+# JavaPostScript for JavaScript and WebAssembly
+
+The npm package is a portable build of the same Java interpreter used for JVM
+rendering, not a second hand-written interpreter. The build profile uses
+TeaVM 0.17.1 and generates ES modules and WebAssembly GC.
+
+## Build and test locally
+
+From the repository root with Java 25, Maven 3.9+ and Node.js 22+:
+
+```sh
+mvn -Pbrowser -DskipTests package
+cd browser
+npm run copy
+npm test
+npm pack
+```
+
+The generated npm archive installs locally with `npm install /path/to/archive.tgz`.
+No registry publication is part of these commands. The Wasm and JS products
+are generated, not committed. The source and release archive carry separate
+license and third-party notice files.
+
+## API
+
+```js
+import { renderSvg, createWasmRenderer } from '@carstenhammer/java-postscript';
+
+const source = '1 0 0 setrgbcolor 0 0 100 50 rectfill';
+const options = { width: 100, height: 50, budget: 100000 };
+const svg = renderSvg(source, options);
+
+const wasm = await createWasmRenderer();
+const sameSvg = wasm.renderSvg(source, options);
+```
+
+Both methods accept a string or raw `Uint8Array`. Bytes are preserved for
+streaming `currentfile` data. Bounds are supplied by the caller in points.
+The Wasm loader accepts an optional URL or fetched binary. Serve assets over
+HTTP using the appropriate MIME type (`application/wasm` for the module).
+WebAssembly GC needs a supporting browser/runtime; the JavaScript backend
+provides a fallback without requiring Wasm GC.
+
+Use a module worker for long or untrusted jobs, so that the host can terminate
+the worker independently of the interpreter budget:
+
+```js
+const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
+// Serve the package's worker.js, index.js and dist/ together.
+worker.postMessage({ id: 1, source, options, engine: 'wasm' });
+worker.onmessage = ({ data }) => console.log(data.svg ?? data.error);
+```
+
+SVG is generated from the same drawing model. The portable entry point
+deliberately lacks desktop-only JPEG decoding, host font metrics/Type 42
+loading, ICC conversion and general clip intersection providers. Embedded
+native Type 1 and supported Type 3 glyphs, paths, color, images and filters
+available in the portable core can be used. The result is a single explicit
+viewport, rather than a complete browser print system. The input and step
+limits prevent common runaway loops but are not a complete security sandbox;
+use workers/timeouts and application-level resource limits.
+
+See the repository conformance inventory for the supported PostScript subset.

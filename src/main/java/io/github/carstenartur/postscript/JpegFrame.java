@@ -40,7 +40,7 @@ final class JpegFrame {
                 if(marker!=192&&marker!=193&&marker!=194)throw new IllegalArgumentException("unsupported JPEG frame type");
                 if(width!=0||length<6)throw malformed();
                 int precision=byteValue();height=word();width=word();components=byteValue();length-=6;
-                if(precision!=8||(components!=1&&components!=3))throw new IllegalArgumentException("unsupported JPEG precision or components");
+                if(precision!=8||(components!=1&&components!=3&&components!=4))throw new IllegalArgumentException("unsupported JPEG precision or components");
                 long pixels=(long)width*height;
                 if(width==0||height==0||pixels>maxPixels||pixels>maxSamples/components)throw new IllegalArgumentException("limitcheck: JPEG dimensions");
                 if(length!=3*components)throw malformed();

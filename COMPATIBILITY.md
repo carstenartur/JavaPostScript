@@ -1,2 +1,20 @@
-# Experimental subset
-Supports decimal numeric operands, comments, literal names, parenthesized strings, booleans and procedures. Operators: add, sub, mul, div, neg, dup, exch, pop, clear, def, exec, eq, lt, gt, if, ifelse, repeat. Stack results are returned bottom first. executeObjects returns mixed types; execute requires numeric results. Each execution starts fresh. Scoped user dictionaries support dict, begin, end, currentdict and load. System dictionary introspection is not implemented. Mutable arrays support array, brackets, get, put and length. Dictionary keys are restricted to literal names. All numbers are doubles; integer semantics and standard PostScript error handling are not implemented. Strings and procedures are immutable Java values, not full PostScript composite objects. Composite values can be cyclic; host callers must not recursively traverse them without cycle detection. Vector graphics support moveto, lineto, curveto, closepath, newpath, stroke, fill, eofill, setgray, setrgbcolor, setlinewidth, translate, scale, rotate, gsave and grestore. render returns a single immutable page-coordinate drawing model. No clipping, text, images, line joins/caps, dash patterns, showpage, or output renderer yet. No hex/ASCII85 strings, EPS rendering or file access yet. Not a conforming PostScript interpreter.
+# Experimental PostScript compatibility
+
+The JVM interpreter supports a substantial, growing subset of PostScript Level
+1–3 syntax, stacks, composite objects, procedures, graphics, font rendering,
+streaming image/filter data, page output, resource dictionaries and selected
+page-device options. SVG, PNG and PDF adapters share a device-independent page
+model. The optional JavaScript/Wasm build uses the same interpreter and SVG
+adapter, with desktop-specific services explicitly unavailable.
+
+The [operator inventory](docs/conformance.tsv) tracks registered names, including
+constants and delimiters. All names in that initial inventory are registered,
+but registration is not equivalent to implementation of every operand variant,
+error behavior, security feature or device configuration. See the [conformance
+notes](docs/CONFORMANCE.md) for verified scope and current limitations.
+
+Each execution starts with fresh interpreter state. Numeric values are stored
+as doubles with restricted integer operations. Composite values can be cyclic;
+host code must avoid recursive traversal without cycle detection. Files are
+denied unless a host explicitly configures a virtual named-file policy. Operation,
+allocation and input limits help bound work but are not an OS sandbox.

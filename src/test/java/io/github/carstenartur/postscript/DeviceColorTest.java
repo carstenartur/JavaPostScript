@@ -17,7 +17,7 @@ class DeviceColorTest {
     @Test void colorSpaceAndGraphicsRestore(){
         assertEquals(List.of(new Interpreter.Name("DeviceCMYK"),.1,.2,.3,.4),i.executeObjects("/DeviceCMYK setcolorspace .1 .2 .3 .4 setcolor gsave /DeviceRGB setcolorspace 1 0 0 setcolor grestore currentcolorspace 0 get currentcolor"));
         assertEquals(List.of(0.0,0.0,0.0,1.0),i.execute("[/DeviceCMYK] setcolorspace currentcolor"));
-        assertThrows(IllegalArgumentException.class,()->i.execute("/Pattern setcolorspace"));
+        assertThrows(IllegalArgumentException.class,()->i.execute("/Pattern setcolorspace 0 0 10 10 rectfill"));
     }
     @Test void cmykRaster(){
         var page=i.render("2 1 scale 2 1 8 [2 0 0 -1 0 1] <00FFFF00FFFF0000> false 4 colorimage");

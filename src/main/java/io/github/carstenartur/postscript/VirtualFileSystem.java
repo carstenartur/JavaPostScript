@@ -1,0 +1,42 @@
+package io.github.carstenartur.postscript;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+
+/** Host-authorized, in-memory named files. No name is interpreted as a filesystem path. */
+public final class VirtualFileSystem {
+    private final Map<String,byte[]> inputs=new HashMap<>();
+    private final Set<String> writable;
+    private final Map<String,byte[]> outputs=new HashMap<>();
+    private final int maximumBytes;
+    public VirtualFileSystem(Map<String,byte[]> inputs,Set<String> writable,int maximumBytes){
+        if(maximumBytes<=0)throw new IllegalArgumentException("file limit");
+        this.maximumBytes=maximumBytes;this.writable=Set.copyOf(writable);
+        long total=0;
+        for(var entry:inputs.entrySet()){
+            byte[] data=Objects.requireNonNull(entry.getValue());
+            total+=data.length;if(total>maximumBytes)throw new IllegalArgumentException("file limit");
+            this.inputs.put(Objects.requireNonNull(entry.getKey()),data.clone());
+        }
+    }
+    public synchronized byte[] output(String name){
+        var result=outputs.get(name);return result==null?null:result.clone();
+    }
+    synchronized byte[] read(String name){
+        var value=outputs.get(name);if(value==null)value=inputs.get(name);
+        if(value==null)throw new IllegalArgumentException("undefinedfilename");
+        return value.clone();
+    }
+    synchronized boolean exists(String name){return outputs.containsKey(name)||inputs.containsKey(name);}
+    boolean writable(String name){return writable.contains(name);}
+    int maximumBytes(){return maximumBytes;}
+    synchronized void commit(String name,byte[] data){
+        if(!writable(name))throw new IllegalArgumentException("invalidfileaccess");
+        long total=data.length;
+        for(var entry:outputs.entrySet())if(!entry.getKey().equals(name))total+=entry.getValue().length;
+        if(total>maximumBytes)throw new IllegalArgumentException("limitcheck: virtual file output");
+        outputs.put(name,data.clone());
+    }
+}
