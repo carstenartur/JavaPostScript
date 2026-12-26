@@ -23,6 +23,7 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
             export const exportRaster = vm.exports.exportRaster
             export const openFirstRaster = vm.exports.openFirstRaster
             export const readRasterBand = vm.exports.readRasterBand
+            export const streamRasterBand = vm.exports.streamRasterBand
             export const clearRasterPage = vm.exports.clearRasterPage
             export const renderVectorPdf = vm.exports.renderVectorPdf
             export const renderRgbaBand = vm.exports.renderRgbaBand
@@ -30,12 +31,15 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
         """))
     page.goto("https://test.invalid/")
     page.evaluate("""async ()=>{
-        const {openFirstRaster, readRasterBand, clearRasterPage}=await import('/ps.mjs')
+        const {openFirstRaster, readRasterBand, streamRasterBand, clearRasterPage}=await import('/ps.mjs')
         openFirstRaster("1 0 0 setrgbcolor 0 0 12 12 rectfill showpage 0 0 12 12 rectfill showpage",
             1000000,100,100,600)
         const band=readRasterBand(100,100,64,36)
         if(band.length!==14400 || band.charCodeAt(0)!==255 || band.charCodeAt(1)!==0)
             throw Error('Wrong device or page')
+        const chunks=[]
+        streamRasterBand(100,100,64,36,s=>chunks.push(s))
+        if(chunks.join('')!==band)throw Error('Incorrect pixel transfer')
         clearRasterPage()
         let invalid=false
         try {readRasterBand(100,100,0,1)}catch(e){invalid=true}

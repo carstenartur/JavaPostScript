@@ -59,13 +59,32 @@ public record PostScriptPage(GraphicsModel.Page model, double width, double heig
                 shade.extendStart(),shade.extendEnd());
     }
 
+    // Illustrator-style gradients overpaint the same contour at successive
+    // sizes. Centre samples avoid expanding every step onto its neighbour.
+    private static boolean ramp(GraphicsModel.Drawing d,List<GraphicsModel.Drawing> drawings,int index){
+        if(index<0 || index>=drawings.size())return false;
+        var next=drawings.get(index);
+        if(next.paint()!=d.paint() || next.clip()!=d.clip() || next.textOutline() ||
+                d.path().isEmpty() || d.path().size()!=next.path().size())return false;
+        var a=d.color();
+        var b=next.color();
+        double change=Math.max(Math.abs(a.red()-b.red()),Math.max(Math.abs(a.green()-b.green()),
+                Math.abs(a.blue()-b.blue())));
+        if(change==0 || change>1.0/16)return false;
+        for(int i=0;i<d.path().size();i++)
+            if(d.path().get(i).getClass()!=next.path().get(i).getClass())return false;
+        return true;
+    }
+
     @Override
     public void replay(Canvas canvas) throws IOException {
         if (model.sides() != GraphicsModel.Sides.UNSPECIFIED && canvas.band()==null)
             throw new IOException("Duplex requires native output");
         canvas.transform(1, 0, 0, -1, 0, height);
         GraphicsModel.Clip active=null;
-        for (var d : model.drawings()) {
+        var drawings=model.drawings();
+        for (int i=0;i<drawings.size();i++) {
+            var d=drawings.get(i);
             if(d.clip()!=active){
                 if(active!=null)canvas.restore();
                 active=d.clip();
@@ -93,7 +112,7 @@ public record PostScriptPage(GraphicsModel.Page model, double width, double heig
                 var m=r.imageToPage();
                 canvas.transform(m.a(),m.b(),m.c(),m.d(),m.e(),m.f());
                 canvas.transform(r.width(),0,0,r.height(),0,0);
-                canvas.samples(r.width(),r.height(),i->r.argb(i,rgb),r.interpolate());
+                canvas.samples(r.width(),r.height(),pixel->r.argb(pixel,rgb),r.interpolate());
             } else if(d.shading()!=null && canvas.band()!=null){
                 var band=canvas.band();
                 int cols=band.right()-band.left(),rows=band.end()-band.first();
@@ -107,7 +126,7 @@ public record PostScriptPage(GraphicsModel.Page model, double width, double heig
                 var m=r.imageToPage();
                 canvas.transform(m.a(),m.b(),m.c(),m.d(),m.e(),m.f());
                 canvas.transform(r.width(),0,0,r.height(),0,0);
-                canvas.samples(r.width(),r.height(),i->r.argb(i,rgb),false);
+                canvas.samples(r.width(),r.height(),pixel->r.argb(pixel,rgb),false);
             } else if(d.shading()!=null){
                 if(!(d.shading() instanceof ContinuousShading shade)) throw new IOException("Mesh requires native output");
                 var m=shade.matrix();
@@ -131,7 +150,7 @@ public record PostScriptPage(GraphicsModel.Page model, double width, double heig
             } else {
                 var outline=shape(d.path(),Matrix.identity());
                 boolean evenOdd=d.paint()==GraphicsModel.Paint.EVEN_ODD_FILL;
-                if(d.textOutline())canvas.path(outline,evenOdd,rgb,null,null);
+                if(d.textOutline() || ramp(d,drawings,i-1) || ramp(d,drawings,i+1))canvas.path(outline,evenOdd,rgb,null,null);
                 else canvas.graphic(outline,evenOdd,rgb,null,null);
             }
             canvas.restore();

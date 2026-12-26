@@ -159,9 +159,17 @@ with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server, sync_playwright()
                 mod.openFirstRaster(source,budget,w,h,600)
                 let ms=performance.now()-start,error=0,ink=0,mass=0,reader,chunk,offset=0
                 const band=Math.min(rows,Math.floor(4000000/w))
+                const buffer=new Uint8Array(4*w*Math.min(h,band))
                 for(let top=0;top<h;top+=band){
                     const count=Math.min(band,h-top),before=performance.now()
-                    const raw=mod.readRasterBand(w,h,top,count)
+                    let written=0
+                    const add=s=>{
+                        for(let i=0;i<s.length;i++)buffer[written++]=s.charCodeAt(i)
+                    }
+                    if(mod.streamRasterBand)mod.streamRasterBand(w,h,top,count,add)
+                    else add(mod.readRasterBand(w,h,top,count))
+                    if(written!==4*w*count)throw Error('Incorrect transfer size')
+                    const raw=buffer.subarray(0,written)
                     ms+=performance.now()-before
                     if(raw.length!==4*w*count)throw Error('Incorrect image size')
                     if(!reader)reader=(await fetch('/r'+n)).body.getReader()
@@ -175,7 +183,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server, sync_playwright()
                         // A network chunk can end between any two channels.
                         const end=Math.min(chunk.length,offset+3*w*count-j+Math.floor(j/4))
                         while(offset<end){
-                            const a=raw.charCodeAt(j++),b=chunk[offset++]
+                            const a=raw[j++],b=chunk[offset++]
                             error+=Math.abs(a-b)
                             mass+=255-a
                             ink+=255-b

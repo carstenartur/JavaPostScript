@@ -224,3 +224,87 @@ crash at index 15. The other 999 results agreed exactly in MAE, ink ratio
 and output mass with the final run. The separate 19-case test passed in
 both JS and Wasm with identical error metrics. The nine small stroke tests
 averaged 0.2961 gray levels of error against Ghostscript in both runtimes.
+
+### Streaming and print coverage follow-up
+
+Use `streamRasterBand(columns,rows,top,count,sink)` on a prepared page
+to synchronously receive binary RGBA strings of at most 65,536 bytes.
+Accumulate the fragments into one destination typed array. A fragment
+can end in the middle of a row. Discard partial results on failure.
+The contiguous `readRasterBand` API remains available. The comparison
+script reuses one destination across bands, including the last short one.
+
+Graphic zero-width strokes now use one sample on the 4×4 device grid.
+The scan converter ignores floating-point noise around exact sample
+boundaries. It uses the shared coverage-to-opacity table for opaque marks.
+The PostScript adapter detects adjacent fills with the same segment types,
+clip identity and small RGB differences as possible gradient steps. It uses
+centre coverage for those fills to avoid expanding each step. This is a
+preview heuristic. The interpreter and vector path data are unchanged.
+
+For a separate multipage probe use `scripts/Multipage600.java` on a Letter
+document and supply a new, empty output directory. Classpath CP contains
+the JavaPostScript and document-core classes. For the long test only,
+allow 600 million operations for the entire job.
+
+```sh
+java -Xmx224m -XX:ActiveProcessorCount=1 -Dbenchmark.operations=600000000 \
+  -cp "$CP" scripts/Multipage600.java cplusplusus.ps output 1,545,1089
+```
+
+The test used Debian c++-annotations-ps, SHA-256 of decompressed input
+`f6010413be40f6f9c1dae3c58ea585df6aa81a020cd909493614b80163fd1472`.
+With the 120 million operation ceiling the interpreter emitted 329 pages
+before reaching the limit. The separate 600 million run emitted 1,089
+pages and rasterized three at 5,100 × 6,600. Sampled JVM peak PSS was
+121.6 MiB. Ghostscript used png16m, fixed Letter media, 600 dpi, four-bit
+text and graphics antialiasing and equal FirstPage and LastPage.
+
+| Page | RGB MAE % | Absolute error / reference ink % |
+| ---: | ---: | ---: |
+| 1 | 0.07859 | 14.585 |
+| 545 | 0.64713 | 15.050 |
+| 1089 | 0.02098 | 10.121 |
+
+### Chromium WebAssembly first-page comparison, 2026-12-26
+
+With the shared AFP kernel built alongside this revision, all 1,000
+original inputs and 250 additional SHA-256-distinct inputs (230 EPS,
+20 PS) passed against Ghostscript at 600 dpi. The limits remain 2% RGB
+MAE, 20% error relative to reference ink and nonempty output. These
+are first-page checks on a selected corpus. They do not measure full
+document conformance.
+
+| Set | Mean MAE % | Max MAE % | Max relative ink error % |
+| --- | ---: | ---: | ---: |
+| Original 1,000 | 0.08928 | 1.3591 | 15.215 |
+| Additional 250 | 0.06457 | 1.0001 | 11.475 |
+
+Compared with e7344aa0 and AFP 868d58c8, 626 original inputs improved,
+360 stayed equal and 14 had higher MAE (up to +0.1961 percentage points).
+The previous twelve regressions all recovered against the earlier
+982-pass run. JavaScript matched WebAssembly MAE on those twelve.
+Detection of discrete colour ramps uses adjacent fill types, path
+command sequences, clipping and colour differences. It can also match
+unrelated shapes with a similar colour.
+
+Sampled maximum Chromium tree PSS across the three original-set shards
+fell from 638.2 to 549.6 MiB including reference comparison. The new
+median of 288.2 ms includes filling the typed pixel array, which was
+missing from the earlier timing. Concurrency also varied between runs.
+
+For matched timing, run check-raster-corpus.py with --measure --start 0
+--step 25 and identical Base 35 and CMYK inputs. Each of four fresh
+Chromium processes ran serially on the same 40 pages. The script times
+opening, rendering, transfer and typed array copy, excluding comparison.
+All 160 checks passed. The two runs per version totalled 45.293 s
+before and 50.487 s after (+11.5%). Pooled medians were 230.3 and
+317.2 ms respectively. The memory savings come with a throughput cost
+on this sample.
+
+| Order | Build | Timed sum s | Peak process tree PSS MiB |
+| ---: | --- | ---: | ---: |
+| 1 | baseline | 23.198 | 598.2 |
+| 2 | streamed | 24.830 | 526.7 |
+| 3 | streamed | 25.658 | 540.6 |
+| 4 | baseline | 22.095 | 555.2 |

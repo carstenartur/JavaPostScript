@@ -92,13 +92,26 @@ public final class BrowserApi {
 
     @JSExport public static String readRasterBand(int columns,int rows,int top,int count)
             throws java.io.IOException {
+        return band(columns,rows,top,count,null);
+    }
+
+    @JSExport public static void streamRasterBand(int columns,int rows,int top,int count,Chunks sink)
+            throws java.io.IOException {
+        if(sink==null)throw new IllegalArgumentException("Expected a pixel sink");
+        band(columns,rows,top,count,sink);
+    }
+
+    private static String band(int columns,int rows,int top,int count,Chunks sink)throws java.io.IOException{
         if(cached==null)throw new IllegalStateException("No prepared page");
         if(reader==null || !reader.fits(columns,rows,count))
             reader=new io.github.carstenartur.document.raster.RasterPage.BandReader(cached.page,columns,rows,count);
         var active=reader;
         reader=null;
-        String band=active.read(top,count);
-        reader=active;
+        var page=cached;
+        String band=null;
+        if(sink==null)band=active.read(top,count);
+        else active.stream(top,count,sink::accept);
+        if(cached==page)reader=active;
         return band;
     }
 
