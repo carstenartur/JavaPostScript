@@ -46,11 +46,21 @@ four million pixels and 16,384 per axis.
 For high-resolution output use
 `renderRgbaBand(source,budget,width,height,columns,rows,top,bandHeight)`.
 Columns and rows describe the full page in pixels. Top is zero-based.
-Pass the remaining height for the final partial strip. Each call parses
-the source again and returns only the requested RGBA rows. Process one
+Pass the remaining height for the final partial strip. The worker keeps
+one interpreted page keyed by source, execution budget and page dimensions.
+Call `clearRasterPage()` to release it early. `setRasterFonts(fonts)` accepts
+the packed host-font string used for SVG (name, colon, byte count, colon,
+binary string for each face). It invalidates the page. An empty string resets
+the worker to embedded fonts. Process one
 strip at a time and discard partial output on failure. The page limit is
 64 million pixels and the strip limit is four million. JVM callers can
 reuse one PostScriptPage with RasterPage.renderBands.
+
+Use `exportRaster(source,budget,width,height,columns,rows,bandHeight,pdf,sink)`
+for direct output. Set pdf to true for an image-only PDF or false for PNG.
+The synchronous sink receives binary strings. Convert each with
+`Uint8Array.from(chunk,c=>c.charCodeAt(0))`. Discard partial output on error.
+Use renderVectorPdf for vector and archival output.
 
 Set RASTER_GS=1 for the optional Ghostscript comparison in
 scripts/check-vector-pdf.py. It covers nine combinations of caps and joins
@@ -62,3 +72,41 @@ PortableTrueType and CffOutline use the shared font primitives. The host decoder
 delegates JPEG and CCITT to the desktop package. The portable provider handles
 bounded Group 4 strips and JPEG. The JVM polygon path keeps PostScript clip and
 stroke eligibility in this repository and delegates scan conversion to the library.
+
+### External EPS corpus at 600 dpi
+
+From the corpus root run the following against a compiled Wasm target.
+The local input set, fonts and Ghostscript images are separate from this repository.
+
+```sh
+python /path/to/scripts/check-raster-corpus.py /path/to/target/browser --fonts fonts > results.jsonl
+```
+
+Use the original 1,000-row 72.tsv manifest with point extents and the gs98
+RGB references. The test subtracts the EPS origin and computes physical
+dimensions from rounded-up pixel extents at 0.12 pt per pixel. Each of three
+workers took every third entry with --start 0, 1 or 2 and --step 3.
+The test supplied Liberation Sans, Serif and Mono under Helvetica, Times
+and Courier aliases with regular, bold, italic and bold-italic variants
+within the four-million-byte font budget. Missing faces can affect results.
+
+| Renderer | Attempted | Within tolerance | Outside tolerance | No image |
+| --- | ---: | ---: | ---: | ---: |
+| Desktop PREVIEW, POLYGON, FAST | 1000 | 1000 | 0 | 0 |
+| Chromium Wasm, portable RasterPage | 1000 | 561 | 62 | 377 |
+
+The test requires nonblank output, mean absolute RGB error at most 2% of
+full scale and absolute error at most 20% of reference ink mass. Desktop
+used the existing Bench121 harness on the first page, 120 million operations,
+native font metrics and JPEG, with PNG verification. Wasm used the single-page
+adapter, 256-row strips and the existing one-million-operation limit. The two
+profiles differ. Across desktop pages, mean error was 0.0767% of full scale.
+Across 623 completed Wasm images it was 0.6620%. Of 377 failures, 128 reported
+execution limits, 55 limitcheck, 47 unsupported fills, 34 missing Symbol
+metrics, 34 browser limits and 19 native inks or halftones.
+
+Desktop median CPU time was 62.6 ms including interpretation, rasterization
+and PNG, excluding quality checks. Wasm median wall time for completed pages
+was 66.0 ms including interpretation and RGBA transfer to JS, excluding PNG
+and reference comparisons. Do not rank the two engines by these different
+timings. Use separate processes for memory checks without loaded references.

@@ -20,6 +20,8 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
         page.route("https://test.invalid/ps.mjs", lambda r: r.fulfill(content_type="text/javascript", body="""
             import './runtime.js'
             const vm = await globalThis.TeaVM.wasmGC.load('https://test.invalid/ps.wasm')
+            export const exportRaster = vm.exports.exportRaster
+            export const clearRasterPage = vm.exports.clearRasterPage
             export const renderVectorPdf = vm.exports.renderVectorPdf
             export const renderRgbaBand = vm.exports.renderRgbaBand
             export const renderRgba = vm.exports.renderRgba
@@ -63,6 +65,20 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
         const path='2 setlinewidth 1 setlinecap [3 2 1] 1 setdash 1 1 moveto 3 12 9 2 15 11 curveto stroke showpage'
         const args=[path,100000,16,12,160,120]
         const whole=renderRgba(...args)
+        const {exportRaster,clearRasterPage}=await import('/ps.mjs')
+        const encode=pdf=>{
+            const parts=[]
+            exportRaster(...args,17,pdf,bytes=>parts.push(Uint8Array.from(bytes,c=>c.charCodeAt(0))))
+            return new Blob(parts)
+        }
+        const decoded=await createImageBitmap(encode(false))
+        const ctx=new OffscreenCanvas(160,120).getContext('2d')
+        ctx.drawImage(decoded,0,0)
+        decoded.close()
+        if(ctx.getImageData(0,0,160,120).data.some((v,i)=>whole.charCodeAt(i)!==v))
+            throw Error('Bad PNG rows')
+        if(!(await encode(true).text()).includes('/Subtype /Image'))throw Error('Missing PDF image')
+        clearRasterPage()
         let concat=''
         for(let top=0;top<120;top+=17)concat+=renderRgbaBand(...args,top,Math.min(17,120-top))
         if(whole!==concat || !whole.includes(String.fromCharCode(0)))throw Error('Stroke band mismatch')
