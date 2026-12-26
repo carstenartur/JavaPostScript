@@ -4,7 +4,7 @@ import io.github.carstenartur.postscript.GraphicsModel.Point;
 import java.awt.Font;
 import java.awt.font.FontRenderContext;
 import java.awt.geom.AffineTransform;
-/** Optional approximate metrics using installed Java logical fonts, not Adobe AFM. */
+/** Prefer installed Base 35 faces. Logical fonts approximate missing families. */
 public final class Java2DFontMetrics implements FontMetricsProvider {
     private static final FontRenderContext CONTEXT=new FontRenderContext(new AffineTransform(),true,true);
     private record Key(String name,String text){}
@@ -13,7 +13,32 @@ public final class Java2DFontMetrics implements FontMetricsProvider {
     // Three logical families, four styles. Never retain caller-supplied names.
     private static final java.util.concurrent.atomic.AtomicReferenceArray<Font> FONTS=
             new java.util.concurrent.atomic.AtomicReferenceArray<>(12);
+    private static final java.util.concurrent.ConcurrentMap<String,Font> FACES=new java.util.concurrent.ConcurrentHashMap<>();
     private static Font font(String name) {
+        String base=name.endsWith("-ISOLatin1")?name.substring(0,name.length()-"-ISOLatin1".length()):name;
+        int split=base.indexOf('-');
+        String family=split<0?base:base.substring(0,split);
+        String style=(base.contains("Bold")?" Bold":"")+(base.contains("Italic")||base.contains("Oblique")?" Italic":"");
+        String face=switch(family){
+            case "Times" -> "Nimbus Roman"+(style.isEmpty()?" Regular":style);
+            case "Helvetica" -> base.contains("Narrow")?"Nimbus Sans Narrow"+style.replace("Italic","Oblique"):"Nimbus Sans"+style;
+            case "Courier" -> "Nimbus Mono PS"+(style.isEmpty()?" Regular":style);
+            case "Symbol" -> "Standard Symbols PS";
+            case "ZapfDingbats" -> "D050000L";
+            case "ZapfChancery" -> "Z003 Medium Italic";
+            case "Bookman" -> "URW Bookman "+(base.contains("Demi")?"Demi":"Light")+(base.contains("Italic")?" Italic":"");
+            case "NewCenturySchlbk" -> "C059"+(style.isEmpty()?" Roman":style);
+            case "Palatino" -> "P052"+(style.isEmpty()?" Roman":style);
+            default -> null;
+        };
+        if(face!=null){
+            Font physical=FACES.computeIfAbsent(face,k->new Font(k,Font.PLAIN,1000));
+            if(!physical.getFamily(java.util.Locale.ROOT).equals(Font.DIALOG))return physical;
+        }
+        if(family.equals("Symbol")||family.equals("ZapfDingbats")||family.equals("ZapfChancery"))return new Font(Font.SERIF,Font.PLAIN,1000);
+        return logicalFont(name);
+    }
+    private static Font logicalFont(String name) {
         String family=name.startsWith("Courier")?Font.MONOSPACED:name.startsWith("Helvetica")?Font.SANS_SERIF:
             name.startsWith("Times")||name.startsWith("Palatino")||name.startsWith("Bookman")||name.startsWith("NewCentury")?Font.SERIF:null;
         if(family==null) throw new IllegalArgumentException("unsupported font metrics: "+name);
@@ -52,7 +77,10 @@ public final class Java2DFontMetrics implements FontMetricsProvider {
             var faces=Font.createFonts(new java.io.ByteArrayInputStream(sfnt));if(face>=faces.length||faces.length>128)throw new IllegalArgumentException("invalidfont: collection face");
             embedded=faces[face].deriveFont(1f);
         }
-        catch(java.io.IOException|java.awt.FontFormatException ex){throw new IllegalArgumentException("invalidfont: embedded TrueType",ex);}
+        catch(java.io.IOException|java.awt.FontFormatException ex){
+            // Type 42 subsets may omit the name and cmap tables required by AWT.
+            return new io.github.carstenartur.postscript.PortableTrueType().embeddedTrueType(sfnt,face);
+        }
         return new EmbeddedFont(){
             private EmbeddedFont portable;
             @Override public Glyph verticalGlyph(int index,boolean outline){if(portable==null)portable=new io.github.carstenartur.postscript.PortableTrueType().embeddedTrueType(sfnt,face);return portable.verticalGlyph(index,outline);}

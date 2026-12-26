@@ -17,7 +17,7 @@ pkg = json.loads((root / "browser/package.json").read_text(encoding="utf-8"))
 archive = pkg["name"].lstrip("@").replace("/", "-") + "-" + pkg["version"] + ".tgz"
 tarball = (stage / archive).resolve(strict=True)
 # Exercise the packaged version operator in all three engines.
-program = f"version ({version}) eq {{ 16#5 5 90 40 rectfill }} if"
+program = f"version cvr 0 gt systemdict /productversion get ({version}) eq and {{ 16#5 5 90 40 rectfill }} if"
 
 with tempfile.TemporaryDirectory() as folder:
     tmp = Path(folder)

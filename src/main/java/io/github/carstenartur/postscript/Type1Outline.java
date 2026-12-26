@@ -76,7 +76,7 @@ final class Type1Outline {
                 case 8 -> {require(6);curve(stack[0],stack[1],stack[2],stack[3],stack[4],stack[5]);}
                 case 30 -> {require(4);curve(0,stack[0],stack[1],stack[2],stack[3],0);}
                 case 31 -> {require(4);curve(stack[0],0,stack[1],stack[2],0,stack[3]);}
-                case 9 -> {require(0);if(!open)throw new IllegalArgumentException("charstring path");path.add(new Close());x=sx;y=sy;open=false;}
+                case 9 -> {require(0);if(open){path.add(new Close());x=sx;y=sy;open=false;}}
                 // Type 1 hints affect grid fitting, never the unhinted outline.
                 case 0x0c00 -> require(0);
                 case 0x0c01,0x0c02 -> require(6);

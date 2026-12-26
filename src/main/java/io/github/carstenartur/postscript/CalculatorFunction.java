@@ -6,7 +6,13 @@ import java.util.Locale;
 /** Isolated, bounded PDF/PostScript Type 4 calculator, with no dictionaries,
  * files, graphics, arbitrary name lookup or looping operators. */
 public record CalculatorFunction(List<Double> domain,List<Double> range,Block body) implements ContinuousShading.Function {
-    public sealed interface Instruction permits Literal,Block,Operator,PointAccess {}
+    public sealed interface Instruction permits Literal,Block,Operator,PointAccess,Table,ArrayOp {}
+    // PostScript tint procedures can use small local arrays and frozen numeric tables.
+    // These are never emitted as PDF calculator operators.
+    record Table(List<Double> samples) implements Instruction {
+        Table {samples=List.copyOf(samples);}
+    }
+    enum ArrayOp implements Instruction { ARRAY, GET, PUT }
     enum PointAccess implements Instruction { GET }
     static double adapt(Block block,double[][] points,double value){
         var stack=new Stack();
@@ -52,6 +58,8 @@ public record CalculatorFunction(List<Double> domain,List<Double> range,Block bo
         out.append("{ ");
         for(var instruction:block.instructions)switch(instruction){
             case Literal n->out.append(java.math.BigDecimal.valueOf(n.value).stripTrailingZeros().toPlainString()).append(' ');
+            case Table ignored->throw new IllegalArgumentException("unsupported: PostScript tint table in PDF Type 4");
+            case ArrayOp ignored->throw new IllegalArgumentException("unsupported: PostScript tint arrays in PDF Type 4");
             case PointAccess ignored->throw new IllegalArgumentException("PQR access outside color adaptation");
             case Operator op->out.append(op.name().toLowerCase(Locale.ROOT)).append(' ');
             case Block child->{write(child,out);out.append(' ');}
@@ -64,6 +72,7 @@ public record CalculatorFunction(List<Double> domain,List<Double> range,Block bo
     private static Block block(Object o){if(o instanceof Block b)return b;throw new IllegalArgumentException("typecheck: calculator procedure");}
     private static final class Stack {
         final Object[] values=new Object[64];int size,work;
+        int maximumWork=128;
         void push(Object o){
             if(size==values.length)throw new IllegalArgumentException("limitcheck: calculator stack");
             if(o instanceof Double d&&!Double.isFinite(d))throw new IllegalArgumentException("undefinedresult: calculator");
@@ -76,8 +85,10 @@ public record CalculatorFunction(List<Double> domain,List<Double> range,Block bo
         void run(Block body,int depth){
             if(depth>8)throw new IllegalArgumentException("limitcheck: calculator recursion");
             for(var instruction:body.instructions){
-                if(++work>128)throw new IllegalArgumentException("limitcheck: calculator work");
+                if(++work>maximumWork)throw new IllegalArgumentException("limitcheck: calculator work");
                 switch(instruction){
+                    case Table table->push(table);
+                    case ArrayOp op->{maximumWork=256;array(op);}
                     case Literal n->push(n.value);
                     case Block b->push(b);
                     case PointAccess ignored->{
@@ -89,6 +100,24 @@ public record CalculatorFunction(List<Double> domain,List<Double> range,Block bo
                     case Operator op->execute(op,depth);
                 }
             }
+        }
+        private void array(ArrayOp op){
+            if(op==ArrayOp.ARRAY){
+                int length=intValue();
+                if(length<0||length>32)throw new IllegalArgumentException("rangecheck: calculator array");
+                push(new Double[length]);return;
+            }
+            Double value=op==ArrayOp.PUT?num():null;
+            int index=intValue();
+            Object target=pop();
+            if(target instanceof Table table&&op==ArrayOp.GET){
+                if(index<0||index>=table.samples.size())throw new IllegalArgumentException("rangecheck: table index");
+                push(table.samples.get(index));return;
+            }
+            if(!(target instanceof Double[] cells))throw new IllegalArgumentException("typecheck: calculator array");
+            if(index<0||index>=cells.length)throw new IllegalArgumentException("rangecheck: calculator index");
+            if(op==ArrayOp.PUT)cells[index]=value;
+            else push(number(cells[index]));
         }
         private void execute(Operator op,int depth){
             switch(op){

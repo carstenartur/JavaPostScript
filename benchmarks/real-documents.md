@@ -4,7 +4,7 @@ Run locally with JDK 25, Ghostscript 10.05.1 and Python with Pillow. Keep input 
 
 The frozen manifest identifies 1,000 individual files by SHA-256, source URL, archive member and DSC viewport. It contains 877 EPSF headers and 123 other PS headers. There are 909 Debian examples and 91 figures from arXiv source packages, across 121 archive URLs. Source families and figures from the same paper can be related. There is no claim of independent authorship, printer coverage or a representative market sample.
 
-Selection requires a usable bounding box and a nonblank Ghostscript reference. Reject declared multi-page inputs. Deduplicate content and cropped RGB thumbnails, then reject cropped 16 by 16 mean hashes within three bits of an earlier selection. Balance sources with a seeded round robin. Freeze before testing Java. This set is now a regression corpus.
+Selection requires a usable bounding box and a nonblank Ghostscript reference. The initial filter attempted to reject declared multi-page inputs. Deduplicate content and cropped RGB thumbnails, then reject cropped 16 by 16 mean hashes within three bits of an earlier selection. Balance sources with a seeded round robin. Freeze before testing Java. This set is now a regression corpus.
 
 Compile benchmarks/RealRaster.java against the built JAR. Pass input, output PNG, x, y, width, height in points and dpi. The runner uses 12 million steps, a 256 MiB Java heap, one active processor and FAST PNG. Ghostscript uses png16m with 4-bit graphics and text antialiasing, a fixed viewport, translated origin, first page only and one rendering thread. Use a new process per document, alternate order by hash parity and measure wall time through PNG close. The five concurrent workers process separate pairs. These are cold latencies across files, including startup and contention. The memory limits are different mechanisms.
 
@@ -13,3 +13,17 @@ Report failures and blank output separately. Composite Java over white and compa
 For the operator audit run `java -cp target/classes benchmarks/OperatorProbe.java` at the repository root. The probe compares system dictionary types and selected empty-stack errors. CMap operators depend on dictionary context. Use the Ghostscript integration suite for valid programs. Neither test establishes full language conformance.
 
 The five-plate fixture uses a 100 by 20 point viewport at 72 dpi with Ghostscript tiffsep. Compare the four process plates and Varnish independently with InkPlateRenderer. For ICC comparisons record black point compensation, intent and profiles with the measurements.
+
+## Comparing multi-page documents and previews
+
+A later audit found 29 inputs with multiple DSC page markers in the original 1,000-file manifest. Some generators only specify their count in the trailer. Keep these files in the original sample. Use the same first-page policy in both engines for previews. Retain the single-page run as a separate control.
+
+The original invocation keeps geometric stroke widths, the single-page API, 12 million steps and no virtual files. The following preview settings have explicit trade-offs.
+
+- `-Dpostscript.firstPage=true` stops at the first page event, just like the Ghostscript page selection. It also provides a private 1 MiB virtual stdout for programs that print diagnostics. It does not validate the rest of the document.
+- `-Dpostscript.strokeCoverage=QUARTER_PIXEL` approximates coverage of thin strokes by widening nonzero outlines by one quarter of a device pixel. It can darken some lines. The default remains GEOMETRIC. Check differences per document.
+- `-Dpostscript.steps=120000000` is a separate, higher-budget experiment for documents that hit the original step limit. Keep the 12-million-step result and record retry costs separately. The interpreter and user-facing CLI retain their bounds.
+
+Installed URW Base 35 fonts improve the Java2D metrics on Linux. Use benchmarks/Widths.java with the release JAR on the class path to check the widths against the local Ghostscript installation. The tested characters are the 95 codes from 32 to 126 in each of 16 faces. Results depend on available host fonts. The face aliases for Fixed, LetterGothic, CourierNewBold, Century, GaramondNo8 and dialog are approximations.
+
+The Java host can decode bounded Group 4 strips through its TIFF provider. Arbitrary CCITT options, automatic font distribution and native PDF Type 4 serialization of PostScript scratch arrays remain outside this subset. The PostScript version string is numeric for version cvr and version cvx exec. The package version remains available as systemdict /productversion get.

@@ -7,7 +7,10 @@ import javax.imageio.ImageIO;
 import javax.imageio.stream.MemoryCacheImageInputStream;
 
 /** Optional JDK JPEG provider. Grayscale returns samples, RGB returns color-transformed RGB unless raw is requested. */
-public final class Java2DDctDecoder implements DctDecoder {
+public final class Java2DDctDecoder implements DctDecoder,io.github.carstenartur.postscript.FaxDecoder {
+    @Override public byte[] group4(byte[] data,int width,int height,boolean blackIsOne){
+        return Group4Strip.read(data,width,height,blackIsOne);
+    }
     @Override public byte[] decode(byte[] jpeg,int width,int height,int components,int colorTransform){
         if(components!=1&&components!=3&&components!=4)throw new IllegalArgumentException("unsupported JPEG components");
         var readers=ImageIO.getImageReadersByFormatName("JPEG");

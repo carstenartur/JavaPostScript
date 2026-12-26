@@ -13,7 +13,14 @@ import java.awt.image.BufferedImage;
 public final class Java2DRenderer implements PageRenderer<BufferedImage> {
     private final double pixelsPerPoint;
     private final long maxPixels;
+    /** Geometric outlines or approximate quarter-pixel scan conversion for preview. */
+    public enum StrokeCoverage { GEOMETRIC, QUARTER_PIXEL }
+    private final StrokeCoverage coverage;
     public Java2DRenderer(double pixelsPerPoint,long maxPixels) {
+        this(pixelsPerPoint,maxPixels,StrokeCoverage.GEOMETRIC);
+    }
+    public Java2DRenderer(double pixelsPerPoint,long maxPixels,StrokeCoverage coverage) {
+        this.coverage=java.util.Objects.requireNonNull(coverage);
         if(!Double.isFinite(pixelsPerPoint)||pixelsPerPoint<=0||maxPixels<=0) throw new IllegalArgumentException("Invalid raster limits");
         this.pixelsPerPoint=pixelsPerPoint;this.maxPixels=maxPixels;
     }
@@ -85,7 +92,15 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
                             if(dash.length%2!=0) period*=2;
                             phase=(float)(((d.dashOffset()%period)+period)%period);
                         }
-                        stroke=new BasicStroke((float)d.lineWidth(),d.lineCap(),d.lineJoin(),(float)Math.min(Float.MAX_VALUE,d.miterLimit()),dash,phase);
+                        double width=d.lineWidth();
+                        if(coverage==StrokeCoverage.QUARTER_PIXEL&&width>0){
+                            // Conservative coverage of both edges adds one subpixel on average.
+                            // The area scale is an approximation for anisotropic transforms.
+                            double scale=pixelsPerPoint*Math.sqrt(Math.abs(t.getDeterminant()));
+                            if(scale>0&&Double.isFinite(scale))width+=0.25/scale;
+                            if(width>Float.MAX_VALUE)throw new IllegalArgumentException("Unsupported stroke width");
+                        }
+                        stroke=new BasicStroke((float)width,d.lineCap(),d.lineJoin(),(float)Math.min(Float.MAX_VALUE,d.miterLimit()),dash,phase);
                         previousStroke=d;
                         }
                         if(d.lineWidth()==0){

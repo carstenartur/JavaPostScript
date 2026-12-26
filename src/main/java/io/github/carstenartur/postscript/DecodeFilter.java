@@ -29,7 +29,7 @@ final class DecodeFilter implements AutoCloseable {
         if(options.predictor()!=1&&(rowSamples>maxSamples||rowSamples*options.bits()>8L*maxSamples||rowSamples*options.bits()>Integer.MAX_VALUE))throw new IllegalArgumentException("limitcheck: predictor row");
         Decoder raw=switch(name){
             case "ASCIIHexDecode" -> new Hex(input);
-            case "ASCII85Decode" -> new Ascii85(input);
+            case "ASCII85Decode" -> new Ascii85(input,true);
             case "RunLengthDecode" -> new RunLength(input);
             case "FlateDecode" -> new Flate(input);
             case "LZWDecode" -> new Lzw(input,options.earlyChange());
@@ -112,15 +112,17 @@ final class DecodeFilter implements AutoCloseable {
         private long group;
         private int remaining;
         private boolean ended;
-        Ascii85(IntSupplier input){this.input=input;}
+        private final boolean boundedEof;
+        Ascii85(IntSupplier input){this(input,false);}
+        Ascii85(IntSupplier input,boolean boundedEof){this.input=input;this.boundedEof=boundedEof;}
         public int read(){
             if(remaining==0){
                 if(ended)return -1;
                 long value=0;int n=0;
                 while(n<5){
                     int c=nonSpace(input);
-                    if(c=='~'){
-                        if(required(input)!='>'||n==1)throw malformed();
+                    if(c=='~'||boundedEof&&c<0){
+                        if((c=='~'&&required(input)!='>')||n==1)throw malformed();
                         ended=true;if(n==0)return -1;
                         remaining=n-1;
                         while(n++<5)value=value*85+84;

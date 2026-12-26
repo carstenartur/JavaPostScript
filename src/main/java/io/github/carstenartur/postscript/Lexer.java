@@ -10,7 +10,7 @@ import java.util.function.IntSupplier;
 
 /** Lexical scanner; does not execute or resolve names. */
 public final class Lexer {
-    public enum Kind { NUMBER, NAME, LITERAL_NAME, STRING, DELIMITER, BINARY }
+    public enum Kind { NUMBER, NAME, LITERAL_NAME, IMMEDIATE_NAME, STRING, DELIMITER, BINARY }
     public record Token(Kind kind, String text, int offset) {}
     private Lexer() {}
     private static boolean space(char c) {
@@ -312,8 +312,10 @@ public final class Lexer {
                 if (depth != 0) throw new IllegalArgumentException("unterminated string at " + start);
                 return new Token(Kind.STRING, value.toString(), start);
             } else if (c == '/') {
+                boolean immediate=available(i)&&at(i)=='/';
+                if(immediate)i++;
                 while (available(i) && !space(at(i)) && !delimiter(at(i))&&(!binaryEnabled||!BinaryTokens.binary(at(i)))) i++;
-                return new Token(Kind.LITERAL_NAME, slice(start+1,i), start);
+                return new Token(immediate?Kind.IMMEDIATE_NAME:Kind.LITERAL_NAME, slice(start+(immediate?2:1),i), start);
             } else if(c=='<'&&available(i)&&at(i)=='~') {
                 i++;
                 var value=new StringBuilder();
