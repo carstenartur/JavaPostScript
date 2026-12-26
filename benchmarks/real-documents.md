@@ -150,3 +150,43 @@ in points. Read each pixel with getRGB and composite each channel as
 bytes before interpreting timings. Clipping and preview sampling can differ
 from a single full-size render. The new path uses the full page area when
 deciding whether to supersample compact graphics, even for the last strip.
+
+### Paired format measurements
+
+Use trusted builds and preflighted documents only. Each TSV line holds the
+input filename (without whitespace), x, y, width and height in points,
+separated by tabs. Use one distinct path per document. The color table is
+the 21 × 21 × 21 × 21 RGB table produced by scripts/sample-cmyk.py.
+
+```sh
+mkdir -p target/format-probe
+javac -cp base.jar -d target/format-probe benchmarks/FormatProbe.java benchmarks/PairedFormats.java
+for order in 0 1; do
+  java -XX:ActiveProcessorCount=1 -Xms256m -Xmx768m -Djava.awt.headless=true \
+    -cp target/format-probe PairedFormats base.jar candidate.jar 72.tsv cmyk21.bin 72 "$order" \
+    > "72-$order.log" 2> "72-$order.err"
+done
+python3 benchmarks/formats_summary.py 72.tsv 72-0.log 72-1.log
+```
+
+Each process loads both builds in separate class loaders. The first 60
+inputs in reverse order warm both versions. Each measured document runs
+once per build per process. The first version alternates by document and
+flips in the second process. The log records version (0 for baseline),
+path, six main-thread CPU times in nanoseconds and four SHA-256 digests.
+Failures appear on stderr and a dash marks an unavailable output.
+
+1. Interpretation from preloaded bytes through first-page construction
+2. PREVIEW rendering to ARGB
+3. FAST PNG file encoding from that image
+4. Independent RGB rendering to memory in strips of up to 384 rows
+5. In-memory PDF generation from the page
+6. SVG string generation from the page
+
+Hashes, input reads and SVG UTF-8 conversion are outside the measured stages.
+The summary checks output stability across both runs and versions. It reports
+sums and medians of per-document means, excluding unavailable outputs for
+the affected stage only. The raster + PNG row adds stages 2 and 3. RGB already
+includes rasterization. These times exclude JVM startup, GC worker and compiler
+threads and I/O waits. Report per-document medians alongside totals because
+a single complex page can dominate the sum.

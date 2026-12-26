@@ -17,6 +17,8 @@ import javax.imageio.IIOImage;
 public final class PngOutput {
     public enum Profile { DEFAULT, COMPACT, BALANCED, FAST, UNCOMPRESSED }
     private PngOutput(){}
+    private static final java.lang.invoke.VarHandle RGBA=java.lang.invoke.MethodHandles
+            .byteArrayViewVarHandle(int[].class,java.nio.ByteOrder.BIG_ENDIAN);
     public static void write(BufferedImage image,Path path,Profile profile) throws IOException {
         java.util.Objects.requireNonNull(profile);
         if(profile==Profile.FAST&&image.getType()==BufferedImage.TYPE_INT_ARGB && !image.isAlphaPremultiplied()){
@@ -69,11 +71,8 @@ public final class PngOutput {
                     raster.getDataElements(x,y,count,1,pixels);
                     if(x==0)rgba[at++]=0; // PNG filter None, once per row
                     for(int i=0;i<count;i++){
-                        int argb=pixels[i];
-                        rgba[at++]=(byte)(argb>>>16);
-                        rgba[at++]=(byte)(argb>>>8);
-                        rgba[at++]=(byte)argb;
-                        rgba[at++]=(byte)(argb>>>24);
+                        RGBA.set(rgba,at,Integer.rotateLeft(pixels[i],8));
+                        at+=4;
                     }
                     x+=count;
                     boolean last=x==width&&y==height-1;

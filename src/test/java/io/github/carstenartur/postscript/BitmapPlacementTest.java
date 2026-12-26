@@ -109,4 +109,27 @@ class BitmapPlacementTest {
             assertEquals(1,renderer.pixelExtent(.001));
         }
     }
+    @Test void svgGlyphReuseSeparatesPaintAndPlacement(){
+        var page=vm.render(BITMAP+"1 2 moveto (AA) show 1 0 0 setrgbcolor (A) show");
+        var svg=new io.github.carstenartur.postscript.render.SvgRenderer().render(page,VIEW);
+        var images=java.util.regex.Pattern.compile("base64,([^\"]+)").matcher(svg)
+                .results().map(m->m.group(1)).toList();
+        assertEquals(3,images.size());
+        assertEquals(images.get(0),images.get(1));
+        assertNotEquals(images.get(0),images.get(2));
+        assertTrue(svg.contains("5.0 3.0)"));
+    }
+    @Test void reusedSvgStyleTracksStrokeAndFillChanges(){
+        var page=vm.render("""
+            2 setlinewidth 3 {0 0 moveto 1 1 lineto stroke} repeat
+            [2 3] 1 setdash 0 0 moveto 1 1 lineto stroke
+            2 {0 0 2 2 rectfill} repeat
+            1 0 0 setrgbcolor 0 0 2 2 rectfill
+            """);
+        var svg=new io.github.carstenartur.postscript.render.SvgRenderer().render(page,VIEW);
+        assertEquals(4,svg.split("stroke-width=",-1).length-1);
+        assertEquals(1,svg.split("stroke-dasharray=",-1).length-1);
+        assertEquals(3,svg.split("fill-rule=",-1).length-1);
+        assertTrue(svg.contains("rgb(100.0%,0.0%,0.0%)"));
+    }
 }

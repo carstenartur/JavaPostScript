@@ -151,6 +151,11 @@ public record ContinuousShading(int type, String colorSpace, List<Double> coords
             (matrix.c()*matrix.f()-matrix.d()*matrix.e())/det,(matrix.b()*matrix.e()-matrix.a()*matrix.f())/det);
         byte[] rgba=new byte[columns*rows*4];double[] values=new double[Shading.channels(colorSpace)];
         double sx=width/columns,sy=height/rows;
+        // Extended gradients often repeat the same endpoint across most of a row.
+        // Never elide calls to a host-supplied color transform.
+        boolean reuse=type!=1&&(transform==null||transform instanceof SampledCmykTransform);
+        double previous=Double.NaN;
+        int source=-1;
         for(int j=0;j<rows;j++)for(int i=0;i<columns;i++){
             Point p=inverse.apply(x+(i+.5)*sx,y+height-(j+.5)*sy);
             double v=0;
@@ -161,6 +166,14 @@ public record ContinuousShading(int type, String colorSpace, List<Double> coords
                 v=domain.get(0)+Math.clamp(t,0,1)*(domain.get(1)-domain.get(0));
             }
             int at=(j*columns+i)*4;
+            if(reuse){
+                if(source>=0&&Double.compare(previous,v)==0){
+                    System.arraycopy(rgba,source,rgba,at,4);
+                    continue;
+                }
+                previous=v;
+                source=at;
+            }
             for(int k=0;k<values.length;k++)values[k]=Math.clamp(type==1?function.component(p.x(),p.y(),k):function.component(v,k),0,1);
             Shading.color(rgba,at,colorSpace,transform,values);
         }

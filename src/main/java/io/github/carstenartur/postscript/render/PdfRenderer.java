@@ -16,7 +16,6 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.zip.DeflaterOutputStream;
 
@@ -45,6 +44,10 @@ public final class PdfRenderer implements PageRenderer<byte[]> {
     public Document open(OutputStream destination) throws IOException {return new Document(destination);}
     private static String num(double x){
         if(!Double.isFinite(x))throw new IllegalArgumentException("invalid PDF coordinate");
+        // Double.toString already emits the shortest decimal. PDF disallows exponents.
+        if(x==(int)x)return Integer.toString((int)x);
+        double magnitude=Math.abs(x);
+        if(magnitude>=0.001&&magnitude<10000000)return Double.toString(x);
         return BigDecimal.valueOf(x).stripTrailingZeros().toPlainString();
     }
     private static String numbers(double... values){var result=new StringBuilder();for(double value:values)result.append(num(value)).append(' ');return result.toString();}
@@ -66,7 +69,7 @@ public final class PdfRenderer implements PageRenderer<byte[]> {
     private static void path(Limited content,List<Segment> segments,Matrix transform) throws IOException {
         try{
             GraphicsModel.traverse(segments,new PathSink(){
-                private String point(double x,double y){var p=transform.apply(x,y);return numbers(p.x(),p.y());}
+                private String point(double x,double y){var p=transform.apply(x,y);return num(p.x())+" "+num(p.y())+" ";}
                 private void write(String value){try{content.ascii(value);}catch(IOException e){throw new UncheckedIOException(e);}}
                 public void move(double x,double y){write(point(x,y)+"m\n");}
                 public void line(double x,double y){write(point(x,y)+"l\n");}
@@ -298,7 +301,12 @@ public final class PdfRenderer implements PageRenderer<byte[]> {
             }
             object(1,"<< /Type /Catalog /Pages 2 0 R"+catalog+" >>");
             long xref=out.count;out.ascii("xref\n0 "+offsets.size()+"\n0000000000 65535 f \n");
-            for(int i=1;i<offsets.size();i++){long offset=offsets.get(i);if(offset<0)throw new IllegalStateException("missing PDF object");out.ascii(String.format(Locale.ROOT,"%010d 00000 n ",offset)+"\n");}
+            for(int i=1;i<offsets.size();i++){
+                long offset=offsets.get(i);
+                if(offset<0)throw new IllegalStateException("missing PDF object");
+                String digits=Long.toString(offset);
+                out.ascii("0".repeat(Math.max(0,10-digits.length()))+digits+" 00000 n \n");
+            }
             out.ascii("trailer\n<< /Size "+offsets.size()+" /Root 1 0 R"+(archive==null?"":PdfArchive.trailerId())+" >>\nstartxref\n"+xref+"\n%%EOF\n");out.flush();
         }
     }

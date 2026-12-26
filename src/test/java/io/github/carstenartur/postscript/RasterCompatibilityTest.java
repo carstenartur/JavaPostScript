@@ -120,4 +120,10 @@ class RasterCompatibilityTest {
         assertDoesNotThrow(closed::close);
         assertThrows(java.io.IOException.class,()->renderer.writeRgb(page,viewport,2,100,closed));
     }
+    @Test void pdfCoordinatesKeepPlainDecimalSpelling(){
+        var page=new Interpreter(1000).render("0.001 0.00001 moveto 10000000 -2.25 lineto stroke");
+        var pdf=new io.github.carstenartur.postscript.render.PdfRenderer().render(page,new Viewport(0,0,10,10));
+        assertTrue(new String(pdf,java.nio.charset.StandardCharsets.ISO_8859_1)
+                .contains("0.001 0.00001 m\n10000000 -2.25 l\n"));
+    }
 }

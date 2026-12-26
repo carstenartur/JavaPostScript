@@ -142,7 +142,7 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
             var glyphs=new GlyphMasks();
             var stencils=new Stencils(w,h);
             // Only supersample compact graphics. Keep work and temporary storage bounded.
-            var sampler=edge!=null&&pagePixels<=550000&&page.drawings().size()<=24000?new ShapeSampler():null;
+            var sampler=edge!=null&&pagePixels<=550000&&page.drawings().size()<=24000?new ShapeSampler((int)w,(int)h):null;
             for(var d:page.drawings()) {
                 if(d.clip()!=previousClip){
                     g.setClip(originalClip);
@@ -179,7 +179,7 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
                         boolean thin=aligned&&d.lineWidth()>0&&scale>0&&deviceWidth<0.25;
                         if(!aligned&&sampleStroke)sampleStroke=(deviceWidth<0.5||d.path().isEmpty()||!(d.path().getLast() instanceof Close))&&sampler.fits(g,path);
                         var local=identity?path:t.createInverse().createTransformedShape(path);
-                        if(sampler!=null||previousStroke==null||!sameStroke(previousStroke,d)||coverage!=StrokeCoverage.GEOMETRIC&&!previousStroke.strokeMatrix().equals(m)) {
+                        if(sampler!=null||previousStroke==null||!StrokeStyle.matches(previousStroke,d)||coverage!=StrokeCoverage.GEOMETRIC&&!previousStroke.strokeMatrix().equals(m)) {
                         float[] dash=null;float phase=0;
                         if(!d.dash().isEmpty()) {
                             dash=new float[d.dash().size()];double period=0;
@@ -286,6 +286,8 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
                 &&Math.abs(bounds.getX())<1e6&&Math.abs(bounds.getY())<1e6;
     }
     private static final class ShapeSampler {
+        private final int width,height;
+        ShapeSampler(int width,int height){this.width=width;this.height=height;}
         private int area,count;
         private BufferedImage scratch;
         boolean fits(java.awt.Graphics2D g,java.awt.Shape shape){
@@ -303,6 +305,9 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
             int w=(int)Math.ceil(bounds.getMaxX()+epsilon)-left,h=(int)Math.ceil(bounds.getMaxY()+epsilon)-top;
             if(w<1||h<1||area+w*h>524288||++count>24000)return false;
             area+=w*h;
+            // Preserve the sampling budget even for invisible marks. Later marks
+            // must make the same coverage choices as a full replay.
+            if(left>=width||top>=height||left+w<=0||top+h<=0)return true;
             // Sample large marks in bounded tiles.
             final int tile=64;
             if(scratch==null)scratch=new BufferedImage(tile*4,tile*4,BufferedImage.TYPE_INT_ARGB);
@@ -322,6 +327,7 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
             for(int y=0;y<h;y+=tile){
                 for(int col=0;col<w;col+=tile){
                     int tw=Math.min(tile,w-col),th=Math.min(tile,h-y);
+                    if(left+col>=width||top+y>=height||left+col+tw<=0||top+y+th<=0)continue;
                     var image=sample(scratch,shape,old,tw,th,dx-left-col,dy-top-y,thin?128:1,rgb);
                     blit(g,image,left+col,top+y);
                 }
@@ -349,14 +355,24 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
         var image=new BufferedImage(w,h,BufferedImage.TYPE_INT_ARGB);
         int[] raw=((java.awt.image.DataBufferInt)high.getRaster().getDataBuffer()).getData();
         int[] out=((java.awt.image.DataBufferInt)image.getRaster().getDataBuffer()).getData();
-        for(int y=0;y<4*h;y++)for(int x=0;x<4*w;x++)
-            if((raw[y*high.getWidth()+x]>>>24)>=threshold)out[y/4*w+x/4]++;
-        for(int i=0;i<out.length;i++){
-            int count=out[i];
-            int alpha=opacity(count);
-            out[i]=(alpha<<24)|rgb;
+        int stride=high.getWidth();
+        for(int y=0;y<h;y++){
+            for(int x=0;x<w;x++){
+                int i=4*(y*stride+x);
+                int count=covered(raw,i,threshold)+covered(raw,i+stride,threshold)
+                        +covered(raw,i+2*stride,threshold)+covered(raw,i+3*stride,threshold);
+                out[y*w+x]=(opacity(count)<<24)|rgb;
+            }
         }
         return image;
+    }
+    // Count one row of a 4x4 sample block. Alpha and threshold are unsigned bytes.
+    private static int covered(int[] pixels,int i,int threshold){
+        int a=pixels[i],b=pixels[i+1],c=pixels[i+2],d=pixels[i+3];
+        if((a|b|c|d)==0)return 0;
+        if((a&b&c&d)==-1)return 4;
+        return ((a>>>24)>=threshold?1:0)+((b>>>24)>=threshold?1:0)
+                +((c>>>24)>=threshold?1:0)+((d>>>24)>=threshold?1:0);
     }
     private static void blit(java.awt.Graphics2D g,BufferedImage image,int x,int y){
         var old=g.getTransform();
@@ -532,10 +548,6 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
         for(int i=0;i<pixels.length;i++)pixels[i]=((pixels[i]+8)/16<<24)|rgb;
         blit(g,image,left,top);
         return true;
-    }
-    private static boolean sameStroke(Drawing a,Drawing b){
-        return Double.compare(a.lineWidth(),b.lineWidth())==0&&a.lineCap()==b.lineCap()&&a.lineJoin()==b.lineJoin()
-            &&Double.compare(a.miterLimit(),b.miterLimit())==0&&Double.compare(a.dashOffset(),b.dashOffset())==0&&a.dash().equals(b.dash());
     }
     private static Path2D path(java.util.List<Segment> segments,boolean evenOdd) {
         var path=new Path2D.Double();
