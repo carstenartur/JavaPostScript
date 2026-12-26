@@ -1,7 +1,12 @@
 package io.github.carstenartur.postscript;
 import io.github.carstenartur.postscript.render.PngOutput;
 import java.awt.image.BufferedImage;
+import java.io.DataInputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Random;
+import java.util.zip.CRC32;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -30,6 +35,65 @@ class PngOutputTest {
             assertEquals(3,decoded.getWidth());
             assertEquals(2,decoded.getHeight());
             assertArrayEquals(pixels,decoded.getRGB(0,0,3,2,null,0,3),profile.name());
+        }
+    }
+
+    @Test void fastHandlesOffsetsStrideAndBlockBoundaries() throws Exception {
+        var random = new Random(73);
+        for (int width : new int[]{1, 2048, 2049, 4097}) {
+            var parent = new BufferedImage(width + 17, 15, BufferedImage.TYPE_INT_ARGB);
+            var view = parent.getSubimage(7, 3, width, 10);
+            int[] pixels = random.ints(width * 10).toArray();
+            view.setRGB(0, 0, width, 10, pixels, 0, width);
+            Path path = directory.resolve(width + ".png");
+            PngOutput.write(view, path, PngOutput.Profile.FAST);
+            var decoded = ImageIO.read(path.toFile());
+            assertArrayEquals(pixels, decoded.getRGB(0, 0, width, 10, null, 0, width));
+            if (width == 4097) checkChunks(path);
+        }
+    }
+
+    @Test void shortRowsFlushAcrossMultipleInputBlocks() throws Exception {
+        int width=127,height=149;
+        var image=new BufferedImage(width,height,BufferedImage.TYPE_INT_ARGB);
+        int[] pixels=new Random(216).ints(width*height).toArray();
+        image.setRGB(0,0,width,height,pixels,0,width);
+        Path path=directory.resolve("short-rows.png");
+        PngOutput.write(image,path,PngOutput.Profile.FAST);
+        assertArrayEquals(pixels,ImageIO.read(path.toFile()).getRGB(0,0,width,height,null,0,width));
+        checkChunks(path);
+    }
+
+    private static void checkChunks(Path path) throws Exception {
+        try (var in = new DataInputStream(Files.newInputStream(path))) {
+            assertEquals(0x89504e470d0a1a0aL, in.readLong());
+            int chunks = 0;
+            while (true) {
+                int length = in.readInt();
+                assertTrue(length >= 0 && length <= 32768);
+                byte[] type = in.readNBytes(4);
+                var crc = new CRC32();
+                crc.update(type);
+                crc.update(in.readNBytes(length));
+                assertEquals(crc.getValue(), Integer.toUnsignedLong(in.readInt()));
+                String name = new String(type, StandardCharsets.US_ASCII);
+                if (name.equals("IEND")) break;
+                if (name.equals("IDAT")) chunks++;
+            }
+            assertTrue(chunks > 2);
+            assertEquals(-1, in.read());
+        }
+    }
+
+    @Test void fastConvertsPremultipliedAndBgrPixels() throws Exception {
+        for (int type : new int[]{BufferedImage.TYPE_INT_ARGB_PRE,
+                BufferedImage.TYPE_INT_ARGB, BufferedImage.TYPE_3BYTE_BGR}) {
+            var image = new BufferedImage(1, 1, type);
+            image.setRGB(0, 0, 0x80ff00ff);
+            if (type == BufferedImage.TYPE_INT_ARGB) image.coerceData(true);
+            Path path = directory.resolve("fallback-" + type + ".png");
+            PngOutput.write(image, path, PngOutput.Profile.FAST);
+            assertEquals(image.getRGB(0, 0), ImageIO.read(path.toFile()).getRGB(0, 0));
         }
     }
 }

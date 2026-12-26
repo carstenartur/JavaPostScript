@@ -39,3 +39,8 @@ if args.timings:
     if report["jar"] != jar:
         raise SystemExit("Timings refer to a different Java JAR")
     print("Matched timing report to Java JAR")
+    for fixture in ("gnuplot-lines", "graphviz-graph", "inkscape-shapes", "matplotlib-lines", "dvips-typesetting"):
+        rows = re.findall(r"^\| " + fixture + r" \| `([a-f0-9]{64})` \|$", notes, re.MULTILINE)
+        if rows != [report.get("fixtures", {}).get(fixture, {}).get("sha256")]:
+            raise SystemExit(f"Missing, duplicate or stale EPS digest for {fixture}")
+    print("Matched five timing inputs to release evidence")

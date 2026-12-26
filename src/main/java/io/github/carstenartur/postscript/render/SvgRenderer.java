@@ -5,6 +5,10 @@ import java.util.Objects;
 
 /** SVG adapter for fills and invertible affine strokes. */
 public final class SvgRenderer implements PageRenderer<String> {
+    private static StringBuilder appendMatrix(StringBuilder out,Matrix m){
+        return out.append(m.a()).append(' ').append(m.b()).append(' ')
+                .append(m.c()).append(' ').append(m.d()).append(' ').append(m.e()).append(' ').append(m.f());
+    }
     @Override public String render(Page page,Viewport v) {
         Objects.requireNonNull(page);
         Objects.requireNonNull(v);
@@ -37,8 +41,8 @@ public final class SvgRenderer implements PageRenderer<String> {
                 var raster=d.raster();
                 var m=raster.imageToPage();
                 out.append(raster.interpolate()?"<image image-rendering=\"auto\" width=\"":"<image image-rendering=\"pixelated\" width=\"").append(raster.width()).append("\" height=\"").append(raster.height())
-                    .append("\" transform=\"matrix(").append(m.a()).append(' ').append(m.b()).append(' ')
-                    .append(m.c()).append(' ').append(m.d()).append(' ').append(m.e()).append(' ').append(m.f())
+                    .append("\" transform=\"matrix(");
+                appendMatrix(out,m)
                     .append(")\" href=\"data:image/png;base64,")
                     .append(java.util.Base64.getEncoder().encodeToString(RasterPng.encode(d))).append("\"/>");
                 for(int i=0;i<groups;i++)out.append("</g>");
@@ -58,8 +62,8 @@ public final class SvgRenderer implements PageRenderer<String> {
                 out.append(" fill=\"none\" stroke=\"").append(rgb).append("\" stroke-width=\"").append(d.lineWidth()==0?1:d.lineWidth())
                     .append("\" stroke-linecap=\"").append(switch(d.lineCap()){case 1->"round";case 2->"square";default->"butt";})
                     .append("\" stroke-linejoin=\"").append(switch(d.lineJoin()){case 1->"round";case 2->"bevel";default->"miter";})
-                    .append("\" stroke-miterlimit=\"").append(d.miterLimit()).append("\" transform=\"matrix(").append(m.a()).append(' ').append(m.b()).append(' ')
-                    .append(m.c()).append(' ').append(m.d()).append(' ').append(m.e()).append(' ').append(m.f()).append(")\"");
+                    .append("\" stroke-miterlimit=\"").append(d.miterLimit()).append("\" transform=\"matrix(");
+                appendMatrix(out,m).append(")\"");
                 if(d.lineWidth()==0)out.append(" vector-effect=\"non-scaling-stroke\"");
                 if(!d.dash().isEmpty()) {
                     out.append(" stroke-dasharray=\"");

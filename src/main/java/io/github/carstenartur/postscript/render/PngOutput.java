@@ -1,7 +1,11 @@
 package io.github.carstenartur.postscript.render;
 
 import java.awt.image.BufferedImage;
+import java.io.BufferedOutputStream;
+import java.io.DataOutputStream;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.util.zip.Deflater;
 import java.io.RandomAccessFile;
 import javax.imageio.stream.FileImageOutputStream;
 import java.nio.file.Path;
@@ -15,6 +19,12 @@ public final class PngOutput {
     private PngOutput(){}
     public static void write(BufferedImage image,Path path,Profile profile) throws IOException {
         java.util.Objects.requireNonNull(profile);
+        if(profile==Profile.FAST&&image.getType()==BufferedImage.TYPE_INT_ARGB && !image.isAlphaPremultiplied()){
+            try(var out=new DataOutputStream(new BufferedOutputStream(Files.newOutputStream(path)))){
+                writeArgb(image,out);
+            }
+            return;
+        }
         if(profile==Profile.DEFAULT){
             if(!ImageIO.write(image,"PNG",path.toFile()))throw new IOException("PNG writer unavailable");
             return;
@@ -38,5 +48,50 @@ public final class PngOutput {
                 writer.write(null,new IIOImage(image,null,null),param);
             }
         }finally{writer.dispose();}
+    }
+
+    /** Stream one zlib stream across bounded IDAT chunks, independent of image size. */
+    private static void writeArgb(BufferedImage image,DataOutputStream out)throws IOException{
+        int width=image.getWidth(),height=image.getHeight();
+        RasterPng.header(out,width,height);
+        int[] pixels=new int[Math.min(width,2048)];
+        // Pack several short scanlines per native call, keeping scratch space bounded.
+        byte[] rgba=new byte[16384];
+        int at=0;
+        byte[] compressed=new byte[32768];
+        var raster=image.getRaster();
+        try(var deflater=new Deflater(Deflater.BEST_SPEED)){
+            int used=0;
+            for(int y=0;y<height;y++){
+                for(int x=0;x<width;){
+                    int count=Math.min(width-x,pixels.length);
+                    // The raster accounts for offsets and scanline stride in subimages.
+                    raster.getDataElements(x,y,count,1,pixels);
+                    if(x==0)rgba[at++]=0; // PNG filter None, once per row
+                    for(int i=0;i<count;i++){
+                        int argb=pixels[i];
+                        rgba[at++]=(byte)(argb>>>16);
+                        rgba[at++]=(byte)(argb>>>8);
+                        rgba[at++]=(byte)argb;
+                        rgba[at++]=(byte)(argb>>>24);
+                    }
+                    x+=count;
+                    boolean last=x==width&&y==height-1;
+                    if(!last&&rgba.length-at>=1+4*pixels.length)continue;
+                    deflater.setInput(rgba,0,at);
+                    at=0;
+                    if(last)deflater.finish();
+                    while (last ? !deflater.finished() : !deflater.needsInput()){
+                        used+=deflater.deflate(compressed,used,compressed.length-used);
+                        if(used==compressed.length){
+                            RasterPng.chunk(out,"IDAT",compressed);
+                            used=0;
+                        }
+                    }
+                }
+            }
+            if(used>0)RasterPng.chunk(out,"IDAT",compressed,used);
+        }
+        RasterPng.chunk(out,"IEND",new byte[0]);
     }
 }

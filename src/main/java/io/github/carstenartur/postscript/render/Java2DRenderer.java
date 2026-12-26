@@ -17,6 +17,28 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
         if(!Double.isFinite(pixelsPerPoint)||pixelsPerPoint<=0||maxPixels<=0) throw new IllegalArgumentException("Invalid raster limits");
         this.pixelsPerPoint=pixelsPerPoint;this.maxPixels=maxPixels;
     }
+    /**
+     * Render independent pages concurrently and deliver them in input order on the caller thread.
+     * The pixel limit applies per page. At most parallelism images are in flight.
+     */
+    public void renderPages(Iterable<Page> pages,Viewport viewport,int parallelism,
+                            java.util.function.Consumer<BufferedImage> sink)
+            throws InterruptedException,java.util.concurrent.ExecutionException {
+        if(parallelism<1)throw new IllegalArgumentException("Invalid parallelism");
+        java.util.Objects.requireNonNull(sink);
+        var pending=new java.util.ArrayDeque<java.util.concurrent.Future<BufferedImage>>();
+        try(var pool=java.util.concurrent.Executors.newFixedThreadPool(parallelism)){
+            try{
+                for(Page page:pages){
+                    pending.addLast(pool.submit(()->render(page,viewport)));
+                    if(pending.size()==parallelism)sink.accept(pending.removeFirst().get());
+                }
+                while(!pending.isEmpty())sink.accept(pending.removeFirst().get());
+            }finally{
+                for(var future:pending)future.cancel(true);
+            }
+        }
+    }
     @Override public BufferedImage render(Page page,Viewport v) {
         double w=Math.ceil(v.width()*pixelsPerPoint),h=Math.ceil(v.height()*pixelsPerPoint);
         if(w>Integer.MAX_VALUE||h>Integer.MAX_VALUE||w*h>Math.min(maxPixels,Integer.MAX_VALUE/4)||w<1||h<1)
@@ -33,6 +55,7 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
             BasicStroke stroke=null;
             io.github.carstenartur.postscript.GraphicsModel.Color previousColor=null;
             long shadingPixels=0;
+            var path=new Path2D.Double();
             for(var d:page.drawings()) {
                 if(d.clip()!=previousClip){
                     g.setClip(originalClip);
@@ -41,7 +64,7 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
                 }
                 if(d.shading()!=null){if((shadingPixels+=(long)image.getWidth()*image.getHeight())>Math.max(maxPixels,8000000L))throw new IllegalArgumentException("limitcheck: shading pixels");drawRaster(g,Drawing.image(d.shading().raster(v.x(),v.y(),v.width(),v.height(),image.getWidth(),image.getHeight(),maxPixels),d.color(),d.clip()));continue;}
                 if(d.raster()!=null){drawRaster(g,d);continue;}
-                var path=path(d.path(),d.paint()==Paint.EVEN_ODD_FILL);
+                append(path,d.path(),d.paint()==Paint.EVEN_ODD_FILL);
                 var c=d.color();
                 if(!c.equals(previousColor)){
                     g.setColor(new Color((float)c.red(),(float)c.green(),(float)c.blue()));
@@ -84,16 +107,7 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
         int[] pixels=((java.awt.image.DataBufferInt)image.getRaster().getDataBuffer()).getData();
         var c=drawing.color();
         int maskColor=new Color((float)c.red(),(float)c.green(),(float)c.blue()).getRGB()&0xffffff;
-        for(int y=0;y<raster.height();y++)for(int x=0;x<raster.width();x++){
-            int first=raster.sample(x,y,0);
-            pixels[y*raster.width()+x]=switch(raster.format()){
-                case GRAY8 -> 0xff000000|first*0x010101;
-                case RGBA8 -> (raster.sample(x,y,3)<<24)|raster.rgb(x,y);
-                case RGB8 -> 0xff000000|(first<<16)|(raster.sample(x,y,1)<<8)|raster.sample(x,y,2);
-                case CMYK8 -> 0xff000000|raster.rgb(x,y);
-                case MASK8 -> (first<<24)|maskColor;
-            };
-        }
+        raster.copyArgb(pixels,maskColor);
         var m=raster.imageToPage();
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,raster.interpolate()?RenderingHints.VALUE_INTERPOLATION_BILINEAR:RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
         g.drawImage(image,new AffineTransform(m.a(),m.b(),m.c(),m.d(),m.e(),m.f()),null);
@@ -103,13 +117,19 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
             &&Double.compare(a.miterLimit(),b.miterLimit())==0&&Double.compare(a.dashOffset(),b.dashOffset())==0&&a.dash().equals(b.dash());
     }
     private static Path2D path(java.util.List<Segment> segments,boolean evenOdd) {
-        var path=new Path2D.Double(evenOdd?Path2D.WIND_EVEN_ODD:Path2D.WIND_NON_ZERO,segments.size());
+        var path=new Path2D.Double();
+        append(path,segments,evenOdd);
+        return path;
+    }
+    // Java2D consumes each path synchronously. Keep clip paths independent.
+    private static void append(Path2D.Double path,java.util.List<Segment> segments,boolean evenOdd){
+        path.reset();
+        path.setWindingRule(evenOdd?Path2D.WIND_EVEN_ODD:Path2D.WIND_NON_ZERO);
         io.github.carstenartur.postscript.GraphicsModel.traverse(segments,new PathSink(){
             public void move(double x,double y){path.moveTo(x,y);}
             public void line(double x,double y){path.lineTo(x,y);}
             public void curve(double x1,double y1,double x2,double y2,double x3,double y3){path.curveTo(x1,y1,x2,y2,x3,y3);}
             public void close(){path.closePath();}
         });
-        return path;
     }
 }

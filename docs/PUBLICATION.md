@@ -104,9 +104,11 @@ mvn -B -Pquality verify
 The staging script checks the tracked source inventory, JAR metadata and npm
 payload. It builds source and API documentation JARs, copies the POM, binary
 JAR and npm archive, and records checksums. It refuses to overwrite a previous
-bundle. The output is an unsigned snapshot for inspection. Select a release
-version, rerun on the intended revision, review the historical items above
-and sign the final Maven artifacts before any registry publication.
+bundle. For 0.1.0-alpha.1, compare the source tree ID in the rehearsal
+report with the intended Git tree. Rebuild if it changes. Check the
+registry coordinates and sign the verified Maven artifacts with the
+maintainer key before publication. Review repository history separately
+before changing repository visibility.
 
 The verification command needs Python 3.12 or later. It checks all seven
 checksums, recompiles the source JAR with JDK 25, compares every
@@ -144,6 +146,15 @@ This check uses local archives and does not query a registry.
 
 ## Release evidence
 
+A successful rehearsal refreshes `target/rehearsal.md` with the Git tree,
+tool versions, test and skip counts, coverage, duplication groups, optional
+checks and verified runtime digests. The rehearsal installs the staged npm
+archive offline in a fresh directory, checks the worker and Wasm exports and
+compares SVG output from Java, JavaScript and Wasm. Coverage comes from
+the quality build before the separate integration runs. It leaves edited
+release notes untouched. Copy the draft into a new report or update an existing
+one after checking the versions and coverage.
+
 After recording runtime digests in `target/release-evidence.md` as described in the [release notes](RELEASE-NOTES.md),
 run `python3 scripts/check-release-evidence.py`. Add
 `--timings /path/to/paired.json` when reporting local measurements.
@@ -176,3 +187,9 @@ After reviewing identity changes, use `--write` to regenerate the CFF,
 CodeMeta and Zenodo records. Keep release identifiers specific to this
 repository. Attach the final inventories and checksums to the matching
 release after rebuilding and signing the selected version.
+
+Keep the reference input digest table from the rehearsal. Use the same
+five EPS files for the comparison and the strict corpus check. With
+`--timings`, the evidence verifier requires a matching JAR and all five
+fixture digests. The profile hashes identify the local inputs without
+including profile files or local paths in the report.

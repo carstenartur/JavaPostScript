@@ -21,9 +21,9 @@ public final class ConvexClipPathResolver implements ClipPathResolver {
                 if(output.isEmpty())return List.of();
                 if((work+=output.size())>Math.max(4096,16L*maxSegments))throw new IllegalArgumentException("limitcheck: clip geometry");
                 var next=new ArrayList<Point>();Point previous=output.getLast();
-                double dp=orientation*cross(a,b,previous);
+                double dp=orientation*GraphicsModel.cross(a,b,previous);
                 for(Point point:output){
-                    double d=orientation*cross(a,b,point);
+                    double d=orientation*GraphicsModel.cross(a,b,point);
                     if((dp>=0)!=(d>=0)){
                         double t=dp/(dp-d);
                         next.add(new Point(previous.x()+t*(point.x()-previous.x()),previous.y()+t*(point.y()-previous.y())));
@@ -40,17 +40,16 @@ public final class ConvexClipPathResolver implements ClipPathResolver {
         for(int i=1;i<output.size();i++)segments.add(new Line(output.get(i)));
         segments.add(new Close());return List.copyOf(segments);
     }
-    private static double cross(Point a,Point b,Point p){return (b.x()-a.x())*(p.y()-a.y())-(b.y()-a.y())*(p.x()-a.x());}
     private static double orientation(List<Point> p){
         double sign=0;int n=p.size();
         for(int i=0;i<n;i++){
-            double c=cross(p.get(i),p.get((i+1)%n),p.get((i+2)%n));
+            double c=GraphicsModel.cross(p.get(i),p.get((i+1)%n),p.get((i+2)%n));
             if(c==0)continue;
             if(sign==0)sign=Math.signum(c);else if(sign*c<0)throw new IllegalArgumentException("unsupported: concave clip");
         }
         // Reject star/self-intersecting paths even if every turn has the same sign.
         if(n>256)throw new IllegalArgumentException("limitcheck: convex clip vertices");
-        for(int i=0;i<n;i++)for(var v:p)if(sign*cross(p.get(i),p.get((i+1)%n),v)<0)throw new IllegalArgumentException("unsupported: nonconvex clip");
+        for(int i=0;i<n;i++)for(var v:p)if(sign*GraphicsModel.cross(p.get(i),p.get((i+1)%n),v)<0)throw new IllegalArgumentException("unsupported: nonconvex clip");
         return sign;
     }
     private static List<Point> polygon(List<Segment> segments,int max){

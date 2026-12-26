@@ -17,6 +17,15 @@ public final class Lexer {
         return c == 0 || c == 9 || c == 10 || c == 12 || c == 13 || c == 32;
     }
     private static boolean delimiter(char c) { return "()<>[]{}/%".indexOf(c) >= 0; }
+    private static final byte[] HEX=hexValues();
+    private static byte[] hexValues(){
+        byte[] values=new byte[256];
+        java.util.Arrays.fill(values,(byte)-1);
+        for(byte i=0;i<10;i++)values['0'+i]=i;
+        for(byte i=0;i<6;i++)values['A'+i]=values['a'+i]=(byte)(10+i);
+        return values;
+    }
+    static int hexDigit(int value){return (value&~255)==0?HEX[value]:-1;}
     private static boolean digit(char c){return c>='0'&&c<='9';}
     static boolean numberWord(String word){
         int n=word.length(),p=0;
@@ -67,6 +76,7 @@ public final class Lexer {
     public static final class Cursor {
         private final String source;
         private final IntSupplier filtered;
+        private final InputStream stream;
         private final int maxSourceChars;
         private int base;
         private byte[] buffer;
@@ -76,30 +86,46 @@ public final class Lexer {
         private int i,count;
         public Cursor(String source,int maxTokens) {this(source,maxTokens,1_000_000);}
         Cursor(String source,int maxTokens,int maxSourceChars) {
-            this.source=Objects.requireNonNull(source);this.filtered=null;
+            this.source=Objects.requireNonNull(source);this.filtered=null;this.stream=null;
             if(maxTokens<=0||maxSourceChars<=0||source.length()>maxSourceChars) throw new IllegalArgumentException("lexical limit");
             this.maxTokens=maxTokens;this.maxSourceChars=maxSourceChars;
         }
         Cursor(IntSupplier filtered,int maxTokens){this(filtered,maxTokens,1_000_000);}
         Cursor(IntSupplier filtered,int maxTokens,int maxSourceChars){
-            this.source=null;this.filtered=Objects.requireNonNull(filtered);
+            this.source=null;this.filtered=Objects.requireNonNull(filtered);this.stream=null;
             buffer=new byte[256];
             if(maxTokens<=0||maxSourceChars<=0)throw new IllegalArgumentException("lexical limit");
             this.maxTokens=maxTokens;this.maxSourceChars=maxSourceChars;
         }
+        private Cursor(InputStream input,int maxTokens,int maxSourceChars){
+            if(maxTokens<=0||maxSourceChars<=0)throw new IllegalArgumentException("lexical limit");
+            source=null;
+            filtered=null;
+            stream=Objects.requireNonNull(input);
+            this.maxTokens=maxTokens;
+            this.maxSourceChars=maxSourceChars;
+            buffer=new byte[8192];
+        }
         static Cursor fromStream(InputStream input,int maxTokens,int maxSourceChars){
-            Objects.requireNonNull(input);
-            return new Cursor(new IntSupplier(){
-                private final byte[] bytes=new byte[8192];
-                private int position,length;
-                @Override public int getAsInt(){
-                    if(position==length){
-                        try {do{length=input.read(bytes);}while(length==0);}catch(IOException e){throw new UncheckedIOException(e);}
-                        position=0;if(length<0){length=0;return -1;}
-                    }
-                    return Byte.toUnsignedInt(bytes[position++]);
+            return new Cursor(input,maxTokens,maxSourceChars);
+        }
+        // Read directly into the token window. Filter callbacks must stay demand-driven.
+        private void refill(){
+            int remaining=maxSourceChars-base-buffered;
+            try{
+                if(remaining==0){
+                    if(stream.read()!=-1)throw new IllegalArgumentException("lexical limit");
+                    eof=true;
+                    return;
                 }
-            },maxTokens,maxSourceChars);
+                if(buffered==buffer.length)
+                    buffer=java.util.Arrays.copyOf(buffer,(int)Math.min(2L*buffered,maxSourceChars-base));
+                int length=Math.min(8192,Math.min(remaining,buffer.length-buffered));
+                int n=stream.read(buffer,buffered,length);
+                if(n<0)eof=true;
+                else if(n==0)throw new IOException("Empty stream read");
+                else buffered+=n;
+            }catch(IOException e){throw new UncheckedIOException(e);}
         }
         /** Drop consumed input, but never discard the active token or unread lookahead. */
         private void compact(){
@@ -118,6 +144,7 @@ public final class Lexer {
         }
         private boolean fill(int offset){
             while(buffered<=offset&&!eof){
+                if(stream!=null){refill();continue;}
                 int b=filtered.getAsInt();
                 if(b<0){eof=true;break;}
                 if(b>255||buffered>=maxSourceChars-base)throw new IllegalArgumentException("lexical limit");
@@ -132,6 +159,8 @@ public final class Lexer {
             return source!=null?source.substring(start,end):
                     new String(buffer,start-base,end-start,java.nio.charset.StandardCharsets.ISO_8859_1);
         }
+        // Cache only spellings. Dictionary lookup must still observe def, begin and restore.
+        private String[] recentNames;
         private String knownWord(int start,int end,int hash){
             var table=KnownSpellings.TABLE;
             int slot=KnownSpellings.slot(hash,table.length);
@@ -141,7 +170,17 @@ public final class Lexer {
                 while(p<candidate.length()&&candidate.charAt(p)==at(start+p))p++;
                 if(p==candidate.length())return candidate;
             }
-            return slice(start,end);
+            char first=at(start);
+            if(end-start>32||digit(first)||first=='-'||first=='+'||first=='.')return slice(start,end);
+            if(recentNames==null)recentNames=new String[64];
+            int index=KnownSpellings.slot(hash,recentNames.length);
+            String cached=recentNames[index];
+            if(cached!=null&&cached.length()==end-start){
+                int j=0;
+                while(j<cached.length()&&cached.charAt(j)==at(start+j))j++;
+                if(j==cached.length())return cached;
+            }
+            return recentNames[index]=slice(start,end);
         }
         public int position(){return i;}
         void seek(int position){if(source==null)throw new IllegalArgumentException("invalidaccess");if(position<0||position>source.length())throw new IllegalArgumentException("rangecheck");i=position;}
@@ -160,7 +199,7 @@ public final class Lexer {
                     value=readByte();
                     if(value<0)break;
                 }
-                int digit=value>='0'&&value<='9'?value-'0':value>='a'&&value<='f'?value-'a'+10:value>='A'&&value<='F'?value-'A'+10:-1;
+                int digit=Lexer.hexDigit(value);
                 if(digit<0)continue;
                 if(high<0){high=digit;continue;}
                 target.set(n++,(high<<4)|digit);high=-1;
@@ -177,7 +216,17 @@ public final class Lexer {
                 if(value>255)throw new IllegalArgumentException("non-byte input");
                 i++;return value;
             }
-            if(i-base<buffered){int value=at(i++);compact();return value;}
+            if(i-base<buffered)return buffer[i++-base]&255;
+            // No pending lookahead. Refill from the start instead of growing the window.
+            if(stream!=null){
+                if(eof)return -1;
+                base=i;
+                buffered=0;
+                refill();
+                if(eof)return -1;
+                i++;
+                return buffer[0]&255;
+            }
             if(eof)return -1;
             int value=filtered.getAsInt();
             if(value<0){eof=true;return -1;}
@@ -277,9 +326,7 @@ public final class Lexer {
                 while (available(i) && at(i) != '>') {
                     char ch = at(i++);
                     if (space(ch)) continue;
-                    int digit = ch >= '0' && ch <= '9' ? ch-'0' :
-                        ch >= 'a' && ch <= 'f' ? ch-'a'+10 :
-                        ch >= 'A' && ch <= 'F' ? ch-'A'+10 : -1;
+                    int digit = hexDigit(ch);
                     if (digit < 0) throw new IllegalArgumentException("invalid hex string at " + start);
                     if (high < 0) high = digit;
                     else { value.append((char)((high << 4) | digit)); high = -1; }
