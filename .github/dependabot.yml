@@ -1,4 +1,5 @@
 version: 2
+# Keep full action SHAs and their release comments in sync through reviewed PRs.
 updates:
   - package-ecosystem: github-actions
     directory: /

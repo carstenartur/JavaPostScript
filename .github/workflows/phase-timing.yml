@@ -7,8 +7,8 @@ jobs:
   phases:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '25'
@@ -28,7 +28,7 @@ jobs:
           awk -F '\t' 'NF != 9 {exit 1} END {if (NR != 26) exit 1}' target/phases.tsv
           cat target/phases.tsv
       - run: python3 benchmarks/plot_phases.py --output target/phase-charts "${GITHUB_SHA:0:8}=target/phases.tsv"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: eps-phase-timing
           path: |
