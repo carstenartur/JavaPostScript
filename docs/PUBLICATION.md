@@ -62,6 +62,42 @@ Publish reviewed release packages only. Generate the EPS corpus locally from
 the [sources](../corpus/README.md). Never upload generated EPS, raw profiles
 or full build directories. Review existing artifacts separately from Git history.
 
+## Publish an alpha from GitHub Actions
+
+Use [JavaPostScript release](../.github/workflows/deploy-release.yml) on
+`main`. Set the same new alpha version in the POM, npm package, lockfile
+and [release notes](RELEASE-NOTES.md). Complete the local rehearsal below
+before publishing. Choose the exact version without a leading `v`.
+
+| Destination | Result |
+| --- | --- |
+| `verify` (default) | Build, test and stage the unsigned bundle. Run npm in dry-run mode. |
+| `github` | Create the GitHub prerelease and attach the ZIP. Existing tags stop the job. |
+| `npm` | Publish the tested tarball publicly with the `alpha` tag. |
+| `both` | Create the GitHub prerelease first. Publish to npm only if that succeeds. |
+
+Publication requires successful CI and Code quality push runs on the same
+commit. The jobs consume the same checksummed artifact. If npm fails after
+GitHub succeeds, check the registry first. For an unpublished version,
+prefer rerunning only the failed job while the original artifact is available.
+Never bump a version just to test the workflow.
+
+Configure a GitHub Actions trusted publisher in the
+[npm package settings](https://www.npmjs.com/package/@carstenhammer/java-postscript/access)
+with owner `carstenartur`, repository `JavaPostScript`, workflow filename
+`deploy-release.yml`, environment `release` and permission to publish.
+Restrict that GitHub environment to `main` where supported. Only the npm
+job can request an OIDC token. No stored npm token is needed.
+[Provenance](https://docs.npmjs.com/trusted-publishers/) is enabled when
+the source repository is public. Publishing the npm package makes the
+browser code public even if the repository is private.
+
+For a local check, run `bash scripts/prepare-alpha.sh 0.1.0-alpha.1` with
+the version of your checkout, JDK 25, Maven, Node 24, Python 3.12 and jq.
+Use a fresh checkout. Set `CHROMIUM_EXECUTABLE` to an installed Chromium
+to avoid Playwright's browser and system dependency installation.
+The workflow does not sign Maven artifacts or deploy to Maven Central.
+
 ## Local release rehearsal
 
 Use a fresh checkout, JDK 25, Maven, Python, FontTools, Pillow, Ghostscript,

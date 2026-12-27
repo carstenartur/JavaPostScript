@@ -1,0 +1,124 @@
+name: JavaPostScript release
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Exact alpha version without v
+        required: true
+        type: string
+      destination:
+        description: Publication target
+        type: choice
+        options: [verify, github, npm, both]
+        default: verify
+
+permissions: {}
+concurrency: java-postscript-release
+env:
+  VERSION: ${{ inputs.version }}
+
+jobs:
+  prepare:
+    if: github.ref == 'refs/heads/main' && github.repository == 'carstenartur/JavaPostScript'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      digest: ${{ steps.collect.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Require successful main checks for this commit before publishing
+        if: inputs.destination != 'verify'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for workflow in ci.yml quality.yml; do
+            result=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs?branch=main&event=push&head_sha=$GITHUB_SHA" --jq '.workflow_runs[0].conclusion')
+            echo "$workflow: $result"
+            test "$result" = success
+          done
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24.18.0'
+          package-manager-cache: false
+      - name: Build and test the Java, JavaScript and Wasm packages
+        run: bash scripts/prepare-alpha.sh "$VERSION"
+      - id: collect
+        run: |
+          set -euo pipefail
+          cd target/distribution
+          sha256sum -c SHA256SUMS
+          echo "digest=$(sha256sum SHA256SUMS | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          npm publish "./carstenhammer-java-postscript-$VERSION.tgz" --dry-run --ignore-scripts --access public --tag alpha
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: release-files
+          path: target/distribution/
+          if-no-files-found: error
+          retention-days: 7
+
+  github-release:
+    needs: prepare
+    if: inputs.destination == 'github' || inputs.destination == 'both'
+    runs-on: ubuntu-24.04
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: release-files
+          path: assets
+      - env:
+          DIGEST: ${{ needs.prepare.outputs.digest }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd assets
+          echo "$DIGEST  SHA256SUMS" | sha256sum -c -
+          sha256sum -c SHA256SUMS
+          tags=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v$VERSION" --jq '.[].ref')
+          test -z "$tags"
+          zip -q "../JavaPostScript-$VERSION.zip" ./*
+          gh release create "v$VERSION" "../JavaPostScript-$VERSION.zip" --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --prerelease --title "JavaPostScript $VERSION" \
+            --notes "Unsigned alpha packages. Extract the ZIP and run \`sha256sum -c SHA256SUMS\`. [Release notes](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/docs/RELEASE-NOTES.md)"
+
+  npm:
+    needs: [prepare, github-release]
+    if: >-
+      always() && !cancelled() && needs.prepare.result == 'success' &&
+      (inputs.destination == 'npm' || (inputs.destination == 'both' && needs.github-release.result == 'success'))
+    runs-on: ubuntu-24.04
+    environment: release
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24.18.0'
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: release-files
+          path: assets
+      - name: Publish the tested tarball via npm trusted publishing
+        env:
+          DIGEST: ${{ needs.prepare.outputs.digest }}
+          PUBLIC_REPO: ${{ github.event.repository.visibility == 'public' }}
+        run: |
+          set -euo pipefail
+          cd assets
+          echo "$DIGEST  SHA256SUMS" | sha256sum -c -
+          sha256sum -c SHA256SUMS
+          npm publish "./carstenhammer-java-postscript-$VERSION.tgz" --ignore-scripts --access public \
+            --tag alpha --provenance="$PUBLIC_REPO" --registry=https://registry.npmjs.org/
