@@ -1,6 +1,0 @@
-digraph Example {
-  graph [bgcolor=white];
-  node [shape=box, style=filled, fillcolor=lightblue];
-  Parse -> Execute -> Render;
-  Execute -> Cache [style=dashed];
-}

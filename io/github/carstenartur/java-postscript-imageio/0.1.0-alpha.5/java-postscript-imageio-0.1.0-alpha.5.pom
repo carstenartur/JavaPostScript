@@ -1,0 +1,36 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>io.github.carstenartur</groupId>
+  <artifactId>java-postscript-imageio</artifactId>
+  <version>0.1.0-alpha.5</version>
+  <name>JavaPostScript ImageIO reader and ImageJ importer</name>
+  <description>JavaPostScript ImageIO reader and ImageJ importer with the bundled Java 25 interpreter</description>
+  <url>https://github.com/carstenartur/JavaPostScript</url>
+  <licenses>
+    <license>
+      <name>MIT License</name>
+      <url>https://opensource.org/license/mit</url>
+      <distribution>repo</distribution>
+    </license>
+  </licenses>
+  <developers>
+    <developer>
+      <id>carstenartur</id>
+      <name>Carsten Hammer</name>
+      <url>https://orcid.org/0009-0005-1047-6381</url>
+    </developer>
+  </developers>
+  <scm>
+    <connection>scm:git:https://github.com/carstenartur/JavaPostScript.git</connection>
+    <url>https://github.com/carstenartur/JavaPostScript</url>
+  </scm>
+  <dependencies>
+    <dependency>
+      <groupId>net.imagej</groupId>
+      <artifactId>ij</artifactId>
+      <version>1.54p</version>
+      <scope>provided</scope>
+    </dependency>
+  </dependencies>
+</project>

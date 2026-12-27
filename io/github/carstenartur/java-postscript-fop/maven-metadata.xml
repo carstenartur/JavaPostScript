@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<metadata>
+  <groupId>io.github.carstenartur</groupId>
+  <artifactId>java-postscript-fop</artifactId>
+  <versioning>
+    <latest>0.1.0-alpha.5</latest>
+    <release>0.1.0-alpha.5</release>
+    <versions><version>0.1.0-alpha.5</version></versions>
+  </versioning>
+</metadata>
