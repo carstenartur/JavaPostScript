@@ -81,7 +81,10 @@ export function editor(input, layer) {
     cancelAnimationFrame(pending);
     pending = requestAnimationFrame(refresh);
   });
-  return {refresh, focus, cursor() {
+  function mark(stops) {
+    for (const token of tokens) token.span.classList.toggle('breakpoint', stops.has(token.start));
+  }
+  return {refresh, focus, mark, cursor() {
     return tokens.find(t => t.end > input.selectionStart && t.kind && t.kind !== 'comment')?.start;
   }};
 }

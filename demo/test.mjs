@@ -65,6 +65,59 @@ try {
     await page.locator('img').evaluate(img => img.decode());
     console.log('Debug replay passed', engine);
   }
+  // CRLF and non-UTF-8 input must keep source offsets aligned with the editor.
+  const source = ['%!PS-Adobe-3.0 EPSF-3.0', '%%BoundingBox: (atend)', '% café',
+    '20 dict begin', '0 1 14 { dup 4 string cvs cvn exch def } for',
+    '/sq {dup mul} bind def', '2 {3 sq} repeat', 'end', '10 20 30 40 rectfill',
+    '%%Trailer', '%%BoundingBox: 10 20 110 70'].join('\r\n');
+  const file = (name, buffer) => page.setInputFiles('#file', {name, mimeType:'application/postscript', buffer});
+  const caret = async word => page.locator('#code').evaluate((input, word) => {
+    const index = input.value.lastIndexOf(word);
+    input.setSelectionRange(index,index);
+  }, word);
+  for (const engine of ['js', 'wasm']) {
+    await page.selectOption('#engine', engine);
+    await file('drawing.eps', Buffer.from(source, 'latin1'));
+    await page.getByText('Ready. Only run files you trust.').waitFor();
+    assert.equal(await page.locator('#bounds').textContent(), '100 × 50 pt');
+    assert.match(await page.inputValue('#code'), /café/);
+    await caret('dup');
+    await page.press('#code','F9');
+    await caret('mul');
+    await page.click('#toggle');
+    assert.equal(await page.locator('.breakpoint').count(), 2);
+    await page.click('#continue');
+    await waitFor('Breakpoint · Next dup');
+    assert.equal(await page.locator('#colors .current').textContent(), 'dup');
+    assert.equal(await page.locator('#calls li').count(), 2);
+    assert.match(await page.locator('#calls').innerText(), /sq.*L7/);
+    assert.equal(await page.locator('#scopes option').count(), 4);
+    assert.equal((await page.locator('#bindings').innerText()).split('\n').length, 16);
+    await page.selectOption('#scopes','0');
+    await page.fill('#filter','add =');
+    assert.match(await page.locator('#bindings').innerText(), /add = add/);
+    await page.selectOption('#speed','1000');
+    await page.click('#play');
+    await waitFor('Breakpoint · Next mul');
+    assert.equal(await page.locator('#play').innerText(), 'Play');
+    await page.click('#continue');
+    await waitFor('Breakpoint · Next dup');
+    assert.deepEqual(await page.locator('#stack li').allTextContents(), ['3','9']);
+    await page.click('#removeAll');
+    await page.click('#continue');
+    await waitFor('Finished');
+    await page.locator('img').evaluate(img => img.decode());
+    assert.equal(await page.locator("img").evaluate(img => img.naturalWidth / img.naturalHeight), 2);
+    await file('local.ps',Buffer.from('%!PS\n1 2 add'));
+    await page.getByText('Ready. Only run files you trust.').waitFor();
+    await page.click('#run');
+    await waitFor('Finished');
+    assert.deepEqual(await page.locator('#stack li').allTextContents(), ['3']);
+    await file('binary.eps',Buffer.from([0xc5,0xd0,0xd3,0xc6]));
+    await page.getByText(/Binary files are unsupported/).waitFor();
+    assert.equal(await page.inputValue('#code'), '%!PS\n1 2 add');
+    console.log('File, stack and breakpoint tests passed',engine);
+  }
   await page.setViewportSize({width: 375, height: 812});
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await page.fill('#code', '% note\n/a (text (nested)) def <4142> 16#ff 3.2e-2');

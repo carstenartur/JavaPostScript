@@ -1,20 +1,21 @@
-# JavaPostScript 0.1.0-alpha.2
+# JavaPostScript 0.1.0-alpha.3
 
 This alpha targets Java 25 and modern browsers with JavaScript or
 WebAssembly GC. It supports a documented subset of PostScript. Review
 [conformance](CONFORMANCE.md) before using it for production print jobs.
 
-The Java and npm packages use `0.1.0-alpha.2`. For PostScript compatibility,
-`version` returns the numeric string `0.1`. Read the full package version
-with `systemdict /productversion get`. The offline consumer check tests both.
+## Changes since 0.1.0-alpha.2
 
-## Changes since 0.1.0-alpha.1
-
-This release introduces the [release workflow](PUBLICATION.md#publish-an-alpha-from-github-actions)
-and updates the reported product version. Java, JavaScript and WebAssembly
-are tested together before packaging for GitHub and npm. The npm package
-uses the `alpha` tag. The rendering algorithms, public API and shared
-document-core version are unchanged.
+- [Open local PS and EPS files](../demo/README.md) in the playground. Set
+  multiple breakpoints, follow repeated calls and inspect every active
+  procedure and dictionary. The debugger preserves call sites on errors.
+- Java callers can pass multiple offsets to `Interpreter.debug`. The original
+  overload remains available. The experimental `DebugFrame` record constructor
+  now includes calls, scopes and a breakpoint-hit flag.
+- The GitHub ZIP includes Java and browser artifacts at `0.1.0-alpha.3`.
+  npm stays at `0.1.0-alpha.2`. This release skips Maven Central.
+  PostScript `version` still reports `0.1`. Use `systemdict /productversion get`
+  for the build version.
 
 ## Scope
 

@@ -13,26 +13,28 @@ the same Java interpreter. See the [API guide](docs/USER_GUIDE.md)
 for multi-page documents and the [browser examples](browser/README.md)
 for workers and fonts.
 
-**Experimental release [0.1.0-alpha.2](https://github.com/carstenartur/JavaPostScript/releases/tag/v0.1.0-alpha.2).**
+**Experimental release [0.1.0-alpha.3](https://github.com/carstenartur/JavaPostScript/releases/tag/v0.1.0-alpha.3).**
 The interpreter supports a [subset of PostScript Levels 1–3](docs/CONFORMANCE.md).
 Test representative documents for text layout, color and geometry.
 PostScript is executable input. [Isolate untrusted jobs](SECURITY.md).
 
 [Open the browser playground](https://carstenartur.github.io/JavaPostScript/) to edit
-highlighted PostScript and download the SVG. Select **Stack lab**, turn on
-**Debug**, place the caret on `mul` and choose **Run to cursor**. Step forward
-to see two operands become their product. [Debugger controls and limits](demo/README.md).
+highlighted PostScript and download the SVG. Open a trusted local PS or EPS
+file (text, up to 256 KiB) or select **Stack lab**. Enable **Debug**, place
+the caret on `mul`, press **F9** or click **Breakpoint**, then **Continue**.
+Inspect the execution and dictionary stacks and step through the multiplication.
+[Debugger controls and limits](demo/README.md).
 
 ## Use the standalone JAR
 
 Install a Java 25 runtime and download
-[JavaPostScript-0.1.0-alpha.2.zip](https://github.com/carstenartur/JavaPostScript/releases/download/v0.1.0-alpha.2/JavaPostScript-0.1.0-alpha.2.zip).
+[JavaPostScript-0.1.0-alpha.3.zip](https://github.com/carstenartur/JavaPostScript/releases/download/v0.1.0-alpha.3/JavaPostScript-0.1.0-alpha.3.zip).
 Extract it into a new directory. From that directory, run the following
 commands in a POSIX shell with a trusted EPS file that has a bounding box.
 
 ```sh
 sha256sum -c SHA256SUMS
-java -cp java-postscript-0.1.0-alpha.2.jar io.github.carstenartur.postscript.render.EpsRasterCli input.eps output.png
+java -cp java-postscript-0.1.0-alpha.3.jar io.github.carstenartur.postscript.render.EpsRasterCli input.eps output.png
 ```
 
 The ZIP includes the standalone JAR, Maven POM, sources, Javadoc, npm
@@ -54,7 +56,7 @@ const svg = renderSvg('0 .4 .8 setrgbcolor 5 5 90 40 rectfill',
 
 The [npm package](https://www.npmjs.com/package/@carstenhammer/java-postscript)
 requires Node.js 22 or later for Node use. Pin `@carstenhammer/java-postscript@0.1.0-alpha.2`
-for reproducible installs. For low-level raster strips and PDF exports,
+for reproducible installs. The GitHub alpha.3 ZIP includes its own browser archive. For low-level raster strips and PDF exports,
 see the [experimental source APIs](docs/document-core.md).
 
 ## Convert your first EPS

@@ -1,3 +1,4 @@
+import {documentSource, readProgram} from './source.js';
 import { editor } from "./highlight.js";
 const examples = [
 `% Orbit — rotate a Bézier curve
@@ -57,9 +58,65 @@ const debug = byId('debug'), play = byId('play'), run = byId('run');
 const view = editor(code, byId('colors'));
 let worker, timer, url, playback, playing = false, busy = false, frame;
 
+const stops = new Map(), scopes = byId('scopes'), filter = byId('filter');
+let program, opened, pendingFile = 0;
+const note = byId('fileNote');
+function setProgram(raw) {
+  program = documentSource(raw);
+  const {width, height} = viewport();
+  byId('bounds').textContent = width + ' × ' + height + ' pt';
+}
+function viewport() {
+  return program.viewport ?? {x: 0, y: 0, width: opened ? 612 : 480, height: opened ? 792 : 480};
+}
+function showStops() {
+  view.mark(stops);
+  byId('breaks').hidden = !debug.checked || !stops.size;
+  byId('markers').replaceChildren(...Array.from(stops, ([pos, name]) => {
+    const item = textNode('button', 'L' + program.line(pos) + ' · ' + name + ' ×');
+    item.title = 'Remove breakpoint';
+    item.onclick = () => { stops.delete(pos); showStops(); };
+    return item;
+  }));
+}
+function toggleStop() {
+  const pos = view.cursor();
+  if (pos === undefined) {
+    status.textContent = 'Place the caret on an executable token.';
+    return;
+  }
+  if (!stops.delete(pos)) {
+    if (stops.size >= 256) {
+      status.textContent = 'Remove a breakpoint first (limit 256).';
+      return;
+    }
+    stops.set(pos, code.value.slice(pos, pos + 24).split(/\s/)[0]);
+  }
+  showStops();
+}
+function bindings() {
+  const scope = frame?.scopes[Number(scopes.value)];
+  const query = filter.value.toLowerCase();
+  const matches = scope?.entries.filter(entry => entry.toLowerCase().includes(query)) ?? [];
+  byId('bindings').textContent = query && !matches.length ? 'No matches' : matches.join('\n');
+}
+function inspectStacks(data) {
+  const previous = scopes.selectedIndex > 0 ? scopes.value : null;
+  scopes.replaceChildren(...data.scopes.map(({name,entries}, i) =>
+    new Option(i + ' · ' + name + ' (' + entries.length + ')', String(i))).reverse());
+  if (previous !== null && Number(previous) < scopes.length) scopes.value = previous;
+  byId('dictCount').textContent = data.dicts + ' · top first';
+  bindings();
+  byId('depth').textContent = data.depth + ' · top first';
+  byId('calls').replaceChildren(...data.calls.slice().reverse().map(call => {
+    const location = call.at < 0 ? 'generated' : 'L' + program.line(program.toEditor(call.at));
+    return textNode('li', call.name + ' · ' + location + ' · ' + call.index + '/' + call.length);
+  }));
+}
+
 function buttons() {
   const end = frame && (!frame.next || frame.failure);
-  for (const id of ['step', 'until']) byId(id).disabled = busy || playing || !!end;
+  for (const id of ['step', 'until', 'continue']) byId(id).disabled = busy || playing || !!end;
   byId('back').disabled = busy || playing || !frame?.step;
   play.disabled = !playing && (busy || !!end);
   play.textContent = playing ? 'Pause' : 'Play';
@@ -87,7 +144,7 @@ function clear() {
   removePreview();
   frame = undefined;
   view.focus(-1);
-  for (const key of ['position', 'stack', 'size', 'bindings', 'state']) byId(key).replaceChildren();
+  for (const key of ['position', 'stack', 'size', 'bindings', 'state', 'scopes', 'calls', 'depth', 'dictCount']) byId(key).replaceChildren();
   status.className = '';
   status.textContent = 'Edited · Render to update';
   buttons();
@@ -107,24 +164,28 @@ function numbers(text) {
   return text.split(' ').map(value => Number(Number(value).toFixed(4))).join(' ');
 }
 function inspect(data) {
+  data.offset = program.toEditor(data.offset);
   frame = data;
   view.focus(data.offset);
-  const line = data.offset < 0 ? '' : ' · Line ' + code.value.slice(0, data.offset).split('\n').length;
+  const line = data.offset < 0 ? '' : ' · Line ' + program.line(data.offset);
   byId('position').textContent = 'Step ' + data.step + line +
-    (data.failure ? ' · Error' : data.next ? ' · Next ' + data.next : ' · Finished');
+    (data.hit ? ' · Breakpoint' : '') + (data.failure ? ' · Error' : data.next ? ' · Next ' + data.next : ' · Finished');
   byId('size').textContent = data.count + ' · top first';
   byId('stack').replaceChildren(...data.stack.map(item => textNode('li', item)));
   byId('stack').scrollTop = 0;
-  byId('bindings').textContent = data.bindings.join('\n');
+  inspectStacks(data);
   const facts = {Procedures: data.depth, Dictionaries: data.dicts, 'Budget left': data.remaining,
     'Line width': numbers(data.width), RGB: numbers(data.color), CTM: numbers(data.matrix)};
   byId('state').replaceChildren(...Object.entries(facts).flatMap(([key, value]) =>
     [textNode('dt', key), textNode('dd', value)]));
-  if (data.failure || !data.next) pause();
-  if (playing) playback = setTimeout(() => seek(data.step + Number(byId('speed').value)), 180);
+  if (data.hit || data.failure || !data.next) pause();
+  if (playing) playback = setTimeout(advance, 180);
   buttons();
 }
-function seek(step, stopAt = -1) {
+function advance() {
+  seek(frame ? frame.step + Number(byId('speed').value) : 0, [...stops.keys()]);
+}
+function seek(step, targets = []) {
   if (busy) return;
   if (!code.value.trim()) return fail('Enter a PostScript program.');
   busy = true;
@@ -155,8 +216,9 @@ function seek(step, stopAt = -1) {
       status.textContent = data.failure || (debug.checked ? 'Debug preview · ' : 'Rendered · ') +
         engine.selectedOptions[0].textContent;
     };
-    current.postMessage({id: 1, source: code.value, engine: engine.value, step, stop: stopAt,
-      options: {width: 480, height: 480, budget: 100000}});
+    current.postMessage({id: 1, source: program.raw, engine: engine.value, step,
+      stops: targets.map(program.toSource), resume: frame ? frame.step + 1 : 0,
+      options: {...viewport(), budget: 100000}});
   } catch (error) {
     fail(error.message);
   }
@@ -166,13 +228,62 @@ function restart() {
   seek(0);
 }
 function reset() {
-  code.value = examples[example.selectedIndex];
+  clear();
+  stops.clear();
+  filter.value = '';
+  const raw = opened ? opened.raw : examples[example.selectedIndex];
+  setProgram(raw);
+  code.value = raw;
   code.scrollTop = code.scrollLeft = 0;
   view.refresh();
-  restart();
+  showStops();
+  if (opened) {
+    note.hidden = false;
+    note.textContent = opened.name + ' · local file · ' +
+      (program.viewport ? 'DSC bounds' : 'default page size');
+    status.textContent = 'Ready. Only run files you trust.';
+  } else {
+    note.hidden = true;
+    restart();
+  }
 }
-example.onchange = byId('reset').onclick = reset;
-engine.onchange = byId('first').onclick = restart;
+byId('reset').onclick = reset;
+example.onchange = () => { pendingFile++; opened = undefined; reset(); };
+byId('open').onclick = () => byId('file').click();
+byId('file').onchange = async event => {
+  const file = event.target.files[0];
+  event.target.value = '';
+  if (!file) return;
+  const request = ++pendingFile;
+  try {
+    const raw = await readProgram(file);
+    if (pendingFile !== request) return;
+    opened = {name: file.name, raw};
+    example.selectedIndex = examples.length;
+    reset();
+  } catch (error) {
+    if (pendingFile !== request) return;
+    note.hidden = false;
+    note.textContent = error.message;
+  }
+};
+byId('toggle').onclick = toggleStop;
+byId('removeAll').onclick = () => {stops.clear(); showStops();};
+byId('continue').onclick = () => seek(100000, [...stops.keys()]);
+scopes.onchange = filter.oninput = bindings;
+code.onkeydown = event => {
+  if (debug.checked && event.key === 'F9') {
+    event.preventDefault();
+    toggleStop();
+  }
+};
+function changeMode() {
+  if (!opened || debug.checked) return restart();
+  clear();
+  status.textContent = 'Ready. Only run files you trust.';
+}
+byId('first').onclick = restart;
+engine.onchange = changeMode;
 run.onclick = () => {
   stop();
   seek(100000);
@@ -180,8 +291,9 @@ run.onclick = () => {
 debug.onchange = () => {
   document.body.classList.toggle('debugging', debug.checked);
   for (const id of ['controls','inspector','guide']) byId(id).hidden = !debug.checked;
+  showStops();
   run.textContent = debug.checked ? 'Run to end' : '▶ Render';
-  restart();
+  changeMode();
 };
 byId('step').onclick = () => seek((frame?.step ?? -1) + 1);
 byId('back').onclick = () => seek(frame.step - 1);
@@ -191,15 +303,24 @@ byId('until').onclick = () => {
     status.textContent = 'Place the caret on an executable token.';
     return;
   }
-  seek((frame?.step ?? -1) + 1, offset);
+  seek(100000, [...stops.keys(), offset]);
 };
 play.onclick = () => {
   if (playing) return pause();
   playing = true;
-  seek(frame ? frame.step + Number(byId('speed').value) : 0);
+  advance();
 };
-code.oninput = clear;
+code.oninput = () => {
+  pendingFile++;
+  clear();
+  setProgram(code.value);
+  if (stops.size) {
+    stops.clear();
+    showStops();
+    status.textContent = 'Edited · Breakpoints cleared';
+  }
+};
 fetch('./engine/package.json').then(r => r.json()).then(pkg => {
-  byId('version').textContent = 'JavaPostScript ' + pkg.version;
+  byId('version').textContent = 'Render · npm ' + pkg.version + ' · Debug · Pages source build';
 });
 reset();

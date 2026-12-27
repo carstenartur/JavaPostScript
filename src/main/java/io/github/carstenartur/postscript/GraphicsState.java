@@ -119,6 +119,11 @@ final class GraphicsState {
     GraphicsState(Runnable tick,java.util.function.Consumer<Page> pageSink) {this(tick,pageSink,null);}
     GraphicsState(Runnable tick,java.util.function.Consumer<Page> pageSink,CmykColorTransform cmykTransform) {this.tick=tick;this.pageSink=pageSink;this.cmykTransform=cmykTransform;}
     private final List<Page> pages=new ArrayList<>();
+    /** The in-progress page, or the last completed page just after showpage. */
+    Page debugPage() {
+        return !pages.isEmpty() && drawings.isEmpty() ? pages.getLast()
+                : new Page(drawings,device.media()==null?null:device.physicalPageSize(),device.sides());
+    }
     Page page() {
         if(pages.size()>1||(!pages.isEmpty()&&!drawings.isEmpty()&&!copiedUnchanged)) throw new IllegalArgumentException("multiple pages: use renderPages");
         return pages.isEmpty()?new Page(drawings,device.media()==null?null:device.physicalPageSize(),device.sides()):pages.getFirst();
