@@ -604,3 +604,214 @@ selection by reading only one scanline on pages 1–6 gave a total
 of 3.619 s for two forward runs and 9.207 s for two replay runs in
 Wasm. That microbenchmark excludes job initialization on the forward
 path and does not measure full-page delivery.
+
+### One optional navigation checkpoint
+
+`pinRasterPage(maxUnits)` keeps one page and transfers ownership of its
+resumable cursor to the checkpoint. Call it after selecting the page
+to revisit. It returns false for a closed cursor or a state over the
+requested limit. The limit accepts 1 through 4,000,000 logical local
+and global PostScript VM units. It is an admission check, not a byte
+limit on graphics, fonts, the lexer, the rendered page or browser heap.
+The source is shared. At most one extra interpreter state and one
+additional page model are retained. The pin contains no output bands.
+
+```js
+mod.openRasterJob(source, 120000000, width, height, 600)
+try {
+    mod.selectRasterPage(17)
+    const pinned = mod.pinRasterPage(4000000)
+    mod.selectRasterPage(22)
+    const status = mod.selectRasterPage(17)
+    if (pinned && status !== 3) throw Error('Expected checkpoint')
+    mod.selectRasterPage(18)
+} finally {
+    mod.clearRasterPage()
+}
+```
+
+Status 3 means the checkpoint was consumed directly or used to advance
+to a later page. The next forward selection after pinning must replay
+from the beginning. On restore the pinned interpreter becomes the live
+one. There are no shallow copies of mutable PostScript dictionaries,
+filters or operand stacks. A successful new pin replaces the previous
+one. Use `dropRasterCheckpoint()` to discard it. Clearing the job,
+changing the font or CMYK configuration, or opening another job also
+releases it. For one-way reading leave pinning off.
+
+The ordinary API still caps the job at 120 million operations.
+`openTrustedRasterJob` is an explicit opt-in for trusted local inputs
+with a maximum of 600 million operations per execution. It retains the
+existing input, image and device limits. Do not select this mode based
+on metadata in an uploaded document. Keep the worker deadline and
+cancellation policy outside the interpreter.
+
+#### Reproduce the long-job checks
+
+For the combined manifest append the extra 250 entries after the
+original 1,000, with the same digest-addressed files directory. In a
+fresh directory generate separate case lists. The Linux limit for a
+whole Ghostscript job is now 3,600 CPU seconds. Individual selected
+pages retain their previous limit.
+
+```sh
+python "$scripts/reference-raster-pages.py" mid.tsv --whole 165 160
+python "$scripts/reference-raster-pages.py" long.tsv --whole 1000
+python "$scripts/check-raster-corpus.py" "$modules" --fonts faces.bin \
+    --cmyk cmyk21.bin --old-space-mib 256 --runtime wasm --complete \
+    --cases long.tsv --trusted-job --budget 600000000 > long-wasm.jsonl
+```
+
+For the Java comparison compile WholeRaster600.java as described above.
+For input 1000 set `-Dbenchmark.trusted=true` on the JVM. Pipe all
+1,089 RGB frames to one JVM. For example, with Bash, zstd and a class
+path CP including the compiled benchmark, browser classes and TeaVM JSO:
+
+```bash
+set -o pipefail
+name=$(awk 'NR==1001 { print $1 }' 72.tsv)
+prefix=gs98/600-${name#files/}
+refs=("$prefix.zst")
+for ((i=2; i<=1089; i++)); do refs+=("$prefix-p$i.zst"); done
+zstd -qdc "${refs[@]}" | java -Xmx224m -Dbenchmark.trusted=true -cp "$CP" \
+    WholeRaster600 1000 1089 faces.bin cmyk21.bin > j1000.jsonl
+```
+
+The long-job comparison exits nonzero for the exact white page.
+Inspect its result after the process has finished. The verifier
+checks the order against the reference manifest, input digests, pass
+flags and aggregate metric equality across runs. It reports exact white
+pairs separately and still returns nonzero. A missing row, extra page
+or renderer error is a failure.
+
+```sh
+python "$scripts/verify-whole-raster.py" long.tsv j1000.jsonl long-wasm.jsonl
+```
+
+For an isolated interpreter recording, compile ProfileSelection.java
+on the same class path. It targets the fixed 596 × 842 point device
+used for original input 195. No reference transfer or bands are timed.
+
+```sh
+java -Xmx160m -XX:ActiveProcessorCount=1 \
+    -XX:StartFlightRecording=filename=selection.jfr,settings=profile,dumponexit=true \
+    -cp "$CP" ProfileSelection "$(awk 'NR==196{print $1}' 72.tsv)" faces.bin cmyk21.bin 52 5
+jfr view hot-methods selection.jfr
+jfr view allocation-by-site selection.jfr
+```
+
+### Navigation and Ghostscript measurements, 27 December 2026
+
+The first-page test used a single Chromium 138 Wasm process per corpus,
+31 packed URW faces, the 21-point CMYK table, 192-row bands and
+`--old-space-mib 256`. Input digests were checked across both sets.
+The earlier parallel attempt lost browser tabs and was discarded.
+The fresh serial run passed **1,250/1,250** with zero execution errors.
+Maximum normalized RGB MAE was 1.359064% and maximum relative error
+15.215363%. Median timed delivery was 122.75 ms and p95 was 1,247.80 ms.
+Peak PSS was 580.1 MiB for the first 1,000 and 604.7 MiB for the extra
+250. The latter is close to the previously reported 603.9 MiB. This
+observation warrants tracking. It does not isolate a cause or demonstrate
+an accumulating leak. No checkpoint is created by the first-page path.
+
+#### Effect of a single pin
+
+Use a two-column cases file for index 450 with pages 17, 22, 17, 18, 19.
+Run `--navigate` with and without `--pin-after 1`. Each runtime used four
+fresh Chromium processes in plain, pinned, pinned, plain order with
+the same memory settings and images. Each of the 40 page comparisons
+passed. The return to page 17 restored the interpreter on each pinned
+run and page 18 continued from that state. Values are two-run means.
+
+| Runtime | Pin | Return selection ms | Return with bands ms | Entire trace ms | Peak PSS MiB |
+| --- | --- | ---: | ---: | ---: | ---: |
+| JS | Off | 465.70 | 755.05 | 2589.75 | 426.40 |
+| JS | On | 0.15 | 257.35 | 2610.10 | 429.25 |
+| Wasm | Off | 175.25 | 701.10 | 3233.45 | 429.35 |
+| Wasm | On | 0.05 | 535.85 | 3201.60 | 432.45 |
+
+Selection values near zero are at browser timer resolution.
+The pin moves work to the first forward request. The round-trip
+time changed by less than 1% in both runtimes. This is a latency
+trade-off for an explicit bookmark. It is not a throughput improvement.
+
+#### Profiling input 195
+
+In the JFR capture of the full JVM test, WholeRaster600.main accounted
+for 69.06% of execution samples, including the comparison loop. Array
+copy and BandReader.read accounted for 45.70% and 45.62% of sampled
+allocation pressure respectively. This harness reads a binary RGBA
+String. The browser uses a packed sink. Do not extrapolate the allocation
+profile to that sink.
+
+With raster delivery and comparison removed, five 52-page passes on
+one JVM took 2673, 2360, 2138, 2067 and 1947 ms for selection. Of 805
+execution samples, 201 (24.97%) landed in IdentityHashMap.containsKey,
+often during object access checks. protectedOperator and runProcedure
+accounted for 9.81% and 6.71%. Preserve per-object access semantics
+and invalidation on restore when evaluating any cache here.
+
+| 52-page job | Selection s | Raster and transfer s | Timed sum s |
+| --- | ---: | ---: | ---: |
+| JVM with JFR | 2.756 | 13.305 | 16.062 |
+| JS | 71.216 | 12.353 | 83.569 |
+| Wasm GC | 97.065 | 26.584 | 123.650 |
+
+The largest difference on this job was in interpretation. Both browser
+paths also use the same packed pixel protocol, but the JS build was
+faster transferring these bands. Browser runs overlapped other document
+checks. These samples do not establish which runtime is faster on an
+idle machine or identify a specific V8 optimization failure.
+
+See the [input and output roadmap](input-output-roadmap.md) for shared
+job lifecycle, capabilities, resource limits and semantic events.
+
+#### Results for all seven jobs
+
+Ghostscript 10.05.1 emitted 1,410 pages. Original indices 352, 703,
+450, 195, 165 and 160 emitted 5, 4, 22, 52, 74 and 164 pages
+respectively. All 321 passed in each runtime. Extra index zero
+(combined index 1000) is one 1,089-page document. Page 300 is an
+intermediate position in that job. Its first 300 pages scored 299/300.
+
+| Full 1,089-page job | Strict passes | Exact blank pairs | Other failures | Peak PSS MiB |
+| --- | ---: | ---: | ---: | ---: |
+| JVM | 1,088 | 1 | 0 | 209.3 |
+| Chromium Wasm | 1,088 | 1 | 0 | 429.8 |
+| Chromium JS, three segments | 1,088 | 1 | 0 | 474.1 |
+
+Page two had zero reference ink, zero output ink and zero MAE.
+It fails the existing nonblank condition. Each runtime scored
+1,409/1,410. All 1,410 triples of MAE, relative error and output ink
+mass matched across runtimes. Maximum errors were 0.441179% and
+12.815342%. The seven jobs are a subset of the first-page corpus.
+
+The JVM and the successful Wasm run each executed the long document
+in one pass. An earlier concurrent Wasm start crashed on page one.
+A JS tab crashed on page 397 with a 256 MiB V8 old-space cap. With
+512 MiB and per-page memory tracing, completed JS ranges were 1–313,
+314–342 and 343–1089. A first attempt to resume at 314 also lost its
+tab. Each resumed run replayed the program from the beginning and the
+last range verified EOF. JS therefore has complete page coverage but
+no demonstrated uninterrupted pass on this job.
+
+To reproduce a suffix, append `--resume-at 343 --trace-memory` to the
+trusted full-job command using the original cases file. Use
+`--runtime js --old-space-mib 512` for the diagnostic JS settings.
+Preserve failed attempts separately. Concatenate only completed rows
+in page order, never substitute a different runtime or drop a failed
+pixel comparison, and audit the combined result with verify-whole-raster.py.
+
+In the last JS segment median browser tree PSS was 346.75 MiB on its
+first 100 pages and 263.53 MiB on its last 100. Median Chromium
+performance.memory.usedJSHeapSize was 52.47 and 52.99 MiB. These
+snapshots show no sustained rise in this segment. The host OOM counter
+increased during a failed attempt. It cannot identify the victim.
+The cause of the tab failures remains unresolved.
+
+Timed selection plus band delivery across all seven jobs totalled
+283.104 s on the JVM, 988.177 s in Wasm and 1095.021 s in JS.
+These are sums for completed comparisons, including restart costs
+on the selected JS ranges. They exclude failed attempts and comparison
+time. Jobs overlapped and some runs included profiling. Use them as
+diagnostics, not as controlled throughput rankings.

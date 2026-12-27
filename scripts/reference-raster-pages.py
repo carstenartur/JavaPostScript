@@ -22,7 +22,7 @@ def geometry(row):
 def complete(row, directory):
     # One uninterrupted Ghostscript job. No page ranges or artificial showpage.
     source, x, y, w, h = geometry(row)
-    cmd = ['prlimit', '--as=1000000000', '--cpu=300', '--',
+    cmd = ['prlimit', '--as=1000000000', '--cpu=3600', '--',
            'gs', '-q', '-dSAFER', '-dBATCH', '-dNOPAUSE', '-dFIXEDMEDIA',
            '-dNumRenderingThreads=1', '-sDEVICE=ppmraw', '-dGraphicsAlphaBits=4',
            '-dTextAlphaBits=4', '-r600', f'-g{w}x{h}', '-sOutputFile=-',

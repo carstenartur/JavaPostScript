@@ -314,6 +314,11 @@ public final class Interpreter {
             if(++emitted==requested)selected=page;
         }
         public boolean canAdvance(){return state!=null;}
+        /** Logical PostScript VM units, not resident heap bytes. */
+        public long liveVmUnits(){
+            if(state==null)throw new IllegalStateException("Closed page cursor");
+            return state.allocatedUnits+state.globalUnits;
+        }
         public GraphicsModel.Page advanceTo(int number){
             var page=advanceOrNull(number);
             if(page==null)throw error("missing page");

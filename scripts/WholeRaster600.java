@@ -20,7 +20,9 @@ class WholeRaster600 {
         var prefix = x==0 && y==0 ? "" : -x+" "+(-y)+" translate\n";
         BrowserApi.setRasterFonts(binary(args[2]));
         BrowserApi.setRasterCmyk(21,binary(args[3]));
-        BrowserApi.openRasterJob(prefix+binary(row[0]),120_000_000,w,h,600);
+        if(Boolean.getBoolean("benchmark.trusted"))
+            BrowserApi.openTrustedRasterJob(prefix+binary(row[0]),600_000_000,w,h,600);
+        else BrowserApi.openRasterJob(prefix+binary(row[0]),120_000_000,w,h,600);
         var reference = new byte[3*w*192];
         boolean passed = true;
         for(int page=1; page<=pages; page++){

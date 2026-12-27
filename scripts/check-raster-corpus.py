@@ -23,6 +23,10 @@ faces = parser.add_mutually_exclusive_group()
 faces.add_argument('--fonts', type=Path)
 faces.add_argument('--base35', type=Path, help='local URW Base35 OTF directory')
 parser.add_argument('--cmyk', type=Path, help='optional 21^4 sampled CMYK table')
+parser.add_argument('--resume-at', type=int,
+                    help='explicitly render a suffix of a single complete job after replaying earlier pages')
+parser.add_argument('--pin-after', type=int, help='pin once after this one-based navigation request')
+parser.add_argument('--trusted-job', action='store_true', help='allow up to 600M operations for trusted navigation jobs')
 parser.add_argument('--budget', type=int, default=120_000_000)
 parser.add_argument('--rows', type=int, default=192)
 parser.add_argument('--runtime', choices=['js','wasm'], default='wasm')
@@ -32,6 +36,8 @@ mode.add_argument('--navigate', action='store_true',
                     help='reuse the interpreter for contiguous requests to the same input')
 mode.add_argument('--complete', action='store_true', help='navigate consecutive pages and verify EOF')
 parser.add_argument('--old-space-mib', type=int, help='Chromium V8 old-space cap in MiB')
+parser.add_argument('--trace-memory', action='store_true',
+                    help='sample Chromium PSS and performance.memory at each completed page')
 parser.add_argument('--measure', action='store_true', help='use AFP tools/measure_process.py on PYTHONPATH')
 selection = parser.add_mutually_exclusive_group()
 selection.add_argument('--indices', type=int, nargs='+')
@@ -39,6 +45,10 @@ selection.add_argument('--cases', type=Path, help='two columns: zero-based docum
 parser.add_argument('--start', type=int, default=0)
 parser.add_argument('--step', type=int, default=1)
 args = parser.parse_args()
+if args.pin_after is not None and (not args.navigate or args.pin_after < 1):
+    parser.error('--pin-after requires --navigate and a positive request number')
+if args.trusted_job and not (args.complete or args.navigate):
+    parser.error('--trusted-job requires --complete or --navigate')
 if args.complete:
     args.navigate = True
     if not args.cases:
@@ -60,6 +70,17 @@ if args.cases:
             previous = index
 else:
     jobs = [(i,1) for i in args.indices or range(args.start,len(rows),args.step)]
+
+
+if args.resume_at is not None:
+    if (not args.complete or len({i for i, _ in jobs}) != 1
+            or not 1 <= args.resume_at <= len(jobs)):
+        parser.error('--resume-at requires an existing page in one complete job')
+    # Print the suffix only. The first request replays the original program.
+    # Combine with the audited prefix before verifying complete coverage.
+    jobs = jobs[args.resume_at-1:]
+if args.pin_after is not None and args.pin_after > len(jobs):
+    parser.error('Checkpoint request exceeds trace length')
 
 
 def extent(points):
@@ -148,6 +169,9 @@ class Handler(BaseHTTPRequestHandler):
 with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server, sync_playwright() as pw:
     Thread(target=server.serve_forever, daemon=True).start()
     flags = []
+    if args.trace_memory:
+        args.measure = True
+        flags.append('--enable-precise-memory-info')
     if args.old_space_mib is not None:
         if args.old_space_mib < 1:
             parser.error('Invalid old-space size')
@@ -196,13 +220,14 @@ with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server, sync_playwright()
             active = None
         filename, x, y, width, height = rows[n]
         try:
-            result = page.evaluate(r"""async ([n,x,y,w,h,budget,rows,number,navigate,opened,last])=>{
+            result = page.evaluate(r"""async ([n,x,y,w,h,budget,rows,number,navigate,opened,trusted,pin,last])=>{
                 const source=opened?null:((x||y)?(-x)+' '+(-y)+' translate\n':'')+await binary('/s'+n)
                 const start=performance.now()
                 let navigation='standalone'
                 if(navigate){
-                    if(!opened)mod.openRasterJob(source,budget,w,h,600)
-                    navigation=['start','resume','repeat'][mod.selectRasterPage(number)]
+                    if(!opened)(trusted?mod.openTrustedRasterJob:mod.openRasterJob)(source,budget,w,h,600)
+                    navigation=['start','resume','repeat','restore'][mod.selectRasterPage(number)]
+                    if(pin && !mod.pinRasterPage(4000000))throw Error('Checkpoint unavailable')
                 }else if(number===1)mod.openFirstRaster(source,budget,w,h,600)
                 else mod.openRasterPage(source,budget,w,h,600,number)
                 let ms=performance.now()-start,error=0,ink=0,mass=0,reader,chunk,offset=0
@@ -258,7 +283,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server, sync_playwright()
                 // Relative error is undefined on blank references. Keep the nonblank gate.
                 if(ink===0)return {navigation,ms,openMs,bandMs:ms-openMs,mae,inkError:null,mass,blankReference:true,pass:false}
                 return {navigation,ms,openMs,bandMs:ms-openMs,mae,inkError:error/ink,mass,pass:mae<=.02 && error<=ink*.2 && mass>0}
-            }""", [ordinal, int(x), int(y), extent(width), extent(height), args.budget, args.rows, number, args.navigate, args.navigate and active==n,
+            }""", [ordinal, int(x), int(y), extent(width), extent(height), args.budget, args.rows, number, args.navigate, args.navigate and active==n, args.trusted_job, ordinal+1==args.pin_after,
                    args.complete and (ordinal+1==len(jobs) or jobs[ordinal+1][0]!=n)])
             active = n
         except Exception as exc:
@@ -266,6 +291,14 @@ with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server, sync_playwright()
             active = None
             if page.is_closed() or 'crashed' in str(exc):
                 page = None
+        if args.trace_memory and 'error' not in result:
+            # Snapshot outside the timed interval. Process exits can race the scan.
+            try:
+                tree = [peaks.root, *peaks.root.children(recursive=True)]
+                result['pssBytes'] = sum(proc.memory_full_info().pss for proc in tree)
+            except (psutil.Error, OSError):
+                result['pssBytes'] = None
+            result['jsHeapBytes'] = page.evaluate('performance.memory?.usedJSHeapSize ?? null')
         failures += not result['pass']
         print(json.dumps({'index': n, 'file': filename, 'page': number, **result}), flush=True)
         if args.complete and 'error' in result:
