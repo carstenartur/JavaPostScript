@@ -7,8 +7,12 @@ TeaVM 0.17.1 and generates ES modules and WebAssembly GC.
 ## Install the browser package
 
 ```sh
-npm install --save-exact @carstenhammer/java-postscript@0.1.0-alpha.4
+npm install --save-exact @carstenhammer/java-postscript@0.1.0-alpha.5
 ```
+
+The 0.1.0-alpha.5 npm package provides the JavaScript and Wasm engines.
+The optional [Java plugins for FOP and ImageIO](https://github.com/carstenartur/JavaPostScript/releases/tag/v0.1.0-alpha.5)
+are separate downloads for JVM applications.
 
 Version 0.1.0-alpha.4 includes the revised CIDFontType 0 reader. In Hex
 `StartData`, terminate the payload with `>` and give its decoded byte count.

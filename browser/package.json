@@ -1,6 +1,6 @@
 {
   "name": "@carstenhammer/java-postscript",
-  "version": "0.1.0-alpha.4",
+  "version": "0.1.0-alpha.5",
   "description": "Browser and WebAssembly GC build of the JavaPostScript interpreter",
   "type": "module",
   "license": "MIT",
@@ -36,7 +36,7 @@
     "prepack": "node --test test.mjs"
   },
   "devDependencies": {
-    "playwright": "1.62.1"
+    "playwright": "1.66.1"
   },
   "engines": {
     "node": ">=22"

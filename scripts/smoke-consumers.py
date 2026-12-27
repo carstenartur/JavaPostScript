@@ -32,6 +32,10 @@ public final class Render {
     }
 }
 """, encoding="utf-8")
+    subprocess.run(["java", "-Xmx256m", "-Djava.awt.headless=true", "-cp",
+                    stage / f"java-postscript-imageio-{version}.jar",
+                    root / "java-postscript-imageio/integration/Standalone.java"],
+                   cwd=java, timeout=90, check=True)
     svg = subprocess.check_output(["java", "--class-path", jar, "Render.java", program],
                                   cwd=java, timeout=60, text=True)
     if "<path " not in svg:
