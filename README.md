@@ -14,6 +14,16 @@ the same Java interpreter. See the [API guide](docs/USER_GUIDE.md)
 for multi-page documents and the [browser examples](browser/README.md)
 for workers and fonts.
 
+> **AI-assisted development.** Carsten Hammer directs the project and
+> approves releases. OpenAI ChatGPT and Codex have contributed extensively
+> to architecture, implementation, testing, performance analysis and
+> documentation. See [how AI is used](AI-DEVELOPMENT.md).
+>
+> JavaPostScript is an independent Java implementation. We use published
+> specifications and compare rendered output with Ghostscript. See
+> [implementation provenance](CLEANROOM.md) and the
+> [CIDFont review](docs/CID-PROVENANCE.md).
+
 **Experimental release [0.1.0-alpha.3](https://github.com/carstenartur/JavaPostScript/releases/tag/v0.1.0-alpha.3).**
 The interpreter supports a [subset of PostScript Levels 1–3](docs/CONFORMANCE.md).
 Test representative documents for text layout, color and geometry.

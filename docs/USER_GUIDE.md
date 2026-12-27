@@ -58,15 +58,22 @@ Use a nonempty buffer with readstring. A zero-length buffer raises rangecheck.
 For CIDFontType 2, CIDMap can hold a sequence of strings. Glyph IDs can
 cross string boundaries within a GDBytes entry.
 
-Use a streaming entry point for currentfile and CIDFont StartData.
+Use a streaming entry point for `currentfile` and CIDFont `StartData`.
+Open the CIDInit procset and then the font dictionary. For Binary, put a
+single ASCII space after `StartData`, then the exact payload. The scanner
+also accepts a line break for compatibility. For Hex, count decoded bytes,
+end the data with `>` and allow one trailing hex digit to supply the high
+nibble of the final byte. For example, `(Hex) 2 StartData AB C>` yields
+`AB C0`. The [revised reader](CID-PROVENANCE.md) on main rejects missing
+terminators and extra digits. The alpha.3 release predates these fixes.
+
 The eexec operator accepts the current input, readable strings, filters
 and virtual input files. Its initial dictionary is the read-only systemdict.
 Use an explicit writable scope such as `userdict begin /x 42 def end`
 in the font program for definitions that must be visible to the caller.
 For Type 1 eexec, supply binary or ASCII hexadecimal data after the
 separator. Four initial hex digits select hex input. This reads a PostScript
-stream and does not unpack a PFB container. Keep the byte count in decoded
-bytes for Hex StartData. ReusableStreamDecode
+stream and does not unpack a PFB container. ReusableStreamDecode
 buffers a bounded source for fileposition, setfileposition and resetfile.
 SubFileDecode can delimit an embedded stream before buffering it.
 Use `<< /CloseSource true >>` with a streaming decode filter to release an

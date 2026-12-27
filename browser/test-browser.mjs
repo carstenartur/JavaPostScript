@@ -114,7 +114,7 @@ try {
     const spot = '[/Separation /Spot /DeviceRGB {1 exch sub 0 0}] setcolorspace .25 setcolor 0 0 10 10 rectfill';
     const binaryTokens = new Uint8Array([0x88,0,0x88,0,0x88,10,0x88,10,...new TextEncoder().encode(' rectfill')]);
     const indexedImage = '[/Indexed /DeviceRGB 1 <FF000000FF00>] setcolorspace << /ImageType 1 /Width 2 /Height 1 /BitsPerComponent 1 /Decode [0 1] /ImageMatrix [.1 0 0 -.05 0 1] /DataSource <40> >> image';
-    const streamFont = '/CIDInit /ProcSet findresource begin 12 dict begin /CIDFontName /C def /CIDFontType 0 def /CIDCount 1 def /FDBytes 0 def /GDBytes 1 def /FDArray [<< /Private << /lenIV -1 /SubrCount 1 /SubrMapOffset 2 /SDBytes 1 >> >>] def (Hex) 12 StartData\n0407070c8b0a0e8bf8880d0b>\n/F /Identity-H [/C] composefont 10 scalefont setfont 0 0 <0000> stringwidth pop 10 rectfill';
+    const streamFont = '/CIDInit /ProcSet findresource begin 12 dict begin /CIDFontName /C def /CIDFontType 0 def /CIDCount 1 def /FDBytes 0 def /GDBytes 1 def /FDArray [<< /Private << /lenIV -1 /SubrCount 1 /SubrMapOffset 2 /SDBytes 1 >> >>] def (Hex) 13 StartData\n0407070c8b0a0e8bf8880d0b F>\n/F /Identity-H [/C] composefont 10 scalefont setfont 0 0 <0000> stringwidth pop 10 rectfill';
     const executable = '(0 0 10 10 rectfill) cvx exec';
     const interpolated = indexedImage.replace('/ImageType 1','/ImageType 1 /Interpolate true');
     const verticalType1 = '/C0 << /CIDFontType 0 /CIDCount 1 /FDBytes 0 /GDBytes 1 /FDArray [<< /Private << /lenIV -1 >> >>] /GlyphData <020a8b8b8bfe7c0c070e> >> /CIDFont defineresource pop /F /Identity-V [/C0] composefont 10 scalefont setfont 0 0 10 <0000> stringwidth neg exch pop rectfill';

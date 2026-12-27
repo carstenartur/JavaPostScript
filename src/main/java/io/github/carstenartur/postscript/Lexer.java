@@ -13,7 +13,7 @@ public final class Lexer {
     public enum Kind { NUMBER, NAME, LITERAL_NAME, IMMEDIATE_NAME, STRING, DELIMITER, BINARY }
     public record Token(Kind kind, String text, int offset) {}
     private Lexer() {}
-    private static boolean space(char c) {
+    static boolean space(char c) {
         return c == 0 || c == 9 || c == 10 || c == 12 || c == 13 || c == 32;
     }
     private static boolean delimiter(char c) { return "()<>[]{}/%".indexOf(c) >= 0; }

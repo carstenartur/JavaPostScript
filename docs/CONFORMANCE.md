@@ -189,7 +189,8 @@ includes the following limitations.
   usefont and usecmap. TrueType vertical metrics use vhea/vmtx. A bounded
   CIDFontType 0 path accepts direct GlyphData Type 1 charstrings with FDArray
   and CIDMapOffset. Streaming Binary and Hex StartData and Private SubrMap
-  offsets are supported. Type 0 Identity-V uses explicit sbw displacement.
+  offsets are supported. See [CID data handling](CID-PROVENANCE.md)
+  for decoding, validation and storage limits. Type 0 Identity-V uses explicit sbw displacement.
   For embedded glyf fonts, VariationAxes selects a bounded runtime instance.
   See [font limits](USER_GUIDE.md#variable-truetype-fonts) for metric limitations.
   A [preprocessing helper](USER_GUIDE.md#variable-truetype-fonts) pins glyf axes. CIDMap string, array or numeric offset mapping is
