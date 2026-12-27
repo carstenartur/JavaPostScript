@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; img-src blob:; style-src 'self'; base-uri 'none'; form-action 'none'">
+<title>PostScript playground · JavaPostScript</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+<header><strong>JavaPostScript</strong><nav><a href="https://github.com/carstenartur/JavaPostScript/blob/main/docs/CONFORMANCE.md">Operators</a>
+<a href="https://github.com/carstenartur/JavaPostScript">GitHub ↗</a></nav></header>
+<main>
+<h1>PostScript playground</h1>
+<p>Edit a program and render it locally in your browser. Your code stays on this device.</p>
+<div class="bar">
+<label>Example <select id="example"><option>Orbit</option><option>Signal</option><option>Steps</option></select></label>
+<label>Engine <select id="engine"><option value="js">JavaScript</option><option value="wasm">WebAssembly GC</option></select></label>
+<button id="run">▶ Render</button>
+</div>
+<div class="panels">
+<section><h2><label for="code">PostScript</label><button id="reset">Reset</button></h2>
+<textarea id="code" maxlength="50000" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea></section>
+<section><h2>Preview <span>480 × 480 pt</span></h2>
+<div class="sheet"><img id="image" hidden alt="Rendered PostScript"></div></section>
+</div>
+<div class="bar"><output id="status" role="status">Loading renderer…</output>
+<a id="save" download="drawing.svg" hidden>Download SVG ↓</a></div>
+<p>Use trusted examples. The worker stops after 5 seconds or 100,000 instructions. Complex programs can exhaust browser memory. Only part of PostScript is supported.</p>
+<footer><span id="version"></span> · <a href="engine/LICENSE">License</a> · <a href="engine/THIRD_PARTY_NOTICES.md">Third-party notices</a></footer>
+</main></html>

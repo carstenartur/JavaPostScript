@@ -1,0 +1,7 @@
+{
+  "name": "java-postscript-demo",
+  "private": true,
+  "dependencies": {
+    "@carstenhammer/java-postscript": "0.1.0-alpha.2"
+  }
+}

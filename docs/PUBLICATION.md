@@ -32,21 +32,33 @@ a binary release and publication to a package registry are separate decisions.
 
 ## Maven Central readiness
 
-The alpha workflow publishes unsigned GitHub and npm artifacts. A Central
-release needs a separate, signed deployment. Before enabling it, verify
-the `io.github.carstenartur` namespace and the account's publishing allowance
-in the Central Portal. Keep credentials and signing keys outside the repository.
+The [Central workflow](../.github/workflows/central.yml) signs the exact JAR,
+sources, Javadoc and POM from the GitHub release. The version and SHA-256
+of the reviewed ZIP are pinned together. Change both in a reviewed PR for
+each release. Confirm that the release passed CI and the coordinates are unused.
 
-1. Choose an unused version. Check the [Central requirements](https://central.sonatype.org/publish/requirements/)
-   for the POM, license, SCM, developers, sources, Javadoc and signatures.
-2. Build the standalone artifacts and compare the results of two clean
-   builds. Verify that a default Maven consumer needs no unpublished core.
-3. Sign the JAR, sources, Javadoc and POM with the maintainer's published
-   PGP key. Check signatures and checksums before uploading.
-4. Use the [Central publishing plugin](https://central.sonatype.org/publish/publish-portal-maven/)
-   with manual publication. Review validation in the portal, then approve
-   the deployment. Test resolution with an empty Maven repository before
-   replacing the local installation instructions.
+1. Run **Maven Central → verify**. This mode requires no credentials.
+   It verifies the ZIP, internal checksums, coordinates and POM fields,
+   signs with a disposable GPG key and verifies the four detached signatures.
+   The bundle is discarded. Changes to this workflow or its script also
+   trigger this rehearsal on pull requests.
+2. Starting in January 2027, confirm publishing allowance and the
+   namespace `io.github.carstenartur` in Central Portal. Publish the public
+   signing key and check [Central requirements](https://central.sonatype.org/publish/requirements/).
+   Set environment secrets `CENTRAL_USERNAME` and `CENTRAL_PASSWORD` to
+   the two parts of a Central **user token**. Store the ASCII-armored private
+   signing key and its passphrase as `CENTRAL_GPG_KEY` and
+   `CENTRAL_GPG_PASSPHRASE`. Set the environment variable
+   `CENTRAL_GPG_FINGERPRINT` to the full fingerprint without spaces.
+   Use the protected GitHub environment `release`.
+3. Dispatch **stage** on `main` only. It repeats verification, signs in
+   an isolated GPG directory and uploads via the
+   [Portal API](https://central.sonatype.org/publish/publish-portal-api/)
+   in `USER_MANAGED` mode. Review the deployment ID in Central Portal.
+   On a timeout, check the existing deployment before retrying.
+4. Approve publication manually after validation. Test a new Maven consumer
+   with an empty local repository before updating the README. GitHub and
+   npm releases remain independent of Central.
 
 ## Standalone and joint artifacts
 
