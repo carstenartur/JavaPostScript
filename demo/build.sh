@@ -4,3 +4,14 @@ cd "$(dirname "$0")"
 npm ci --ignore-scripts --no-fund --no-audit
 mkdir -p site/engine
 cp -R node_modules/@carstenhammer/java-postscript/{LICENSE,THIRD_PARTY_NOTICES.md,licenses,dist,index.js,worker.js,package.json} site/engine/
+# The released npm archive supplies normal rendering. Debug mode uses this revision.
+mkdir -p site/engine/debug
+cp ../target/browser/{postscript.js,postscript.wasm,classes.wasm-runtime.js} site/engine/debug/
+python3 - <<'PY'
+from pathlib import Path
+import re, json
+source = Path('../src/main/java/io/github/carstenartur/postscript/Interpreter.java').read_text()
+ops = re.findall(r'\b[A-Z][A-Z_0-9]*\("([^"]+)"\)', source.split('enum Opcode')[1].split('UNKNOWN("")')[0])
+assert 'add' in ops and 'setrgbcolor' in ops
+Path('site/engine/operators.js').write_text('export default ' + json.dumps(ops) + ';\n')
+PY

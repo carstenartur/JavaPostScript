@@ -195,6 +195,34 @@ public final class BrowserApi {
         return data;
     }
 
+    /** Fixed-size playground preview. Each line is a field followed by the SVG. */
+    @JSExport
+    public static String debugSvg(String source,int step,int breakpoint){
+        if(source.length()>50000)throw new IllegalArgumentException("source limit");
+        var frame=interpreter(100000).debug(source,step,breakpoint);
+        var matrix=frame.matrix();
+        var rgb=frame.color();
+        var svg=new io.github.carstenartur.postscript.render.SvgRenderer().render(frame.page(),
+                new io.github.carstenartur.postscript.render.Viewport(0,0,480,480));
+        var out=new StringBuilder();
+        out.append(frame.step()).append('\n').append(frame.offset()).append('\n')
+            .append(field(frame.next())).append('\n').append(frame.operands()).append('\n')
+            .append(frame.dictionaries()).append('\n').append(frame.procedures()).append('\n')
+            .append(frame.remaining()).append('\n').append(frame.width()).append('\n')
+            .append(matrix.a()).append(' ').append(matrix.b()).append(' ').append(matrix.c()).append(' ')
+            .append(matrix.d()).append(' ').append(matrix.e()).append(' ').append(matrix.f()).append('\n')
+            .append(rgb.red()).append(' ').append(rgb.green()).append(' ').append(rgb.blue()).append('\n')
+            .append(frame.failure()==null?"":field(frame.failure())).append('\n');
+        for(String item:frame.stack())out.append(field(item)).append('\t');
+        out.append('\n');
+        for(String item:frame.bindings())out.append(field(item)).append('\t');
+        return out.append('\n').append(svg).toString();
+    }
+
+    private static String field(String s){
+        return s.replace('\n',' ').replace('\r',' ').replace('\t',' ');
+    }
+
     @JSExport
     public static String renderSvg(String source,int budget,double x,double y,double width,double height,String fonts,int grid,String samples,boolean nearestMask){
         if(budget<=0||budget>1_000_000||source.length()>1_000_000||width>20000||height>20000)

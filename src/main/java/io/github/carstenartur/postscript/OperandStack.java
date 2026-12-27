@@ -37,6 +37,10 @@ final class OperandStack {
     private void require(int n) {
         if(size<n) throw new IllegalArgumentException("stackunderflow");
     }
+    Object inspect(int depth) {
+        require(depth+1);
+        return valueAt(size-1-depth);
+    }
     Object peek() {
         require(1);return valueAt(size-1);
     }
