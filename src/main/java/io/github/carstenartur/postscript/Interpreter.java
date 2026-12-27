@@ -2207,39 +2207,32 @@ public final class Interpreter {
             return base.concat(matrix(cid.getOrDefault("FontMatrix",List.of(1d,0d,0d,1d,0d,0d))));
         }
         void startCidData(){
-            int size=parameterInt(pop(),0,Math.min(limit,maxSourceChars));String encoding=textOperand(pop());
-            if(input==null||dictionaries.size()<5)throw error("invalidaccess: StartData needs streaming CIDInit");
-            var font=dictionaries.getLast();String key=resourceName(font.get("CIDFontName"));
-            if(integer(font.get("CIDFontType"))!=0)throw error("invalidfont");
-            boolean hex=encoding.equals("Hex");if(!hex&&!encoding.equals("Binary"))throw error("rangecheck");
-            var bytes=allocated(new PsString(size));
-            for(int j=0;j<size;j++){
-                tick();int b=hex?cidHexDigit()*16+cidHexDigit():input.readByte();
-                if(b<0)throw error("ioerror: truncated CID data");bytes.set(j,b);
-            }
-            if(hex){
-                while(input.peekByte()>=0&&input.peekByte()<=32){tick();input.readByte();}
-                if(input.peekByte()=='>')input.readByte();
-            }
-            putDictionary(font,"GlyphData",bytes);putDictionary(category("CIDFont",true,globalAllocation),key,font);
-            leave();leave();
-        }
-        int cidHexDigit(){
-            int b;do{tick();b=input.readByte();}while(b>=0&&b<=32);
-            int digit=Character.digit(b,16);if(digit<0)throw error("ioerror: malformed CID hex");return digit;
+            int length=parameterInt(pop(),0,Math.min(maxSourceChars,limit));
+            String format=textOperand(pop());
+            int depth=dictionaries.size();
+            if(input==null || depth<5 || dictionaries.get(depth-2)!=cidInit)
+                throw error("invalidaccess: StartData needs streaming CIDInit");
+            Dictionary instance=dictionaries.getLast();
+            if(integer(instance.get("CIDFontType"))!=0)throw error("invalidfont");
+            String name=resourceName(instance.get("CIDFontName"));
+            var payload=allocated(new PsString(length));
+            CidData.read(input,payload,format,this::tick);
+            // Register only once the entire declared payload has been validated.
+            putDictionary(instance,"GlyphData",payload);
+            putDictionary(category("CIDFont",true,globalAllocation),name,instance);
+            leave();
+            leave();
         }
         Dictionary cidPrivate(Dictionary priv,String data){
-            int count=parameterInt(priv.getOrDefault("SubrCount",0d),0,Math.min(limit,65535));
+            int count=parameterInt(priv.getOrDefault("SubrCount",0d),0,Math.min(65535,limit));
             if(count==0)return priv;
-            int width=parameterInt(priv.get("SDBytes"),1,4),offset=parameterInt(priv.get("SubrMapOffset"),0,data.length());
-            if((count+1L)*width>data.length()-offset)throw error("invalidfont: SubrMap");
-            var subrs=new ArrayList<String>(count);long start=cmapNumber(data,offset,width);
-            for(int j=1;j<=count;j++){
-                tick();long end=cmapNumber(data,offset+j*width,width);
-                if(end<start||end>data.length())throw error("invalidfont: SubrMap bounds");
-                subrs.add(data.substring((int)start,(int)end));start=end;
-            }
-            var copy=new Dictionary();copy.putAll(priv);copy.put("Subrs",List.copyOf(subrs));return copy;
+            int offset=parameterInt(priv.get("SubrMapOffset"),0,data.length());
+            int width=parameterInt(priv.get("SDBytes"),1,4);
+            var programs=CidData.subroutines(data,offset,width,count,this::tick);
+            var local=new Dictionary();
+            local.putAll(priv);
+            local.put("Subrs",programs);
+            return local;
         }
         CompositeChar cidType0Char(Dictionary parent,Dictionary cid,int index,int end){
             boolean vertical=integer(parent.getOrDefault("WMode",0d))==1;

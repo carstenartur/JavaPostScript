@@ -1,14 +1,40 @@
-# Provenance
-This initial implementation is independently authored from general PostScript language semantics, without copying historical iText, Sun or Ghostscript source. The intended normative reference is Adobe's PostScript Language Reference, third edition. No formal organizational clean-room separation or full specification audit has yet been performed. Future contributions must document provenance. Ghostscript may be used for black-box comparison only.
+# Implementation provenance
 
+JavaPostScript is an independent Java implementation of PostScript and EPS.
+The language reference is Adobe's *PostScript Language Reference*, third
+edition. Format-specific references and supported subsets are listed in
+[Conformance](docs/CONFORMANCE.md). The [development disclosure](AI-DEVELOPMENT.md)
+describes the role of generative AI.
 
-## Reference boundary
+## How we establish behavior
 
-Language behavior and table indices follow the Adobe PostScript Language
-Reference, third edition, and Adobe Technical Note 5014. The project uses
-synthetic inputs and compares observable results with Ghostscript. During
-the CID work the installed Ghostscript initialization files were inspected
-to cross-check StartData and subroutine handling. No Ghostscript source is
-included in the runtime. This is a provenance disclosure, not a claim of
-formal clean-room separation. Future comparisons should use public
-specifications and black-box tests only.
+1. Identify a public specification and the relevant section or table.
+2. Describe the observable behavior, including error cases. Construct small
+   inputs from the published rules and derive expected results.
+3. Implement the behavior in the project's Java code. Keep references,
+   test inputs and expected results reviewable with the change.
+4. Use Ghostscript as an external black box for comparisons. Record the
+   version, input, settings, tolerance and any difference. A match is
+   evidence about behavior only.
+
+Do not use third-party interpreter source, initialization programs or
+decompiled code as implementation templates or as input to a coding
+assistant. Disclose any prior exposure relevant to the change. See
+[Contributing](CONTRIBUTING.md) for what to include in a pull request.
+
+## Historical CID review
+
+During the work on [PR #203](https://github.com/carstenartur/JavaPostScript/pull/203),
+installed Ghostscript initialization files were inspected to cross-check
+`StartData` and subroutine handling. The original disclosure does not
+identify the files or passages. The [CID provenance review](docs/CID-PROVENANCE.md)
+records the evidence and the subsequent replacement of the affected readers
+using Adobe Technical Note 5014. The project makes no claim of formal
+separation between specification and implementation teams.
+
+## Distribution boundary
+
+The Java and browser interpreters run without Ghostscript. Optional native
+benchmark harnesses link to libgs outside the distributed packages. Browser
+builds include third-party runtime components. See the [package inventory
+and publication checklist](docs/PUBLICATION.md) and [browser notices](browser/THIRD_PARTY_NOTICES.md).
