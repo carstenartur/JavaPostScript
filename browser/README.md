@@ -7,10 +7,15 @@ TeaVM 0.17.1 and generates ES modules and WebAssembly GC.
 ## Install the browser package
 
 ```sh
-npm install @carstenhammer/java-postscript
+npm install --save-exact @carstenhammer/java-postscript@0.1.0-alpha.4
 ```
 
-Pin `@carstenhammer/java-postscript@0.1.0-alpha.2` for the tested release.
+Version 0.1.0-alpha.4 includes the revised CIDFontType 0 reader. In Hex
+`StartData`, terminate the payload with `>` and give its decoded byte count.
+A single final hex digit is padded with a zero. See the
+[CID review](https://github.com/carstenartur/JavaPostScript/blob/v0.1.0-alpha.4/docs/CID-PROVENANCE.md)
+and [AI development disclosure](https://github.com/carstenartur/JavaPostScript/blob/v0.1.0-alpha.4/AI-DEVELOPMENT.md).
+
 Use `@carstenhammer/java-postscript@alpha` to follow the alpha channel.
 The JavaScript and WebAssembly GC renderers share the same SVG API.
 
