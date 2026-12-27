@@ -318,20 +318,86 @@ public final class Interpreter {
         }
         return state;
     }
+    /** One bounded debug replay. Step zero is before the first instruction.
+     * Offsets refer to the original source, or -1 for generated code. */
+    public record DebugFrame(GraphicsModel.Page page, int step, int offset, String next,
+            int operands, List<String> stack, int dictionaries, List<String> bindings,
+            int procedures, int remaining, GraphicsModel.Matrix matrix, double width,
+            GraphicsModel.Color color, String failure) {
+        public DebugFrame {
+            stack=List.copyOf(stack);
+            bindings=List.copyOf(bindings);
+        }
+    }
+
+    /** Replay from a fresh job to a step or to the next occurrence of a source
+     * offset after that step. No state or mutable PostScript objects escape. */
+    public DebugFrame debug(String source, int step, int breakpoint) {
+        if(step<0 || breakpoint < -1)throw error("invalid debug target");
+        var cursor=new Lexer.Cursor(source,limit,maxSourceChars);
+        var state=new State();
+        state.input=cursor;
+        state.debug=new DebugTarget(cursor,step,breakpoint);
+        try {
+            try {executeCursor(state,cursor,0);} catch(QuitSignal ignored){/* normal completion */}
+            state.finishIo();
+            return state.frame(true,null);
+        } catch(DebugPause pause) {
+            return pause.frame;
+        } catch(IllegalArgumentException failure) {
+            return state.frame(false,failure.getMessage());
+        } finally {
+            state.closeFilters();
+        }
+    }
+
+    private static final class DebugPause extends RuntimeException {
+        private static final long serialVersionUID=1L;
+        final transient DebugFrame frame;
+        DebugPause(DebugFrame frame){super(null,null,false,false);this.frame=frame;}
+    }
+
+    private static final class DebugTarget {
+        final Lexer.Cursor source;
+        final int target, breakpoint;
+        final IdentityHashMap<Procedure,List<Integer>> positions=new IdentityHashMap<>();
+        int count, offset=-1;
+        Object instruction;
+        DebugTarget(Lexer.Cursor source,int target,int breakpoint){
+            this.source=source;
+            this.target=target;
+            this.breakpoint=breakpoint;
+        }
+    }
+
     private void executeCursor(State state,Lexer.Cursor cursor,int depth) {
         var frames=new ArrayDeque<List<Object>>();
         frames.push(new ArrayList<>());
+        var debug=state.debug;
+        var offsets=debug==null?null:new ArrayDeque<List<Integer>>();
         for(Lexer.Token token;state.input==cursor&&(token=cursor.next(state.objectFormat!=0))!=null;) {
             Object item;
+            if(debug!=null){
+                int offset=debug.source==cursor?token.offset():-1;
+                if(token.kind()==Lexer.Kind.DELIMITER && token.text().equals("{")){
+                    if(!offsets.isEmpty())offsets.peek().add(offset);
+                    offsets.push(new ArrayList<>());
+                } else if(!offsets.isEmpty() && !(token.kind()==Lexer.Kind.DELIMITER && token.text().equals("}"))){
+                    offsets.peek().add(offset);
+                }
+            }
             if(frames.size()==1&&token.kind()==Lexer.Kind.NAME)item=Command.of(token.text());
             else if(frames.size()==1&&token.kind()==Lexer.Kind.NUMBER)
                 item=PsNumbers.literal(token.text(),finite(PsNumbers.parse(token.text())));
             else{
                 parseToken(frames,token);
+                if(debug!=null && token.kind()==Lexer.Kind.DELIMITER && token.text().equals("}"))
+                    debug.positions.put((Procedure)frames.peek().getLast(),offsets.pop());
                 if(frames.size()!=1||frames.peek().isEmpty())continue;
                 item=frames.peek().removeLast();
             }
             cursor.consumeTokenSeparator();
+            if(debug!=null)state.before(item,debug.source==cursor?token.offset():-1);
             try {state.runSingle(item,depth);}
             catch(IllegalArgumentException e){throw new IllegalArgumentException(e.getMessage()+" [source offset "+token.offset()+", token "+token.kind()+"]",e);}
         }
@@ -378,6 +444,58 @@ public final class Interpreter {
         StopSignal(){super(null,null,false,false);}
     }
     private final class State {
+        DebugTarget debug;
+
+        void before(Object item,int offset){
+            debug.instruction=item;
+            debug.offset=offset;
+            if(debug.count>=debug.target && (debug.breakpoint<0 || offset==debug.breakpoint))
+                throw new DebugPause(frame(false,null));
+            debug.count++;
+        }
+
+        DebugFrame frame(boolean done,String failure){
+            var values=new ArrayList<String>();
+            for(int i=0;i<Math.min(16,stack.size());i++)values.add(describe(stack.inspect(i)));
+            var bindings=new ArrayList<String>();
+            var current=dictionaries.getLast();
+            if(current!=system && !noAccessObjects.contains(current)){
+                for(var entry:current.entrySet()){
+                    bindings.add(shortText(entry.getKey())+" = "+describe(entry.getValue()));
+                    if(bindings.size()==12)break;
+                }
+            }
+            return new DebugFrame(graphics.page(),debug.count,done?-1:debug.offset,
+                    done?"":describe(debug.instruction),stack.size(),values,
+                    dictionaries.size(),bindings,executionFrames.size(),remaining,
+                    graphics.matrix(),graphics.width(),graphics.color(),failure);
+        }
+
+        private String shortText(String s){
+            return s.length()>64?s.substring(0,64)+"…":s;
+        }
+
+        private String describe(Object value){
+            if(noAccessObjects.contains(value)||executeOnlyObjects.contains(value))return "<restricted>";
+            return switch(value){
+                case null -> "?";
+                case Command cmd -> shortText(cmd.text());
+                case Opcode op -> op.text;
+                case Name name -> "/"+shortText(name.text());
+                case LiteralString str -> "("+shortText(str.text())+")";
+                case PsString str -> "("+str.prefix(Math.min(64,str.length()))+(str.length()>64?"…":"")+")";
+                case Double n -> PsNumbers.integerRange(n)?Integer.toString(n.intValue()):n.toString();
+                case PsNumbers.WholeReal n -> Double.toString(n.value());
+                case Boolean b -> b.toString();
+                case Procedure proc -> "{"+proc.body.size()+" instructions}";
+                case List<?> array -> "["+array.size()+" items]";
+                case Dictionary dict -> "<<"+dict.size()+" entries>>";
+                case Mark ignored -> "mark";
+                case NullValue ignored -> "null";
+                default -> "<object>";
+            };
+        }
+
         Lexer.Cursor input;
         Lexer.Cursor encryptedInput;
         final List<DecodeFilter> filters=new ArrayList<>();
@@ -1225,6 +1343,8 @@ public final class Interpreter {
                 body.add(materializeObject(item,depth+1));
             }
             var result=allocated(new Procedure(body));
+            if(debug!=null && debug.positions.containsKey(template))
+                debug.positions.put(result,debug.positions.get(template));
             if(globalAllocation)for(Object item:body)checkGlobalReference(result,item);
             result.packed=packing;
             if(undoLog.active()&&!globalAllocation)localTemplates.put(result,template);
@@ -1284,6 +1404,10 @@ public final class Interpreter {
             if (depth >= maxExecStack) throw error("execution nesting limit");
             long revision=owner==null?0:owner.compiledRevision;
             for(int i=0;i<body.kinds.length;i++) {
+                if(debug!=null){
+                    var positions=debug.positions.get(owner);
+                    before(owner.body.get(i),positions==null?-1:positions.get(i));
+                }
                 // A write can change the kind of the next cell. Execute live cells
                 // for this frame without recompiling the entire procedure per write.
                 if(owner!=null&&owner.body instanceof PsArray cells&&cells.revision()!=revision){

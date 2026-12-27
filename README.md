@@ -18,9 +18,10 @@ The interpreter supports a [subset of PostScript Levels 1–3](docs/CONFORMANCE.
 Test representative documents for text layout, color and geometry.
 PostScript is executable input. [Isolate untrusted jobs](SECURITY.md).
 
-[Open the browser playground](https://carstenartur.github.io/JavaPostScript/) to edit three
-PostScript examples, switch between JavaScript and WebAssembly GC and save
-the SVG. Programs run locally in a worker. Use trusted inputs only.
+[Open the browser playground](https://carstenartur.github.io/JavaPostScript/) to edit
+highlighted PostScript and download the SVG. Select **Stack lab**, turn on
+**Debug**, place the caret on `mul` and choose **Run to cursor**. Step forward
+to see two operands become their product. [Debugger controls and limits](demo/README.md).
 
 ## Use the standalone JAR
 
