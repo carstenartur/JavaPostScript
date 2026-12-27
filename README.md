@@ -147,7 +147,8 @@ Hammer, Carsten. *JavaPostScript* [Software]. Zenodo.
 [https://doi.org/10.5281/zenodo.25680025](https://doi.org/10.5281/zenodo.25680025)
 
 This DOI covers all archived versions. For reproducible results, cite the
-specific release you used. See the [citation guide and BibTeX example](CITATION.md).
+specific release you used. For [0.1.0-alpha.4](https://doi.org/10.5281/zenodo.25681621),
+see the [citation guide and BibTeX example](CITATION.md).
 
 ## Licensing
 

@@ -7,25 +7,28 @@ Use the project DOI when referring to JavaPostScript across versions.
 Hammer, Carsten. *JavaPostScript* [Software]. Zenodo.
 [https://doi.org/10.5281/zenodo.25680025](https://doi.org/10.5281/zenodo.25680025)
 
-## Version 0.1.0-alpha.3
+## Version 0.1.0-alpha.4
 
 Use this citation for results obtained with the
-[GitHub release](https://github.com/carstenartur/JavaPostScript/releases/tag/v0.1.0-alpha.3).
+[GitHub release](https://github.com/carstenartur/JavaPostScript/releases/tag/v0.1.0-alpha.4).
 
-Hammer, Carsten. (2026). *JavaPostScript* (v0.1.0-alpha.3) [Software]. Zenodo.
-[https://doi.org/10.5281/zenodo.25680026](https://doi.org/10.5281/zenodo.25680026)
+Hammer, Carsten. (2026). *JavaPostScript* (v0.1.0-alpha.4) [Software]. Zenodo.
+[https://doi.org/10.5281/zenodo.25681621](https://doi.org/10.5281/zenodo.25681621)
 
 ```bibtex
-@misc{hammer2026javapostscriptalpha3,
+@misc{hammer2026javapostscriptalpha4,
   author = {Hammer, Carsten},
   title = {{JavaPostScript}},
   year = {2026},
   publisher = {Zenodo},
-  note = {Software, version 0.1.0-alpha.3},
-  doi = {10.5281/zenodo.25680026},
-  url = {https://doi.org/10.5281/zenodo.25680026}
+  note = {Software, version 0.1.0-alpha.4},
+  doi = {10.5281/zenodo.25681621},
+  url = {https://doi.org/10.5281/zenodo.25681621}
 }
 ```
+
+For earlier results, the [alpha.3 record](https://doi.org/10.5281/zenodo.25680026)
+identifies the release before the CID reader revision.
 
 ## Reproducing results
 
