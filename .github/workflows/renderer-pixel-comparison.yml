@@ -10,15 +10,15 @@ jobs:
   compare:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: 76ed566808898f67f787404d81362eb37d737b57
           path: baseline
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: a988d92afe54ba459b81c3ea90303055dc529503
           path: candidate
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '25'
@@ -54,7 +54,7 @@ jobs:
                       failures.append(path.name)
           assert not failures, failures
           PY
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: renderer-pixel-comparison

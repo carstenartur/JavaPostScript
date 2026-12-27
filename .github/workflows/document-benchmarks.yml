@@ -7,8 +7,8 @@ jobs:
   benchmark:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '25'
@@ -18,7 +18,7 @@ jobs:
       - run: mvn -B -Pbenchmarks,document-benchmarks,benchmark-smoke -Djmh.include=.*StreamingDvipsBenchmark.* -Djmh.parameter=-p=document=dvips-typesetting.eps -Djmh.output=target/jmh-dvips.json exec:exec@jmh
       - run: mvn -B -Pbenchmarks,document-benchmarks,benchmark-smoke -Djmh.include=.*WarmPngBenchmark.* -Djmh.parameter=-p=document=gnuplot-lines.eps,matplotlib-lines.eps,graphviz-graph.eps,inkscape-shapes.eps,dvips-typesetting.eps -Djmh.output=target/jmh-warm-png.json exec:exec@jmh
       - run: python3 benchmarks/plot_jmh.py --output target/jmh-charts "smoke-${GITHUB_SHA:0:8}=target/jmh-results.json"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: document-jmh

@@ -16,18 +16,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           path: tooling
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.baseline }}
           path: baseline
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.candidate }}
           path: candidate
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '25'
@@ -60,7 +60,7 @@ jobs:
             cp "$revision/target/jmh-results.json" "results/$revision-$round.json"
           done
           python3 tooling/benchmarks/plot_jmh.py --output results/charts baseline-1=results/baseline-1.json candidate-1=results/candidate-1.json candidate-2=results/candidate-2.json baseline-2=results/baseline-2.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: full-document-comparison

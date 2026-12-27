@@ -7,8 +7,8 @@ jobs:
   compare:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '25'
@@ -31,7 +31,7 @@ jobs:
             for image in "$base"-*.png; do cmp "$base-false-1.png" "$image"; done
           done
           cat target/scaling/rss.tsv
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: packed-vector-scaling

@@ -7,8 +7,8 @@ jobs:
   frequency:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '25'
@@ -26,7 +26,7 @@ jobs:
             echo "Top operators: $name"
             awk -F '\t' -v doc="$name" '$1==doc' target/operator-frequency.tsv | sort -t "$(printf '\t')" -k3,3nr | head -15
           done
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: eps-operator-frequency
           path: target/operator-frequency.tsv
