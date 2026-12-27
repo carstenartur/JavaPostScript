@@ -13,8 +13,9 @@ on:
 permissions:
   contents: read
 env:
-  VERSION: 0.1.0-alpha.2
-  SHA256: 87c884b297056afa963e32ce58e8dcffa43461532814919a42475ee2eb607a17
+  VERSION: 0.1.0-alpha.5
+  SHA256: 304ea603694e3ce4c4cccc397a42b7309037d6c66dac3a7b0d7b6693040ecfb3
+  PLUGIN_COMMIT: baa4d8ea0925a53e2c2d7eedf69d2a5c3ae330fc
   RELEASE: https://github.com/carstenartur/JavaPostScript/releases/download
 jobs:
   verify:
@@ -24,9 +25,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Fetch pinned plugin POMs, sources and Javadoc
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.PLUGIN_COMMIT }}
+          path: plugin-repository
+          persist-credentials: false
       - run: |
           curl -fsSL --retry 2 "$RELEASE/v$VERSION/JavaPostScript-$VERSION.zip" -o release.zip
-          python3 scripts/central.py release.zip "$VERSION" "$SHA256"
+          python3 scripts/central.py release.zip "$VERSION" "$SHA256" --repository plugin-repository
   stage:
     needs: verify
     if: github.event_name == 'workflow_dispatch' && inputs.mode == 'stage' && github.ref == 'refs/heads/main' && github.repository == 'carstenartur/JavaPostScript'
@@ -37,6 +44,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
+      - name: Fetch pinned plugin POMs, sources and Javadoc
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.PLUGIN_COMMIT }}
+          path: plugin-repository
           persist-credentials: false
       - run: |
           test "$(date -u +%Y)" -ge 2027
@@ -49,4 +62,4 @@ jobs:
           CENTRAL_GPG_KEY: ${{ secrets.CENTRAL_GPG_KEY }}
           CENTRAL_GPG_PASSPHRASE: ${{ secrets.CENTRAL_GPG_PASSPHRASE }}
           CENTRAL_GPG_FINGERPRINT: ${{ vars.CENTRAL_GPG_FINGERPRINT }}
-        run: python3 scripts/central.py release.zip "$VERSION" "$SHA256" --stage
+        run: python3 scripts/central.py release.zip "$VERSION" "$SHA256" --repository plugin-repository --stage

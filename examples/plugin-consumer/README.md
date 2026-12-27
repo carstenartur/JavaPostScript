@@ -1,0 +1,44 @@
+# Use JavaPostScript plugins from GitHub
+
+JDK 25 is required. This example resolves the two optional JARs from
+[the Maven branch](https://github.com/carstenartur/JavaPostScript/tree/maven-repository).
+The plugin coordinates are identical to the ones prepared for Central.
+For a fixed repository snapshot replace maven-repository in the URL with
+baa4d8ea0925a53e2c2d7eedf69d2a5c3ae330fc.
+
+For an ImageIO-only application keep just java-postscript-imageio.
+For a FOP-only application keep java-postscript-fop and your existing FOP
+runtime. Each plugin bundles the interpreter. Keep their versions aligned
+when installing both. Only use them with trusted input. ImageIO can execute
+PostScript automatically when opening a file. See [security](../../SECURITY.md).
+
+Run from this directory on Linux or macOS with Maven 3.9.11:
+
+```sh
+mvn compile org.apache.maven.plugins:maven-dependency-plugin:3.8.1:build-classpath -Dmdep.outputFile=target/deps.txt
+java -cp "target/classes:$(cat target/deps.txt)" Consumer
+```
+
+Or with Gradle 9.2.1:
+
+```sh
+gradle run
+```
+
+Both commands check a blue rectangle and a yellow circle with ImageIO
+and write example.pdf through FOP. Inspect the PDF using PyMuPDF:
+
+```sh
+python3 - <<'PY'
+import pymupdf
+with pymupdf.open('example.pdf') as pdf:
+    assert len(pdf[0].get_drawings()) == 2
+    assert not pdf[0].get_image_info()
+PY
+```
+
+The example resolves third-party dependencies such as Apache FOP from
+Maven Central. For a fully offline application with preinstalled FOP,
+use the [standalone JARs](https://github.com/carstenartur/JavaPostScript/releases/tag/v0.1.0-alpha.5).
+After the same coordinates are available from Central, remove the GitHub
+repository from pom.xml or the exclusiveContent block from build.gradle.

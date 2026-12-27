@@ -1,0 +1,22 @@
+plugins { id 'application' }
+repositories {
+    exclusiveContent {
+        forRepository {
+            maven {
+                url = uri('https://raw.githubusercontent.com/carstenartur/JavaPostScript/maven-repository/')
+                mavenContent { releasesOnly() }
+            }
+        }
+        filter {
+            includeModule('io.github.carstenartur', 'java-postscript-imageio')
+            includeModule('io.github.carstenartur', 'java-postscript-fop')
+        }
+    }
+    mavenCentral()
+}
+dependencies {
+    implementation 'io.github.carstenartur:java-postscript-imageio:0.1.0-alpha.5'
+    implementation 'io.github.carstenartur:java-postscript-fop:0.1.0-alpha.5'
+    implementation 'org.apache.xmlgraphics:fop-core:2.12'
+}
+application { mainClass = 'Consumer' }

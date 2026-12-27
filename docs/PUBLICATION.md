@@ -32,14 +32,32 @@ a binary release and publication to a package registry are separate decisions.
 
 ## Maven Central readiness
 
-The [Central workflow](../.github/workflows/central.yml) signs the exact JAR,
-sources, Javadoc and POM from the GitHub release. The version and SHA-256
-of the reviewed ZIP are pinned together. Change both in a reviewed PR for
-each release. Confirm that the release passed CI and the coordinates are unused.
+The [Central workflow](../.github/workflows/central.yml) prepares the core,
+FOP and ImageIO modules together. It pins the release ZIP by SHA-256 and
+the GitHub Maven repository by commit. The three binary JARs must match
+the release. Plugin POMs, sources and Javadoc come from the pinned commit.
+Review both pins when updating the version. Confirm the release passed CI
+and the coordinates are unused.
+
+The initial plugin repository was generated from the v0.1.0-alpha.5
+source tree with JDK 25. Verify the release checksums before using the
+following commands with an extracted ZIP and an empty output location:
+
+```sh
+mvn install:install-file -Dfile="$RELEASE_DIR/java-postscript-0.1.0-alpha.5.jar" -DpomFile="$RELEASE_DIR/java-postscript-0.1.0-alpha.5.pom"
+for plugin in fop imageio; do
+  mvn -f "java-postscript-$plugin/pom.xml" org.apache.maven.plugins:maven-dependency-plugin:3.8.1:build-classpath -Dmdep.outputFile=target/deps.txt
+done
+python3 scripts/plugin_repository.py "$RELEASE_DIR" target/plugin-repository
+```
+
+The script generates a single-version snapshot. Preserve the published
+branch when switching consumers to Central. See the [Maven and Gradle
+example](../examples/plugin-consumer/README.md).
 
 1. Run **Maven Central → verify**. This mode requires no credentials.
    It verifies the ZIP, internal checksums, coordinates and POM fields,
-   signs with a disposable GPG key and verifies the four detached signatures.
+   signs with a disposable GPG key and verifies all twelve detached signatures.
    The bundle is discarded. Changes to this workflow or its script also
    trigger this rehearsal on pull requests.
 2. Starting in January 2027, confirm publishing allowance and the
