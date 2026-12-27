@@ -262,3 +262,16 @@ five EPS files for the comparison and the strict corpus check. With
 `--timings`, the evidence verifier requires a matching JAR and all five
 fixture digests. The profile hashes identify the local inputs without
 including profile files or local paths in the report.
+
+## Verify the Zenodo archive
+
+After publishing a GitHub release, check the Zenodo record for the exact tag
+and author. Verify that its version DOI links back to the
+[project DOI](https://doi.org/10.5281/zenodo.25680025) via `IsVersionOf`.
+Add the verified version DOI to the matching release notes and update the
+[version citation example](../CITATION.md).
+
+Keep the project DOI in `scripts/release_metadata.py` for `CITATION.cff`
+and `codemeta.json`. The README badge uses the same DOI across releases.
+Leave the DOI field out of `.zenodo.json` so Zenodo can assign a new DOI
+to each archived release.

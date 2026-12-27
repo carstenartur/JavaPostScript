@@ -1,5 +1,5 @@
 cff-version: 1.2.0
-message: Please cite this software and identify the release or commit you used.
+message: Cite the project DOI for general use. For reproducible results, cite the DOI of the release you used or identify the exact commit.
 type: software
 title: JavaPostScript
 abstract: Java 25 interpreter for rendering EPS and PostScript on the JVM and in browsers.
@@ -7,5 +7,6 @@ authors:
   - family-names: Hammer
     given-names: Carsten
     orcid: "https://orcid.org/0009-0005-1047-6381"
+doi: "10.5281/zenodo.25680025"
 repository-code: "https://github.com/carstenartur/JavaPostScript"
 license: MIT
