@@ -64,7 +64,7 @@ single ASCII space after `StartData`, then the exact payload. The scanner
 also accepts a line break for compatibility. For Hex, count decoded bytes,
 end the data with `>` and allow one trailing hex digit to supply the high
 nibble of the final byte. For example, `(Hex) 2 StartData AB C>` yields
-`AB C0`. The [revised reader](CID-PROVENANCE.md) on main rejects missing
+`AB C0`. The [revised reader](CID-PROVENANCE.md) in alpha.4 rejects missing
 terminators and extra digits. The alpha.3 release predates these fixes.
 
 The eexec operator accepts the current input, readable strings, filters
@@ -359,15 +359,15 @@ the target device. PDF/A export still requires resolved RGB appearance.
 
 ## Local Maven installation
 
-Download and extract the [alpha.3 release ZIP](https://github.com/carstenartur/JavaPostScript/releases/tag/v0.1.0-alpha.3).
+Download and extract the [alpha.4 release ZIP](https://github.com/carstenartur/JavaPostScript/releases/tag/v0.1.0-alpha.4).
 Use Maven 3.9+ with JDK 25. From the extracted directory, verify the files
 and install the standalone artifact into your local Maven repository.
 
 ```sh
 sha256sum -c SHA256SUMS
 mvn org.apache.maven.plugins:maven-install-plugin:3.1.2:install-file \
-  -Dfile=java-postscript-0.1.0-alpha.3.jar \
-  -DpomFile=java-postscript-0.1.0-alpha.3.pom
+  -Dfile=java-postscript-0.1.0-alpha.4.jar \
+  -DpomFile=java-postscript-0.1.0-alpha.4.pom
 ```
 
 Add this entry inside the consuming project's `dependencies` element.
@@ -376,7 +376,7 @@ Add this entry inside the consuming project's `dependencies` element.
 <dependency>
   <groupId>io.github.carstenartur</groupId>
   <artifactId>java-postscript</artifactId>
-  <version>0.1.0-alpha.3</version>
+  <version>0.1.0-alpha.4</version>
 </dependency>
 ```
 

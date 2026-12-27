@@ -1,13 +1,30 @@
-# JavaPostScript 0.1.0-alpha.3
+# JavaPostScript 0.1.0-alpha.4
 
 This alpha targets Java 25 and modern browsers with JavaScript or
 WebAssembly GC. It supports a documented subset of PostScript. Review
 [conformance](CONFORMANCE.md) before using it for production print jobs.
 
-[Zenodo archive for v0.1.0-alpha.3](https://doi.org/10.5281/zenodo.25680026)
-· [How to cite this release](../CITATION.md)
+[Project DOI](https://doi.org/10.5281/zenodo.25680025) · [Citation guide](../CITATION.md)
 
-## Changes since 0.1.0-alpha.2
+## Changes since 0.1.0-alpha.3
+
+- Replaced the CIDFontType 0 data readers using Adobe Technical Note 5014.
+  Hex `StartData` requires a final `>`, pads an odd last digit and rejects
+  incorrect lengths and invalid characters. Check the decoded byte count
+  if previously accepted input now fails. Use the CIDInit scope when
+  defining the font. See the [input guide](USER_GUIDE.md).
+- Validate all absolute SubrMap boundaries before extracting subroutines.
+  The [CID provenance review](CID-PROVENANCE.md) explains the evidence,
+  implementation decisions and limits.
+- Document [AI-assisted development](../AI-DEVELOPMENT.md), the
+  [implementation history](../CLEANROOM.md) and expectations for contributors.
+- GitHub and npm use the same tested browser tarball. Install it with
+  `npm install --save-exact @carstenhammer/java-postscript@0.1.0-alpha.4`.
+  This release uses the npm `alpha` channel and skips Maven Central.
+  PostScript `version` remains `0.1`. Use `systemdict /productversion get`
+  for the build version.
+
+## Also new for npm users since 0.1.0-alpha.2
 
 - [Open local PS and EPS files](../demo/README.md) in the playground. Set
   multiple breakpoints, follow repeated calls and inspect every active
@@ -15,10 +32,6 @@ WebAssembly GC. It supports a documented subset of PostScript. Review
 - Java callers can pass multiple offsets to `Interpreter.debug`. The original
   overload remains available. The experimental `DebugFrame` record constructor
   now includes calls, scopes and a breakpoint-hit flag.
-- The GitHub ZIP includes Java and browser artifacts at `0.1.0-alpha.3`.
-  npm stays at `0.1.0-alpha.2`. This release skips Maven Central.
-  PostScript `version` still reports `0.1`. Use `systemdict /productversion get`
-  for the build version.
 
 ## Scope
 

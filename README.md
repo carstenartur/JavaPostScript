@@ -24,7 +24,7 @@ for workers and fonts.
 > [implementation provenance](CLEANROOM.md) and the
 > [CIDFont review](docs/CID-PROVENANCE.md).
 
-**Experimental release [0.1.0-alpha.3](https://github.com/carstenartur/JavaPostScript/releases/tag/v0.1.0-alpha.3).**
+**Experimental release [0.1.0-alpha.4](https://github.com/carstenartur/JavaPostScript/releases/tag/v0.1.0-alpha.4).**
 The interpreter supports a [subset of PostScript Levels 1–3](docs/CONFORMANCE.md).
 Test representative documents for text layout, color and geometry.
 PostScript is executable input. [Isolate untrusted jobs](SECURITY.md).
@@ -39,13 +39,13 @@ Inspect the execution and dictionary stacks and step through the multiplication.
 ## Use the standalone JAR
 
 Install a Java 25 runtime and download
-[JavaPostScript-0.1.0-alpha.3.zip](https://github.com/carstenartur/JavaPostScript/releases/download/v0.1.0-alpha.3/JavaPostScript-0.1.0-alpha.3.zip).
+[JavaPostScript-0.1.0-alpha.4.zip](https://github.com/carstenartur/JavaPostScript/releases/download/v0.1.0-alpha.4/JavaPostScript-0.1.0-alpha.4.zip).
 Extract it into a new directory. From that directory, run the following
 commands in a POSIX shell with a trusted EPS file that has a bounding box.
 
 ```sh
 sha256sum -c SHA256SUMS
-java -cp java-postscript-0.1.0-alpha.3.jar io.github.carstenartur.postscript.render.EpsRasterCli input.eps output.png
+java -cp java-postscript-0.1.0-alpha.4.jar io.github.carstenartur.postscript.render.EpsRasterCli input.eps output.png
 ```
 
 The ZIP includes the standalone JAR, Maven POM, sources, Javadoc, npm
@@ -55,7 +55,7 @@ use the bundled POM. This alpha has not been published to Maven Central.
 ## Install the browser package
 
 ```sh
-npm install @carstenhammer/java-postscript
+npm install --save-exact @carstenhammer/java-postscript@0.1.0-alpha.4
 ```
 
 ```js
@@ -66,8 +66,8 @@ const svg = renderSvg('0 .4 .8 setrgbcolor 5 5 90 40 rectfill',
 ```
 
 The [npm package](https://www.npmjs.com/package/@carstenhammer/java-postscript)
-requires Node.js 22 or later for Node use. Pin `@carstenhammer/java-postscript@0.1.0-alpha.2`
-for reproducible installs. The GitHub alpha.3 ZIP includes its own browser archive. For low-level raster strips and PDF exports,
+requires Node.js 22 or later for Node use. Use `@carstenhammer/java-postscript@alpha`
+to follow the alpha channel. For low-level raster strips and PDF exports,
 see the [experimental source APIs](docs/document-core.md).
 
 ## Convert your first EPS
@@ -147,8 +147,7 @@ Hammer, Carsten. *JavaPostScript* [Software]. Zenodo.
 [https://doi.org/10.5281/zenodo.25680025](https://doi.org/10.5281/zenodo.25680025)
 
 This DOI covers all archived versions. For reproducible results, cite the
-specific release you used. For [0.1.0-alpha.3](https://doi.org/10.5281/zenodo.25680026),
-see the [citation example and BibTeX entry](CITATION.md).
+specific release you used. See the [citation guide and BibTeX example](CITATION.md).
 
 ## Licensing
 
