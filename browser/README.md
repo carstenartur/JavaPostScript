@@ -32,8 +32,15 @@ license and third-party notice files.
 
 ## Raw module exports
 
+For a multipage viewer call `openRasterJob(source, budget, widthPx, heightPx, dpi)`
+once per document and worker. Select each one-based page with
+`selectRasterPage(number)` before reading its bands. Forward requests can
+reuse the interpreter. A backward seek starts again. Release the job with
+`clearRasterPage()` in a finally block. See the [complete job example](../docs/document-core.md#forward-page-navigation).
+
 The generated target/browser modules provide openFirstRaster,
-openRasterPage, copyRasterBand, clearRasterPage, exportRaster and
+openRasterPage, openRasterJob, selectRasterPage, finishRasterJob,
+copyRasterBand, clearRasterPage, exportRaster and
 renderVectorPdf. These are lower-level entry points separate from the
 npm SVG wrapper below. Use the [raw module guide](../docs/document-core.md)
 for packed RGBA layout, font setup, program limits and PDF/A validation.

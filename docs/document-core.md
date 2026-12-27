@@ -456,3 +456,151 @@ checks passed with identical quality metrics per input.
 Total time fell by 30.1% and strip rendering plus transfer by 31.7%.
 Summed over both repetitions, 36 of 40 pages improved in total time.
 The sample is too small to extrapolate the speedup to the full corpus.
+
+
+### Forward page navigation
+
+Use one interpreter per live input on the JVM. The caller owns the stream.
+`Interpreter.openPages(stream)` returns an AutoCloseable cursor with
+strictly increasing, one-based `advanceTo(number)` requests. Use
+`advanceOrNull(number)` to distinguish exhaustion from an interpreter
+failure. Consume each result before advancing. Close both resources even
+on cancellation. No list of previous pages or VM snapshots is kept.
+
+The raw JS and Wasm modules manage one active job per worker.
+
+```js
+mod.openRasterJob(source, 120000000, 5100, 6600, 600)
+try {
+    for (const number of [1, 2, 2, 5, 3]) {
+        const status = mod.selectRasterPage(number)
+        // 0 starts from the beginning, 1 continues, 2 reuses the current page.
+        for (let y = 0; y < 6600; y += 192)
+            consume(mod.readRasterBand(5100, 6600, y, Math.min(192, 6600 - y)))
+    }
+} finally {
+    mod.clearRasterPage()
+}
+```
+
+Forward requests keep the lexer, dictionaries, stacks, filters and
+remaining execution budget. A pause is possible only between top-level
+objects. The operation containing showpage can run more code and raise
+errors before returning. If it emits another page before returning,
+the cursor delivers the selected page and closes. Check `canAdvance()`
+in Java. The browser replays the source automatically when required.
+A backward seek also replays from the start. Restarting creates a new
+execution budget. Use a worker deadline to bound total interaction time.
+Changing the fonts or CMYK table clears the job. `finishRasterJob()`
+executes the trailer after a selection, returns false for extra output,
+propagates interpreter errors and releases the job. For immediate
+cancellation use `clearRasterPage()`.
+
+#### Whole-document comparison
+
+Use an isolated directory containing 72.tsv, files/ and cmyk21.bin.
+The whole-document mode needs fresh reference paths and a new cases file.
+It runs Ghostscript once per input with the same fixed device and
+antialiasing as the selected-page test, without forcing a final showpage.
+It counts complete RGB frames and writes their order to the cases file.
+
+```sh
+python "$scripts/reference-raster-pages.py" all.tsv --whole 352 703 450 195
+for runtime in wasm js; do
+    python "$scripts/check-raster-corpus.py" "$modules" --runtime "$runtime" \
+        --base35 "$faces" --cmyk cmyk21.bin --cases all.tsv --complete > "$runtime.jsonl"
+done
+```
+
+`--complete` requires consecutive pages starting at one, probes for excess
+output and exits unsuccessfully on failed comparisons. For arbitrary
+navigation traces use `--navigate` and compare against `--replay` with
+the same tab lifetime. The timed interval includes opening and band
+delivery. Reference transfer, comparison and the final EOF probe are excluded.
+Use `--measure` with AFP tools on PYTHONPATH to sample the Chromium tree.
+
+For the JVM, build the browser profile and compile scripts/WholeRaster600.java
+against target/browser-build/classes and the TeaVM JSO jar. Pass the manifest
+index, expected count, packed font file (same bytes as --fonts) and CMYK table.
+Pipe decompressed RGB references in numeric page order to stdin. This runs
+the same Java adapter directly, using readRasterBand instead of a JS sink.
+
+#### Rechecking the reported memory increase
+
+A previous 603.9 MiB peak was observed during the extra 250 inputs.
+To repeat this comparison, use one fresh Chromium process per run,
+the same comparison script, `--fonts urw --cmyk cmyk21.bin --measure`
+and 192 rows. Keep the 250 extra files in manifest order. The following
+ABBA run used Chromium 138 on Linux. Each process included reference
+comparison. The sampler pauses 25 ms between process-tree scans.
+
+| Order | Frozen Wasm build | Peak RSS MiB | Peak PSS MiB | Peak USS MiB |
+| ---: | --- | ---: | ---: | ---: |
+| 1 | Packed (56ddad5f) | 729.2 | 538.0 | 460.0 |
+| 2 | Integrated (2f4e74fe) | 693.2 | 515.2 | 440.0 |
+| 3 | Integrated (2f4e74fe) | 718.6 | 529.8 | 454.0 |
+| 4 | Packed (56ddad5f) | 774.0 | 593.7 | 517.8 |
+
+All four runs passed 250/250 with equal per-input MAE, relative error
+and output ink mass. Mean peak PSS was 565.85 MiB for packed and
+522.50 MiB for integrated. The old build alone varied by 55.7 MiB.
+These samples do not reproduce a systematic increase. They cannot
+explain the original peak or establish a memory saving. Browser heap,
+Wasm data, reference buffers and shared mappings contribute to these
+process measurements. Host load varied. The timed sums for the same
+packed binary ranged from 52.7 to 106.6 seconds.
+
+#### Complete document results
+
+Ghostscript 10.05.1 produced 5, 4, 22 and 52 pages for original inputs
+352, 703, 450 and 195. All are dvips jobs. This sample exercises fixed
+Letter and A4 media. Each browser runtime used a fresh tab per document,
+31 URW faces, 192-row strips and the sampled CMYK table. The JVM used
+one process per document with a 224 MiB heap limit. Limits remained
+2% normalized RGB MAE, 20% relative ink error and nonzero output ink.
+
+Each runtime passed 83/83 pages, including the end probes. There were
+four starts and 79 forward continuations per runtime. All 83 triples
+of normalized MAE, relative error and output ink mass matched across
+runtimes. Maximum errors were 0.441179% and 12.815342% respectively.
+Matching aggregate metrics alone cannot prove pixel identity.
+
+| Runtime | Open s | Bands s | Peak process tree PSS MiB |
+| --- | ---: | ---: | ---: |
+| JVM, portable Java adapter | 6.816 | 25.515 | 179.9 |
+| Chromium JS | 76.257 | 29.927 | 464.2 |
+| Chromium Wasm | 103.500 | 44.170 | 455.1 |
+
+Both browser rows use `--old-space-mib 256`, which sets V8's old-space
+limit, not a process memory limit. The JVM used a separate process per
+file and the peak is the maximum of those four peaks. Timings are local
+samples with varying host load and different band APIs.
+
+An earlier uncapped JS run lost a tab on input 195 page 14 under host
+memory pressure. The capped run restarted from page one of the first
+document with more memory available on the host. The cause of the crash
+is unresolved. An earlier uncapped Wasm run passed all pages with
+500.2 MiB peak PSS and a 250.267 s timed sum. Two brief diagnostic
+probes overlapped that run. Use the same host load and V8 flags for
+further comparisons.
+
+For a separate navigation test, use original input 450 with requests
+1, 17, 18, 19, 20, 21, 22. Start a fresh browser for each row below
+with default V8 settings. Both paths use one tab and the same packed
+transfer. All 28 comparisons passed with matching per-page metrics.
+
+| Mode | Selection s | Selection + bands s | Peak PSS MiB |
+| --- | ---: | ---: | ---: |
+| Wasm replay | 1.274 | 4.843 | 419.8 |
+| Wasm navigate | 0.403 | 3.959 | 432.3 |
+| JS navigate | 0.833 | 2.719 | 408.2 |
+| JS replay | 3.214 | 4.903 | 441.9 |
+
+The timed sum fell by 18.3% in Wasm and 44.5% in JS in this trace.
+Wasm used 12.5 MiB more peak PSS with the live cursor. Results depend
+on the document and access pattern. On input 195, individual forward
+requests sometimes exceeded replay times under variable load. Isolating
+selection by reading only one scanline on pages 1–6 gave a total
+of 3.619 s for two forward runs and 9.207 s for two replay runs in
+Wasm. That microbenchmark excludes job initialization on the forward
+path and does not measure full-page delivery.

@@ -26,6 +26,12 @@ parser.add_argument('--cmyk', type=Path, help='optional 21^4 sampled CMYK table'
 parser.add_argument('--budget', type=int, default=120_000_000)
 parser.add_argument('--rows', type=int, default=192)
 parser.add_argument('--runtime', choices=['js','wasm'], default='wasm')
+mode = parser.add_mutually_exclusive_group()
+mode.add_argument('--replay', action='store_true', help='restart on each request in the same document tab')
+mode.add_argument('--navigate', action='store_true',
+                    help='reuse the interpreter for contiguous requests to the same input')
+mode.add_argument('--complete', action='store_true', help='navigate consecutive pages and verify EOF')
+parser.add_argument('--old-space-mib', type=int, help='Chromium V8 old-space cap in MiB')
 parser.add_argument('--measure', action='store_true', help='use AFP tools/measure_process.py on PYTHONPATH')
 selection = parser.add_mutually_exclusive_group()
 selection.add_argument('--indices', type=int, nargs='+')
@@ -33,6 +39,10 @@ selection.add_argument('--cases', type=Path, help='two columns: zero-based docum
 parser.add_argument('--start', type=int, default=0)
 parser.add_argument('--step', type=int, default=1)
 args = parser.parse_args()
+if args.complete:
+    args.navigate = True
+    if not args.cases:
+        parser.error('--complete requires --cases')
 rows = [line.split() for line in Path('72.tsv').read_text().splitlines()]
 
 
@@ -40,6 +50,14 @@ if args.cases:
     jobs = [tuple(map(int, line.split())) for line in args.cases.read_text().splitlines() if line.strip()]
     if not jobs or any(len(job)!=2 or not 0<=job[0]<len(rows) or job[1]<1 for job in jobs):
         parser.error('Invalid document or page')
+    if args.complete:
+        counts = {}
+        previous = None
+        for index, number in jobs:
+            if number != counts.get(index, 0)+1 or (number>1 and index!=previous):
+                parser.error('Expected contiguous pages from page 1')
+            counts[index] = number
+            previous = index
 else:
     jobs = [(i,1) for i in args.indices or range(args.start,len(rows),args.step)]
 
@@ -129,7 +147,12 @@ class Handler(BaseHTTPRequestHandler):
 
 with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server, sync_playwright() as pw:
     Thread(target=server.serve_forever, daemon=True).start()
-    browser = pw.chromium.launch(executable_path=os.getenv('CHROME_BIN'))
+    flags = []
+    if args.old_space_mib is not None:
+        if args.old_space_mib < 1:
+            parser.error('Invalid old-space size')
+        flags.append(f'--js-flags=--max-old-space-size={args.old_space_mib}')
+    browser = pw.chromium.launch(executable_path=os.getenv('CHROME_BIN'), args=flags)
     if args.measure:
         import psutil
         from measure_process import ProcessPeaks
@@ -162,17 +185,25 @@ with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server, sync_playwright()
         return page
 
     page = None
+    active = None
+    failures = 0
+    per_document = args.navigate or args.replay
     for ordinal, (n, number) in enumerate(jobs):
-        if page is None or ordinal % 30 == 0:
+        if page is None or (not per_document and ordinal % 30 == 0) or (per_document and active!=n):
             if page:
                 page.close()
             page = fresh_page()
+            active = None
         filename, x, y, width, height = rows[n]
         try:
-            result = page.evaluate(r"""async ([n,x,y,w,h,budget,rows,number])=>{
-                const source=((x||y)?(-x)+' '+(-y)+' translate\n':'')+await binary('/s'+n)
+            result = page.evaluate(r"""async ([n,x,y,w,h,budget,rows,number,navigate,opened,last])=>{
+                const source=opened?null:((x||y)?(-x)+' '+(-y)+' translate\n':'')+await binary('/s'+n)
                 const start=performance.now()
-                if(number===1)mod.openFirstRaster(source,budget,w,h,600)
+                let navigation='standalone'
+                if(navigate){
+                    if(!opened)mod.openRasterJob(source,budget,w,h,600)
+                    navigation=['start','resume','repeat'][mod.selectRasterPage(number)]
+                }else if(number===1)mod.openFirstRaster(source,budget,w,h,600)
                 else mod.openRasterPage(source,budget,w,h,600,number)
                 let ms=performance.now()-start,error=0,ink=0,mass=0,reader,chunk,offset=0
                 const openMs=ms
@@ -221,18 +252,31 @@ with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server, sync_playwright()
                     }
                 }
                 if(offset!==chunk.length || !(await reader.read()).done)throw Error('Extra reference data')
-                mod.clearRasterPage()
+                if(last && !mod.finishRasterJob())throw Error('Unexpected extra page')
+                if(!navigate)mod.clearRasterPage()
                 const mae=error/(w*h*3*255)
                 // Relative error is undefined on blank references. Keep the nonblank gate.
-                if(ink===0)return {ms,openMs,bandMs:ms-openMs,mae,inkError:null,mass,blankReference:true,pass:false}
-                return {ms,openMs,bandMs:ms-openMs,mae,inkError:error/ink,mass,pass:mae<=.02 && error<=ink*.2 && mass>0}
-            }""", [ordinal, int(x), int(y), extent(width), extent(height), args.budget, args.rows, number])
+                if(ink===0)return {navigation,ms,openMs,bandMs:ms-openMs,mae,inkError:null,mass,blankReference:true,pass:false}
+                return {navigation,ms,openMs,bandMs:ms-openMs,mae,inkError:error/ink,mass,pass:mae<=.02 && error<=ink*.2 && mass>0}
+            }""", [ordinal, int(x), int(y), extent(width), extent(height), args.budget, args.rows, number, args.navigate, args.navigate and active==n,
+                   args.complete and (ordinal+1==len(jobs) or jobs[ordinal+1][0]!=n)])
+            active = n
         except Exception as exc:
             result = {'pass': False, 'error': str(exc).splitlines()[0][:160]}
+            active = None
             if page.is_closed() or 'crashed' in str(exc):
                 page = None
+        failures += not result['pass']
         print(json.dumps({'index': n, 'file': filename, 'page': number, **result}), flush=True)
+        if args.complete and 'error' in result:
+            # A failed job cannot validate continuity by silently replaying.
+            break
+    if args.navigate and page is not None:
+        page.evaluate('mod.clearRasterPage()')
     if args.measure:
         peaks.__exit__()
     browser.close()
     server.shutdown()
+
+if args.complete and failures:
+    raise SystemExit(f'{failures} failed page comparisons')

@@ -3,6 +3,7 @@ package io.github.carstenartur.postscript.browser;
 import io.github.carstenartur.postscript.render.PortableSvg;
 import io.github.carstenartur.postscript.Interpreter.MaskSampling;
 import org.teavm.jso.JSExport;
+import io.github.carstenartur.postscript.Interpreter;
 import io.github.carstenartur.document.raster.RasterPage;
 
 /** Same core as the JVM; browser adapter has no filesystem or desktop codec capabilities. */
@@ -74,15 +75,92 @@ public final class BrowserApi {
 
     @JSExport public static void openRasterPage(String source,int budget,int columns,int rows,double dpi,int number){
         clearRasterPage();
-        if(!(dpi>0 && dpi<=9600) || columns<1 || rows<1 || columns>16384 || rows>32768 ||
-                (long)columns*rows>100_000_000L || budget<1 || budget>120_000_000 || source.length()>10_000_000)
-            throw new IllegalArgumentException("Invalid device budget");
+        validateDevice(source,budget,columns,rows,dpi);
         double scale=dpi/72;
         var device=new io.github.carstenartur.postscript.Interpreter.RasterDevice(0,0,scale,columns,rows);
         var vm=rasterInterpreter(budget,source.length(),(long)columns*rows,device);
         var first=vm.renderPageStreaming(new java.io.ByteArrayInputStream(bytes(source,10_000_000)),number);
         var page=new io.github.carstenartur.postscript.render.PostScriptPage(first,columns/scale,rows/scale);
         cached=new Cached(null,budget,columns/scale,rows/scale,page);
+    }
+
+    private static void validateDevice(String source,int budget,int columns,int rows,double dpi){
+        if(source==null || !(dpi>0 && dpi<=9600) || columns<1 || rows<1 || columns>16384 || rows>32768 ||
+                (long)columns*rows>100_000_000L || budget<1 || budget>120_000_000 || source.length()>10_000_000)
+            throw new IllegalArgumentException("Invalid device budget");
+    }
+
+    private static RasterJob job;
+    private static final class RasterJob {
+        final byte[] source;
+        final int budget;
+        final Interpreter.RasterDevice device;
+        final double width,height;
+        Interpreter.PageCursor cursor;
+        int current;
+        RasterJob(String program,int limit,int columns,int rows,double dpi){
+            source=bytes(program,10_000_000);
+            budget=limit;
+            double scale=dpi/72;
+            width=columns/scale;
+            height=rows/scale;
+            device=new Interpreter.RasterDevice(0,0,scale,columns,rows);
+        }
+        void close(){
+            if(cursor!=null)cursor.close();
+            cursor=null;
+        }
+    }
+
+    /** Explicit single-worker session. No source strings or completed page list are cached. */
+    @JSExport public static void openRasterJob(String source,int budget,int columns,int rows,double dpi){
+        clearRasterPage();
+        validateDevice(source,budget,columns,rows,dpi);
+        job=new RasterJob(source,budget,columns,rows,dpi);
+    }
+
+    /** Returns 0 on restart, 1 for forward continuation, 2 for the current page. */
+    @JSExport public static int selectRasterPage(int number){
+        int status=trySelect(number);
+        if(status<0)throw new IllegalArgumentException("missing page");
+        return status;
+    }
+
+    /** Consume the trailer, check for extra output and release the entire job. */
+    @JSExport public static boolean finishRasterJob(){
+        try{
+            if(job==null || cached==null)throw new IllegalStateException("Select a page first");
+            return trySelect(job.current+1)<0;
+        }finally{
+            clearRasterPage();
+        }
+    }
+
+    private static int trySelect(int number){
+        var active=job;
+        if(active==null)throw new IllegalStateException("No open job");
+        if(number<1)throw new IllegalArgumentException("Invalid page");
+        if(active.current==number && cached!=null)return 2;
+        reader=null;
+        cached=null;
+        boolean reuse=number>active.current && active.cursor!=null && active.cursor.canAdvance();
+        try{
+            if(!reuse){
+                active.close();
+                var vm=rasterInterpreter(active.budget,active.source.length,
+                        (long)active.device.width()*active.device.height(),active.device);
+                active.cursor=vm.openPages(new java.io.ByteArrayInputStream(active.source));
+            }
+            var model=active.cursor.advanceOrNull(number);
+            if(model==null)return -1;
+            cached=new Cached(null,active.budget,active.width,active.height,
+                    new io.github.carstenartur.postscript.render.PostScriptPage(model,active.width,active.height));
+            active.current=number;
+            return reuse?1:0;
+        }catch(RuntimeException failure){
+            active.close();
+            throw failure;
+        }
     }
 
     private static io.github.carstenartur.postscript.Interpreter rasterInterpreter(int budget,
@@ -138,7 +216,12 @@ public final class BrowserApi {
         return band;
     }
 
-    @JSExport public static void clearRasterPage(){cached=null;reader=null;}
+    @JSExport public static void clearRasterPage(){
+        cached=null;
+        reader=null;
+        if(job!=null)job.close();
+        job=null;
+    }
 
     private static io.github.carstenartur.document.Page prepare(String source,int budget,double width,double height)
             throws java.io.IOException {
@@ -147,7 +230,7 @@ public final class BrowserApi {
             throw new IllegalArgumentException("browser limits");
         if(cached!=null && cached.budget==budget && cached.width==width && cached.height==height
                 && source.equals(cached.source))return cached.page;
-        cached=null;reader=null;
+        clearRasterPage();
         var vm=rasterInterpreter(budget,source.length(),(long)(width*height*16),null);
         var pages=vm.renderPagesStreaming(source);
         if(pages.size()!=1)throw new IllegalArgumentException("Expected one page");
