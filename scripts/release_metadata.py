@@ -101,7 +101,7 @@ def inventory(path):
         raise ValueError(path)
     core = component("io.github.carstenartur", "document-core", "0.1.0-alpha.2-SNAPSHOT", "MIT")
     core["externalReferences"] = [{"type": "vcs", "url":
-        "https://github.com/carstenartur/afp/tree/a446238a103f0aa210228fa03c5dc3406af9bf0f/document-core"}]
+        "https://github.com/carstenartur/afp/tree/f21e682dc114ad2cc00b9d7b92ec94d5b2815e75/document-core"}]
     components.append(core)
     edges[product["purl"]].append(core["bom-ref"])
     edges[core["bom-ref"]] = []
