@@ -66,6 +66,10 @@ Discovery enables execution of PostScript in existing applications.
   — add to the FOP 2.12 class path for vector EPS output. See the
   [FOP guide](java-postscript-fop/README.md). Use matching versions together.
 
+For Maven or Gradle, see the [tested consumer example](examples/plugin-consumer/README.md).
+The [GitHub Maven repository](https://github.com/carstenartur/JavaPostScript/tree/maven-repository)
+provides both plugins under `io.github.carstenartur` at version `0.1.0-alpha.5`.
+
 ## Install the browser package
 
 ```sh

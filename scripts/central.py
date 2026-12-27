@@ -18,6 +18,8 @@ from zipfile import ZipFile, ZIP_DEFLATED
 API = 'https://central.sonatype.com/api/v1/publisher/'
 GROUP = 'io.github.carstenartur'
 ARTIFACT = 'java-postscript'
+PLUGINS = ('java-postscript-fop', 'java-postscript-imageio')
+SUFFIXES = ('.jar', '-sources.jar', '-javadoc.jar', '.pom')
 
 
 def check(condition, message):
@@ -25,35 +27,50 @@ def check(condition, message):
         raise SystemExit(message)
 
 
-def artifacts(archive, version, digest):
+def validate(name, data, suffix, module, version):
+    if suffix == '.pom':
+        pom = ET.fromstring(data)
+        for key, value in [('groupId', GROUP), ('artifactId', module), ('version', version)]:
+            check(pom.findtext('{*}' + key) == value, 'Invalid ' + key)
+        for path in ('name', 'description', 'url', 'licenses/license/name',
+                     'licenses/license/url', 'developers/developer/name', 'scm/connection', 'scm/url'):
+            check(pom.findtext('{*}' + path.replace('/', '/{*}')), 'Missing ' + path)
+    else:
+        with ZipFile(io.BytesIO(data)) as jar:
+            expected = {'.jar': '.class', '-sources.jar': '.java', '-javadoc.jar': 'index.html'}
+            check(any(n.endswith(expected[suffix]) for n in jar.namelist()), 'Invalid ' + name)
+            check(jar.testzip() is None, 'Corrupt ' + name)
+
+
+def artifacts(archive, version, digest, repository):
     check(re.fullmatch(r'\d+\.\d+\.\d+(?:-alpha\.\d+)?', version), 'Invalid release version')
     check(hashlib.sha256(archive.read_bytes()).hexdigest() == digest, 'Release digest mismatch')
-    stem = f'{ARTIFACT}-{version}'
     with ZipFile(archive) as release:
         check(len(release.namelist()) == len(set(release.namelist())), 'Duplicate ZIP entries')
         check(sum(item.file_size for item in release.infolist()) < 128_000_000, 'Oversized release')
         manifest = release.read('SHA256SUMS').decode().splitlines()
-        for suffix in ('.jar', '-sources.jar', '-javadoc.jar', '.pom'):
-            name = stem + suffix
-            data = release.read(name)
-            check(f'{hashlib.sha256(data).hexdigest()}  {name}' in manifest, 'Bad checksum for ' + name)
-            if suffix == '.pom':
-                pom = ET.fromstring(data)
-                for key, value in [('groupId', GROUP), ('artifactId', ARTIFACT), ('version', version)]:
-                    check(pom.findtext('{*}' + key) == value, 'Invalid ' + key)
-                for path in ('name', 'description', 'url', 'licenses/license/name',
-                             'licenses/license/url', 'developers/developer/name', 'scm/connection', 'scm/url'):
-                    check(pom.findtext('{*}' + path.replace('/', '/{*}')), 'Missing ' + path)
-            else:
-                with ZipFile(io.BytesIO(data)) as jar:
-                    expected = {'.jar': '.class', '-sources.jar': '.java', '-javadoc.jar': 'index.html'}
-                    check(any(n.endswith(expected[suffix]) for n in jar.namelist()), 'Invalid ' + name)
-                    check(jar.testzip() is None, 'Corrupt ' + name)
-            yield name, data
+        for module in (ARTIFACT, *PLUGINS):
+            directory = Path(GROUP.replace('.', '/')) / module / version
+            for suffix in SUFFIXES:
+                name = f'{module}-{version}{suffix}'
+                if module == ARTIFACT or suffix == '.jar':
+                    data = release.read(name)
+                    check(f'{hashlib.sha256(data).hexdigest()}  {name}' in manifest, 'Bad checksum for ' + name)
+                if module in PLUGINS:
+                    path = repository / directory / name
+                    plugin_data = path.read_bytes()
+                    check(hashlib.sha256(plugin_data).hexdigest() == Path(str(path) + '.sha256').read_text().strip(),
+                          'Bad plugin checksum for ' + name)
+                    if suffix == '.jar':
+                        check(plugin_data == data, 'Plugin differs from GitHub release')
+                    data = plugin_data
+                validate(name, data, suffix, module, version)
+                yield directory / name, data
 
 
 def bundle(args):
-    files = dict(artifacts(args.archive, args.version, args.digest))
+    files = dict(artifacts(args.archive, args.version, args.digest, args.repository))
+    check(len(files) == 12, 'Expected three complete Maven coordinates')
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
         gpg = ['gpg', '--homedir', tmp, '--batch', '--no-tty']
@@ -68,10 +85,11 @@ def bundle(args):
             password = ''
             subprocess.run(gpg + ['--pinentry-mode', 'loopback', '--passphrase', '',
                                   '--quick-generate-key', signer, 'rsa2048', 'sign', '1d'], check=True)
-        prefix = f"{GROUP.replace('.', '/')}/{ARTIFACT}/{args.version}/"
         output = home / 'central.zip'
         with ZipFile(output, 'w', compression=ZIP_DEFLATED) as z:
-            for name, data in files.items():
+            for entry, data in files.items():
+                name = entry.name
+                prefix = entry.parent.as_posix() + "/"
                 file = home / name
                 file.write_bytes(data)
                 subprocess.run(gpg + ['--pinentry-mode', 'loopback', '--passphrase-fd', '0',
@@ -84,8 +102,8 @@ def bundle(args):
                 for alg in ('md5', 'sha1', 'sha256', 'sha512'):
                     z.writestr(prefix + name + '.' + alg, hashlib.new(alg, data, usedforsecurity=False).hexdigest())
         with ZipFile(output) as z:
-            check(len(z.namelist()) == 24 and z.testzip() is None, 'Invalid Central archive')
-        print('Verified four signatures and 16 checksums')
+            check(len(set(z.namelist())) == 72 and z.testzip() is None, 'Invalid Central archive')
+        print('Verified twelve signatures and 48 checksums')
         return output.read_bytes()
 
 
@@ -124,6 +142,7 @@ if __name__ == '__main__':
     parser.add_argument('archive', type=Path)
     parser.add_argument('version')
     parser.add_argument('digest')
+    parser.add_argument('--repository', type=Path, required=True)
     parser.add_argument('--stage', action='store_true')
     args = parser.parse_args()
     if args.stage:
