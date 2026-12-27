@@ -52,6 +52,12 @@ The ZIP includes the standalone JAR, Maven POM, sources, Javadoc, npm
 archive and CycloneDX inventories. For [local Maven installation](docs/USER_GUIDE.md#local-maven-installation),
 use the bundled POM. This alpha has not been published to Maven Central.
 
+## Use EPS in Apache FOP
+
+The optional [FOP plugin](java-postscript-fop/README.md) lets the stock
+FOP 2.12 launcher embed trusted EPS graphics as PDF paths on JDK 25.
+Add one JAR to the class path. No application code is required.
+
 ## Install the browser package
 
 ```sh
