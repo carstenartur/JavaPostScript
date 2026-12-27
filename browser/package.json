@@ -36,7 +36,7 @@
     "prepack": "node --test test.mjs"
   },
   "devDependencies": {
-    "playwright": "1.62.1"
+    "playwright": "1.66.1"
   },
   "engines": {
     "node": ">=22"
