@@ -1,6 +1,6 @@
 {
   "name": "@carstenhammer/java-postscript",
-  "version": "0.1.0-alpha.1",
+  "version": "0.1.0-alpha.2",
   "description": "Browser and WebAssembly GC build of the JavaPostScript interpreter",
   "type": "module",
   "license": "MIT",

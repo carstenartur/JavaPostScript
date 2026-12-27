@@ -53,7 +53,7 @@ from packing. This switch does not change zlib or the ImageIO profiles.
 
 ## Short-lived EPS previews on JDK 25
 
-Run `python3 scripts/train-raster-cache.py target/java-postscript-0.1.0-alpha.1.jar target/preview.aot`
+Run `python3 scripts/train-raster-cache.py target/java-postscript-0.1.0-alpha.2.jar target/preview.aot`
 after building both projects as in the [quick start](README.md#convert-your-first-eps).
 Use an unused cache path. Pass `--core /path/to/document-core.jar` if the
 AFP checkout is elsewhere. The script runs EpsRasterCli on

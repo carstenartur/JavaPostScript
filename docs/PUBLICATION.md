@@ -92,7 +92,7 @@ job can request an OIDC token. No stored npm token is needed.
 the source repository is public. Publishing the npm package makes the
 browser code public even if the repository is private.
 
-For a local check, run `bash scripts/prepare-alpha.sh 0.1.0-alpha.1` with
+For a local check, run `bash scripts/prepare-alpha.sh 0.1.0-alpha.2` with
 the version of your checkout, JDK 25, Maven, Node 24, Python 3.12 and jq.
 Use a fresh checkout. Set `CHROMIUM_EXECUTABLE` to an installed Chromium
 to avoid Playwright's browser and system dependency installation.
@@ -148,7 +148,7 @@ mvn -B -Pquality verify
 The staging script checks the tracked source inventory, JAR metadata and npm
 payload. It builds source and API documentation JARs, copies the POM, binary
 JAR and npm archive, and records checksums. It refuses to overwrite a previous
-bundle. For 0.1.0-alpha.1, compare the source tree ID in the rehearsal
+bundle. For 0.1.0-alpha.2, compare the source tree ID in the rehearsal
 report with the intended Git tree. Rebuild if it changes. Check the
 registry coordinates and sign the verified Maven artifacts with the
 maintainer key before publication. Review repository history separately

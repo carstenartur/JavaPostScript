@@ -1,14 +1,22 @@
-# JavaPostScript 0.1.0-alpha.1
+# JavaPostScript 0.1.0-alpha.2
 
-This candidate targets Java 25 and modern browsers with JavaScript or
+This alpha targets Java 25 and modern browsers with JavaScript or
 WebAssembly GC. It supports a documented subset of PostScript. Review
 [conformance](CONFORMANCE.md) before using it for production print jobs.
 
-The Java and npm packages use `0.1.0-alpha.1`. For PostScript compatibility,
+The Java and npm packages use `0.1.0-alpha.2`. For PostScript compatibility,
 `version` returns the numeric string `0.1`. Read the full package version
 with `systemdict /productversion get`. The offline consumer check tests both.
 
-### Release candidate scope
+## Changes since 0.1.0-alpha.1
+
+This release introduces the [release workflow](PUBLICATION.md#publish-an-alpha-from-github-actions)
+and updates the reported product version. Java, JavaScript and WebAssembly
+are tested together before packaging for GitHub and npm. The npm package
+uses the `alpha` tag. The rendering algorithms, public API and shared
+document-core version are unchanged.
+
+## Scope
 
 - Standalone builds include the shared MIT document-core code. Applications
   combining AFP and JavaPostScript should use the [joint reactor](../DEVELOPMENT.md).
@@ -23,7 +31,7 @@ with `systemdict /productversion get`. The offline consumer check tests both.
   A blank reference cannot satisfy the nonblank gate. Input profiles and
   fonts remain the caller's responsibility.
 
-## Compatibility changes
+## Compatibility changes introduced in 0.1.0-alpha.1
 
 - SVG raster images now feed the PNG compressor in blocks of up to 2048 pixels.
   This also applies to the browser builds.
