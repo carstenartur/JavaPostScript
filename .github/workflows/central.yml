@@ -6,8 +6,8 @@ on:
     inputs:
       mode:
         type: choice
-        description: Verify locally or stage for manual approval in Central Portal
-        options: [verify, stage]
+        description: Verify with a disposable key, check release signing offline, or stage for manual approval
+        options: [verify, preflight, stage]
         default: verify
         required: true
 permissions:
@@ -36,10 +36,12 @@ jobs:
           python3 scripts/central.py release.zip "$VERSION" "$SHA256" --repository plugin-repository
   stage:
     needs: verify
-    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'stage' && github.ref == 'refs/heads/main' && github.repository == 'carstenartur/JavaPostScript'
+    if: github.event_name == 'workflow_dispatch' && (inputs.mode == 'stage' || inputs.mode == 'preflight') && github.ref == 'refs/heads/main' && github.repository == 'carstenartur/JavaPostScript'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     environment: release
+    env:
+      MODE: ${{ inputs.mode }}
     concurrency: java-postscript-release
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -52,14 +54,17 @@ jobs:
           path: plugin-repository
           persist-credentials: false
       - run: |
-          test "$(date -u +%Y)" -ge 2027
+          if [[ "$MODE" == stage ]]; then
+            test "$(date -u +%Y)" -ge 2027
+          fi
           curl -fsSL --retry 2 "$RELEASE/v$VERSION/JavaPostScript-$VERSION.zip" -o release.zip
           echo "$SHA256  release.zip" | sha256sum -c -
-      - name: Sign and submit for validation only
+      - name: Check release signing and only upload in stage mode
         env:
           CENTRAL_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
           CENTRAL_PASSWORD: ${{ secrets.CENTRAL_PASSWORD }}
-          CENTRAL_GPG_KEY: ${{ secrets.CENTRAL_GPG_KEY }}
-          CENTRAL_GPG_PASSPHRASE: ${{ secrets.CENTRAL_GPG_PASSPHRASE }}
-          CENTRAL_GPG_FINGERPRINT: ${{ vars.CENTRAL_GPG_FINGERPRINT }}
-        run: python3 scripts/central.py release.zip "$VERSION" "$SHA256" --repository plugin-repository --stage
+          MAVEN_GPG_KEY: ${{ secrets.MAVEN_GPG_KEY }}
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
+          MAVEN_GPG_FINGERPRINT: ${{ secrets.MAVEN_GPG_FINGERPRINT }}
+        run: |
+          python3 scripts/central.py release.zip "$VERSION" "$SHA256" --repository plugin-repository "--$MODE"

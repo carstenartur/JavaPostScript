@@ -68,23 +68,42 @@ def artifacts(archive, version, digest, repository):
                 yield directory / name, data
 
 
+def select_signer(listing, requested):
+    keys = set()
+    primary = False
+    for line in listing.splitlines():
+        fields = line.split(':')
+        if fields[0] in ('sec', 'ssb'):
+            primary = fields[0] == 'sec'
+        elif fields[0] == 'fpr' and primary:
+            keys.add(fields[9].upper())
+            primary = False
+    if requested:
+        check(requested.upper() in keys, 'MAVEN_GPG_FINGERPRINT does not match an imported primary key')
+        return requested.upper()
+    check(len(keys) == 1, 'Import one primary key or set MAVEN_GPG_FINGERPRINT')
+    return keys.pop()
+
+
 def bundle(args):
     files = dict(artifacts(args.archive, args.version, args.digest, args.repository))
     check(len(files) == 12, 'Expected three complete Maven coordinates')
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
         gpg = ['gpg', '--homedir', tmp, '--batch', '--no-tty']
-        if args.stage:
-            key = os.environ.pop('CENTRAL_GPG_KEY')
-            password = os.environ.pop('CENTRAL_GPG_PASSPHRASE')
-            signer = os.environ['CENTRAL_GPG_FINGERPRINT']
-            check(re.fullmatch('[A-Fa-f0-9]{40,64}', signer) and password, 'Missing signing configuration')
+        if args.stage or args.preflight:
+            key = os.environ.pop('MAVEN_GPG_KEY', '')
+            password = os.environ.pop('MAVEN_GPG_PASSPHRASE', '')
+            check(key and password, 'Missing MAVEN_GPG_KEY or MAVEN_GPG_PASSPHRASE')
             subprocess.run(gpg + ['--import'], input=key.encode(), check=True)
         else:
             signer = 'rehearsal@example.invalid'
             password = ''
             subprocess.run(gpg + ['--pinentry-mode', 'loopback', '--passphrase', '',
                                   '--quick-generate-key', signer, 'rsa2048', 'sign', '1d'], check=True)
+        listing = subprocess.check_output(gpg + ['--with-colons', '--list-secret-keys'], text=True)
+        signer = select_signer(listing, os.environ.get('MAVEN_GPG_FINGERPRINT', '')
+                               if args.stage or args.preflight else '')
         output = home / 'central.zip'
         with ZipFile(output, 'w', compression=ZIP_DEFLATED) as z:
             for entry, data in files.items():
@@ -143,13 +162,20 @@ if __name__ == '__main__':
     parser.add_argument('version')
     parser.add_argument('digest')
     parser.add_argument('--repository', type=Path, required=True)
-    parser.add_argument('--stage', action='store_true')
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument('--stage', action='store_true')
+    modes.add_argument('--preflight', action='store_true')
     args = parser.parse_args()
     if args.stage:
         check(datetime.now(timezone.utc).year >= 2027, 'Staging opens in January 2027')
-        user, secret = os.environ.pop('CENTRAL_USERNAME'), os.environ.pop('CENTRAL_PASSWORD')
+    if args.stage or args.preflight:
+        user, secret = os.environ.pop('CENTRAL_USERNAME', ''), os.environ.pop('CENTRAL_PASSWORD', '')
         check(user and secret, 'Missing Central token')
-        stage(bundle(args), user, secret)
+        data = bundle(args)
+        if args.stage:
+            stage(data, user, secret)
+        else:
+            print('Release signing verified. Token presence checked only. No upload.')
     else:
         bundle(args)
         print('Rehearsal complete. Temporary signatures discarded. No upload.')

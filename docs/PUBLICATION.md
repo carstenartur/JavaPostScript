@@ -60,15 +60,19 @@ example](../examples/plugin-consumer/README.md).
    signs with a disposable GPG key and verifies all twelve detached signatures.
    The bundle is discarded. Changes to this workflow or its script also
    trigger this rehearsal on pull requests.
-2. Starting in January 2027, confirm publishing allowance and the
+2. Before staging in January 2027, confirm publishing allowance and the
    namespace `io.github.carstenartur` in Central Portal. Publish the public
    signing key and check [Central requirements](https://central.sonatype.org/publish/requirements/).
-   Set environment secrets `CENTRAL_USERNAME` and `CENTRAL_PASSWORD` to
+   As in Photographer, set Actions secrets `CENTRAL_USERNAME` and `CENTRAL_PASSWORD` to
    the two parts of a Central **user token**. Store the ASCII-armored private
-   signing key and its passphrase as `CENTRAL_GPG_KEY` and
-   `CENTRAL_GPG_PASSPHRASE`. Set the environment variable
-   `CENTRAL_GPG_FINGERPRINT` to the full fingerprint without spaces.
-   Use the protected GitHub environment `release`.
+   signing key and its passphrase as `MAVEN_GPG_KEY` and
+   `MAVEN_GPG_PASSPHRASE`. With multiple primary keys, set the optional secret
+   `MAVEN_GPG_FINGERPRINT` to the full fingerprint without spaces.
+   A single imported primary key is selected automatically. Use repository
+   secrets or scope them to the protected GitHub environment `release`.
+   Run **preflight** on `main` to verify signing with the release key.
+   This checks token presence only and discards the bundle without uploading.
+   It does not test Portal access, allowance or public key availability.
 3. Dispatch **stage** on `main` only. It repeats verification, signs in
    an isolated GPG directory and uploads via the
    [Portal API](https://central.sonatype.org/publish/publish-portal-api/)
