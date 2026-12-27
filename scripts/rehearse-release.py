@@ -70,6 +70,8 @@ def build(folder, validate):
         run(folder, sys.executable, "scripts/audit-plrm.py")
     else:
         run(folder, *maven, "-DskipTests", "package")
+    run(folder, *maven, "-DskipTests", "install")
+    run(folder, "bash", "scripts/build-plugins.sh")
     run(folder, *maven, "-Pbrowser", "-DskipTests", "package")
     run(folder / "browser", "npm", "run", "copy")
     run(folder / "browser", "npm", "pack", "--json")
@@ -100,12 +102,14 @@ def quality_summary(build):
 
 def write_evidence(folder, tree):
     distribution = folder / "target/distribution"
-    jar, = (path for path in distribution.glob("*.jar")
-            if not path.name.endswith(("-sources.jar", "-javadoc.jar")))
+    pom, = distribution.glob("*.pom")
+    jar = pom.with_suffix(".jar")
     package, = distribution.glob("*.tgz")
     lines = ["# Unsigned release rehearsal", "", f"Source tree `{tree}`", "",
              "| Product | SHA-256 |", "| --- | --- |"]
-    for label, path in (("Java JAR", jar), ("npm tarball", package)):
+    for label, path in (("Java JAR", jar), ("npm tarball", package),
+                        ("FOP plugin", next(distribution.glob("java-postscript-fop-*.jar"))),
+                        ("ImageIO plugin", next(distribution.glob("java-postscript-imageio-*.jar")))):
         lines.append(f"| {label} | `{digest(path)}` |")
     lines.extend(["", "Two independent builds compared. Browser and PDF/A checks passed.",
                   "Strict EPS corpus " + ("passed." if args.corpus else "not requested."),

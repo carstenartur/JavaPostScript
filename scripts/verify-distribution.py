@@ -26,11 +26,14 @@ npm, = stage.glob("*.tgz")
 binary = pom.with_suffix(".jar")
 sources = stage / f"{pom.stem}-sources.jar"
 docs = stage / f"{pom.stem}-javadoc.jar"
-boms = [artifact.with_suffix(".cdx.json") for artifact in [binary, npm]]
-files = sorted([pom, npm, binary, sources, docs, *boms])
+version = release_metadata.POM.findtext("{*}version")
+plugins = [stage / f"{module}-{version}.jar" for module in release_metadata.PLUGINS]
+products = [binary, npm, *plugins]
+boms = [artifact.with_suffix(".cdx.json") for artifact in products]
+files = sorted([pom, sources, docs, *products, *boms])
 if sorted(stage.iterdir()) != sorted(files + [stage / "SHA256SUMS"]) or any(p.is_symlink() for p in stage.iterdir()):
     raise SystemExit("Unexpected release inventory")
-for artifact, bom in zip([binary, npm], boms, strict=True):
+for artifact, bom in zip(products, boms, strict=True):
     if bom.read_text(encoding="utf-8") != release_metadata.inventory(artifact):
         raise SystemExit(f"SBOM mismatch for {artifact.name}")
 expected = "".join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n" for p in files)
@@ -49,6 +52,9 @@ if options.compare_with:
     print("Both staged builds are byte-identical", flush=True)
 if pom.read_bytes() != (root / "pom.xml").read_bytes():
     raise SystemExit("Release POM differs from checkout")
+for module, plugin in zip(release_metadata.PLUGINS, plugins, strict=True):
+    if (root / module / "target" / plugin.name).read_bytes() != plugin.read_bytes():
+        raise SystemExit(f"Staged plugin differs from build: {module}")
 for package in (binary, npm):
     built = (root / ("browser" if package == npm else "target") / package.name)
     if built.read_bytes() != package.read_bytes():

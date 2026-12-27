@@ -97,7 +97,7 @@ before publishing. Choose the exact version without a leading `v`.
 | Destination | Result |
 | --- | --- |
 | `verify` (default) | Build, test and stage the unsigned bundle. Run npm in dry-run mode. |
-| `github` | Create the GitHub prerelease and attach the ZIP. Existing tags stop the job. |
+| `github` | Create the GitHub prerelease and attach the ZIP, both standalone plugin JARs and SHA256SUMS. Existing tags stop the job. |
 | `npm` | Publish the tested tarball publicly with the `alpha` tag. |
 | `both` | Create the GitHub prerelease first. Publish to npm only if that succeeds. |
 
@@ -117,7 +117,7 @@ job can request an OIDC token. No stored npm token is needed.
 the source repository is public. Publishing the npm package makes the
 browser code public even if the repository is private.
 
-For a local check, run `bash scripts/prepare-alpha.sh 0.1.0-alpha.4` with
+For a local check, run `bash scripts/prepare-alpha.sh 0.1.0-alpha.5` with
 the version of your checkout, JDK 25, Maven, Node 24, Python 3.12 and jq.
 Use a fresh checkout. Set `CHROMIUM_EXECUTABLE` to an installed Chromium
 to avoid Playwright's browser and system dependency installation.
