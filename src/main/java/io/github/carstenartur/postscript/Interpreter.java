@@ -318,26 +318,42 @@ public final class Interpreter {
         }
         return state;
     }
+    public record DebugCall(String name,int offset,int index,int length) {}
+    public record DebugDictionary(String name,List<String> entries) {
+        public DebugDictionary { entries=List.copyOf(entries); }
+    }
+
     /** One bounded debug replay. Step zero is before the first instruction.
      * Offsets refer to the original source, or -1 for generated code. */
     public record DebugFrame(GraphicsModel.Page page, int step, int offset, String next,
             int operands, List<String> stack, int dictionaries, List<String> bindings,
             int procedures, int remaining, GraphicsModel.Matrix matrix, double width,
-            GraphicsModel.Color color, String failure) {
+            GraphicsModel.Color color, String failure, List<DebugCall> calls,
+            List<DebugDictionary> scopes, boolean hit) {
         public DebugFrame {
             stack=List.copyOf(stack);
             bindings=List.copyOf(bindings);
+            calls=List.copyOf(calls);
+            scopes=List.copyOf(scopes);
         }
     }
 
     /** Replay from a fresh job to a step or to the next occurrence of a source
      * offset after that step. No state or mutable PostScript objects escape. */
     public DebugFrame debug(String source, int step, int breakpoint) {
-        if(step<0 || breakpoint < -1)throw error("invalid debug target");
+        if(breakpoint < -1)throw error("invalid debug target");
+        return breakpoint<0 ? debug(source,step,0,Set.of())
+                : debug(source,Integer.MAX_VALUE,step,Set.of(breakpoint));
+    }
+
+    /** Stop before the target instruction or the first enabled breakpoint at
+     * or after resumeFrom. Repeated visits to an offset are distinct hits. */
+    public DebugFrame debug(String source,int step,int resumeFrom,Set<Integer> breakpoints) {
+        if(step<0 || resumeFrom<0)throw error("invalid debug target");
         var cursor=new Lexer.Cursor(source,limit,maxSourceChars);
         var state=new State();
         state.input=cursor;
-        state.debug=new DebugTarget(cursor,step,breakpoint);
+        state.debug=new DebugTarget(cursor,step,resumeFrom,Set.copyOf(breakpoints));
         try {
             try {executeCursor(state,cursor,0);} catch(QuitSignal ignored){/* normal completion */}
             state.finishIo();
@@ -345,6 +361,10 @@ public final class Interpreter {
         } catch(DebugPause pause) {
             return pause.frame;
         } catch(IllegalArgumentException failure) {
+            if(state.debug.fault==DebugTarget.origin(failure)){
+                state.debug.calls.clear();
+                state.debug.calls.addAll(state.debug.faultCalls);
+            }
             return state.frame(false,failure.getMessage());
         } finally {
             state.closeFilters();
@@ -359,14 +379,24 @@ public final class Interpreter {
 
     private static final class DebugTarget {
         final Lexer.Cursor source;
-        final int target, breakpoint;
+        final int target, resumeFrom;
+        final Set<Integer> breakpoints;
+        final ArrayList<DebugCall> calls=new ArrayList<>();
+        Throwable fault;
+        static Throwable origin(Throwable ex){
+            while(ex.getCause() instanceof IllegalArgumentException cause)ex=cause;
+            return ex;
+        }
+        List<DebugCall> faultCalls;
+        boolean hit;
         final IdentityHashMap<Procedure,List<Integer>> positions=new IdentityHashMap<>();
         int count, offset=-1;
         Object instruction;
-        DebugTarget(Lexer.Cursor source,int target,int breakpoint){
+        DebugTarget(Lexer.Cursor source,int target,int resumeFrom,Set<Integer> breakpoints){
             this.source=source;
             this.target=target;
-            this.breakpoint=breakpoint;
+            this.resumeFrom=resumeFrom;
+            this.breakpoints=breakpoints;
         }
     }
 
@@ -449,7 +479,8 @@ public final class Interpreter {
         void before(Object item,int offset){
             debug.instruction=item;
             debug.offset=offset;
-            if(debug.count>=debug.target && (debug.breakpoint<0 || offset==debug.breakpoint))
+            debug.hit=offset>=0 && debug.count>=debug.resumeFrom && debug.breakpoints.contains(offset);
+            if(debug.count>=debug.target || debug.hit)
                 throw new DebugPause(frame(false,null));
             debug.count++;
         }
@@ -457,18 +488,29 @@ public final class Interpreter {
         DebugFrame frame(boolean done,String failure){
             var values=new ArrayList<String>();
             for(int i=0;i<Math.min(16,stack.size());i++)values.add(describe(stack.inspect(i)));
-            var bindings=new ArrayList<String>();
-            var current=dictionaries.getLast();
-            if(current!=system && !noAccessObjects.contains(current)){
-                for(var entry:current.entrySet()){
-                    bindings.add(shortText(entry.getKey())+" = "+describe(entry.getValue()));
-                    if(bindings.size()==12)break;
+            var scopes=new ArrayList<DebugDictionary>();
+            var known=new IdentityHashMap<Dictionary,DebugDictionary>();
+            for(var dict:dictionaries){
+                var scope=known.get(dict);
+                if(scope==null){
+                    var entries=new ArrayList<String>();
+                    if(noAccessObjects.contains(dict)||executeOnlyObjects.contains(dict)){
+                        entries.add("<restricted>");
+                    }else{
+                        for(var entry:dict.entrySet())
+                            entries.add(entry.getKey()+" = "+describe(entry.getValue()));
+                        Collections.sort(entries);
+                    }
+                    String name=dict==system?"systemdict":dict==global?"globaldict":dict==user?"userdict":"dict";
+                    scope=new DebugDictionary(name,entries);
+                    known.put(dict,scope);
                 }
+                scopes.add(scope);
             }
-            return new DebugFrame(graphics.page(),debug.count,done?-1:debug.offset,
+            return new DebugFrame(graphics.debugPage(),debug.count,done?-1:debug.offset,
                     done?"":describe(debug.instruction),stack.size(),values,
-                    dictionaries.size(),bindings,executionFrames.size(),remaining,
-                    graphics.matrix(),graphics.width(),graphics.color(),failure);
+                    dictionaries.size(),scopes.getLast().entries(),debug.calls.size(),remaining,
+                    graphics.matrix(),graphics.width(),graphics.color(),failure,debug.calls,scopes,debug.hit);
         }
 
         private String shortText(String s){
@@ -1258,7 +1300,7 @@ public final class Interpreter {
             numericVersion.set(0,'0');numericVersion.set(1,'.');numericVersion.set(2,'1');
             readOnlyObjects.add(numericVersion);
             system.put("version",numericVersion);
-            system.put("productversion","0.1.0-alpha.2");
+            system.put("productversion","0.1.0-alpha.3");
             status.put("product",system.get("product"));
             status.put("version",system.get("version"));
             // Legacy image prologs query this procedure before selecting RGB planes.
@@ -1398,13 +1440,27 @@ public final class Interpreter {
         }
         void runProcedure(Procedure p,int depth){
             executionFrames.add(p);
-            try{run(p.executable(),depth,p);}finally{executionFrames.removeLast();}
+            if(debug!=null)debug.calls.add(new DebugCall(describe(debug.instruction),debug.offset,0,p.body.size()));
+            try{run(p.executable(),depth,p);}
+            catch(IllegalArgumentException ex){
+                // Save the innermost snapshot before the procedure stack unwinds.
+                if(debug!=null && debug.fault!=DebugTarget.origin(ex)){
+                    debug.fault=DebugTarget.origin(ex);
+                    debug.faultCalls=List.copyOf(debug.calls);
+                }
+                throw ex;
+            }finally{
+                executionFrames.removeLast();
+                if(debug!=null)debug.calls.removeLast();
+            }
         }
         void run(Instructions body,int depth,Procedure owner) {
             if (depth >= maxExecStack) throw error("execution nesting limit");
             long revision=owner==null?0:owner.compiledRevision;
             for(int i=0;i<body.kinds.length;i++) {
                 if(debug!=null){
+                    var call=debug.calls.getLast();
+                    debug.calls.set(debug.calls.size()-1,new DebugCall(call.name(),call.offset(),i+1,call.length()));
                     var positions=debug.positions.get(owner);
                     before(owner.body.get(i),positions==null?-1:positions.get(i));
                 }

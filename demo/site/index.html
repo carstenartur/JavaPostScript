@@ -12,36 +12,46 @@
 <h1>PostScript playground</h1>
 <p>Edit a program and render it locally in your browser. Your code stays on this device.</p>
 <div class="bar">
-<label>Example <select id="example"><option>Orbit</option><option>Signal</option><option>Steps</option><option>Stack lab</option></select></label>
+<input hidden type="file" id="file" accept=".ps,.eps,.epsf,application/postscript">
+<button id="open">Open PS / EPS</button>
+<label>Example <select id="example"><option>Orbit</option><option>Signal</option><option>Steps</option><option>Stack lab</option><option hidden id="local" disabled>Local file</option></select></label>
 <label>Engine <select id="engine"><option value="js">JavaScript</option><option value="wasm">WebAssembly GC</option></select></label>
 <label class="toggle"><input id="debug" type="checkbox" aria-controls="controls inspector"> Debug</label>
 <button id="run">▶ Render</button>
 </div>
+<div id="fileNote" role="status" hidden></div>
 <div id="controls" hidden>
 <button id="first">Restart</button><button id="back">← Back</button><button id="step">Step →</button>
 <button id="play">Play</button>
 <select id="speed" aria-label="Playback speed"><option value="1">1 step</option><option value="10">10 steps</option><option value="100">100 steps</option><option value="1000">1,000 steps</option></select>
+<button id="toggle" title="Toggle breakpoint at the caret (F9)">● Breakpoint</button>
+<button id="continue">Continue</button>
 <button id="until" title="Place the caret on a token to stop before its next execution">Run to cursor</button>
 <span id="position"></span>
 </div>
+<div id="breaks" hidden><div id="markers"></div><button id="removeAll">Clear all</button></div>
 <div class="panels">
 <section><h2><label for="code">PostScript</label><button id="reset">Reset</button></h2>
 <div class="editor"><pre id="colors" aria-hidden="true"></pre>
-<textarea wrap="off" id="code" maxlength="50000" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea></div></section>
+<textarea wrap="off" id="code" maxlength="262144" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea></div></section>
 <section id="inspector" hidden>
 <h2>Operand stack <span id="size"></span></h2>
 <ol id="stack" aria-label="Operands, top first"></ol>
-<h2>Current dictionary</h2>
+<h2>Execution stack <span id="depth"></span></h2>
+<ol id="calls" aria-label="Execution stack, top first"></ol>
+<h2><label for="scopes">Dictionary stack</label><span id="dictCount"></span></h2>
+<select id="scopes"></select>
+<input type="search" id="filter" placeholder="Filter entries" aria-label="Filter entries">
 <pre id="bindings"></pre>
 <h2>Execution &amp; graphics</h2>
 <dl id="state"></dl>
 </section>
-<section><h2>Preview <span>480 × 480 pt</span></h2>
+<section><h2>Preview <span id="bounds">480 × 480 pt</span></h2>
 <div class="sheet"><img id="image" hidden alt="Rendered PostScript"></div></section>
 </div>
 <div class="bar"><output id="status" role="status">Loading renderer…</output>
 <a id="save" download="drawing.svg" hidden>Download SVG ↓</a></div>
-<p id="guide" hidden>Yellow marks the next instruction. Place the caret on a token and choose Run to cursor to break there. Play updates the stack and drawing in batches. Each step replays from the start using the source build, so time-dependent results can vary. Showing up to 16 operands and 12 dictionary entries.</p>
+<p id="guide" hidden>Yellow marks the next instruction. Place the caret on a token and choose Run to cursor to break there. Play updates the stack and drawing in batches. Each step replays from the start using the source build, so time-dependent results can vary. Set breakpoints with F9 or the Breakpoint button. Continue stops before the next hit. Browse all dictionaries in the selector. The operand panel shows the top 16 values.</p>
 <p>Use trusted examples. The worker stops after 5 seconds or 100,000 instructions. Complex programs can exhaust browser memory. Only part of PostScript is supported.</p>
 <footer><span id="version"></span> · <a href="engine/LICENSE">License</a> · <a href="engine/THIRD_PARTY_NOTICES.md">Third-party notices</a></footer>
 </main></html>

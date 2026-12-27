@@ -195,15 +195,35 @@ public final class BrowserApi {
         return data;
     }
 
-    /** Fixed-size playground preview. Each line is a field followed by the SVG. */
+    /** Backwards-compatible single-stop entry point. */
     @JSExport
     public static String debugSvg(String source,int step,int breakpoint){
         if(source.length()>50000)throw new IllegalArgumentException("source limit");
         var frame=interpreter(100000).debug(source,step,breakpoint);
+        return debugOutput(frame,0,0,480,480,false);
+    }
+
+    @JSExport
+    public static String inspectSvg(String source,int step,int resume,String stops,
+                                    double x,double y,double width,double height) {
+        if(source.length()>262144 || stops.length()>16384 || width>20000 || height>20000)
+            throw new IllegalArgumentException("debug limits");
+        var offsets=new java.util.HashSet<Integer>();
+        if(!stops.isEmpty())for(String text:stops.split(",")){
+            int offset=Integer.parseInt(text);
+            if(offset<0 || offset>=source.length())throw new IllegalArgumentException("invalid breakpoint");
+            offsets.add(offset);
+        }
+        var frame=interpreter(100000).debug(source,step,resume,offsets);
+        return debugOutput(frame,x,y,width,height,true);
+    }
+
+    private static String debugOutput(io.github.carstenartur.postscript.Interpreter.DebugFrame frame,
+                                      double x,double y,double width,double height,boolean extended){
         var matrix=frame.matrix();
         var rgb=frame.color();
         var svg=new io.github.carstenartur.postscript.render.SvgRenderer().render(frame.page(),
-                new io.github.carstenartur.postscript.render.Viewport(0,0,480,480));
+                new io.github.carstenartur.postscript.render.Viewport(x,y,width,height));
         var out=new StringBuilder();
         out.append(frame.step()).append('\n').append(frame.offset()).append('\n')
             .append(field(frame.next())).append('\n').append(frame.operands()).append('\n')
@@ -215,6 +235,28 @@ public final class BrowserApi {
             .append(frame.failure()==null?"":field(frame.failure())).append('\n');
         for(String item:frame.stack())out.append(field(item)).append('\t');
         out.append('\n');
+        if(extended){
+            out.append(frame.hit()?1:0).append('\n');
+            for(var call:frame.calls()){
+                out.append(call.offset()).append('\t').append(call.index()).append('\t')
+                    .append(call.length()).append('\t').append(field(call.name())).append('\n');
+            }
+            var known=new java.util.IdentityHashMap<io.github.carstenartur.postscript.Interpreter.DebugDictionary,Integer>();
+            for(int i=0;i<frame.scopes().size();i++){
+                var scope=frame.scopes().get(i);
+                Integer earlier=known.put(scope,i);
+                if(earlier!=null)out.append('@').append(earlier);
+                else {
+                    out.append(scope.name());
+                    for(String entry:scope.entries()){
+                        if(out.length()+entry.length()>4000000)throw new IllegalArgumentException("debug output limit");
+                        out.append('\t').append(field(entry));
+                    }
+                }
+                out.append('\n');
+            }
+            return out.append(svg).toString();
+        }
         for(String item:frame.bindings())out.append(field(item)).append('\t');
         return out.append('\n').append(svg).toString();
     }
