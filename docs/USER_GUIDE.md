@@ -349,3 +349,29 @@ components in overprint mode. A stencil uses the current native ink.
 Profile-converted or RGB images, shadings and marks without native ink data are
 rejected. The result is a plate preview. Verify actual print conditions on
 the target device. PDF/A export still requires resolved RGB appearance.
+
+## Local Maven installation
+
+Download and extract the [alpha.2 release ZIP](https://github.com/carstenartur/JavaPostScript/releases/tag/v0.1.0-alpha.2).
+Use Maven 3.9+ with JDK 25. From the extracted directory, verify the files
+and install the standalone artifact into your local Maven repository.
+
+```sh
+sha256sum -c SHA256SUMS
+mvn org.apache.maven.plugins:maven-install-plugin:3.1.2:install-file \
+  -Dfile=java-postscript-0.1.0-alpha.2.jar \
+  -DpomFile=java-postscript-0.1.0-alpha.2.pom
+```
+
+Add this entry inside the consuming project's `dependencies` element.
+
+```xml
+<dependency>
+  <groupId>io.github.carstenartur</groupId>
+  <artifactId>java-postscript</artifactId>
+  <version>0.1.0-alpha.2</version>
+</dependency>
+```
+
+The standalone artifact includes document-core. For a joint AFP build,
+follow the [shared reactor instructions](../DEVELOPMENT.md).

@@ -30,10 +30,23 @@ a binary release and publication to a package registry are separate decisions.
 - [ ] Review the [GitHub visibility consequences](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility).
   Obtain owner sign-off before changing visibility.
 
-Suggested About text: Java 25 interpreter for rendering EPS and PostScript to
-PNG, SVG and PDF, with JavaScript and WebAssembly GC browser builds.
-Suggested topics: java, postscript, eps, interpreter, pdf, svg, teavm, webassembly.
-Issues are useful for reproductions. Keep the repository docs as the primary guide.
+## Maven Central readiness
+
+The alpha workflow publishes unsigned GitHub and npm artifacts. A Central
+release needs a separate, signed deployment. Before enabling it, verify
+the `io.github.carstenartur` namespace and the account's publishing allowance
+in the Central Portal. Keep credentials and signing keys outside the repository.
+
+1. Choose an unused version. Check the [Central requirements](https://central.sonatype.org/publish/requirements/)
+   for the POM, license, SCM, developers, sources, Javadoc and signatures.
+2. Build the standalone artifacts and compare the results of two clean
+   builds. Verify that a default Maven consumer needs no unpublished core.
+3. Sign the JAR, sources, Javadoc and POM with the maintainer's published
+   PGP key. Check signatures and checksums before uploading.
+4. Use the [Central publishing plugin](https://central.sonatype.org/publish/publish-portal-maven/)
+   with manual publication. Review validation in the portal, then approve
+   the deployment. Test resolution with an empty Maven repository before
+   replacing the local installation instructions.
 
 ## Standalone and joint artifacts
 

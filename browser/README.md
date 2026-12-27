@@ -7,9 +7,10 @@ TeaVM 0.17.1 and generates ES modules and WebAssembly GC.
 ## Install the browser package
 
 ```sh
-npm install @carstenhammer/java-postscript@0.1.0-alpha.2
+npm install @carstenhammer/java-postscript
 ```
 
+Pin `@carstenhammer/java-postscript@0.1.0-alpha.2` for the tested release.
 Use `@carstenhammer/java-postscript@alpha` to follow the alpha channel.
 The JavaScript and WebAssembly GC renderers share the same SVG API.
 

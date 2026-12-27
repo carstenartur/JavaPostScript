@@ -7,34 +7,61 @@
 [![SBOM](https://img.shields.io/badge/SBOM-CycloneDX_1.6-blue)](docs/PUBLICATION.md#software-bills-of-materials)
 [![Cite](https://img.shields.io/badge/Cite-CFF_1.2.0-blue)](CITATION.md)
 
-Render EPS and PostScript in a Java application or a browser. JavaPostScript
-interprets drawing commands into a shared page model. The desktop adapters
-produce PNG, SVG and PDF. The JavaScript and WebAssembly GC builds
-also expose [raw raster and PDF exports](docs/document-core.md) alongside
-the [npm SVG API](browser/README.md). These development APIs require a
-source build. Published packages may expose an earlier interface.
+Render EPS and PostScript to PNG, SVG or PDF on the JVM. In a browser,
+use the JavaScript or WebAssembly GC renderer to produce SVG. Both use
+the same Java interpreter. See the [API guide](docs/USER_GUIDE.md)
+for multi-page documents and the [browser examples](browser/README.md)
+for workers and fonts.
 
-**Experimental.** The interpreter supports a [documented subset](docs/CONFORMANCE.md)
-of PostScript Levels 1–3. Test representative documents before relying on
-text layout, print colors or exact geometry. Treat PostScript as executable input.
+**Experimental release [0.1.0-alpha.2](https://github.com/carstenartur/JavaPostScript/releases/tag/v0.1.0-alpha.2).**
+The interpreter supports a [subset of PostScript Levels 1–3](docs/CONFORMANCE.md).
+Test representative documents for text layout, color and geometry.
+PostScript is executable input. [Isolate untrusted jobs](SECURITY.md).
+
+## Use the standalone JAR
+
+Install a Java 25 runtime and download
+[JavaPostScript-0.1.0-alpha.2.zip](https://github.com/carstenartur/JavaPostScript/releases/download/v0.1.0-alpha.2/JavaPostScript-0.1.0-alpha.2.zip).
+Extract it into a new directory. From that directory, run the following
+commands in a POSIX shell with a trusted EPS file that has a bounding box.
+
+```sh
+sha256sum -c SHA256SUMS
+java -cp java-postscript-0.1.0-alpha.2.jar io.github.carstenartur.postscript.render.EpsRasterCli input.eps output.png
+```
+
+The ZIP includes the standalone JAR, Maven POM, sources, Javadoc, npm
+archive and CycloneDX inventories. For [local Maven installation](docs/USER_GUIDE.md#local-maven-installation),
+use the bundled POM. This alpha has not been published to Maven Central.
 
 ## Install the browser package
 
 ```sh
-npm install @carstenhammer/java-postscript@0.1.0-alpha.2
+npm install @carstenhammer/java-postscript
 ```
 
-Use `@carstenhammer/java-postscript@alpha` to follow the alpha channel.
-The JavaScript and WebAssembly GC renderers share the same SVG API.
+```js
+import { renderSvg } from '@carstenhammer/java-postscript';
+
+const svg = renderSvg('0 .4 .8 setrgbcolor 5 5 90 40 rectfill',
+                      { width: 100, height: 50, budget: 100000 });
+```
+
+The [npm package](https://www.npmjs.com/package/@carstenhammer/java-postscript)
+requires Node.js 22 or later for Node use. Pin `@carstenhammer/java-postscript@0.1.0-alpha.2`
+for reproducible installs. For low-level raster strips and PDF exports,
+see the [experimental source APIs](docs/document-core.md).
 
 ## Convert your first EPS
 
 Use JDK 25 and Maven 3.9 or later. Run these commands in a POSIX shell
-from the repository root. The standalone JAR includes the shared MIT
+after cloning the repository. The standalone JAR includes the shared MIT
 [document-core sources](docs/document-core.md). Conversion needs neither
 a sibling checkout nor a Ghostscript installation.
 
 ```sh
+git clone https://github.com/carstenartur/JavaPostScript.git
+cd JavaPostScript
 mvn -B clean verify
 CP=target/classes
 java -cp "$CP" io.github.carstenartur.postscript.render.EpsRasterCli corpus/raster-operators.eps target/example.png

@@ -13,4 +13,5 @@ Use [GitHub private vulnerability reporting](https://github.com/carstenartur/Jav
 when enabled. If unavailable, request a private contact from the maintainer
 without publishing a reproducer or sensitive details. Include the commit,
 runtime, limits and a minimal synthetic example in the private report.
-The development branch is the current maintenance target.
+Report the affected version, host runtime and reproduction steps.
+Fixes target `main`. Older alpha versions have no separate maintenance branch.
