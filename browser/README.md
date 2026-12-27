@@ -217,3 +217,9 @@ Run `POSTSCRIPT_EPS_CORPUS=1 npm run test:browser` in browser/. The reference
 uses Ghostscript at 72 dpi with 4-bit text and graphics antialiasing and
 the normalized RGB error limits from GhostscriptIT. The local rehearsal
 used Liberation Sans Regular and Liberation Serif Regular.
+
+### Shared SVG source build
+
+The development branch also offers a [portable multipage SVG callback](../docs/document-core.md#shared-svg-output)
+in both raw TeaVM modules. It is separate from the published renderSvg
+API. Use it when the same output profile must accept AFP and PostScript.

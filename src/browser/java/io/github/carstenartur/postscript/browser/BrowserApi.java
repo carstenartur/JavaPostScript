@@ -12,6 +12,20 @@ import io.github.carstenartur.document.raster.RasterPage;
 public final class BrowserApi {
     private BrowserApi(){}
     public static void main(String[] args) {}
+    @org.teavm.jso.JSFunctor
+    public interface SvgPages extends org.teavm.jso.JSObject { void page(int number,String svg); }
+
+    /** Deliver each completed SVG synchronously without retaining the document. */
+    @JSExport public static int renderPortableSvg(String source,int budget,double width,double height,
+                                                  SvgPages pages) throws java.io.IOException {
+        if(budget<=0 || budget>1_000_000 || source.length()>1_000_000 ||
+                !(width>0 && width<=20000 && height>0 && height<=20000) || pages==null)
+            throw new IllegalArgumentException("browser limits");
+        var target=new io.github.carstenartur.document.svg.SvgTarget(pages::page);
+        return DocumentJob.run(PostScriptSource.program(interpreter(budget),source,width,height),
+                target,DocumentJob.Limits.DEFAULT).pages();
+    }
+
     /** Binary strings transport raw ICC and ID bytes. Returns a binary PDF string.
      * Use null for both parameters for ordinary PDF. */
     @JSExport

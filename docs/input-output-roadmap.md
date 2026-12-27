@@ -4,8 +4,10 @@ Review of the AFP and JavaPostScript source trees, 27 December 2026.
 This review predates the shared job adapter. The
 [portable job implementation](document-core.md#portable-jobs-on-this-branch)
 now covers the lifecycle, five capability checks, page and replay limits,
-image pixel accounting and band sizing. Portable SVG, shared font and
-codec cache accounting and semantic events remain open. See [Document Core](document-core.md) for executable
+image pixel accounting and band sizing. The portable SVG target and
+shared payload accounting cover SVG, raster bands, decoded JPEGs and
+selected AFP preview caches. Shared font table and decoder workspace
+accounting and semantic events remain open. See [Document Core](document-core.md) for executable
 examples and [AFP architecture](https://github.com/carstenartur/AFP/blob/main/docs/architecture.md)
 for the current input and resource path.
 

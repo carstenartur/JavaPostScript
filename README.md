@@ -111,7 +111,7 @@ using the streaming API described in the [user guide](docs/USER_GUIDE.md).
 | JVM preview | EpsRasterCli or Java2DRenderer | Java2D is the default. POLYGON is an opt-in preview. |
 | JVM document | PsPdfCli or PdfRenderer | PDF/A-2b requires a trusted sRGB profile and validation. |
 | Browser or worker | npm renderSvg | This is the typed JavaScript API for SVG. |
-| Browser raster and PDF | [Experimental raw exports](docs/document-core.md) | Build from source. See [typed raster navigation](browser/README.md#raster-navigation-in-the-development-build). |
+| Browser raster, shared SVG and PDF | [Experimental raw exports](docs/document-core.md) | Build from source. See [typed raster navigation](browser/README.md#raster-navigation-in-the-development-build). |
 | Portable document conversion | [Job lifecycle, capabilities and budgets](docs/document-core.md#portable-jobs-on-this-branch) | Development branch. Use matching AFP and JavaPostScript source builds. |
 | JVM with AFP | [Shared library build](DEVELOPMENT.md) | Build both thin JARs with one copy of document-core. |
 

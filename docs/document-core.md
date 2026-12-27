@@ -1,7 +1,7 @@
 # Shared library build and PDF export
 
 The default JavaPostScript build includes the MIT sources from
-[AFP document-core](https://github.com/carstenartur/afp/tree/70a1022945a802a6f8d2fa251dc351b0ee2a12bc/document-core).
+[AFP document-core](https://github.com/carstenartur/afp/tree/6045055c5c290b58cc22d0f3f28c192d46733dea/document-core).
 The [source check](../scripts/check-document-core.py) uses the Git tree
 of the Java sources. It works offline. The standalone package includes
 the same license as the core. The two projects use the same development
@@ -80,9 +80,9 @@ stroke eligibility in this repository and delegates scan conversion to the libra
 
 ## Portable jobs on this branch
 
-The [job contract](https://github.com/carstenartur/afp/blob/70a1022945a802a6f8d2fa251dc351b0ee2a12bc/docs/document-jobs.md)
-connects AFP and PostScript to the same portable PDF and raster targets.
-Build both projects from the paired dev/shared-jobs branches. The navigation
+The [job contract](https://github.com/carstenartur/afp/blob/6045055c5c290b58cc22d0f3f28c192d46733dea/docs/document-jobs.md)
+connects AFP and PostScript to the same portable PDF, SVG and raster targets.
+Build both projects from the paired dev/portable-svg branches. The navigation
 and resource controls on this branch are not part of the alpha.4 release.
 
 ```java
@@ -1022,3 +1022,32 @@ The continuity auditor found zero different page metric triples against
 the earlier JVM and Chromium Wasm results. Those two full-document
 baselines were reused. The new 1,250-document Wasm run covers first
 pages only. These populations overlap and must not be added together.
+
+### Shared SVG output
+
+Use the paired dev/portable-svg source builds. The existing SVG renderer
+remains the default for specialized PostScript operations. The shared
+renderer accepts the portable Page subset. A file can contain multiple
+pages. Each callback receives one complete, independent SVG.
+
+```java
+var memory = new io.github.carstenartur.document.MemoryBudget(64L << 20);
+var target = new io.github.carstenartur.document.svg.SvgTarget(memory,
+    (number, svg) -> Files.writeString(directory.resolve("page-" + number + ".svg"), svg));
+DocumentJob.run(PostScriptSource.stream(vm, input, 612, 792), target,
+                DocumentJob.Limits.DEFAULT);
+```
+
+With a raw JavaScript module or Wasm exports from target/browser:
+
+```js
+const pages = mod.renderPortableSvg(source, 1000000, 612, 792, (number, svg) => {
+  savePage(number, svg)
+})
+```
+
+The callback runs synchronously. A retained SVG counts towards application
+memory. The default 64 MiB reservation limit covers estimated output
+payloads within the page. It does not cap the process. Use a worker.
+The profile rejects print-only inks and unsupported gradients. Logical
+text depends on available fonts. See the [portable SVG guide and regression check](https://github.com/carstenartur/afp/blob/6045055c5c290b58cc22d0f3f28c192d46733dea/docs/document-jobs.md#portable-svg-pages).
