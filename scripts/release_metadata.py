@@ -10,6 +10,7 @@ POM = ET.parse(ROOT / "pom.xml")
 PACKAGE = json.loads((ROOT / "browser/package.json").read_text())
 URL = "https://github.com/carstenartur/JavaPostScript"
 ORCID = "https://orcid.org/0009-0005-1047-6381"
+PROJECT_DOI = "10.5281/zenodo.25680025"
 AUTHOR = "Carsten Hammer"
 TITLE = "JavaPostScript"
 DESCRIPTION = "Java 25 interpreter for rendering EPS and PostScript on the JVM and in browsers."
@@ -21,7 +22,7 @@ def encoded(data):
 
 def metadata():
     yield "CITATION.cff", f"""cff-version: 1.2.0
-message: Please cite this software and identify the release or commit you used.
+message: Cite the project DOI for general use. For reproducible results, cite the DOI of the release you used or identify the exact commit.
 type: software
 title: {TITLE}
 abstract: {DESCRIPTION}
@@ -29,6 +30,7 @@ authors:
   - family-names: Hammer
     given-names: Carsten
     orcid: "{ORCID}"
+doi: "{PROJECT_DOI}"
 repository-code: "{URL}"
 license: MIT
 """
@@ -37,6 +39,7 @@ license: MIT
         keywords=["PostScript", "EPS", "Java", "WebAssembly"]))
     yield "codemeta.json", encoded({
         "@context": "https://doi.org/10.5063/schema/codemeta-2.0", "@type": "SoftwareSourceCode",
+        "identifier": f"https://doi.org/{PROJECT_DOI}",
         "name": TITLE, "description": DESCRIPTION, "codeRepository": URL,
         "license": "https://spdx.org/licenses/MIT", "programmingLanguage": ["Java", "JavaScript"],
         "author": [{"@type": "Person", "@id": ORCID, "givenName": "Carsten", "familyName": "Hammer"}]})

@@ -5,6 +5,7 @@
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![ORCID](https://img.shields.io/badge/ORCID-0009--0005--1047--6381-A6CE39)](https://orcid.org/0009-0005-1047-6381)
 [![SBOM](https://img.shields.io/badge/SBOM-CycloneDX_1.6-blue)](docs/PUBLICATION.md#software-bills-of-materials)
+[![Project DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.25680025-blue)](https://doi.org/10.5281/zenodo.25680025)
 [![Cite](https://img.shields.io/badge/Cite-CFF_1.2.0-blue)](CITATION.md)
 
 Render EPS and PostScript to PNG, SVG or PDF on the JVM. In a browser,
@@ -129,6 +130,15 @@ at most 20%. It does not certify every page or operator. See the
 | Build, test or contribute | [Developer guide](DEVELOPMENT.md), [architecture](ARCHITECTURE.md) and [contributing](CONTRIBUTING.md) |
 | Reproduce measurements | [Benchmarks](BENCHMARKS.md) and [performance](PERFORMANCE.md) |
 | Review input isolation or report a security issue | [Security](SECURITY.md) |
+
+## Citation
+
+Hammer, Carsten. *JavaPostScript* [Software]. Zenodo.
+[https://doi.org/10.5281/zenodo.25680025](https://doi.org/10.5281/zenodo.25680025)
+
+This DOI covers all archived versions. For reproducible results, cite the
+specific release you used. For [0.1.0-alpha.3](https://doi.org/10.5281/zenodo.25680026),
+see the [citation example and BibTeX entry](CITATION.md).
 
 ## Licensing
 

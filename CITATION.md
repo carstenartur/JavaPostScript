@@ -1,13 +1,43 @@
 # Citing JavaPostScript
 
-Hammer, Carsten. *JavaPostScript*. Software. https://github.com/carstenartur/JavaPostScript
+## Project
 
-Include the tag or full commit that produced your results. For an npm build,
-record the package version and the SHA-256 digest of the archive. For a
-rendering study, also record the JVM or browser version, fonts, color profile,
-resolution, source file digest and Ghostscript version.
+Use the project DOI when referring to JavaPostScript across versions.
 
-[Carsten Hammer](https://orcid.org/0009-0005-1047-6381) maintains the project.
-The [citation file](CITATION.cff), [CodeMeta record](codemeta.json) and
-[Zenodo metadata](.zenodo.json) describe the project. A release-specific DOI
-can be added after it has been assigned to JavaPostScript.
+Hammer, Carsten. *JavaPostScript* [Software]. Zenodo.
+[https://doi.org/10.5281/zenodo.25680025](https://doi.org/10.5281/zenodo.25680025)
+
+## Version 0.1.0-alpha.3
+
+Use this citation for results obtained with the
+[GitHub release](https://github.com/carstenartur/JavaPostScript/releases/tag/v0.1.0-alpha.3).
+
+Hammer, Carsten. (2026). *JavaPostScript* (v0.1.0-alpha.3) [Software]. Zenodo.
+[https://doi.org/10.5281/zenodo.25680026](https://doi.org/10.5281/zenodo.25680026)
+
+```bibtex
+@misc{hammer2026javapostscriptalpha3,
+  author = {Hammer, Carsten},
+  title = {{JavaPostScript}},
+  year = {2026},
+  publisher = {Zenodo},
+  note = {Software, version 0.1.0-alpha.3},
+  doi = {10.5281/zenodo.25680026},
+  url = {https://doi.org/10.5281/zenodo.25680026}
+}
+```
+
+## Reproducing results
+
+For a different release, use its own Zenodo DOI when available. Otherwise,
+give the project DOI and the exact tag or full commit hash. For npm builds,
+record the package version and SHA-256 digest of the archive. For the
+[playground](demo/README.md), specify whether you used the pinned npm
+renderer or the debugger built from the deployed source revision.
+
+For rendering studies, also record the JVM or browser version, fonts, color
+profile, resolution, source file digest and Ghostscript version if used.
+
+The [citation file](CITATION.cff) and [CodeMeta record](codemeta.json)
+identify the project and [Carsten Hammer](https://orcid.org/0009-0005-1047-6381).
+The [Zenodo metadata](.zenodo.json) supplies the archive description and creator.
