@@ -4,7 +4,7 @@ This alpha targets Java 25 and modern browsers with JavaScript or
 WebAssembly GC. It supports a documented subset of PostScript. Review
 [conformance](CONFORMANCE.md) before using it for production print jobs.
 
-[Project DOI](https://doi.org/10.5281/zenodo.25680025) · [Citation guide](../CITATION.md)
+[Zenodo archive for v0.1.0-alpha.4](https://doi.org/10.5281/zenodo.25681621) · [Citation guide](../CITATION.md)
 
 ## Changes since 0.1.0-alpha.3
 
