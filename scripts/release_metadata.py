@@ -110,9 +110,9 @@ def inventory(path):
         product["description"] = "Conservative input inventory. Tree shaking may remove classes. See THIRD_PARTY_NOTICES.md."
     else:
         raise ValueError(path)
-    core = component("io.github.carstenartur", "document-core", "0.1.0-alpha.1", "MIT")
+    core = component("io.github.carstenartur", "document-core", "0.1.0-alpha.2-SNAPSHOT", "MIT")
     core["externalReferences"] = [{"type": "vcs", "url":
-        "https://github.com/carstenartur/afp/tree/45b3e2e222f33bf18900dc7a19d5831562b24c7e/document-core"}]
+        "https://github.com/carstenartur/afp/tree/f21e682dc114ad2cc00b9d7b92ec94d5b2815e75/document-core"}]
     components.append(core)
     owner = interpreter if path.suffix == ".jar" else product
     edges[owner["purl"]].append(core["bom-ref"])

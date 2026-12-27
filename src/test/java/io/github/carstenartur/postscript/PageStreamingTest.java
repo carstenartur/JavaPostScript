@@ -8,6 +8,64 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class PageStreamingTest {
     private final Interpreter i=new Interpreter(1000);
+    private static ByteArrayInputStream stream(String program){
+        return new ByteArrayInputStream(program.getBytes(StandardCharsets.US_ASCII));
+    }
+    @Test void cursorCarriesOperandsDefinitionsAndTheImplicitLastPage(){
+        String program="/side 3 def 5 showpage 0 0 side side rectfill showpage 1 1 3 3 rectfill showpage 0 0 3 -1 roll 1 rectfill";
+        var expected=i.renderPages(program);
+        try(var pages=i.openPages(stream(program))){
+            assertEquals(expected.getFirst(),pages.advanceTo(1));
+            assertThrows(IllegalArgumentException.class,()->pages.advanceTo(1));
+            assertEquals(expected.get(2),pages.advanceTo(3));
+            assertEquals(expected.get(3),pages.advanceTo(4));
+            assertFalse(pages.canAdvance());
+            assertThrows(IllegalStateException.class,()->pages.advanceTo(5));
+        }
+    }
+    @Test void cursorPreservesSaveAndDoesNotInterpretInvalidLaterTokens(){
+        String program="/n 2 def save /n 3 def showpage restore 0 0 n n rectfill showpage ";
+        var expected=i.renderPages(program);
+        try(var pages=i.openPages(stream(program+"invalidOperator"))){
+            assertEquals(expected.getFirst(),pages.advanceTo(1));
+            assertEquals(expected.get(1),pages.advanceTo(2));
+            assertThrows(IllegalArgumentException.class,()->pages.advanceTo(3));
+            assertFalse(pages.canAdvance());
+        }
+    }
+    @Test void singleTokenWithTwoOutputsClosesCursorWithoutQueuing(){
+        String program="2 {0 0 2 2 rectfill showpage} repeat";
+        var expected=i.renderPages(program);
+        try(var pages=i.openPages(stream(program))){
+            assertEquals(expected.getFirst(),pages.advanceTo(1));
+            assertFalse(pages.canAdvance());
+        }
+        try(var pages=i.openPages(stream(program))){
+            assertEquals(expected.get(1),pages.advanceTo(2));
+            assertThrows(IllegalArgumentException.class,()->pages.advanceTo(3));
+        }
+    }
+    @Test void endProbeDistinguishesErrorsAndAnExplicitLastPage(){
+        try(var pages=i.openPages(stream("showpage quit"))){
+            assertNotNull(pages.advanceOrNull(1));
+            assertNull(pages.advanceOrNull(2));
+            assertFalse(pages.canAdvance());
+        }
+        try(var pages=i.openPages(stream("showpage invalidOperator"))){
+            pages.advanceTo(1);
+            assertThrows(IllegalArgumentException.class,()->pages.advanceOrNull(2));
+            assertFalse(pages.canAdvance());
+        }
+    }
+    @Test void cursorBudgetIsCumulative(){
+        var limited=new Interpreter(80);
+        try(var pages=limited.openPages(stream("0 0 2 2 rectfill showpage ".repeat(100)))){
+            pages.advanceTo(1);
+            assertThrows(IllegalArgumentException.class,()->pages.advanceTo(100));
+            assertFalse(pages.canAdvance());
+        }
+    }
+
     @Test void selectionKeepsDefinitionsAndStopsBeforeAnInvalidTrailer(){
         String job="/size 7 def 0 0 1 1 rectfill showpage 2 3 size size rectfill showpage ";
         var expected=i.renderPages(job);

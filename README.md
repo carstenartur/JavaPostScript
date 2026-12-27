@@ -1,5 +1,7 @@
 # JavaPostScript
 
+Development branch · [Portable SVG comparison at 600 dpi](docs/svg-comparison.md) and [shared document jobs](docs/document-core.md).
+
 [![CI](https://github.com/carstenartur/JavaPostScript/actions/workflows/ci.yml/badge.svg)](https://github.com/carstenartur/JavaPostScript/actions/workflows/ci.yml)
 [![Raster reference](https://github.com/carstenartur/JavaPostScript/actions/workflows/raster-reference.yml/badge.svg)](https://github.com/carstenartur/JavaPostScript/actions/workflows/raster-reference.yml)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -129,7 +131,8 @@ using the streaming API described in the [user guide](docs/USER_GUIDE.md).
 | JVM preview | EpsRasterCli or Java2DRenderer | Java2D is the default. POLYGON is an opt-in preview. |
 | JVM document | PsPdfCli or PdfRenderer | PDF/A-2b requires a trusted sRGB profile and validation. |
 | Browser or worker | npm renderSvg | This is the typed JavaScript API for SVG. |
-| Browser raster and PDF | [Experimental raw exports](docs/document-core.md) | Build from source. Use bounded raster strips for large pages. |
+| Browser raster, shared SVG and PDF | [Experimental raw exports](docs/document-core.md) | Build from source. See [typed raster navigation](browser/README.md#raster-navigation-in-the-development-build). |
+| Portable document conversion | [Job lifecycle, capabilities and budgets](docs/document-core.md#portable-jobs-on-this-branch) | Development branch. Use matching AFP and JavaPostScript source builds. |
 | JVM with AFP | [Shared library build](DEVELOPMENT.md) | Build both thin JARs with one copy of document-core. |
 
 ## Rendering at 600 dpi
@@ -142,7 +145,9 @@ Opening page N still executes the document through page N.
 The [integration study](docs/document-core.md#pr-217-integration) compares
 1,250 **first pages** in Chromium Wasm with Ghostscript. A pass requires
 nonblank output, mean absolute RGB error at most 2% and relative ink error
-at most 20%. It does not certify every page or operator. See the
+at most 20%. The separate [continuous JS test](docs/document-core.md#continuous-javascript-run)
+compares all 1,089 pages of one job with Ghostscript. Only the exact white
+pair on page two fails the nonblank gate. See the
 [performance notes](PERFORMANCE.md) for the separate JVM PNG study.
 
 ## Choose a guide

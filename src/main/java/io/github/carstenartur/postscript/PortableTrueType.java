@@ -19,9 +19,15 @@ public final class PortableTrueType implements FontMetricsProvider {
     public EmbeddedFont instance(byte[] sfnt,int face,Map<String,Double> axes){return new Face(sfnt,face,axes);}
     record UnicodeFace(EmbeddedFont font,UnicodeCmap cmap){}
     static UnicodeFace unicodeFace(byte[] data){
+        return unicodeFace(data,new io.github.carstenartur.document.MemoryBudget(Long.MAX_VALUE));
+    }
+    static UnicodeFace unicodeFace(byte[] data,io.github.carstenartur.document.MemoryBudget memory){
         var face=new Face(data,0,Map.of());
         if(face.cmap==null)throw invalid();
-        return new UnicodeFace(face,new UnicodeCmap(face.copy(face.cmap)));
+        try(var temporary=memory.lease()){
+            temporary.require(face.cmap.size());
+            return new UnicodeFace(face,new UnicodeCmap(face.copy(face.cmap),memory));
+        }
     }
     static EmbeddedFont hostFace(byte[] font,int[] indices){
         var face=new Face(font,0,Map.of());

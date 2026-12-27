@@ -1,14 +1,31 @@
 package io.github.carstenartur.postscript.browser;
 
 import io.github.carstenartur.postscript.render.PortableSvg;
+import io.github.carstenartur.postscript.render.PostScriptSource;
+import io.github.carstenartur.document.DocumentJob;
 import io.github.carstenartur.postscript.Interpreter.MaskSampling;
 import org.teavm.jso.JSExport;
+import io.github.carstenartur.postscript.Interpreter;
 import io.github.carstenartur.document.raster.RasterPage;
 
 /** Same core as the JVM; browser adapter has no filesystem or desktop codec capabilities. */
 public final class BrowserApi {
     private BrowserApi(){}
     public static void main(String[] args) {}
+    @org.teavm.jso.JSFunctor
+    public interface SvgPages extends org.teavm.jso.JSObject { void page(int number,String svg); }
+
+    /** Deliver each completed SVG synchronously without retaining the document. */
+    @JSExport public static int renderPortableSvg(String source,int budget,double width,double height,
+                                                  SvgPages pages) throws java.io.IOException {
+        if(budget<=0 || budget>1_000_000 || source.length()>1_000_000 ||
+                !(width>0 && width<=20000 && height>0 && height<=20000) || pages==null)
+            throw new IllegalArgumentException("browser limits");
+        var target=new io.github.carstenartur.document.svg.SvgTarget(pages::page);
+        return DocumentJob.run(PostScriptSource.program(interpreter(budget),source,width,height),
+                target,DocumentJob.Limits.DEFAULT).pages();
+    }
+
     /** Binary strings transport raw ICC and ID bytes. Returns a binary PDF string.
      * Use null for both parameters for ordinary PDF. */
     @JSExport
@@ -22,9 +39,7 @@ public final class BrowserApi {
         var pdf=new io.github.carstenartur.document.pdf.PdfDocument(out,null,
                 bytes(profile,1<<24),bytes(id,16),32L<<20);
         var interpreter=interpreter(budget);
-        for(var page:interpreter.renderPagesStreaming(source))
-            pdf.accept(new io.github.carstenartur.postscript.render.PostScriptPage(page,width,height));
-        pdf.finish();
+        DocumentJob.run(PostScriptSource.program(interpreter,source,width,height),pdf,DocumentJob.Limits.DEFAULT);
         return out.toString(java.nio.charset.StandardCharsets.ISO_8859_1);
     }
 
@@ -74,9 +89,7 @@ public final class BrowserApi {
 
     @JSExport public static void openRasterPage(String source,int budget,int columns,int rows,double dpi,int number){
         clearRasterPage();
-        if(!(dpi>0 && dpi<=9600) || columns<1 || rows<1 || columns>16384 || rows>32768 ||
-                (long)columns*rows>100_000_000L || budget<1 || budget>120_000_000 || source.length()>10_000_000)
-            throw new IllegalArgumentException("Invalid device budget");
+        validateDevice(source,budget,columns,rows,dpi,120_000_000);
         double scale=dpi/72;
         var device=new io.github.carstenartur.postscript.Interpreter.RasterDevice(0,0,scale,columns,rows);
         var vm=rasterInterpreter(budget,source.length(),(long)columns*rows,device);
@@ -85,12 +98,150 @@ public final class BrowserApi {
         cached=new Cached(null,budget,columns/scale,rows/scale,page);
     }
 
+    /** Replay the selected device page as SVG. No raster fallback or interpreter restart. */
+    @JSExport public static String selectedSvg() throws java.io.IOException {
+        if(cached==null)throw new IllegalStateException("Select a page first");
+        String[] result=new String[1];
+        var target=new io.github.carstenartur.document.svg.SvgTarget((n,value)->result[0]=value);
+        DocumentJob.run(sink->sink.accept(cached.page()),target,DocumentJob.Limits.DEFAULT);
+        return result[0];
+    }
+
+    private static void validateDevice(String source,int budget,int columns,int rows,double dpi,int ceiling){
+        if(source==null || !(dpi>0 && dpi<=9600) || columns<1 || rows<1 || columns>16384 || rows>32768 ||
+                (long)columns*rows>100_000_000L || budget<1 || budget>ceiling || source.length()>10_000_000)
+            throw new IllegalArgumentException("Invalid device budget");
+    }
+
+    private static RasterJob job;
+    private static final class RasterJob {
+        final byte[] source;
+        final int budget;
+        final Interpreter.RasterDevice device;
+        final double width,height;
+        Interpreter.PageCursor cursor;
+        int current;
+        Interpreter.PageCursor saved;
+        int savedNumber;
+        Cached savedPage;
+        void releaseCheckpoint(){
+            if(saved!=null)saved.close();
+            saved=null;
+            savedPage=null;
+        }
+        RasterJob(String program,int limit,int columns,int rows,double dpi){
+            source=bytes(program,10_000_000);
+            budget=limit;
+            double scale=dpi/72;
+            width=columns/scale;
+            height=rows/scale;
+            device=new Interpreter.RasterDevice(0,0,scale,columns,rows);
+        }
+        void close(){
+            if(cursor!=null)cursor.close();
+            cursor=null;
+        }
+    }
+
+    /** Explicit single-worker session. No source strings or completed page list are cached. */
+    @JSExport public static void openRasterJob(String source,int budget,int columns,int rows,double dpi){
+        clearRasterPage();
+        validateDevice(source,budget,columns,rows,dpi,120_000_000);
+        job=new RasterJob(source,budget,columns,rows,dpi);
+    }
+
+    /** Explicitly opt into the larger execution budget for trusted local print jobs. */
+    @JSExport public static void openTrustedRasterJob(String source,int budget,int columns,int rows,double dpi){
+        clearRasterPage();
+        validateDevice(source,budget,columns,rows,dpi,600_000_000);
+        job=new RasterJob(source,budget,columns,rows,dpi);
+    }
+
+    /**
+     * Pin one resumable state and its page. Transfer ownership rather than
+     * aliasing mutable VM objects. The next forward seek pays one replay.
+     * The cap counts logical VM units, not JVM heap or image bytes.
+     */
+    @JSExport public static boolean pinRasterPage(int maxUnits){
+        var active=job;
+        if(active==null || cached==null)throw new IllegalStateException("Select a page first");
+        if(maxUnits<1 || maxUnits>4_000_000)throw new IllegalArgumentException("Invalid checkpoint budget");
+        if(active.cursor==null || !active.cursor.canAdvance() || active.cursor.liveVmUnits()>maxUnits)return false;
+        active.releaseCheckpoint();
+        active.saved=active.cursor;
+        active.savedPage=cached;
+        active.savedNumber=active.current;
+        active.cursor=null;
+        return true;
+    }
+
+    @JSExport public static void dropRasterCheckpoint(){
+        if(job!=null)job.releaseCheckpoint();
+    }
+
+    /** 0 restart, 1 forward continuation, 2 current page, 3 restored checkpoint. */
+    @JSExport public static int selectRasterPage(int number){
+        int status=trySelect(number);
+        if(status<0)throw new IllegalArgumentException("missing page");
+        return status;
+    }
+
+    /** Consume the trailer, check for extra output and release the entire job. */
+    @JSExport public static boolean finishRasterJob(){
+        try{
+            if(job==null || cached==null)throw new IllegalStateException("Select a page first");
+            return trySelect(job.current+1)<0;
+        }finally{
+            clearRasterPage();
+        }
+    }
+
+    private static int trySelect(int number){
+        var active=job;
+        if(active==null)throw new IllegalStateException("No open job");
+        if(number<1)throw new IllegalArgumentException("Invalid page");
+        if(active.current==number && cached!=null)return 2;
+        reader=null;
+        cached=null;
+        boolean reuse=number>active.current && active.cursor!=null && active.cursor.canAdvance();
+        boolean restore=active.saved!=null && active.current!=active.savedNumber &&
+                number>=active.savedNumber && (!reuse || active.savedNumber>active.current);
+        try{
+            if(restore){
+                active.close();
+                active.cursor=active.saved;
+                active.saved=null;
+                active.current=active.savedNumber;
+                var restored=active.savedPage;
+                active.savedPage=null;
+                if(number==active.current){
+                    cached=restored;
+                    return 3;
+                }
+            }else if(!reuse){
+                active.close();
+                var vm=rasterInterpreter(active.budget,active.source.length,
+                        (long)active.device.width()*active.device.height(),active.device);
+                active.cursor=vm.openPages(new java.io.ByteArrayInputStream(active.source));
+            }
+            var model=active.cursor.advanceOrNull(number);
+            if(model==null)return -1;
+            cached=new Cached(null,active.budget,active.width,active.height,
+                    new io.github.carstenartur.postscript.render.PostScriptPage(model,active.width,active.height));
+            active.current=number;
+            return restore?3:reuse?1:0;
+        }catch(RuntimeException failure){
+            active.close();
+            throw failure;
+        }
+    }
+
     private static io.github.carstenartur.postscript.Interpreter rasterInterpreter(int budget,
             int length,long outputPixels,io.github.carstenartur.postscript.Interpreter.RasterDevice device){
         int pixels=(int)Math.min(8_000_000L,Math.max(1_000_000L,Math.max(4L*length,outputPixels)));
         return new io.github.carstenartur.postscript.Interpreter(budget,rasterFonts,
                 10_000_000,Math.min(25_000_000,4*pixels),pixels,
-                new io.github.carstenartur.postscript.PortableJpegDecoder(),rasterColors,
+                new io.github.carstenartur.postscript.PortableJpegDecoder(rasterMemory),rasterColors,
                 new io.github.carstenartur.postscript.VirtualFileSystem(java.util.Map.of(),java.util.Set.of("%stdout"),1048576),
                 new io.github.carstenartur.postscript.PortablePathResolver(),MaskSampling.HONOR_HINT,device);
     }
@@ -138,7 +289,13 @@ public final class BrowserApi {
         return band;
     }
 
-    @JSExport public static void clearRasterPage(){cached=null;reader=null;}
+    @JSExport public static void clearRasterPage(){
+        cached=null;
+        reader=null;
+        dropRasterCheckpoint();
+        if(job!=null)job.close();
+        job=null;
+    }
 
     private static io.github.carstenartur.document.Page prepare(String source,int budget,double width,double height)
             throws java.io.IOException {
@@ -147,7 +304,7 @@ public final class BrowserApi {
             throw new IllegalArgumentException("browser limits");
         if(cached!=null && cached.budget==budget && cached.width==width && cached.height==height
                 && source.equals(cached.source))return cached.page;
-        cached=null;reader=null;
+        clearRasterPage();
         var vm=rasterInterpreter(budget,source.length(),(long)(width*height*16),null);
         var pages=vm.renderPagesStreaming(source);
         if(pages.size()!=1)throw new IllegalArgumentException("Expected one page");
@@ -280,16 +437,27 @@ public final class BrowserApi {
         return PortableSvg.render(source,budget,x,y,width,height,fontMap(fonts),transform,nearestMask?MaskSampling.NEAREST:MaskSampling.HONOR_HINT);
     }
 
+    private static io.github.carstenartur.document.MemoryBudget rasterMemory=
+            new io.github.carstenartur.document.MemoryBudget(88L<<20);
     private static io.github.carstenartur.postscript.FontMetricsProvider rasterFonts=
             new io.github.carstenartur.postscript.PortableTrueType();
 
     /** Install a bounded font set on this worker and invalidate its last page. */
     @JSExport public static void setRasterFonts(String fonts){
-        rasterFonts=fontMap(fonts);
+        var memory=new io.github.carstenartur.document.MemoryBudget(88L<<20);
+        var replacement=fontMap(fonts,memory);
         clearRasterPage();
+        if(rasterFonts instanceof io.github.carstenartur.postscript.HostFontMap old)old.close();
+        rasterMemory=memory;
+        rasterFonts=replacement;
     }
 
     private static io.github.carstenartur.postscript.FontMetricsProvider fontMap(String fonts){
+        return fontMap(fonts,new io.github.carstenartur.document.MemoryBudget(64L<<20));
+    }
+
+    private static io.github.carstenartur.postscript.FontMetricsProvider fontMap(String fonts,
+            io.github.carstenartur.document.MemoryBudget memory){
         if(fonts==null)fonts="";
         if(fonts.length()>8_006_000)throw new IllegalArgumentException("font limits");
         var supplied=new java.util.HashMap<String,byte[]>();
@@ -308,6 +476,6 @@ public final class BrowserApi {
         }
         return supplied.isEmpty()?
                 new io.github.carstenartur.postscript.PortableTrueType():
-                new io.github.carstenartur.postscript.HostFontMap(supplied);
+                new io.github.carstenartur.postscript.HostFontMap(supplied,memory);
     }
 }

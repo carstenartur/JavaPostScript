@@ -110,6 +110,18 @@ final class GraphicsState {
     private final Runnable tick;
     private final CmykColorTransform cmykTransform;
     private final java.util.function.Consumer<Page> pageSink;
+    private final List<String> runs=new ArrayList<>();
+    private boolean unmapped;
+    private int units;
+    boolean collectText(){return pageSink instanceof Interpreter.StructuredSink && !unmapped &&
+            !nullDevice && !colors.noInk && suppressPaint==0;}
+    void unknownText(){unmapped=true;runs.clear();}
+    void textRun(String value) {
+        if(value.isEmpty())return;
+        if(runs.size()>=65536 || value.length()>1_000_000-units){unknownText();return;}
+        runs.add(value);
+        units+=value.length();
+    }
     private int emitted;
     private boolean copiedUnchanged;
     private int suppressPaint;
@@ -136,14 +148,16 @@ final class GraphicsState {
     private void emitPage(){
         for(int n=drawings.size();n>0;n--)tick.run();
         var page=new Page(drawings,device.media()==null?null:device.physicalPageSize(),device.sides());
-        if(pageSink==null)pages.add(page);else pageSink.accept(page);
+        if(pageSink instanceof Interpreter.StructuredSink structured)structured.page(page,List.copyOf(runs));
+        else if(pageSink==null)pages.add(page);
+        else pageSink.accept(page);
         emitted++;
     }
     void finishPages(){if(pageSink!=null&&(!drawings.isEmpty()&&!copiedUnchanged||emitted==0)){emitPage();drawings.clear();}}
     private void emitCopies(int count){for(int i=0;i<count;i++){tick.run();emitPage();}}
     void showPage(int count){if(!nullDevice)emitCopies(count);erasePage();initGraphics();}
     void copyPage(int count){if(nullDevice)return;emitCopies(count);copiedUnchanged=true;}
-    void erasePage(){drawings.clear();copiedUnchanged=false;}
+    void erasePage(){drawings.clear();runs.clear();units=0;unmapped=false;copiedUnchanged=false;}
     void initClip(){clip=device.media()==null?null:new Clip(devicePath(),false,null);}
     void initGraphics(){
         clear();matrix=defaultMatrix();gray(0);width=1;flatness=1;miterLimit=10;
