@@ -6,10 +6,15 @@ import io.github.carstenartur.postscript.ContinuousShading;
 import io.github.carstenartur.postscript.GraphicsModel.Matrix;
 import java.io.IOException;
 import java.util.List;
+import io.github.carstenartur.document.structure.Structure;
 
 /** Portable vector page. Reject marks that would require native print capabilities. */
-public record PostScriptPage(GraphicsModel.Page model, double width, double height)
+public record PostScriptPage(GraphicsModel.Page model, double width, double height, Structure structure)
         implements Page {
+    public PostScriptPage(GraphicsModel.Page model,double width,double height) {
+        this(model,width,height,Structure.NONE);
+    }
+    public PostScriptPage { java.util.Objects.requireNonNull(structure); }
     private static Shape shape(List<GraphicsModel.Segment> path, Matrix m) {
         return pen ->
                 GraphicsModel.traverse(

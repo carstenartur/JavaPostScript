@@ -1,7 +1,7 @@
 # Shared library build and PDF export
 
 The default JavaPostScript build includes the MIT sources from
-[AFP document-core](https://github.com/carstenartur/afp/tree/6045055c5c290b58cc22d0f3f28c192d46733dea/document-core).
+[AFP document-core](https://github.com/carstenartur/afp/tree/a446238a103f0aa210228fa03c5dc3406af9bf0f/document-core).
 The [source check](../scripts/check-document-core.py) uses the Git tree
 of the Java sources. It works offline. The standalone package includes
 the same license as the core. The two projects use the same development
@@ -80,9 +80,9 @@ stroke eligibility in this repository and delegates scan conversion to the libra
 
 ## Portable jobs on this branch
 
-The [job contract](https://github.com/carstenartur/afp/blob/6045055c5c290b58cc22d0f3f28c192d46733dea/docs/document-jobs.md)
+The [job contract](https://github.com/carstenartur/afp/blob/a446238a103f0aa210228fa03c5dc3406af9bf0f/docs/document-jobs.md)
 connects AFP and PostScript to the same portable PDF, SVG and raster targets.
-Build both projects from the paired dev/portable-svg branches. The navigation
+Build both projects from the paired dev/channel-adapters branches. The navigation
 and resource controls on this branch are not part of the alpha.4 release.
 
 ```java
@@ -1025,7 +1025,7 @@ pages only. These populations overlap and must not be added together.
 
 ### Shared SVG output
 
-Use the paired dev/portable-svg source builds. The existing SVG renderer
+Use the paired dev/channel-adapters source builds. The existing SVG renderer
 remains the default for specialized PostScript operations. The shared
 renderer accepts the portable Page subset. A file can contain multiple
 pages. Each callback receives one complete, independent SVG.
@@ -1050,4 +1050,4 @@ The callback runs synchronously. A retained SVG counts towards application
 memory. The default 64 MiB reservation limit covers estimated output
 payloads within the page. It does not cap the process. Use a worker.
 The profile rejects print-only inks and unsupported gradients. Logical
-text depends on available fonts. See the [portable SVG guide and regression check](https://github.com/carstenartur/afp/blob/6045055c5c290b58cc22d0f3f28c192d46733dea/docs/document-jobs.md#portable-svg-pages).
+text depends on available fonts. See the [portable SVG guide and regression check](https://github.com/carstenartur/afp/blob/a446238a103f0aa210228fa03c5dc3406af9bf0f/docs/document-jobs.md#portable-svg-pages).

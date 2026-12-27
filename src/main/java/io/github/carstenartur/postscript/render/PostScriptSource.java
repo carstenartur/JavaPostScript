@@ -31,9 +31,9 @@ public final class PostScriptSource {
             throw new IllegalArgumentException("Invalid media size");
         return receiver -> {
             try {
-                run.accept(page -> {
+                run.accept((Interpreter.StructuredSink)(page,runs) -> {
                     try {
-                        receiver.accept(new PostScriptPage(page,width,height));
+                        receiver.accept(new PostScriptPage(page,width,height,io.github.carstenartur.document.structure.Structure.mapped(runs)));
                     } catch (IOException failure) {
                         throw new UncheckedIOException(failure);
                     }

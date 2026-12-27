@@ -1,5 +1,7 @@
 # JavaPostScript
 
+Development branch · [Portable SVG comparison at 600 dpi](docs/svg-comparison.md) and [shared document jobs](docs/document-core.md).
+
 [![CI](https://github.com/carstenartur/JavaPostScript/actions/workflows/ci.yml/badge.svg)](https://github.com/carstenartur/JavaPostScript/actions/workflows/ci.yml)
 [![Raster reference](https://github.com/carstenartur/JavaPostScript/actions/workflows/raster-reference.yml/badge.svg)](https://github.com/carstenartur/JavaPostScript/actions/workflows/raster-reference.yml)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)

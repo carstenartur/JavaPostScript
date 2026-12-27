@@ -358,6 +358,12 @@ public final class Interpreter {
         }
     }
 
+    /** Optional mapped text in paint order. Unknown encodings invalidate extraction for the page. */
+    @FunctionalInterface public interface StructuredSink extends java.util.function.Consumer<GraphicsModel.Page> {
+        void page(GraphicsModel.Page page,List<String> runs);
+        @Override default void accept(GraphicsModel.Page page){ page(page,List.of()); }
+    }
+
     public List<GraphicsModel.Page> renderPagesStreaming(InputStream source) {return evaluateStreaming(streamCursor(source)).graphics.pages();}
     public List<GraphicsModel.Page> renderPagesStreaming(String source) {return evaluateStreaming(source).graphics.pages();}
     /** Emits completed pages synchronously, without retaining previous pages in the interpreter. */
@@ -1214,6 +1220,7 @@ public final class Interpreter {
             advanceText(origin,transform,glyph.advance());
         }
         void glyphShow(Name name,int depth) {
+            if(graphics.collectText())graphics.unknownText();
             if(currentFont==null)throw error("invalidfont");
             if(number(currentFont.get("FontType"))==42){
                 paintSingleGlyph(trueTypeGlyph(name,true),depth);return;
@@ -2459,6 +2466,20 @@ public final class Interpreter {
                         var parent=currentFont;var previousRoot=rootFont;if(rootFont==null)rootFont=parent;try{for(String unit:textUnits(text)){
                             var item=compositeChar(parent,unit);currentFont=item.font();try{showText(item.text(),depth+1);}finally{currentFont=parent;}
                         }}finally{rootFont=previousRoot;}return;
+                    }
+                    if(graphics.collectText()) {
+                        if((type==1 || type==42) && !currentFont.containsKey("__CIDGlyph")
+                                && currentFont.get("Encoding") instanceof List<?> codes) {
+                            var mapped=new StringBuilder();
+                            for(int i=0;i<text.length();i++){
+                                int code=text.charAt(i);
+                                String value=code<codes.size() && codes.get(code) instanceof Name key
+                                        ?HostGlyphs.text(key.text()):null;
+                                if(value==null){graphics.unknownText();break;}
+                                mapped.append(value);
+                            }
+                            if(graphics.collectText())graphics.textRun(mapped.toString());
+                        }else graphics.unknownText();
                     }
                     if(type==1&&fontMetrics.individualGlyphs()&&!graphics.patternSpace()){
                         String family=type1Name(type);

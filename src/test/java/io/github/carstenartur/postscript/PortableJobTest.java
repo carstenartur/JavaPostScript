@@ -15,6 +15,12 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class PortableJobTest {
+    @Test void rejectedFontsReleaseTheBudget(){
+        var memory=new io.github.carstenartur.document.MemoryBudget(512);
+        assertThrows(IllegalStateException.class,()->new HostFontMap(java.util.Map.of("A",new byte[513]),memory));
+        assertThrows(IllegalArgumentException.class,()->new HostFontMap(java.util.Map.of("A",new byte[32]),memory));
+        assertEquals(0,memory.used());
+    }
     private static final String TWO = "/box {0 0 10 10 rectfill} def box showpage box showpage";
 
     @Test void streamAndTextShareTheSameTargets() throws IOException {
@@ -53,5 +59,15 @@ class PortableJobTest {
         DocumentJob.run(PostScriptSource.program(new Interpreter(1000),TWO,72,72),svg,DocumentJob.Limits.DEFAULT);
         assertEquals(2,pages.size());
         for(String s:pages)assertTrue(s.startsWith("<svg ") && s.endsWith("</svg>"));
+    }
+
+    @Test void mappedTextFollowsCopyAndErase()throws IOException {
+        var pages=new ArrayList<String>();
+        var source=PostScriptSource.program(new Interpreter(100000,new io.github.carstenartur.postscript.render.Java2DFontMetrics()),
+                "/Helvetica findfont 10 scalefont setfont 1 1 moveto (Hi) show copypage "
+                +"(A) show showpage 1 1 moveto (B) show erasepage showpage",72,72);
+        DocumentJob.run(source,page->pages.add(page.structure().nodes().stream()
+                .map(n->n.text()).collect(java.util.stream.Collectors.joining())),DocumentJob.Limits.DEFAULT);
+        assertEquals(List.of("Hi","HiA",""),pages);
     }
 }

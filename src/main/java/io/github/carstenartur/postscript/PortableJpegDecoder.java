@@ -1,12 +1,17 @@
 package io.github.carstenartur.postscript;
 
 public final class PortableJpegDecoder implements DctDecoder, FaxDecoder {
-    private final io.github.carstenartur.document.raster.PortableJpegDecoder decoder =
-            new io.github.carstenartur.document.raster.PortableJpegDecoder();
+    private final io.github.carstenartur.document.MemoryBudget memory;
+    private final io.github.carstenartur.document.raster.PortableJpegDecoder decoder;
+    public PortableJpegDecoder(){this(new io.github.carstenartur.document.MemoryBudget(24L<<20));}
+    public PortableJpegDecoder(io.github.carstenartur.document.MemoryBudget memory){
+        this.memory=memory;
+        decoder=new io.github.carstenartur.document.raster.PortableJpegDecoder(memory);
+    }
 
     @Override public byte[] group4(byte[] data,int width,int height,boolean blackIsOne) {
         var fax = new io.github.carstenartur.document.raster.FaxDecoder(
-                io.github.carstenartur.document.raster.FaxDecoder.Mode.GROUP4);
+                io.github.carstenartur.document.raster.FaxDecoder.Mode.GROUP4,memory);
         try {
             int[] pixels=fax.decode(data,width,height,1_000_000);
             int stride=(width+7)/8;

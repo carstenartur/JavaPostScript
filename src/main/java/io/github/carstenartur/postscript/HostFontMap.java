@@ -7,17 +7,19 @@ import java.util.Map;
 import static io.github.carstenartur.postscript.GraphicsModel.*;
 
 /** Explicit host fonts for byte strings. Never consults a filesystem or a network. */
-public final class HostFontMap implements FontMetricsProvider {
+public final class HostFontMap implements FontMetricsProvider,AutoCloseable {
+    private final io.github.carstenartur.document.MemoryBudget.Lease storage;
+    private long payload;
     private final PortableTrueType portable=new PortableTrueType();
     private final Map<String,Face> faces=new HashMap<>();
-    private static final class Face {
+    private final class Face {
         final EmbeddedFont font;
         final io.github.carstenartur.document.font.UnicodeCmap cmap;
         final Map<Integer,Glyph> cache=new HashMap<>();
         int segments;
         final Map<Integer,Integer> legacy=new HashMap<>();
-        Face(String name,byte[] data){
-            var loaded=PortableTrueType.unicodeFace(data.clone());
+        Face(String name,byte[] data,io.github.carstenartur.document.MemoryBudget memory){
+            var loaded=PortableTrueType.unicodeFace(data.clone(),memory);
             font=loaded.font();
             cmap=loaded.cmap();
             // Some Symbol faces expose the PostScript byte slots as a Unicode cmap.
@@ -34,7 +36,9 @@ public final class HostFontMap implements FontMetricsProvider {
             Glyph cached=cache.get(index);
             if(cached!=null)return cached;
             var result=font.glyph(index,true);
-            if(segments+result.path().size()<=65536 && cache.size()<4096){
+            long cost=32L+48L*result.path().size();
+            if(segments+result.path().size()<=65536 && cache.size()<4096 && storage.resize(payload+cost)){
+                payload+=cost;
                 segments+=result.path().size();
                 cache.put(index,result);
             }
@@ -42,13 +46,28 @@ public final class HostFontMap implements FontMetricsProvider {
         }
     }
     public HostFontMap(Map<String,byte[]> fonts){
+        this(fonts,new io.github.carstenartur.document.MemoryBudget(64L<<20));
+    }
+    public HostFontMap(Map<String,byte[]> fonts,io.github.carstenartur.document.MemoryBudget memory){
+        storage=memory.lease();
+        try { load(fonts,memory); }
+        catch(RuntimeException | Error failure) { close(); throw failure; }
+    }
+    @Override public void close(){
+        for(var face:faces.values())face.cmap.close();
+        faces.clear();
+        storage.close();
+    }
+    private void load(Map<String,byte[]> fonts,io.github.carstenartur.document.MemoryBudget memory){
         long total=0;
         if(fonts.size()>35)throw new IllegalArgumentException("limitcheck: font count");
         for(var entry:fonts.entrySet()){
             byte[] data=entry.getValue();
             total+=data.length;
             if(total>8_000_000||data.length>1_000_000)throw new IllegalArgumentException("limitcheck: host font bytes");
-            faces.put(entry.getKey(),new Face(entry.getKey(),data));
+            storage.require(total);
+            payload=total;
+            faces.put(java.util.Objects.requireNonNull(entry.getKey()),new Face(entry.getKey(),data,memory));
         }
     }
     @Override public boolean individualGlyphs(){return true;}
