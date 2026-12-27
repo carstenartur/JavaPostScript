@@ -1,7 +1,7 @@
-package io.github.carstenartur.postscript;
+package io.github.carstenartur.document.font;
 
 /** OpenType HVAR/VVAR advances and CFF2 blend regions for a fixed, normalized design instance. */
-final class VariationStore {
+public final class VariationStore {
     private final byte[] bytes;
     private final int store, map, blocks;
     private final double[] weights;
@@ -27,8 +27,8 @@ final class VariationStore {
         return n;
     }
 
-    VariationStore(byte[] bytes, double[] coordinates, boolean metrics) {
-        this.bytes = bytes;
+    public VariationStore(byte[] bytes, double[] coordinates, boolean metrics) {
+        this.bytes = bytes.clone();
         if (metrics && unsigned(0,4)!=0x10000) throw invalid();
         store = metrics ? offset(0,4) : 0;
         map = !metrics || unsigned(8,4)==0 ? 0 : offset(0,8);
@@ -53,7 +53,7 @@ final class VariationStore {
         }
     }
 
-    double[] blendWeights(int outer) {
+    public double[] blendWeights(int outer) {
         if (outer<0 || outer>=blocks) throw invalid();
         int block=offset(store,store+8+4*outer);
         int regions=word(block+4);
@@ -67,7 +67,7 @@ final class VariationStore {
         return result;
     }
 
-    double delta(int glyph) {
+    public double delta(int glyph) {
         int outer=0, inner=glyph;
         if (map!=0) {
             int format=unsigned(map,1), flags=unsigned(map+1,1);

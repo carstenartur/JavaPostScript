@@ -35,6 +35,14 @@ PNG, SVG and PDF, with JavaScript and WebAssembly GC browser builds.
 Suggested topics: java, postscript, eps, interpreter, pdf, svg, teavm, webassembly.
 Issues are useful for reproductions. Keep the repository docs as the primary guide.
 
+## Standalone and joint artifacts
+
+Stage only a clean standalone build with the bundled document-core tree.
+The publication tools check both Java source roots, rebuild every class
+and include the MIT core in both runtime inventories. The optional
+`-Ddocument.core.jar` mode is for the shared development reactor.
+Publishing a standalone binary does not publish an independent core artifact.
+
 ## Before releasing binaries
 
 Run the [developer checks](../DEVELOPMENT.md) and [browser build](../browser/README.md)

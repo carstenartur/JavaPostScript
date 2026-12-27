@@ -11,6 +11,20 @@ class ShadingBoundsTest {
     private static final List<Double> UNIT=List.of(0d,1d);
     private static final List<Double> XY=List.of(0d,1d,0d,1d);
 
+    @Test void gradientRootsRespectExtensionAndRadius(){
+        var f=new ContinuousShading.Sampled(UNIT,UNIT,2,8,UNIT,UNIT,new byte[]{0,-1});
+        var ring=new ContinuousShading(3,"DeviceGray",List.of(0d,0d,2d,0d,0d,6d),
+                UNIT,true,false,f,Matrix.identity());
+        assertEquals(-.25,ring.parameter(1,0));
+        assertEquals(.75,ring.parameter(3,4));
+        assertTrue(Double.isNaN(ring.parameter(7,0)));
+        var axial=new ContinuousShading(2,"DeviceGray",List.of(1d,2d,4d,6d),
+                UNIT,false,true,f,Matrix.identity());
+        assertEquals(.5,axial.parameter(2.5,4));
+        assertTrue(Double.isNaN(axial.parameter(-2,-2)));
+        assertEquals(2,axial.parameter(7,10));
+    }
+
     @Test void sampleDataIsDefensivelyCopied(){
         byte[] source={0,-1,5};
         var f=new Sampled(UNIT,UNIT,2,8,UNIT,UNIT,source);

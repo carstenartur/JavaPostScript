@@ -14,7 +14,7 @@ final class VmMutations {
         }
         array.set(index,value);
     }
-    void put(Map<String,Object> dictionary,String key,Object value){
+    <K> void put(Map<K,Object> dictionary,K key,Object value){
         if(log.active()){
             boolean present=dictionary.containsKey(key);
             Object previous=dictionary.get(key);
@@ -22,7 +22,7 @@ final class VmMutations {
         }
         dictionary.put(key,value);
     }
-    void remove(Map<String,Object> dictionary,String key){
+    <K> void remove(Map<K,Object> dictionary,K key){
         if(log.active()&&dictionary.containsKey(key)){
             Object previous=dictionary.get(key);
             log.record(()->dictionary.put(key,previous));

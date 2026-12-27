@@ -5,7 +5,7 @@ permissions:
 jobs:
   corpus:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -14,11 +14,11 @@ jobs:
           java-version: '25'
           cache: maven
       - name: Install EPS tools
-        timeout-minutes: 15
+        timeout-minutes: 30
         run: |
           sudo apt-get -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update
-          sudo apt-get -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y \
-            gnuplot-nox python3-matplotlib ghostscript graphviz inkscape texlive-latex-base
+          sudo apt-get -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y --no-install-recommends \
+            gnuplot-nox python3-matplotlib ghostscript graphviz inkscape texlive-latex-base fonts-dejavu-core fonts-urw-base35
       - run: mvn -B -Pcorpus,inkscape-corpus,dvips-corpus,ghostscript -Dcorpus.inkscape.required=true -Dcorpus.dvips.required=true clean verify
       - uses: actions/upload-artifact@v4
         if: always()

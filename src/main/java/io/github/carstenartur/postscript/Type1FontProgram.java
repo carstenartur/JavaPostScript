@@ -44,7 +44,9 @@ final class Type1FontProgram {
         var routines=new ArrayList<byte[]>();
         for(byte[] data:subrs){
             if(data.length>remaining)throw new IllegalArgumentException("font program limit");
-            remaining-=data.length;routines.add(decode(data,lenIV,limit));
+            // Sparse Subrs arrays have unused slots. Preserve their indices and
+            // let the outline reader reject a call to a missing subroutine.
+            remaining-=data.length;routines.add(data.length==0?new byte[0]:decode(data,lenIV,limit));
         }
         this.glyphs=Map.copyOf(decoded);this.subrs=List.copyOf(routines);
     }

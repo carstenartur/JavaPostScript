@@ -3,6 +3,8 @@ package io.github.carstenartur.postscript;
 /** Font advances in glyph-space units (1000 units per em for standard fonts). */
 @FunctionalInterface
 public interface FontMetricsProvider {
+    /** Request separate glyph marks for device pixel positioning. */
+    default boolean individualGlyphs(){return false;}
     default java.util.List<GraphicsModel.Segment> outline(String fontName,String text) {
         throw new IllegalArgumentException("unsupported font outlines: "+fontName);
     }
@@ -13,6 +15,7 @@ public interface FontMetricsProvider {
     default EmbeddedFont embeddedTrueType(byte[] sfnt,int face){if(face!=0)throw new IllegalArgumentException("invalidfont: collection face index");return embeddedTrueType(sfnt);}
     @FunctionalInterface interface EmbeddedFont {
         Glyph glyph(int index,boolean outline);
+        default Glyph rasterGlyph(int index,int pixelsPerEm){return glyph(index,true);}
         default Glyph verticalGlyph(int index,boolean outline){throw new IllegalArgumentException("invalidfont: vertical metrics unavailable");}
     }
     record Glyph(GraphicsModel.Point advance,java.util.List<GraphicsModel.Segment> path){

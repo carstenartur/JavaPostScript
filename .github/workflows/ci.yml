@@ -15,4 +15,5 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: maven
+      - run: python3 scripts/check-document-core.py
       - run: mvn -B verify

@@ -12,8 +12,8 @@ final class Latin1Encoding {
         Arrays.fill(values,new Interpreter.Name(".notdef"));
         fill(values,32,"space exclam quotedbl numbersign dollar percent ampersand quoteright parenleft parenright asterisk plus comma minus period slash zero one two three four five six seven eight nine colon semicolon less equal greater question at");
         for(int i=0;i<26;i++){
-            values[65+i]=new Interpreter.Name(Character.toString('A'+i));
-            values[97+i]=new Interpreter.Name(Character.toString('a'+i));
+            values[65+i]=new Interpreter.Name(Character.toString((char)('A'+i)));
+            values[97+i]=new Interpreter.Name(Character.toString((char)('a'+i)));
         }
         fill(values,91,"bracketleft backslash bracketright asciicircum underscore quoteleft");
         fill(values,123,"braceleft bar braceright asciitilde");

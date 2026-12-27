@@ -30,14 +30,28 @@ public final class SampledCmykTransform implements CmykColorTransform {
         c-=ci;m-=mi;y-=yi;k-=ki;
         int n=steps+1;
         double red=0,green=0,blue=0;
-        for(int vertex=0;vertex<16;vertex++){
-            double weight=((vertex&8)==0?1-c:c)*((vertex&4)==0?1-m:m)
-                    *((vertex&2)==0?1-y:y)*((vertex&1)==0?1-k:k);
-            if(weight<=0)continue;
-            int at=3*((((ci+(vertex>>3))*n+mi+((vertex>>2)&1))*n+yi+((vertex>>1)&1))*n+ki+(vertex&1));
-            red+=weight*(rgb[at]&255);
-            green+=weight*(rgb[at+1]&255);
-            blue+=weight*(rgb[at+2]&255);
+        // Visit the same vertices in CMYK order. Skip complete zero-weight
+        // faces while preserving the original multiplication and addition order.
+        int base=3*(((ci*n+mi)*n+yi)*n+ki);
+        for(int dc=0;dc<2;dc++){
+            double wc=dc==0?1-c:c;
+            if(wc==0)continue;
+            for(int dm=0;dm<2;dm++){
+                double wm=wc*(dm==0?1-m:m);
+                if(wm==0)continue;
+                for(int dy=0;dy<2;dy++){
+                    double wy=wm*(dy==0?1-y:y);
+                    if(wy==0)continue;
+                    int at=base+3*n*((dc*n+dm)*n+dy);
+                    for(int dk=0;dk<2;dk++,at+=3){
+                        double weight=wy*(dk==0?1-k:k);
+                        if(weight==0)continue;
+                        red+=weight*(rgb[at]&255);
+                        green+=weight*(rgb[at+1]&255);
+                        blue+=weight*(rgb[at+2]&255);
+                    }
+                }
+            }
         }
         return new Color(red/255,green/255,blue/255);
     }

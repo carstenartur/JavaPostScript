@@ -29,7 +29,7 @@ final class DecodeFilter implements AutoCloseable {
         if(options.predictor()!=1&&(rowSamples>maxSamples||rowSamples*options.bits()>8L*maxSamples||rowSamples*options.bits()>Integer.MAX_VALUE))throw new IllegalArgumentException("limitcheck: predictor row");
         Decoder raw=switch(name){
             case "ASCIIHexDecode" -> new Hex(input);
-            case "ASCII85Decode" -> new Ascii85(input);
+            case "ASCII85Decode" -> new Ascii85(input,true);
             case "RunLengthDecode" -> new RunLength(input);
             case "FlateDecode" -> new Flate(input);
             case "LZWDecode" -> new Lzw(input,options.earlyChange());
@@ -74,6 +74,43 @@ final class DecodeFilter implements AutoCloseable {
         if(next<0)return -1;
         int value=next;next=advance();return value;
     }
+    /** Copy only already decoded data. Keep one byte in lookahead so an
+     * exact-length image consumes its end marker through the normal read path.
+     * The image reader charges for every byte returned here. */
+    int copyBuffered(byte[] target,int offset,int limit){
+        if(limit<=0||next<0||closed)return 0;
+        if(decoder instanceof RunLength run&&run.repeat&&run.remaining>0){
+            int n=Math.min(limit,run.remaining);
+            java.util.Arrays.fill(target,offset,offset+n,(byte)next);
+            run.remaining-=n;
+            return n;
+        }
+        if(decoder instanceof Flate flate&&flate.position<flate.length){
+            int n=Math.min(limit,flate.length-flate.position);
+            target[offset]=(byte)next;
+            System.arraycopy(flate.output,flate.position,target,offset+1,n-1);
+            flate.position+=n;
+            next=flate.output[flate.position-1]&255;
+            return n;
+        }
+        if(decoder instanceof Lzw lzw&&lzw.position>0){
+            int n=Math.min(limit,lzw.position);
+            for(int i=0;i<n;i++){
+                target[offset+i]=(byte)next;
+                next=lzw.output[--lzw.position]&255;
+            }
+            return n;
+        }
+        if(decoder instanceof Ascii85 ascii&&ascii.remaining>0){
+            int n=Math.min(limit,ascii.remaining);
+            for(int i=0;i<n;i++){
+                target[offset+i]=(byte)next;
+                next=ascii.emit();
+            }
+            return n;
+        }
+        return 0;
+    }
     private int advance(){
         charge.run();int value=decoder.read();
         if(value<0)close();
@@ -112,15 +149,17 @@ final class DecodeFilter implements AutoCloseable {
         private long group;
         private int remaining;
         private boolean ended;
-        Ascii85(IntSupplier input){this.input=input;}
+        private final boolean boundedEof;
+        Ascii85(IntSupplier input){this(input,false);}
+        Ascii85(IntSupplier input,boolean boundedEof){this.input=input;this.boundedEof=boundedEof;}
         public int read(){
             if(remaining==0){
                 if(ended)return -1;
                 long value=0;int n=0;
                 while(n<5){
                     int c=nonSpace(input);
-                    if(c=='~'){
-                        if(required(input)!='>'||n==1)throw malformed();
+                    if(c=='~'||boundedEof&&c<0){
+                        if((c=='~'&&required(input)!='>')||n==1)throw malformed();
                         ended=true;if(n==0)return -1;
                         remaining=n-1;
                         while(n++<5)value=value*85+84;

@@ -9,6 +9,14 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class RenderingFastPathTest {
+    @Test void unprofiledCmykSaturatesAfterAddingBlack(){
+        byte[] source={0,1,-1,0, 0,1,-1,1, 0,1,-1,-1, -128,64,32,64};
+        var image=new RasterImage(2,2,RasterImage.Format.CMYK8,source,GraphicsModel.Matrix.identity(),4);
+        int[] pixels=new int[4];
+        image.copyArgb(pixels,0);
+        assertArrayEquals(new int[]{0xfffffe00,0xfffefd00,0xff000000,0xff3f7f9f},pixels);
+    }
+
     @Test void everyFormatMatchesSampleAccess() {
         var random=new Random(215);
         for(var format:RasterImage.Format.values()){

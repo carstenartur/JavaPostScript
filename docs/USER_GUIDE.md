@@ -3,19 +3,25 @@
 Start with the [build and sample conversion](../README.md). Run the shell
 examples from the repository root. Choose an output path you can overwrite.
 
+Use `CP=target/classes` in a POSIX shell or `$CP = "target/classes"` in
+PowerShell after a standalone build. The standalone JAR also works as the
+entire classpath. [Thin builds](../DEVELOPMENT.md) require the matching
+document-core JAR alongside the application JAR.
+
 | Input | API or command | Bounds |
 | --- | --- | --- |
 | EPS with a DSC bounding box | EpsRasterCli or EpsPdfCli | Read from the file |
 | Multi-page PostScript | PsPdfCli or renderPagesStreaming | Page device or explicit fallback in points |
 | A program fragment | PortableSvg.render | Explicit viewport |
 | Raw browser bytes | renderSvg with Uint8Array | Explicit viewport |
+| Browser raster bands | [openRasterPage and copyRasterBand](document-core.md#packed-browser-delivery-and-selected-pages) | Device dimensions in pixels and dpi, one-based pages |
 
 ## Operate within limits
 
 The desktop CLIs default to one million input bytes, steps, decoded samples
 and input image pixels each. The PNG CLI separately limits the output canvas
 to ten million pixels. Set JVM options before the class name, for example
-`java -Dpostscript.maxSteps=2000000 -cp target/classes io.github.carstenartur.postscript.render.EpsRasterCli corpus/raster-operators.eps target/example.png`.
+`java -Dpostscript.maxSteps=2000000 -cp "$CP" io.github.carstenartur.postscript.render.EpsRasterCli corpus/raster-operators.eps target/example.png`.
 Other knobs are `postscript.maxInputBytes`, `postscript.maxImageSamples`
 and `postscript.maxImagePixels`. Raise limits only after checking the input.
 
@@ -72,9 +78,51 @@ Type 1 seac resolves base and accent names through StandardEncoding even
 when the font uses a custom text encoding. The two components must be simple
 glyphs in the same font. See the [accent example](../browser/seac-fixture.ps).
 
+## Polygon preview
+
+Use the following JVM options with EpsRasterCli to try the experimental
+scan converter for straight-edged artwork.
+
+```text
+-Dpostscript.strokeCoverage=PREVIEW -Dpostscript.scanConversion=POLYGON
+```
+
+Java callers can pass `Java2DRenderer.ScanConversion.POLYGON` as the fourth
+constructor argument with `Java2DRenderer.StrokeCoverage.PREVIEW`. The
+default remains `JAVA2D`. The polygon option uses quarter-pixel sampling for
+eligible line segments and solid fills. It intersects up to eight nested
+rectangles, triangles or convex quadrilaterals at pixel centres. Stencil
+tiles and more complex clips stay with Java2D. Outside the compact preview
+sampler, multiple contours share a winding sweep. Closed cubic fills can
+use up to 64 vertices in total, with a flatness target of 1/16 device pixel
+and at most eight subdivision levels. Text, unsupported paths and shapes
+exceeding those limits use Java2D. Edge pixels can differ. This is most useful for
+documents with many straight edges. Compare representative pages before
+using it in a production workflow.
+
+## SIMD output for raw RGB
+
+On JDK 25, launch with `java --add-modules jdk.incubator.vector` before
+the application arguments to enable SIMD conversion in
+`Java2DRenderer.writeRgb`. The output is still uncompressed, top-down RGB
+on white. Without the module the same JAR uses scalar conversion. Use
+`-Dpostscript.scalarRgb=true` to force the scalar path for comparisons.
+Short rows and the tail of each row use the scalar loop. This option is
+independent of polygon rendering and does not change PNG or browser output.
+
+The renderer reuses a bounded ARGB buffer across strips of one page. Glyph
+outline reuse and active-edge processing retain the existing preview
+coverage and geometry limits.
+
 ## PNG compression profiles
 
-The EPS raster CLI accepts `-Dpostscript.pngProfile=DEFAULT|COMPACT|BALANCED|FAST|UNCOMPRESSED`. All profiles are lossless. DEFAULT preserves the existing ImageIO behavior. For straight TYPE_INT_ARGB images, FAST streams RGBA scanlines with PNG filter None and zlib level 1 in IDAT chunks of at most 32 KiB. Other image types use ImageIO quality 0.9 for FAST. BALANCED uses 0.75, COMPACT 0.0, and UNCOMPRESSED 1.0. Compression quality controls encoding effort, not pixel fidelity. Java applications can use `PngOutput.write(image, path, profile)`. Faster profiles may produce larger files. See [benchmark guidance](../PERFORMANCE.md).
+The EPS raster CLI accepts `-Dpostscript.pngProfile=DEFAULT|COMPACT|BALANCED|FAST|UNCOMPRESSED|SPARSE`. All profiles are lossless. DEFAULT preserves the existing ImageIO behavior. FAST preserves straight ARGB pixels, including transparent color values.
+Large images can use an exact indexed palette. A sample of 32 scanlines
+selects a specialized DEFLATE encoder for long color runs. Repeated spans
+can refer back one scanline when it fits the 32 KiB history window.
+The fallback streams filter-None data through zlib level 1. Compression
+time and size depend on the document, and identical pixels can yield
+different bytes. Other image types use ImageIO quality 0.9 for FAST. BALANCED uses 0.75, COMPACT 0.0, and UNCOMPRESSED 1.0. Compression quality controls encoding effort, not pixel fidelity. Java applications can use `PngOutput.write(image, path, profile)`. Faster profiles may produce larger files. See [benchmark guidance](../PERFORMANCE.md).
 
 ## Bounded file input and image decoding
 
@@ -134,8 +182,8 @@ glyph outlines rather than embedded PDF fonts. EPS bounds are taken from DSC;
 multi-page PostScript uses the supplied viewport in points unless the page specifies its own size.
 
 ```sh
-java -cp target/java-postscript-0.1.0-alpha.1.jar io.github.carstenartur.postscript.render.EpsPdfCli input.eps output.pdf
-java -cp target/java-postscript-0.1.0-alpha.1.jar io.github.carstenartur.postscript.render.PsPdfCli input.ps output.pdf 595 842
+java -cp "$CP" io.github.carstenartur.postscript.render.EpsPdfCli input.eps output.pdf
+java -cp "$CP" io.github.carstenartur.postscript.render.PsPdfCli input.ps output.pdf 595 842
 ```
 
 Java callers can use `PdfRenderer.render(page, viewport)`, or open a streaming
@@ -184,7 +232,7 @@ the profile's provenance or guarantee color fidelity.
 
 ```sh
 SRGB=/usr/share/color/icc/sRGB.icc
-java -Dpostscript.pdf=2b -Dpostscript.srgbProfile="$SRGB" -cp target/classes \
+java -Dpostscript.pdf=2b -Dpostscript.srgbProfile="$SRGB" -cp "$CP" \
   io.github.carstenartur.postscript.render.EpsPdfCli corpus/raster-operators.eps target/example-2b.pdf
 verapdf --format text --flavour 2b target/example-2b.pdf
 ```

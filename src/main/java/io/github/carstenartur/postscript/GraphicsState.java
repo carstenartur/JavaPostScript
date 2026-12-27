@@ -51,7 +51,11 @@ final class GraphicsState {
     private Interpreter.PatternPaint pattern;
     private boolean patternSpace;
     private Space patternBase;
-    Matrix defaultMatrix(){return device.defaultMatrix();}
+    private Interpreter.RasterDevice raster;
+    void rasterDevice(Interpreter.RasterDevice value){raster=value;}
+    Matrix defaultMatrix(){
+        return raster==null?device.defaultMatrix():new Matrix(1,0,0,1,raster.x(),raster.y()).concat(device.defaultMatrix());
+    }
     void pageDevice(PageDevice next){
         boolean reset=nullDevice||!device.sameGeometry(next);
         device=next;
@@ -66,7 +70,10 @@ final class GraphicsState {
     Clip clip(){return clip;}
     List<Segment> devicePath(){
         var size=device.physicalPageSize();
-        return List.of(new Move(new Point(0,0)),new Line(new Point(size.width(),0)),new Line(new Point(size.width(),size.height())),new Line(new Point(0,size.height())),new Close());
+        double x=raster==null?0:raster.x(),y=raster==null?0:raster.y();
+        double right=raster==null?size.width():x+raster.width()/raster.pixelsPerPoint();
+        double top=raster==null?size.height():y+raster.height()/raster.pixelsPerPoint();
+        return List.of(new Move(new Point(x,y)),new Line(new Point(right,y)),new Line(new Point(right,top)),new Line(new Point(x,top)),new Close());
     }
     void clipPathOutline(ClipPathResolver resolver,int limit){
         List<Segment> result;
@@ -221,7 +228,13 @@ final class GraphicsState {
         if(!Double.isFinite(p.x())||!Double.isFinite(p.y())) throw new IllegalArgumentException("undefinedresult");
         return p;
     }
-    void move(double x,double y) { current=point(x,y);start=current;if(packed==null)path.add(new Move(current));else packed.move(current.x(),current.y()); }
+    void move(double x,double y) {
+        current=point(x,y);start=current;
+        // A moveto supersedes an empty subpath, including a previous text advance.
+        if(packed!=null)packed.moveTo(current.x(),current.y());
+        else if(!path.isEmpty()&&path.getLast() instanceof Move)path.set(path.size()-1,new Move(current));
+        else path.add(new Move(current));
+    }
     void line(double x,double y) { requireCurrent();current=point(x,y);if(packed==null)path.add(new Line(current));else packed.line(current.x(),current.y()); }
     void curve(double x1,double y1,double x2,double y2,double x3,double y3) {
         requireCurrent();var a=point(x1,y1);var b=point(x2,y2);current=point(x3,y3);
@@ -245,6 +258,12 @@ final class GraphicsState {
         return bounds;
     }
     private void include(double[] bounds,Point p,double det) {
+        if(raster!=null){
+            // pathbbox measures the retained device path before conversion to user space.
+            double grid=256*raster.pixelsPerPoint();
+            p=new Point(raster.x()+Math.rint((p.x()-raster.x())*grid)/grid,
+                    raster.y()+Math.rint((p.y()-raster.y())*grid)/grid);
+        }
         var point=toUserSpace(p,det);
         double u=point.x(),v=point.y();
         bounds[0]=Math.min(bounds[0],u);bounds[1]=Math.min(bounds[1],v);
@@ -302,6 +321,10 @@ final class GraphicsState {
         }
         return result;
     }
+    void tileClip(double[] values,boolean stencil){
+        clipPath(rectangles(values),false,stencil);
+        clear();
+    }
     void rectClip(double[] values) {clipPath(rectangles(values),false);clear();}
     void rectPaint(double[] values,Paint paint) {
         var segments=rectangles(values);
@@ -319,13 +342,25 @@ final class GraphicsState {
         declaredBounds=List.of(point(x0,y0),point(x0,y1),point(x1,y0),point(x1,y1));
     }
     void clip(boolean evenOdd) {clipPath(packed==null?path:packed.snapshot(),evenOdd);}
-    void clipPath(List<Segment> segments,boolean evenOdd) {
+    void clipPath(List<Segment> segments,boolean evenOdd) {clipPath(segments,evenOdd,false);}
+    private void clipPath(List<Segment> segments,boolean evenOdd,boolean stencil) {
         int depth=0;
         for(var c=clip;c!=null;c=c.parent()) {tick.run();if(++depth>=128) throw new IllegalArgumentException("limitcheck");}
         for(int n=segments.size();n>0;n--) tick.run();
-        clip=new Clip(segments,evenOdd,clip);
+        clip=new Clip(segments,evenOdd,clip,stencil);
     }
     void shade(Shading shade){if(!nullDevice&&suppressPaint==0){drawings.add(Drawing.shade(colors.transfer.isIdentity()?shade:new TransferredShading(shade,colors.transfer),clip).withThreshold(colors.threshold));copiedUnchanged=false;}}
+    int drawingCount(){return drawings.size();}
+    RasterImage markGlyphStencil(int before,Point origin){
+        if(drawings.size()!=before+1||!colors.transfer.isIdentity()||patternSpace)return null;
+        var drawing=drawings.getLast();
+        var image=drawing.raster();
+        if(image==null||image.format()!=RasterImage.Format.MASK8||drawing.clip()!=clip
+                ||!drawing.color().equals(paintColor()))return null;
+        var mask=new RasterImage(image,origin);
+        drawings.set(before,Drawing.image(mask,drawing.color(),clip,drawing.ink()).withThreshold(drawing.threshold()));
+        return mask;
+    }
     void image(RasterImage raster){
         boolean stencil=raster.format()==RasterImage.Format.MASK8;
         if(nullDevice||colors.noInk&&stencil||suppressPaint!=0)return;
@@ -338,9 +373,34 @@ final class GraphicsState {
         drawings.add(Drawing.image(image,paintColor(),clip,ink).withThreshold(colors.threshold));
         copiedUnchanged=false;
     }
-    void paint(Paint paint) {
+    private static void validateGlyphPoint(Matrix m,Point p){
+        if(!Double.isFinite(m.a()*p.x()+m.c()*p.y()+m.e())||!Double.isFinite(m.b()*p.x()+m.d()*p.y()+m.f()))
+            throw new IllegalArgumentException("undefinedresult");
+    }
+    void paintGlyph(List<Segment> outline,Point origin,Matrix font){
+        var m=matrix.concat(new Matrix(1,0,0,1,origin.x(),origin.y())).concat(font);
+        // Keep the execution charge and fail eagerly even though placement is lazy.
+        for(var segment:outline){
+            tick.run();tick.run();
+            switch(segment){
+                case Move move -> validateGlyphPoint(m,move.point());
+                case Line line -> validateGlyphPoint(m,line.point());
+                case Curve curve -> {
+                    validateGlyphPoint(m,curve.first());validateGlyphPoint(m,curve.second());validateGlyphPoint(m,curve.end());
+                }
+                case Close ignored -> {}
+            }
+        }
+        if(!nullDevice&&!colors.noInk&&suppressPaint==0&&!outline.isEmpty()){
+            drawings.add(new Drawing(new TextPath(outline,m),Paint.FILL,paintColor(),width,m,miterLimit,
+                    lineCap,lineJoin,dash,dashOffset,clip,null,null,paintInk(),colors.threshold));
+            copiedUnchanged=false;
+        }
+    }
+    void paint(Paint paint){paint(paint,false);}
+    void paint(Paint paint,boolean text) {
         for(int i=0;i<pathSize();i++) tick.run();
-        if(!nullDevice&&!colors.noInk&&suppressPaint==0&&pathSize()!=0){drawings.add(new Drawing(packed==null?path:packed.snapshot(),paint,paintColor(),width,matrix,miterLimit,lineCap,lineJoin,dash,dashOffset,clip,null,null,paintInk(),colors.threshold));copiedUnchanged=false;}
+        if(!nullDevice&&!colors.noInk&&suppressPaint==0&&pathSize()!=0){var segments=packed==null?path:packed.snapshot();drawings.add(new Drawing(text?new TextPath(segments):segments,paint,paintColor(),width,matrix,miterLimit,lineCap,lineJoin,dash,dashOffset,clip,null,null,paintInk(),colors.threshold));copiedUnchanged=false;}
         clear();
     }
     private static int lineStyle(double value) {

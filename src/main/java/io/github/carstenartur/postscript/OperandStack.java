@@ -40,14 +40,39 @@ final class OperandStack {
     Object peek() {
         require(1);return valueAt(size-1);
     }
+    // Reuse boxed byte codes and small signed operands when crossing the object API.
+    // Preserve negative zero, which must not become the cached positive zero.
+    private static final Double[] COMMON=new Double[384];
+    static {
+        for(int i=0;i<COMMON.length;i++)COMMON[i]=Double.valueOf(i-128);
+    }
+    private static Double boxed(double n){
+        int i=(int)n;
+        if(i>=-128&&i<256&&Double.compare(n,i)==0)return COMMON[i+128];
+        return Double.valueOf(n);
+    }
     private Object valueAt(int i) {
-        return references[i]==null?Double.valueOf(numbers[i]):references[i];
+        return references[i]==null?boxed(numbers[i]):references[i];
     }
     Object pop() {
         require(1);Object value=valueAt(--size);references[size]=null;return value;
     }
+    boolean realAtDepth(int depth){
+        require(depth+1);
+        int i=size-1-depth;
+        return references[i] instanceof PsNumbers.WholeReal
+                ||references[i]==null&&!PsNumbers.integerRange(numbers[i]);
+    }
+    void pushReal(double value){
+        if(PsNumbers.integerRange(value))push(new PsNumbers.WholeReal(value));
+        else push(value);
+    }
     double popNumber() {
         require(1);
+        if(references[size-1] instanceof PsNumbers.WholeReal real){
+            references[--size]=null;
+            return real.value();
+        }
         if(references[size-1]!=null) throw new IllegalArgumentException("typecheck");
         return numbers[--size];
     }

@@ -119,51 +119,97 @@ public record ContinuousShading(int type, String colorSpace, List<Double> coords
             return bounded(decode.get(2*channel)+z*(decode.get(2*channel+1)-decode.get(2*channel)),channel);
         }
     }
-    private double coordinate(int i){return coords.get(i);}
-    private boolean valid(double t){
-        return Double.isFinite(t)&&(t>=0||extendStart)&&(t<=1||extendEnd)&&(type!=3||coordinate(2)+t*(coordinate(5)-coordinate(2))>=0);
-    }
     /** Parameter of the last valid circle covering the location (PostScript painting order). */
     double parameter(double x,double y){
-        x-=coordinate(0);y-=coordinate(1);
-        if(type==2){
-            double dx=coordinate(2)-coordinate(0),dy=coordinate(3)-coordinate(1);
-            double t=(x*dx+y*dy)/(dx*dx+dy*dy);
-            return valid(t)?t:Double.NaN;
+        return new Geometry().parameter(x,y);
+    }
+
+    // One projection or quadratic per shading. Preserve evaluation order
+    // at tangencies, including the stable root and the radius constraint.
+    private final class Geometry {
+        private final boolean axial=type==2;
+        private final double x0=coords.get(0),y0=coords.get(1);
+        private final double dx=coords.get(axial?2:3)-x0,dy=coords.get(axial?3:4)-y0;
+        private final double r=axial?0:coords.get(2),dr=axial?0:coords.get(5)-r;
+        private final double a=dx*dx+dy*dy-dr*dr;
+        private boolean valid(double t){
+            return Double.isFinite(t)&&(t>=0||extendStart)&&(t<=1||extendEnd)&&(axial||r+t*dr>=0);
         }
-        double dx=coordinate(3)-coordinate(0),dy=coordinate(4)-coordinate(1),r=coordinate(2),dr=coordinate(5)-r;
-        double a=dx*dx+dy*dy-dr*dr,b=-2*(x*dx+y*dy+r*dr),c=x*x+y*y-r*r;
-        if(a==0){
-            double t=b==0?Double.NaN:-c/b;return valid(t)?t:Double.NaN;
+        double parameter(double x,double y){
+            x-=x0;y-=y0;
+            if(axial){
+                double t=(x*dx+y*dy)/a;
+                return valid(t)?t:Double.NaN;
+            }
+            double b=-2*(x*dx+y*dy+r*dr),c=x*x+y*y-r*r;
+            if(a==0){
+                double t=b==0?Double.NaN:-c/b;return valid(t)?t:Double.NaN;
+            }
+            double disc=b*b-4*a*c;
+            if(disc<0)return Double.NaN;
+            double q=-0.5*(b+Math.copySign(Math.sqrt(disc),b));
+            double t0=q/a,t1=q==0?-b/(2*a):c/q;
+            boolean first=valid(t0),second=valid(t1);
+            if(first&&second)return Math.max(t0,t1);
+            return first?t0:second?t1:Double.NaN;
         }
-        double disc=b*b-4*a*c;
-        if(disc<0)return Double.NaN;
-        double q=-0.5*(b+Math.copySign(Math.sqrt(disc),b));
-        double t0=q/a,t1=q==0?-b/(2*a):c/q;
-        if(valid(t0)&&valid(t1))return Math.max(t0,t1);
-        return valid(t0)?t0:valid(t1)?t1:Double.NaN;
     }
     public RasterImage raster(double x,double y,double width,double height,int columns,int rows,long maxPixels){
+        return rasterWindow(x,y,width,height,columns,rows,maxPixels,0,0,columns,rows);
+    }
+
+    /** Evaluate a half-open pixel window on the original sampling grid. The
+     * transparent exterior must be clipped by the caller. Charge full work
+     * and retain full evaluation for calculators and host color transforms. */
+    public RasterImage rasterWindow(double x,double y,double width,double height,int columns,int rows,long maxPixels,
+                                    int left,int top,int right,int bottom){
         RasterImage.checkRasterSize(columns,rows,maxPixels,"shading");
+        java.util.Objects.checkFromToIndex(left,right,columns);
+        java.util.Objects.checkFromToIndex(top,bottom,rows);
+        if((left!=0||top!=0||right!=columns||bottom!=rows)
+                &&(transform!=null&&!(transform instanceof SampledCmykTransform)||!canSkip(function))){
+            left=top=0;right=columns;bottom=rows;
+        }
         if((long)columns*rows*Shading.channels(colorSpace)*function.estimate()>256_000_000L)throw new IllegalArgumentException("limitcheck: shading function work");
         double det=matrix.a()*matrix.d()-matrix.b()*matrix.c();
         var inverse=new Matrix(matrix.d()/det,-matrix.b()/det,-matrix.c()/det,matrix.a()/det,
             (matrix.c()*matrix.f()-matrix.d()*matrix.e())/det,(matrix.b()*matrix.e()-matrix.a()*matrix.f())/det);
         byte[] rgba=new byte[columns*rows*4];double[] values=new double[Shading.channels(colorSpace)];
         double sx=width/columns,sy=height/rows;
-        for(int j=0;j<rows;j++)for(int i=0;i<columns;i++){
+        // Extended gradients often repeat the same endpoint across most of a row.
+        // Never elide calls to a host-supplied color transform.
+        boolean reuse=type!=1&&(transform==null||transform instanceof SampledCmykTransform);
+        var geometry=type==1||top==bottom||left==right?null:new Geometry();
+        double previous=Double.NaN;
+        int source=-1;
+        for(int j=top;j<bottom;j++)for(int i=left;i<right;i++){
             Point p=inverse.apply(x+(i+.5)*sx,y+height-(j+.5)*sy);
             double v=0;
             if(type==1){
                 if(p.x()<domain.get(0)||p.x()>domain.get(1)||p.y()<domain.get(2)||p.y()>domain.get(3))continue;
             }else{
-                double t=parameter(p.x(),p.y());if(!Double.isFinite(t))continue;
+                double t=geometry.parameter(p.x(),p.y());if(!Double.isFinite(t))continue;
                 v=domain.get(0)+Math.clamp(t,0,1)*(domain.get(1)-domain.get(0));
             }
             int at=(j*columns+i)*4;
+            if(reuse){
+                if(source>=0&&Double.compare(previous,v)==0){
+                    System.arraycopy(rgba,source,rgba,at,4);
+                    continue;
+                }
+                previous=v;
+                source=at;
+            }
             for(int k=0;k<values.length;k++)values[k]=Math.clamp(type==1?function.component(p.x(),p.y(),k):function.component(v,k),0,1);
             Shading.color(rgba,at,colorSpace,transform,values);
         }
         return RasterImage.takeOwnership(columns,rows,RasterImage.Format.RGBA8,rgba,new Matrix(sx,0,0,-sy,x,y+height),maxPixels);
+    }
+    private static boolean canSkip(Function f){
+        if(f instanceof Channels channels){
+            for(var component:channels.functions())if(!canSkip(component))return false;
+            return true;
+        }
+        return f instanceof Sampled||f instanceof SampledGrid;
     }
 }

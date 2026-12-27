@@ -1,4 +1,5 @@
 package io.github.carstenartur.postscript;
+import io.github.carstenartur.document.font.UnicodeCmap;
 
 import io.github.carstenartur.postscript.render.InkPlateRenderer;
 import io.github.carstenartur.postscript.render.Viewport;
@@ -56,11 +57,11 @@ class DistributionCoverageTest {
                 default -> fail();
             }
             int[] ids=new int[256];
-            ByteCmap.decode(b.array(),ids);
+            UnicodeCmap.decodeBytes(b.array(),ids);
             assertEquals(42,ids[65]);
             assertEquals(format==13?42:0,ids[66]);
             b.putInt(format>=10?16:14,0);
-            assertThrows(IllegalArgumentException.class,()->ByteCmap.decode(b.array(),ids));
+            assertThrows(IllegalArgumentException.class,()->UnicodeCmap.decodeBytes(b.array(),ids));
         }
     }
 }

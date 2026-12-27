@@ -10,4 +10,8 @@ class Type1OutlineTest {
  @Test void curve(){var g=decode("8bf8880d8b8b15959595959595080e");assertEquals(new Curve(new Point(10,10),new Point(20,20),new Point(30,30)),g.path().get(1));}
  @Test void unsupported(){assertThrows(IllegalArgumentException.class,()->decode("8b0a"));}
  @Test void truncated(){assertThrows(IllegalArgumentException.class,()->decode("8bf8880d"));}
+ @Test void stemHintsPreserveAdvance(){
+  assertEquals(new Point(500,0),decode("8bf8880d8b8c8d8e8f900c018b8c8d8e8f900c020c000e").advance());
+  assertThrows(IllegalArgumentException.class,()->decode("8bf8880d8b8c0c010e"));
+ }
 }

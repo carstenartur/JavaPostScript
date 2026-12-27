@@ -11,11 +11,28 @@ public final class RasterImage {
         Format(int components){this.components=components;}
         public int components(){return components;}
     }
+    // A cached Type 3 glyph retains its original, unsnapped placement.
+    private final GraphicsModel.Point glyphOrigin;
+    private final Object prototype;
+    public GraphicsModel.Point glyphOrigin(){return glyphOrigin;}
+    public Object glyphPrototype(){return prototype;}
     private final boolean interpolate;
     public boolean interpolate(){return interpolate;}
     private RasterImage(RasterImage image,boolean interpolate){
+        this.glyphOrigin=image.glyphOrigin;this.prototype=image.prototype;
         this.width=image.width;this.height=image.height;this.samples=image.samples;
         this.format=image.format;this.imageToPage=image.imageToPage;this.interpolate=interpolate;
+    }
+    RasterImage(RasterImage source,GraphicsModel.Point origin){
+        width=source.width;height=source.height;format=source.format;samples=source.samples;
+        interpolate=source.interpolate;glyphOrigin=origin;
+        prototype=source.prototype==null?new Object():source.prototype;
+        var m=source.imageToPage;
+        var old=source.glyphOrigin;
+        imageToPage=old==null?m:new Matrix(m.a(),m.b(),m.c(),m.d(),
+                m.e()+(origin.x()-old.x()),m.f()+(origin.y()-old.y()));
+        if(!Double.isFinite(imageToPage.e())||!Double.isFinite(imageToPage.f()))
+            throw new IllegalArgumentException("undefinedresult");
     }
     RasterImage withInterpolation(boolean enabled){return enabled==interpolate?this:new RasterImage(this,enabled);}
     private final int width,height;
@@ -40,7 +57,7 @@ public final class RasterImage {
            !Double.isFinite(imageToPage.c())||!Double.isFinite(imageToPage.d())||
            !Double.isFinite(imageToPage.e())||!Double.isFinite(imageToPage.f()))
             throw new IllegalArgumentException("undefinedresult");
-        this.interpolate=false;this.width=width;this.height=height;this.samples=owned?samples:samples.clone();
+        this.glyphOrigin=null;this.prototype=null;this.interpolate=false;this.width=width;this.height=height;this.samples=owned?samples:samples.clone();
     }
     static void checkRasterSize(int columns,int rows,long maxPixels,String kind){
         if(columns<=0||rows<=0||(long)columns*rows>Math.min(maxPixels,Integer.MAX_VALUE/4))
@@ -50,10 +67,23 @@ public final class RasterImage {
     public int height(){return height;}
     public Format format(){return format;}
     public Matrix imageToPage(){return imageToPage;}
+    /** Independent read-only view of the interleaved samples in row-major order. */
+    public java.nio.ByteBuffer sampleView(){return java.nio.ByteBuffer.wrap(samples).asReadOnlyBuffer();}
     public int sample(int x,int y,int component){
         Objects.checkIndex(x,width);Objects.checkIndex(y,height);Objects.checkIndex(component,format.components);
         return Byte.toUnsignedInt(samples[(y*width+x)*format.components+component]);
     }
+    public int argb(int index,int maskRgb){
+        Objects.checkIndex(index,width*height);
+        return switch(format){
+            case MASK8 -> samples[index]<<24|(maskRgb&0xffffff);
+            case GRAY8 -> 0xff000000|(samples[index]&255)*0x010101;
+            case RGB8 -> 0xff000000|(samples[index*3]&255)<<16|(samples[index*3+1]&255)<<8|(samples[index*3+2]&255);
+            case RGBA8 -> samples[index*4+3]<<24|(samples[index*4]&255)<<16|(samples[index*4+1]&255)<<8|(samples[index*4+2]&255);
+            case CMYK8 -> 0xff000000|rgb(index%width,index/width);
+        };
+    }
+
     /** Expand into a caller-owned ARGB buffer. The low 24 bits of maskRgb color stencil pixels. */
     public void copyArgb(int[] target,int maskRgb){
         int count=width*height;
@@ -76,9 +106,16 @@ public final class RasterImage {
                     target[i]=(samples[j+3]<<24)|((samples[j]&255)<<16)|((samples[j+1]&255)<<8)|(samples[j+2]&255);
             }
             case CMYK8 -> {
-                for(int y=0;y<height;y++)for(int x=0;x<width;x++)target[y*width+x]=0xff000000|rgb(x,y);
+                for(int i=0,j=0;i<count;i++,j+=4)
+                    target[i]=0xff000000|cmyk(j);
             }
         }
+    }
+    private int cmyk(int at){
+        int k=samples[at+3]&255;
+        return (255-Math.min(255,(samples[at]&255)+k))<<16
+                |(255-Math.min(255,(samples[at+1]&255)+k))<<8
+                |(255-Math.min(255,(samples[at+2]&255)+k));
     }
     /** Packed RGB in the same unprofiled fallback color space as vector colors. */
     public int rgb(int x,int y){
@@ -86,7 +123,7 @@ public final class RasterImage {
         return switch(format){
             case GRAY8,MASK8 -> first*0x010101;
             case RGB8,RGBA8 -> first<<16|sample(x,y,1)<<8|sample(x,y,2);
-            case CMYK8 -> {int k=sample(x,y,3);yield (255-Math.min(255,first+k))<<16|(255-Math.min(255,sample(x,y,1)+k))<<8|(255-Math.min(255,sample(x,y,2)+k));}
+            case CMYK8 -> cmyk(4*(y*width+x));
         };
     }
     /** Grayscale proof of a native CMYK channel. An absent spot knocks out to paper. */
@@ -103,7 +140,7 @@ public final class RasterImage {
     public byte[] samples(){return samples.clone();}
     @Override public boolean equals(Object other){
         return other instanceof RasterImage image&&interpolate==image.interpolate&&width==image.width&&height==image.height&&
-            format==image.format&&imageToPage.equals(image.imageToPage)&&Arrays.equals(samples,image.samples);
+            Objects.equals(glyphOrigin,image.glyphOrigin)&&format==image.format&&imageToPage.equals(image.imageToPage)&&Arrays.equals(samples,image.samples);
     }
-    @Override public int hashCode(){return 31*Objects.hash(width,height,format,imageToPage,interpolate)+Arrays.hashCode(samples);}
+    @Override public int hashCode(){return 31*Objects.hash(width,height,format,imageToPage,interpolate,glyphOrigin)+Arrays.hashCode(samples);}
 }

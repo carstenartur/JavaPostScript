@@ -9,8 +9,10 @@
 
 Render EPS and PostScript in a Java application or a browser. JavaPostScript
 interprets drawing commands into a shared page model. The desktop adapters
-produce PNG, SVG and PDF. The optional JavaScript and WebAssembly GC builds
-render SVG from the same Java interpreter.
+produce PNG, SVG and PDF. The JavaScript and WebAssembly GC builds
+also expose [raw raster and PDF exports](docs/document-core.md) alongside
+the [npm SVG API](browser/README.md). These development APIs require a
+source build. Published packages may expose an earlier interface.
 
 **Experimental.** The interpreter supports a [documented subset](docs/CONFORMANCE.md)
 of PostScript Levels 1–3. Test representative documents before relying on
@@ -18,13 +20,16 @@ text layout, print colors or exact geometry. Treat PostScript as executable inpu
 
 ## Convert your first EPS
 
-Use a JDK 25 installation and Maven 3.9 or later. Run from the repository root.
-The JVM build needs no Ghostscript installation.
+Use JDK 25 and Maven 3.9 or later. Run these commands in a POSIX shell
+from the repository root. The standalone JAR includes the shared MIT
+[document-core sources](docs/document-core.md). Conversion needs neither
+a sibling checkout nor a Ghostscript installation.
 
 ```sh
-mvn -B verify
-java -cp target/classes io.github.carstenartur.postscript.render.EpsRasterCli corpus/raster-operators.eps target/example.png
-java -cp target/classes io.github.carstenartur.postscript.render.EpsPdfCli corpus/raster-operators.eps target/example.pdf
+mvn -B clean verify
+CP=target/classes
+java -cp "$CP" io.github.carstenartur.postscript.render.EpsRasterCli corpus/raster-operators.eps target/example.png
+java -cp "$CP" io.github.carstenartur.postscript.render.EpsPdfCli corpus/raster-operators.eps target/example.pdf
 ```
 
 Open the 120 × 40 pixel PNG or the one-page PDF. Both show three raster
@@ -44,6 +49,29 @@ String svg = PortableSvg.render("0 .4 .8 setrgbcolor 5 5 90 40 rectfill",
 The arguments after the program are the execution budget, viewport origin,
 width and height in points. For binary input, preserve the original bytes
 using the streaming API described in the [user guide](docs/USER_GUIDE.md).
+
+## Choose a rendering path
+
+| Target | Entry point | Important constraint |
+| --- | --- | --- |
+| JVM preview | EpsRasterCli or Java2DRenderer | Java2D is the default. POLYGON is an opt-in preview. |
+| JVM document | PsPdfCli or PdfRenderer | PDF/A-2b requires a trusted sRGB profile and validation. |
+| Browser or worker | npm renderSvg | This is the typed JavaScript API for SVG. |
+| Browser raster and PDF | [Experimental raw exports](docs/document-core.md) | Build from source. Use bounded raster strips for large pages. |
+| JVM with AFP | [Shared library build](DEVELOPMENT.md) | Build both thin JARs with one copy of document-core. |
+
+## Rendering at 600 dpi
+
+A 600 dpi A4 raster needs about 139 MB for one four-byte pixel surface.
+Allow space for input data, decoded images, the page model and output.
+Browser clients can consume [192-row strips](docs/document-core.md#packed-browser-delivery-and-selected-pages).
+Opening page N still executes the document through page N.
+
+The [integration study](docs/document-core.md#pr-217-integration) compares
+1,250 **first pages** in Chromium Wasm with Ghostscript. A pass requires
+nonblank output, mean absolute RGB error at most 2% and relative ink error
+at most 20%. It does not certify every page or operator. See the
+[performance notes](PERFORMANCE.md) for the separate JVM PNG study.
 
 ## Choose a guide
 

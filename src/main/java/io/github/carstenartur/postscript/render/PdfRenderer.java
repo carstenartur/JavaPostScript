@@ -1,4 +1,6 @@
 package io.github.carstenartur.postscript.render;
+import io.github.carstenartur.document.pdf.PdfObjects;
+import io.github.carstenartur.document.pdf.PdfObjects.Limited;
 
 import io.github.carstenartur.postscript.GraphicsModel;
 import io.github.carstenartur.postscript.GraphicsModel.*;
@@ -16,7 +18,6 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.zip.DeflaterOutputStream;
 
@@ -45,6 +46,10 @@ public final class PdfRenderer implements PageRenderer<byte[]> {
     public Document open(OutputStream destination) throws IOException {return new Document(destination);}
     private static String num(double x){
         if(!Double.isFinite(x))throw new IllegalArgumentException("invalid PDF coordinate");
+        // Double.toString already emits the shortest decimal. PDF disallows exponents.
+        if(x==(int)x)return Integer.toString((int)x);
+        double magnitude=Math.abs(x);
+        if(magnitude>=0.001&&magnitude<10000000)return Double.toString(x);
         return BigDecimal.valueOf(x).stripTrailingZeros().toPlainString();
     }
     private static String numbers(double... values){var result=new StringBuilder();for(double value:values)result.append(num(value)).append(' ');return result.toString();}
@@ -54,19 +59,10 @@ public final class PdfRenderer implements PageRenderer<byte[]> {
         try{return m.inverse();}
         catch(IllegalArgumentException ex){throw new IllegalArgumentException("singular PDF stroke",ex);}
     }
-    private static final class Limited extends OutputStream {
-        final OutputStream target;final long limit;long count;
-        Limited(OutputStream target,long limit){this.target=Objects.requireNonNull(target);this.limit=limit;}
-        private void space(int n){if(n<0||n>limit-count)throw new IllegalArgumentException("limitcheck: PDF output bytes");}
-        @Override public void write(int b)throws IOException{space(1);target.write(b);count++;}
-        @Override public void write(byte[] b,int off,int len)throws IOException{Objects.checkFromIndexSize(off,len,b.length);space(len);target.write(b,off,len);count+=len;}
-        void ascii(String value)throws IOException{write(value.getBytes(StandardCharsets.US_ASCII));}
-        @Override public void flush()throws IOException{target.flush();}
-    }
     private static void path(Limited content,List<Segment> segments,Matrix transform) throws IOException {
         try{
             GraphicsModel.traverse(segments,new PathSink(){
-                private String point(double x,double y){var p=transform.apply(x,y);return numbers(p.x(),p.y());}
+                private String point(double x,double y){var p=transform.apply(x,y);return num(p.x())+" "+num(p.y())+" ";}
                 private void write(String value){try{content.ascii(value);}catch(IOException e){throw new UncheckedIOException(e);}}
                 public void move(double x,double y){write(point(x,y)+"m\n");}
                 public void line(double x,double y){write(point(x,y)+"l\n");}
@@ -76,23 +72,16 @@ public final class PdfRenderer implements PageRenderer<byte[]> {
         }catch(UncheckedIOException e){throw e.getCause();}
     }
     public final class Document {
-        private final Limited out;
-        private final ArrayList<Long> offsets=new ArrayList<>();
-        private final ArrayList<Integer> pages=new ArrayList<>();
+        private final PdfObjects objects;
         private boolean finished;
-        private Sides sides;
+        private Sides sides=Sides.UNSPECIFIED;
         private Document(OutputStream destination)throws IOException{
-            out=new Limited(destination,maxBytes);
-            offsets.add(0L);reserve();reserve(); // catalog and page tree
-            out.ascii(archive==null?"%PDF-1.4\n%":"%PDF-1.7\n%");out.write(new byte[]{(byte)0xe2,(byte)0xe3,(byte)0xcf,(byte)0xd3,10});
+            objects=new PdfObjects(destination,archive==null?null:archive.profile(),
+                    archive==null?null:PdfArchive.id(),maxBytes,maxObjects,true);
         }
-        private int reserve(){if(offsets.size()>maxObjects)throw new IllegalArgumentException("limitcheck: PDF objects");offsets.add(-1L);return offsets.size()-1;}
-        private void start(int id)throws IOException{if(offsets.get(id)!=-1)throw new IllegalStateException("duplicate PDF object");offsets.set(id,out.count);out.ascii(id+" 0 obj\n");}
-        private void end()throws IOException{out.ascii("\nendobj\n");}
-        private void object(int id,String body)throws IOException{start(id);out.ascii(body);end();}
-        private int stream(String dict,byte[] data)throws IOException{
-            int id=reserve();start(id);out.ascii("<< "+dict+" /Length "+data.length+" >>\nstream\n");out.write(data);out.ascii("\nendstream");end();return id;
-        }
+        private int reserve(){return objects.reserve();}
+        private void object(int id,String body)throws IOException{objects.object(id,body);}
+        private int stream(String dict,byte[] data)throws IOException{return objects.stream(dict,data);}
     private String function(ContinuousShading.Function f)throws IOException{
         String common=" /Domain "+array(f.domain())+(f.range().isEmpty()?"":" /Range "+array(f.range()));
         return switch(f){
@@ -124,9 +113,12 @@ public final class PdfRenderer implements PageRenderer<byte[]> {
                                           List<Double> values,int channels)throws IOException{
             for(int i=0;i<channels;i++)out.writeShort(quantize(values.get(i),decode,4+2*i,65535.0));
         }
+        private java.io.DataOutputStream meshOutput(ByteArrayOutputStream data){
+            return new java.io.DataOutputStream(objects.streamBuffer(data));
+        }
         private int patch(PatchShading mesh)throws IOException{
             var decode=mesh.decode();var data=new ByteArrayOutputStream();
-            try(var encoded=new java.io.DataOutputStream(new Limited(data,maxBytes-out.count))){
+            try(var encoded=meshOutput(data)){
                 for(var patch:mesh.patches()){
                     encoded.writeByte(0);
                     for(var p:patch.points())writeCoordinates(encoded,decode,p.x(),p.y());
@@ -138,7 +130,7 @@ public final class PdfRenderer implements PageRenderer<byte[]> {
         private int mesh(MeshShading mesh)throws IOException{
             var decode=mesh.decode();
             var data=new ByteArrayOutputStream();
-            try(var encoded=new java.io.DataOutputStream(new Limited(data,maxBytes-out.count))){
+            try(var encoded=meshOutput(data)){
                 for(var t:mesh.triangles())for(var v:List.of(t.a(),t.b(),t.c())){
                     // Encode independent triangles; winding and interpolation are preserved.
                     encoded.writeByte(0);
@@ -150,7 +142,7 @@ public final class PdfRenderer implements PageRenderer<byte[]> {
         }
         private int stencilImage(RasterImage raster)throws IOException{
             var data=new ByteArrayOutputStream();
-            try(var zip=new DeflaterOutputStream(new Limited(data,maxBytes-out.count))){
+            try(var zip=new DeflaterOutputStream(objects.streamBuffer(data))){
                 PdfStencil.write(raster,zip);
             }
             return stream("/Type /XObject /Subtype /Image /ImageMask true /BitsPerComponent 1 /Decode [1 0] "+
@@ -162,8 +154,8 @@ public final class PdfRenderer implements PageRenderer<byte[]> {
             boolean cmyk=archive==null&&raster.format()==RasterImage.Format.CMYK8;
             boolean gray=alpha||raster.format()==RasterImage.Format.GRAY8;
             var bytes=new ByteArrayOutputStream();
-            try(var zip=new DeflaterOutputStream(new Limited(bytes,maxBytes-out.count))){
-                int rowSize=Math.multiplyExact(raster.width(),gray?1:cmyk?4:3);if(rowSize>maxBytes-out.count)throw new IllegalArgumentException("limitcheck: PDF raster row");byte[] row=new byte[rowSize];
+            try(var zip=new DeflaterOutputStream(objects.streamBuffer(bytes))){
+                int rowSize=Math.multiplyExact(raster.width(),gray?1:cmyk?4:3);if(rowSize>maxBytes-objects.count())throw new IllegalArgumentException("limitcheck: PDF raster row");byte[] row=new byte[rowSize];
                 for(int y=0;y<raster.height();y++){
                     int at=0;
                     for(int x=0;x<raster.width();x++){
@@ -197,9 +189,9 @@ public final class PdfRenderer implements PageRenderer<byte[]> {
         public void addPage(Page page,Viewport viewport)throws IOException{
             if(finished)throw new IllegalStateException("PDF finished");Objects.requireNonNull(page);Objects.requireNonNull(viewport);
             if(archive!=null)archive.check(page,viewport);
-            if(sides!=null&&sides!=page.sides())throw new IllegalArgumentException("PDF duplex preferences must be uniform");
+            if(objects.hasPages()&&sides!=page.sides())throw new IllegalArgumentException("PDF duplex preferences must be uniform");
             sides=page.sides();
-            var data=new ByteArrayOutputStream();var content=new Limited(data,maxBytes-out.count);var resources=new StringBuilder();var shades=new StringBuilder();var states=new StringBuilder();var colorSpaces=new StringBuilder();int imageIndex=0,shadeIndex=0,stateIndex=0,colorIndex=0;
+            var data=new ByteArrayOutputStream();var content=objects.streamBuffer(data);var resources=new StringBuilder();var shades=new StringBuilder();var states=new StringBuilder();var colorSpaces=new StringBuilder();int imageIndex=0,shadeIndex=0,stateIndex=0,colorIndex=0;
             content.ascii("q\n"+matrix(new Matrix(1,0,0,1,-viewport.x(),-viewport.y())));
             var thresholds=new java.util.IdentityHashMap<Threshold,String>();
             for(var drawing:page.drawings()){
@@ -250,7 +242,10 @@ public final class PdfRenderer implements PageRenderer<byte[]> {
                     var shade=drawing.shading();String name="Sh"+(++shadeIndex);int object;
                     if(shade instanceof ContinuousShading continuous){
                         object=reserve();
-                        object(object,"<< /ShadingType "+continuous.type()+" /ColorSpace "+colorSpace(continuous)+(continuous.type()==1?" /Domain "+array(continuous.domain()):" /Coords "+array(continuous.coords())+" /Domain "+array(continuous.domain())+" /Extend ["+continuous.extendStart()+" "+continuous.extendEnd()+"]")+" /Function "+function(continuous.function())+" >>");
+                        object(object,io.github.carstenartur.document.pdf.PdfShading.dictionary(
+                                continuous.type(),colorSpace(continuous),array(continuous.coords()),
+                                array(continuous.domain()),continuous.extendStart(),continuous.extendEnd(),
+                                function(continuous.function())));
                     }else if(shade instanceof MeshShading mesh)object=mesh(mesh);
                     else if(shade instanceof PatchShading patch)object=patch(patch);
                     else throw new IllegalStateException("unknown shading");
@@ -272,34 +267,17 @@ public final class PdfRenderer implements PageRenderer<byte[]> {
                 content.ascii("Q\n");
             }
             content.ascii("Q\n");int contents=stream("",data.toByteArray());int id=reserve();
-            object(id,"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 "+numbers(viewport.width(),viewport.height())+"] /Resources << /XObject << "+resources+" >> /Shading << "+shades+" >> /ExtGState << "+states+" >> /ColorSpace << "+colorSpaces+" >> >> /Contents "+contents+" 0 R >>");pages.add(id);
+            object(id,"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 "+numbers(viewport.width(),viewport.height())+"] /Resources << /XObject << "+resources+" >> /Shading << "+shades+" >> /ExtGState << "+states+" >> /ColorSpace << "+colorSpaces+" >> >> /Contents "+contents+" 0 R >>");objects.page(id);
         }
         public void finish()throws IOException{
             if(finished)throw new IllegalStateException("PDF finished");
-            if(pages.isEmpty())throw new IllegalStateException("PDF without pages");finished=true;
-            var kids=new StringBuilder();for(int id:pages)kids.append(id).append(" 0 R ");
-            object(2,"<< /Type /Pages /Count "+pages.size()+" /Kids ["+kids+"] >>");
-            String catalog="";
-            if(archive!=null){
-                int metadata=stream("/Type /Metadata /Subtype /XML",PdfArchive.metadata());
-                int profile=stream("/N 3",archive.profile());
-                int intent=reserve();
-                object(intent,"<< /Type /OutputIntent /S /GTS_PDFA1 /OutputConditionIdentifier (sRGB) /DestOutputProfile "+profile+" 0 R >>");
-                catalog=" /Metadata "+metadata+" 0 R /OutputIntents ["+intent+" 0 R]";
-            }
-            if(sides!=Sides.UNSPECIFIED){
-                String preference=switch(sides){
-                    case LONG_EDGE->"DuplexFlipLongEdge";
-                    case SHORT_EDGE->"DuplexFlipShortEdge";
-                    case SIMPLEX->"Simplex";
-                    default->throw new IllegalStateException();
-                };
-                catalog+=(archive==null?" /Version /1.7":"")+" /ViewerPreferences << /Duplex /"+preference+" >>";
-            }
-            object(1,"<< /Type /Catalog /Pages 2 0 R"+catalog+" >>");
-            long xref=out.count;out.ascii("xref\n0 "+offsets.size()+"\n0000000000 65535 f \n");
-            for(int i=1;i<offsets.size();i++){long offset=offsets.get(i);if(offset<0)throw new IllegalStateException("missing PDF object");out.ascii(String.format(Locale.ROOT,"%010d 00000 n ",offset)+"\n");}
-            out.ascii("trailer\n<< /Size "+offsets.size()+" /Root 1 0 R"+(archive==null?"":PdfArchive.trailerId())+" >>\nstartxref\n"+xref+"\n%%EOF\n");out.flush();
+            if(!objects.hasPages())throw new IllegalStateException("PDF without pages");finished=true;
+            objects.finish(switch(sides){
+                case LONG_EDGE -> PdfObjects.Duplex.DuplexFlipLongEdge;
+                case SHORT_EDGE -> PdfObjects.Duplex.DuplexFlipShortEdge;
+                case SIMPLEX -> PdfObjects.Duplex.Simplex;
+                case UNSPECIFIED -> null;
+            });
         }
     }
 }

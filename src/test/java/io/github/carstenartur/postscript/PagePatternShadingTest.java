@@ -84,4 +84,20 @@ class PagePatternShadingTest {
         var fn=((ContinuousShading)result).function();
         assertEquals(.25,fn.component(.5,0),1e-10);
     }
+    @Test void extendedGradientDoesNotSuppressHostColorCalls(){
+        int[] calls={0};
+        CmykColorTransform host=(c,m,y,k)->{
+            calls[0]++;
+            return GraphicsModel.Color.fromCmyk(c,m,y,k);
+        };
+        var function=new ContinuousShading.Exponential(List.of(0d,1d),List.of(),
+                List.of(0d,0d,0d,0d),List.of(1d,0d,0d,0d),1);
+        var shade=new ContinuousShading(2,"DeviceCMYK",List.of(0d,0d,0d,2d),
+                List.of(0d,1d),true,true,function,GraphicsModel.Matrix.identity(),host);
+        var reference=shade.raster(0,-1,8,4,8,4,32);
+        assertEquals(32,calls[0]);
+        var cached=new ContinuousShading(2,shade.colorSpace(),shade.coords(),shade.domain(),true,true,
+                function,shade.matrix()).raster(0,-1,8,4,8,4,32);
+        for(int y=0;y<4;y++)for(int x=0;x<8;x++)assertEquals(reference.rgb(x,y),cached.rgb(x,y));
+    }
 }

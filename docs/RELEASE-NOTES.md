@@ -4,13 +4,24 @@ This candidate targets Java 25 and modern browsers with JavaScript or
 WebAssembly GC. It supports a documented subset of PostScript. Review
 [conformance](CONFORMANCE.md) before using it for production print jobs.
 
-The Maven artifact, PostScript version operator and npm package use the
-same version. The offline consumer check exercises the version operator in
-all three engines. No registry access is needed.
+The Java and npm packages use `0.1.0-alpha.1`. For PostScript compatibility,
+`version` returns the numeric string `0.1`. Read the full package version
+with `systemdict /productversion get`. The offline consumer check tests both.
 
-This build reuses one path per Java2D render, batches short FAST PNG
-scanlines and reduces temporary allocations during VM restore. It also
-shares ASCII hexadecimal digit decoding across input paths.
+### Release candidate scope
+
+- Standalone builds include the shared MIT document-core code. Applications
+  combining AFP and JavaPostScript should use the [joint reactor](../DEVELOPMENT.md).
+- Browser clients can try packed raster strips and vector PDF via the
+  [raw exports](document-core.md). The npm wrapper exposes SVG. The
+  experimental exports are outside its typed API.
+- JVM previews can opt into polygon scan conversion and bounded surface
+  reuse. FAST PNG can encode exact palettes and matches across adjacent
+  rows. File sizes may increase on individual inputs.
+- The [600 dpi corpus](document-core.md#pr-217-integration) covers first
+  pages with fixed tolerances. Selected later pages are a separate sample.
+  A blank reference cannot satisfy the nonblank gate. Input profiles and
+  fonts remain the caller's responsibility.
 
 ## Compatibility changes
 

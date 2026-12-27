@@ -29,6 +29,10 @@ final class PackedPath extends AbstractList<Segment> implements RandomAccess {
                 coordinates=java.util.Arrays.copyOf(coordinates,Math.max(required,Math.multiplyExact(coordinates.length,2)));
             kinds[size]=kind;offsets[size++]=used;
         }
+        void moveTo(double x,double y){
+            if(size>0&&kinds[size-1]==0){coordinates[used-2]=x;coordinates[used-1]=y;}
+            else move(x,y);
+        }
         public void move(double x,double y){append((byte)0,2);coordinates[used++]=x;coordinates[used++]=y;}
         public void line(double x,double y){append((byte)1,2);coordinates[used++]=x;coordinates[used++]=y;}
         public void curve(double x1,double y1,double x2,double y2,double x3,double y3){

@@ -21,4 +21,30 @@ class RasterRendererTest {
         assertEquals(0xff0000ff,image.getRGB(0,1));
         assertEquals(0xffffffff,image.getRGB(1,1));
     }
+
+    @Test void batchReusesDifferentShapesAndClearsEveryActivePixel(){
+        var renderer=new Java2DRenderer(1,32);
+        var batch=renderer.batch(16);
+        var other=renderer.batch(16);
+        var page=new Page(List.of());
+        var first=batch.render(page,new Viewport(0,0,4,4));
+        int[] storage=((java.awt.image.DataBufferInt)first.getRaster().getDataBuffer()).getData();
+        java.util.Arrays.fill(storage,-1);
+        var small=batch.render(page,new Viewport(0,0,3,2));
+        assertEquals(java.awt.image.BufferedImage.TYPE_INT_ARGB,small.getType());
+        assertSame(storage,((java.awt.image.DataBufferInt)small.getRaster().getDataBuffer()).getData());
+        assertArrayEquals(new int[6],small.getRGB(0,0,3,2,null,0,3));
+        var wide=new Viewport(0,0,8,2);
+        var large=batch.render(page,new Viewport(0,0,8,4));
+        large.setRGB(0,0,-1);
+        var next=batch.render(page,wide);
+        assertSame(storage,((java.awt.image.DataBufferInt)next.getRaster().getDataBuffer()).getData());
+        assertArrayEquals(new int[16],storage);
+        assertEquals(-1,large.getRGB(0,0));
+        next.setRGB(0,0,-1);
+        assertEquals(0,other.render(page,wide).getRGB(0,0));
+        assertEquals(-1,next.getRGB(0,0));
+        assertThrows(IllegalArgumentException.class,()->renderer.batch(0));
+        assertThrows(IllegalArgumentException.class,()->renderer.batch(64).render(page,new Viewport(0,0,9,4)));
+    }
 }

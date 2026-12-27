@@ -15,13 +15,17 @@ import javax.imageio.IIOImage;
 
 /** Lossless PNG output with explicit compression policy. */
 public final class PngOutput {
-    public enum Profile { DEFAULT, COMPACT, BALANCED, FAST, UNCOMPRESSED }
+    public enum Profile { DEFAULT, COMPACT, BALANCED, FAST, UNCOMPRESSED, SPARSE }
     private PngOutput(){}
+    private static final boolean VECTOR_PNG=Java2DRenderer.VECTOR_RGB&&Boolean.getBoolean("postscript.vectorPng");
+    private static final java.lang.invoke.VarHandle RGBA=java.lang.invoke.MethodHandles
+            .byteArrayViewVarHandle(int[].class,java.nio.ByteOrder.BIG_ENDIAN);
     public static void write(BufferedImage image,Path path,Profile profile) throws IOException {
         java.util.Objects.requireNonNull(profile);
-        if(profile==Profile.FAST&&image.getType()==BufferedImage.TYPE_INT_ARGB && !image.isAlphaPremultiplied()){
+        if((profile==Profile.FAST||profile==Profile.SPARSE)&&image.getType()==BufferedImage.TYPE_INT_ARGB && !image.isAlphaPremultiplied()){
             try(var out=new DataOutputStream(new BufferedOutputStream(Files.newOutputStream(path)))){
-                writeArgb(image,out);
+                if(profile==Profile.SPARSE&&SparsePng.suitable(image))SparsePng.write(image,out);
+                else writeArgb(image,out);
             }
             return;
         }
@@ -41,7 +45,7 @@ public final class PngOutput {
                 param.setCompressionQuality(switch(profile){
                     case COMPACT -> 0f;
                     case BALANCED -> 0.75f;
-                    case FAST -> 0.9f;
+                    case FAST, SPARSE -> 0.9f;
                     case UNCOMPRESSED -> 1f;
                     case DEFAULT -> throw new AssertionError();
                 });
@@ -50,10 +54,46 @@ public final class PngOutput {
         }finally{writer.dispose();}
     }
 
+    // Check every pixel before committing the PNG color type. Reject even
+    // invisible non-black samples. Scan only the selected rectangle of a view.
+    private static boolean blackOnly(BufferedImage image){
+        var raster=image.getRaster();
+        var data=(java.awt.image.DataBufferInt)raster.getDataBuffer();
+        var model=(java.awt.image.SinglePixelPackedSampleModel)raster.getSampleModel();
+        int[] pixels=data.getData();
+        int start=data.getOffset()+model.getOffset(-raster.getSampleModelTranslateX(),-raster.getSampleModelTranslateY());
+        for(int y=0;y<image.getHeight();y++,start+=model.getScanlineStride()){
+            int or=0;
+            for(int i=start,end=start+image.getWidth();i<end;i++)or|=pixels[i];
+            if((or&0xffffff)!=0)return false;
+        }
+        return true;
+    }
+
     /** Stream one zlib stream across bounded IDAT chunks, independent of image size. */
     private static void writeArgb(BufferedImage image,DataOutputStream out)throws IOException{
         int width=image.getWidth(),height=image.getHeight();
-        RasterPng.header(out,width,height);
+        boolean large=(long)width*height>=262144;
+        boolean black=large&&blackOnly(image);
+        var palette=large&&!black?PngPalette.find(image):null;
+        boolean indexed=black||palette!=null;
+        if(palette!=null){
+            RasterPng.header(out,width,height,3);
+            palette.write(out);
+        }else if(black){
+            RasterPng.header(out,width,height,3);
+            // The palette index is the exact alpha. Every entry has RGB zero,
+            // including the fully transparent entry, so hidden color is preserved.
+            RasterPng.chunk(out,"PLTE",new byte[768]);
+            byte[] alpha=new byte[256];
+            for(int i=0;i<256;i++)alpha[i]=(byte)i;
+            RasterPng.chunk(out,"tRNS",alpha);
+        }else RasterPng.header(out,width,height);
+        if(large&&RunPng.write(image,out,indexed,palette)){
+            RasterPng.chunk(out,"IEND",new byte[0]);
+            return;
+        }
+        int channels=indexed?1:4;
         int[] pixels=new int[Math.min(width,2048)];
         // Pack several short scanlines per native call, keeping scratch space bounded.
         byte[] rgba=new byte[16384];
@@ -68,16 +108,14 @@ public final class PngOutput {
                     // The raster accounts for offsets and scanline stride in subimages.
                     raster.getDataElements(x,y,count,1,pixels);
                     if(x==0)rgba[at++]=0; // PNG filter None, once per row
-                    for(int i=0;i<count;i++){
-                        int argb=pixels[i];
-                        rgba[at++]=(byte)(argb>>>16);
-                        rgba[at++]=(byte)(argb>>>8);
-                        rgba[at++]=(byte)argb;
-                        rgba[at++]=(byte)(argb>>>24);
-                    }
+                    if(palette!=null)palette.pack(pixels,count,rgba,at);
+                    else if(black){
+                        for(int i=0;i<count;i++)rgba[at+i]=(byte)(pixels[i]>>>24);
+                    }else pack(pixels,count,rgba,at);
+                    at+=channels*count;
                     x+=count;
                     boolean last=x==width&&y==height-1;
-                    if(!last&&rgba.length-at>=1+4*pixels.length)continue;
+                    if(!last&&rgba.length-at>=1+channels*pixels.length)continue;
                     deflater.setInput(rgba,0,at);
                     at=0;
                     if(last)deflater.finish();
@@ -93,5 +131,9 @@ public final class PngOutput {
             if(used>0)RasterPng.chunk(out,"IDAT",compressed,used);
         }
         RasterPng.chunk(out,"IEND",new byte[0]);
+    }
+    static void pack(int[] pixels,int count,byte[] rgba,int at){
+        int start=VECTOR_PNG&&count>=32?VectorRgb.pack(pixels,count,rgba,at):0;
+        for(int i=start;i<count;i++)RGBA.set(rgba,at+4*i,Integer.rotateLeft(pixels[i],8));
     }
 }

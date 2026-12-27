@@ -20,7 +20,8 @@ public final class EpsRasterCli {
         int steps=positiveLimit("postscript.maxSteps",1_000_000);
         int samples=positiveLimit("postscript.maxImageSamples",1_000_000);
         int pixels=positiveLimit("postscript.maxImagePixels",1_000_000);
-        var interpreter=new Interpreter(steps,new Java2DFontMetrics(),inputLimit,samples,pixels,new Java2DDctDecoder(),Java2DCmykColorTransform.configured(),null,new Java2DClipPathResolver());
+        var coverage=Java2DRenderer.StrokeCoverage.valueOf(System.getProperty("postscript.strokeCoverage","GEOMETRIC"));
+        var interpreter=new Interpreter(steps,new Java2DFontMetrics(coverage==Java2DRenderer.StrokeCoverage.PREVIEW),inputLimit,samples,pixels,new Java2DDctDecoder(),Java2DCmykColorTransform.configured(),null,new Java2DClipPathResolver());
         var reader=new EpsReader(interpreter,inputLimit);
         long initialized=System.nanoTime();
         Path source=Path.of(args[0]);
@@ -29,7 +30,8 @@ public final class EpsRasterCli {
         long parsed=System.nanoTime();
         var page=doc.interpret(interpreter);
         long interpreted=System.nanoTime();
-        var image=new Java2DRenderer(1,10_000_000).render(page,doc.viewport());
+        var conversion=Java2DRenderer.ScanConversion.valueOf(System.getProperty("postscript.scanConversion","JAVA2D"));
+        var image=new Java2DRenderer(1,10_000_000,coverage,conversion).render(page,doc.viewport());
         long rendered=System.nanoTime();
         var profile=PngOutput.Profile.valueOf(System.getProperty("postscript.pngProfile","DEFAULT").toUpperCase(java.util.Locale.ROOT));
         PngOutput.write(image,Path.of(args[1]),profile);

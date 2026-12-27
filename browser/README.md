@@ -6,7 +6,8 @@ TeaVM 0.17.1 and generates ES modules and WebAssembly GC.
 
 ## Build and test locally
 
-From the repository root with Java 25, Maven 3.9+ and Node.js 22+:
+The source build includes the portable document-core code.
+From the repository root use Java 25, Maven 3.9+ and Node.js 22+.
 
 ```sh
 mvn -Pbrowser -DskipTests package
@@ -28,6 +29,16 @@ The generated npm archive installs locally with `npm install /path/to/archive.tg
 No registry publication is part of these commands. The Wasm and JS products
 are generated, not committed. The source and release archive carry separate
 license and third-party notice files.
+
+## Raw module exports
+
+The generated target/browser modules provide openFirstRaster,
+openRasterPage, copyRasterBand, clearRasterPage, exportRaster and
+renderVectorPdf. These are lower-level entry points separate from the
+npm SVG wrapper below. Use the [raw module guide](../docs/document-core.md)
+for packed RGBA layout, font setup, program limits and PDF/A validation.
+The selected-page API executes earlier pages to preserve definitions.
+Always clear the cached page after use.
 
 ## API
 

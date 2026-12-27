@@ -1,4 +1,5 @@
 package io.github.carstenartur.postscript;
+import io.github.carstenartur.document.font.VariationStore;
 
 import java.util.HexFormat;
 import org.junit.jupiter.api.Test;

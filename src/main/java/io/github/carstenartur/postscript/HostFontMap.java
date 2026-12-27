@@ -12,34 +12,46 @@ public final class HostFontMap implements FontMetricsProvider {
     private final Map<String,Face> faces=new HashMap<>();
     private static final class Face {
         final EmbeddedFont font;
-        final int[] indices;
-        final Glyph[] cache=new Glyph[256];
+        final io.github.carstenartur.document.font.UnicodeCmap cmap;
+        final Map<Integer,Glyph> cache=new HashMap<>();
         int segments;
-        Face(byte[] data){
-            indices=new int[256];
-            font=PortableTrueType.hostFace(data.clone(),indices);
+        final Map<Integer,Integer> legacy=new HashMap<>();
+        Face(String name,byte[] data){
+            var loaded=PortableTrueType.unicodeFace(data.clone());
+            font=loaded.font();
+            cmap=loaded.cmap();
+            // Some Symbol faces expose the PostScript byte slots as a Unicode cmap.
+            if(name.equals("Symbol") && cmap.glyph('α')==0 && cmap.glyph('a')!=0){
+                var encoding=HostGlyphs.symbol();
+                for(int i=0;i<encoding.size();i++){
+                    String text=HostGlyphs.text(((Interpreter.Name)encoding.get(i)).text());
+                    if(text!=null && cmap.glyph(i)!=0)legacy.putIfAbsent(text.codePointAt(0),i);
+                }
+            }
         }
         Glyph glyph(int code){
-            if(code>=256)throw new IllegalArgumentException("rangecheck: host font code");
-            if(cache[code]==null){
-                var result=font.glyph(indices[code],true);
+            int index=cmap.glyph(legacy.isEmpty()?code:legacy.getOrDefault(code,code));
+            Glyph cached=cache.get(index);
+            if(cached!=null)return cached;
+            var result=font.glyph(index,true);
+            if(segments+result.path().size()<=65536 && cache.size()<4096){
                 segments+=result.path().size();
-                if(segments>65536)throw new IllegalArgumentException("limitcheck: host glyph cache");
-                cache[code]=result;
+                cache.put(index,result);
             }
-            return cache[code];
+            return result;
         }
     }
     public HostFontMap(Map<String,byte[]> fonts){
         long total=0;
-        if(fonts.size()>16)throw new IllegalArgumentException("limitcheck: font count");
+        if(fonts.size()>35)throw new IllegalArgumentException("limitcheck: font count");
         for(var entry:fonts.entrySet()){
             byte[] data=entry.getValue();
             total+=data.length;
-            if(total>4_000_000||data.length>1_000_000)throw new IllegalArgumentException("limitcheck: host font bytes");
-            faces.put(entry.getKey(),new Face(data));
+            if(total>8_000_000||data.length>1_000_000)throw new IllegalArgumentException("limitcheck: host font bytes");
+            faces.put(entry.getKey(),new Face(entry.getKey(),data));
         }
     }
+    @Override public boolean individualGlyphs(){return true;}
     private Face face(String name){
         var face=faces.get(name);
         if(face==null)throw new IllegalArgumentException("unsupported font metrics: "+name);
@@ -50,7 +62,7 @@ public final class HostFontMap implements FontMetricsProvider {
     @Override public Point advance(String name,String text){
         var face=face(name);
         double x=0;
-        for(int i=0;i<text.length();i++)x+=face.glyph(text.charAt(i)).advance().x();
+        for(int i=0;i<text.length();i+=Character.charCount(text.codePointAt(i)))x+=face.glyph(text.codePointAt(i)).advance().x();
         return new Point(1000*x,0);
     }
     private static Point place(Point p,double x){return new Point(1000*(p.x()+x),1000*p.y());}
@@ -58,8 +70,8 @@ public final class HostFontMap implements FontMetricsProvider {
         var face=face(name);
         var path=new ArrayList<Segment>();
         double x=0;
-        for(int i=0;i<text.length();i++){
-            var glyph=face.glyph(text.charAt(i));
+        for(int i=0;i<text.length();i+=Character.charCount(text.codePointAt(i))){
+            var glyph=face.glyph(text.codePointAt(i));
             if(path.size()+glyph.path().size()>100000)throw new IllegalArgumentException("limitcheck: host text");
             for(var segment:glyph.path())path.add(switch(segment){
                 case Move m -> new Move(place(m.point(),x));
@@ -72,3 +84,4 @@ public final class HostFontMap implements FontMetricsProvider {
         return path;
     }
 }
+

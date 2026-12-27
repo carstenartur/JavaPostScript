@@ -20,13 +20,19 @@ with zipfile.ZipFile(jar) as z:
         raise SystemExit("Incorrect JAR license")
     metadata = "META-INF/maven/io.github.carstenartur/java-postscript/"
     allowed = {"META-INF/LICENSE", "META-INF/MANIFEST.MF", metadata+"pom.xml", metadata+"pom.properties"}
+    # Maven records the optional compile-time module alongside the classes.
+    if z.read("META-INF/jpms.args").splitlines() != [b"--add-modules", b"jdk.incubator.vector"]:
+        raise SystemExit("Unexpected compiler module arguments")
+    allowed.add("META-INF/jpms.args")
     if z.read(metadata+"pom.xml") != (root / "pom.xml").read_bytes():
         raise SystemExit("Stale JAR metadata")
     if len(set(z.namelist())) != len(z.namelist()):
         raise SystemExit("Duplicate JAR member")
+    if "io/github/carstenartur/document/Page.class" not in z.namelist():
+        raise SystemExit("Distribution requires a clean standalone build with document-core")
     for entry in z.namelist():
         if not (entry.endswith("/") or entry in allowed or
-                (entry.startswith("io/github/carstenartur/postscript/") and entry.endswith(".class"))):
+                (entry.startswith(("io/github/carstenartur/postscript/", "io/github/carstenartur/document/")) and entry.endswith(".class"))):
             raise SystemExit("Unexpected JAR entry: " + entry)
 expected = {"package.json", "LICENSE", "README.md", "THIRD_PARTY_NOTICES.md",
             "index.js", "index.d.ts", "worker.js", "dist/postscript.js",

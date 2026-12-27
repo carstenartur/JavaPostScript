@@ -39,6 +39,7 @@ def run(*command):
     subprocess.run(command, cwd=root, check=True)
 
 
+run(sys.executable, "scripts/check-document-core.py")
 run(sys.executable, "scripts/audit-publication.py")
 run(sys.executable, "scripts/check-distribution.py")
 with tempfile.TemporaryDirectory(dir=target) as folder:
@@ -46,13 +47,26 @@ with tempfile.TemporaryDirectory(dir=target) as folder:
     stage = tmp / "review"
     stage.mkdir()
     api = tmp / "api"
+    sources = tmp / "sources"
+    for folder in ("src/main/java", "document-core/src/main/java"):
+        tracked = subprocess.check_output(["git", "ls-files", "-z", "--", folder], cwd=root)
+        paths = {root / name for name in tracked.decode().split("\0") if name.endswith(".java")}
+        if not paths or paths != set((root / folder).rglob("*.java")):
+            raise SystemExit("Unexpected source inventory in " + folder)
+        for path in paths:
+            output = sources / path.relative_to(root / folder)
+            if output.exists():
+                raise SystemExit("Duplicate source " + output.name)
+            output.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(path, output)
+    # VectorRgb is package-private. Keep the public API check independent of
+    # incubator warnings while shipping and verifying all Java sources.
+    internal = sources / "io/github/carstenartur/postscript/render/VectorRgb.java"
     run("javadoc", "-quiet", "-Werror", "-Xdoclint:all,-missing", "-notimestamp", "-d", api,
-        "-sourcepath", "src/main/java", "-subpackages", "io.github.carstenartur.postscript")
-    sources = root / "src/main/java"
-    tracked = subprocess.check_output(["git", "ls-files", "-z", "--", "src/main/java"], cwd=root)
-    files = [root / name for name in tracked.decode().split("\0") if name.endswith(".java")]
-    if set(files) != set(sources.rglob("*.java")) or not files or not (api / "index.html").is_file():
-        raise SystemExit("Check source inventory and Javadoc output")
+        *(p for p in sorted(sources.rglob("*.java")) if p != internal))
+    files = sorted(sources.rglob("*.java"))
+    if not (api / "index.html").is_file():
+        raise SystemExit("Missing Javadoc output")
     for classifier, base, entries in [("sources", sources, files), ("javadoc", api, api.rglob("*"))]:
         with zipfile.ZipFile(stage / f"{stem}-{classifier}.jar", "w", zipfile.ZIP_DEFLATED) as jar:
             add_entry(jar, root / "LICENSE", "META-INF/LICENSE")
