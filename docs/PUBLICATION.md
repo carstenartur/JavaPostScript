@@ -98,7 +98,7 @@ before publishing. Choose the exact version without a leading `v`.
 | --- | --- |
 | `verify` (default) | Build, test and stage the unsigned bundle. Run npm in dry-run mode. |
 | `github` | Create the GitHub prerelease and attach the ZIP. Existing tags stop the job. |
-| `npm` | Publish the tested tarball publicly with the `alpha` tag. |
+| `npm` | Publish with `alpha`, set `latest` to the same version and verify both tags. |
 | `both` | Create the GitHub prerelease first. Publish to npm only if that succeeds. |
 
 Publication requires successful CI and Code quality push runs on the same
@@ -110,7 +110,12 @@ Never bump a version just to test the workflow.
 Configure a GitHub Actions trusted publisher in the
 [npm package settings](https://www.npmjs.com/package/@carstenhammer/java-postscript/access)
 with owner `carstenartur`, repository `JavaPostScript`, workflow filename
-`deploy-release.yml`, environment `release` and permission to publish.
+`deploy-release.yml`, environment `release`. Enable both **Allow npm publish** and **Allow npm dist-tag**.
+The second permission lets the workflow update the default install version.
+If promotion fails after publishing, check `npm view @carstenhammer/java-postscript dist-tags`.
+Confirm that `alpha` still points to this release and that no newer release
+exists before running `npm dist-tag add @carstenhammer/java-postscript@VERSION latest`
+with the exact version. Verify both tags again. Do not republish the tarball.
 Restrict that GitHub environment to `main` where supported. Only the npm
 job can request an OIDC token. No stored npm token is needed.
 [Provenance](https://docs.npmjs.com/trusted-publishers/) is enabled when
