@@ -52,6 +52,13 @@ The ZIP includes the standalone JAR, Maven POM, sources, Javadoc, npm
 archive and CycloneDX inventories. For [local Maven installation](docs/USER_GUIDE.md#local-maven-installation),
 use the bundled POM. This alpha has not been published to Maven Central.
 
+## Read trusted graphics with ImageIO or ImageJ
+
+The optional [ImageIO plugin](java-postscript-imageio/README.md) reads
+textual EPS and multi-page PS on JDK 25. It also supplies an ImageJ importer.
+Install it only in processes that handle trusted input, since automatic
+reader discovery enables existing ImageIO calls to execute PostScript.
+
 ## Install the browser package
 
 ```sh
