@@ -112,6 +112,8 @@ jobs:
         with:
           name: release-files
           path: assets
+      - name: Install npm with OIDC support for dist-tags
+        run: npm install --global npm@11.21.3 --ignore-scripts --no-audit --no-fund
       - name: Publish the tested tarball via npm trusted publishing
         env:
           DIGEST: ${{ needs.prepare.outputs.digest }}
@@ -123,3 +125,20 @@ jobs:
           sha256sum -c SHA256SUMS
           npm publish "./carstenhammer-java-postscript-$VERSION.tgz" --ignore-scripts --access public \
             --tag alpha --provenance="$PUBLIC_REPO" --registry=https://registry.npmjs.org/
+      - name: Promote the published alpha to latest and verify both tags
+        env:
+          NPM_CONFIG_REGISTRY: https://registry.npmjs.org/
+        run: |
+          set -euo pipefail
+          package=@carstenhammer/java-postscript
+          npm dist-tag add "$package@$VERSION" latest
+          for delay in 0 2 4 8 16; do
+            sleep "$delay"
+            if npm view "$package" dist-tags --prefer-online --json |
+              jq -e --arg v "$VERSION" '.alpha == $v and .latest == $v'; then
+              echo "Verified alpha and latest at $VERSION"
+              exit 0
+            fi
+          done
+          echo "::error::Could not verify alpha and latest at $VERSION"
+          exit 1
