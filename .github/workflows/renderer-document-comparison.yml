@@ -8,18 +8,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: tooling
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: 76ed566808898f67f787404d81362eb37d737b57
           path: baseline
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: a988d92afe54ba459b81c3ea90303055dc529503
           path: candidate
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '25'
@@ -48,7 +48,7 @@ jobs:
           done
           python3 tooling/benchmarks/plot_jmh.py --output results/charts baseline-1=results/baseline-1.json candidate-1=results/candidate-1.json candidate-2=results/candidate-2.json baseline-2=results/baseline-2.json
           python3 tooling/benchmarks/plot_jmh.py --output results/dvips-charts baseline-1=results/baseline-dvips-1.json candidate-1=results/candidate-dvips-1.json candidate-2=results/candidate-dvips-2.json baseline-2=results/baseline-dvips-2.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: renderer-document-comparison
