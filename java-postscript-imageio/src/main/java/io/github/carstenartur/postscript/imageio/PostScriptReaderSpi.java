@@ -12,7 +12,7 @@ public final class PostScriptReaderSpi extends ImageReaderSpi {
     public PostScriptReaderSpi() {
         // FOP maps application/postscript to RAW_EPS. Advertising it here
         // would also enable its cheaper ImageIO raster loader for EPS.
-        super("JavaPostScript", "0.1.0-alpha.4", new String[]{"PostScript", "PS", "EPS"},
+        super("JavaPostScript", "0.1.0-alpha.5", new String[]{"PostScript", "PS", "EPS"},
                 new String[]{"ps", "eps", "epsf"}, new String[]{"image/x-eps", "image/x-ps"},
                 PostScriptReader.class.getName(), new Class<?>[]{ImageInputStream.class}, null,
                 false, null, null, null, null, true, null, null, null, null);

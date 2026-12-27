@@ -1,4 +1,23 @@
-# JavaPostScript 0.1.0-alpha.4
+# JavaPostScript 0.1.0-alpha.5
+
+## Changes since 0.1.0-alpha.4
+
+- The [ImageIO reader](../java-postscript-imageio/README.md) handles textual
+  EPS and multi-page PS. ImageJ users can install the same JAR as
+  plugins/JavaPostScript_ImageIO.jar to import calibrated RGB stacks.
+- The [FOP converter](../java-postscript-fop/README.md) preserves vector
+  paths in PDF output with Apache FOP 2.12. The ImageIO reader omits
+  application/postscript from its MIME registrations to preserve this route.
+- The ZIP includes both self-contained plugin JARs, checksums and inventories.
+  Each JAR also works as a direct download. No Maven Central setup is needed.
+  Use JDK 25 and trusted documents only. Automatic discovery can execute
+  PostScript. Read the [security guidance](../SECURITY.md).
+- Install the matching JavaScript and Wasm package with
+  `npm install --save-exact @carstenhammer/java-postscript@0.1.0-alpha.5`.
+  It reports the new product version. JVM plugins are separate.
+- OpenAI Codex assisted with development, testing and release preparation.
+
+## Previous release 0.1.0-alpha.4
 
 This alpha targets Java 25 and modern browsers with JavaScript or
 WebAssembly GC. It supports a documented subset of PostScript. Review

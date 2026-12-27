@@ -11,6 +11,7 @@ PACKAGE = json.loads((ROOT / "browser/package.json").read_text())
 URL = "https://github.com/carstenartur/JavaPostScript"
 ORCID = "https://orcid.org/0009-0005-1047-6381"
 PROJECT_DOI = "10.5281/zenodo.25680025"
+PLUGINS = ("java-postscript-fop", "java-postscript-imageio")
 AUTHOR = "Carsten Hammer"
 TITLE = "JavaPostScript"
 DESCRIPTION = "Java 25 interpreter for rendering EPS and PostScript on the JVM and in browsers."
@@ -52,6 +53,10 @@ def check(write=False):
         if (ROOT / name).read_text(encoding="utf-8") != content:
             raise SystemExit(f"Stale {name}. Review scripts/release_metadata.py and regenerate with --write")
     version = POM.findtext("{*}version")
+    for module in PLUGINS:
+        descriptor = ET.parse(ROOT / module / "pom.xml")
+        if descriptor.findtext("{*}version") != version or descriptor.findtext("{*}artifactId") != module:
+            raise SystemExit(f"Stale plugin coordinates for {module}")
     lock = json.loads((ROOT / "browser/package-lock.json").read_text())
     if PACKAGE["version"] != lock["version"] or PACKAGE["version"] != lock["packages"][""]["version"]:
         raise SystemExit("npm package and lockfile versions differ")
@@ -80,7 +85,13 @@ def inventory(path):
     if path.suffix == ".jar":
         product = component(POM.findtext("{*}groupId"), POM.findtext("{*}artifactId"),
                             POM.findtext("{*}version"), "MIT")
-        edges[product["purl"]] = []
+        interpreter = product
+        for module in PLUGINS:
+            if path.name == f"{module}-{interpreter['version']}.jar":
+                product = component(interpreter["group"], module, interpreter["version"], "MIT")
+                components.append(interpreter)
+                edges[product["purl"]] = [interpreter["purl"]]
+        edges[interpreter["purl"]] = []
     elif path.suffix == ".tgz":
         product = component(*PACKAGE["name"].split("/"), PACKAGE["version"], "MIT", "npm")
         version = POM.findtext(".//{*}teavm.version")
@@ -103,7 +114,8 @@ def inventory(path):
     core["externalReferences"] = [{"type": "vcs", "url":
         "https://github.com/carstenartur/afp/tree/45b3e2e222f33bf18900dc7a19d5831562b24c7e/document-core"}]
     components.append(core)
-    edges[product["purl"]].append(core["bom-ref"])
+    owner = interpreter if path.suffix == ".jar" else product
+    edges[owner["purl"]].append(core["bom-ref"])
     edges[core["bom-ref"]] = []
     product["hashes"] = [{"alg": "SHA-256", "content": hashlib.sha256(path.read_bytes()).hexdigest()}]
     product["authors"] = [{"name": AUTHOR}]

@@ -24,7 +24,7 @@ for workers and fonts.
 > [implementation provenance](CLEANROOM.md) and the
 > [CIDFont review](docs/CID-PROVENANCE.md).
 
-**Experimental release [0.1.0-alpha.4](https://github.com/carstenartur/JavaPostScript/releases/tag/v0.1.0-alpha.4).**
+**Experimental release [0.1.0-alpha.5](https://github.com/carstenartur/JavaPostScript/releases/tag/v0.1.0-alpha.5).**
 The interpreter supports a [subset of PostScript Levels 1–3](docs/CONFORMANCE.md).
 Test representative documents for text layout, color and geometry.
 PostScript is executable input. [Isolate untrusted jobs](SECURITY.md).
@@ -39,30 +39,37 @@ Inspect the execution and dictionary stacks and step through the multiplication.
 ## Use the standalone JAR
 
 Install a Java 25 runtime and download
-[JavaPostScript-0.1.0-alpha.4.zip](https://github.com/carstenartur/JavaPostScript/releases/download/v0.1.0-alpha.4/JavaPostScript-0.1.0-alpha.4.zip).
+[JavaPostScript-0.1.0-alpha.5.zip](https://github.com/carstenartur/JavaPostScript/releases/download/v0.1.0-alpha.5/JavaPostScript-0.1.0-alpha.5.zip).
 Extract it into a new directory. From that directory, run the following
 commands in a POSIX shell with a trusted EPS file that has a bounding box.
 
 ```sh
 sha256sum -c SHA256SUMS
-java -cp java-postscript-0.1.0-alpha.4.jar io.github.carstenartur.postscript.render.EpsRasterCli input.eps output.png
+java -cp java-postscript-0.1.0-alpha.5.jar io.github.carstenartur.postscript.render.EpsRasterCli input.eps output.png
 ```
 
 The ZIP includes the standalone JAR, Maven POM, sources, Javadoc, npm
 archive and CycloneDX inventories. For [local Maven installation](docs/USER_GUIDE.md#local-maven-installation),
 use the bundled POM. This alpha has not been published to Maven Central.
 
-## Read trusted graphics with ImageIO or ImageJ
+## Install optional Java plugins without Maven Central
 
-The optional [ImageIO plugin](java-postscript-imageio/README.md) reads
-textual EPS and multi-page PS on JDK 25. It also supplies an ImageJ importer.
-Install it only in processes that handle trusted input, since automatic
-reader discovery enables existing ImageIO calls to execute PostScript.
+Download just the JAR you need from the [GitHub release](https://github.com/carstenartur/JavaPostScript/releases/tag/v0.1.0-alpha.5).
+Both include the interpreter and require JDK 25. Verify the SHA-256 digest
+against SHA256SUMS. Install only in processes that handle trusted input.
+Discovery enables execution of PostScript in existing applications.
+
+- [ImageIO JAR](https://github.com/carstenartur/JavaPostScript/releases/download/v0.1.0-alpha.5/java-postscript-imageio-0.1.0-alpha.5.jar)
+  — put it on the class path for ImageIO.read. For ImageJ, save it as
+  plugins/JavaPostScript_ImageIO.jar. See the [ImageIO guide](java-postscript-imageio/README.md).
+- [FOP JAR](https://github.com/carstenartur/JavaPostScript/releases/download/v0.1.0-alpha.5/java-postscript-fop-0.1.0-alpha.5.jar)
+  — add to the FOP 2.12 class path for vector EPS output. See the
+  [FOP guide](java-postscript-fop/README.md). Use matching versions together.
 
 ## Install the browser package
 
 ```sh
-npm install --save-exact @carstenhammer/java-postscript@0.1.0-alpha.4
+npm install --save-exact @carstenhammer/java-postscript@0.1.0-alpha.5
 ```
 
 ```js
