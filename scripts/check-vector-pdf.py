@@ -22,6 +22,12 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
             const vm = await globalThis.TeaVM.wasmGC.load('https://test.invalid/ps.wasm')
             export const exportRaster = vm.exports.exportRaster
             export const openFirstRaster = vm.exports.openFirstRaster
+            export const pinRasterPage = vm.exports.pinRasterPage
+            export const dropRasterCheckpoint = vm.exports.dropRasterCheckpoint
+            export const openTrustedRasterJob = vm.exports.openTrustedRasterJob
+            export const openRasterJob = vm.exports.openRasterJob
+            export const selectRasterPage = vm.exports.selectRasterPage
+            export const finishRasterJob = vm.exports.finishRasterJob
             export const openRasterPage = vm.exports.openRasterPage
             export const copyRasterBand = vm.exports.copyRasterBand
             export const readRasterBand = vm.exports.readRasterBand
@@ -33,7 +39,7 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
         """))
     page.goto("https://test.invalid/")
     page.evaluate("""async ()=>{
-        const {openFirstRaster, openRasterPage, copyRasterBand, readRasterBand, streamRasterBand, clearRasterPage}=await import('/ps.mjs')
+        const {openFirstRaster, openRasterPage, openTrustedRasterJob, dropRasterCheckpoint, pinRasterPage, finishRasterJob, selectRasterPage, openRasterJob, copyRasterBand, readRasterBand, streamRasterBand, clearRasterPage}=await import('/ps.mjs')
         openFirstRaster("1 0 0 setrgbcolor 0 0 12 12 rectfill showpage 0 0 12 12 rectfill showpage",
             1000000,100,100,600)
         const band=readRasterBand(100,100,64,36)
@@ -58,6 +64,41 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
                bytes[[0,0,2,1][number]]!==255 || bytes[3]!==255)
                 throw Error('Wrong page or packed pixel')
         }
+        openRasterJob(job,1000000,101,101,600)
+        for(const [number,status] of [[1,0],[2,1],[2,2],[3,1],[1,0]]){
+            if(selectRasterPage(number)!==status)throw Error('Incorrect continuation')
+            const pixel=readRasterBand(101,101,98,3)
+            if(pixel.charCodeAt([0,0,2,1][number])!==255)throw Error('Wrong job page')
+        }
+        if(finishRasterJob())throw Error('Missed extra output')
+        const mutable='/a [4] def a 0 get 0 10 10 rectfill showpage '+
+            'a 0 8 put 0 0 1 setrgbcolor box showpage a 0 get 8 ne {unexpected} if box showpage'
+        const source='/box {0 0 20 20 rectfill} def '+mutable
+        openRasterJob(source,1000000,101,101,600)
+        selectRasterPage(2)
+        const pinned=readRasterBand(101,101,98,3)
+        if(!pinRasterPage(4000000) || selectRasterPage(3)!==0 || selectRasterPage(2)!==3 ||
+           readRasterBand(101,101,98,3)!==pinned || selectRasterPage(3)!==1 || !finishRasterJob())
+            throw Error('Checkpoint restore or resume')
+        openRasterJob(source,1000000,101,101,600)
+        selectRasterPage(1)
+        if(pinRasterPage(1) || !pinRasterPage(4000000))throw Error('Checkpoint budget')
+        selectRasterPage(3)
+        if(selectRasterPage(2)!==3)throw Error('Restore then advance')
+        if(!pinRasterPage(4000000))throw Error('Repin')
+        dropRasterCheckpoint()
+        if(selectRasterPage(3)!==0 || selectRasterPage(2)!==0)throw Error('Stale checkpoint')
+        let denied=false
+        try {openRasterJob(source,120000001,101,101,600)}catch(e){denied=true}
+        if(!denied)throw Error('Default budget changed')
+        openTrustedRasterJob(source,600000000,101,101,600)
+        if(selectRasterPage(3)!==0 || !finishRasterJob())throw Error('Trusted job')
+        openRasterJob('2 {0 0 10 10 rectfill showpage} repeat',1000000,101,101,600)
+        if(selectRasterPage(1)!==0 || pinRasterPage(4000000) || selectRasterPage(2)!==0 || !finishRasterJob())
+            throw Error('Nested fallback')
+        let closed=false
+        try {selectRasterPage(1)}catch(e){closed=true}
+        if(!closed)throw Error('Job still open')
         clearRasterPage()
         let invalid=false
         try {readRasterBand(100,100,0,1)}catch(e){invalid=true}

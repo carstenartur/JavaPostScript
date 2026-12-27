@@ -45,10 +45,59 @@ No registry publication is part of these commands. The Wasm and JS products
 are generated, not committed. The source and release archive carry separate
 license and third-party notice files.
 
+## Raster navigation in the development build
+
+The local source build adds a typed raster API. The published alpha.4
+package predates this API. Use a dedicated worker per active JS module
+or Wasm instance. Use the same options with the openRasterDocument method
+of a renderer returned by createWasmRenderer().
+
+```js
+import { openRasterDocument } from '@carstenhammer/java-postscript';
+
+const job = openRasterDocument(source, {
+  columns: 5100, rows: 6600, dpi: 600, checkpointUnits: 4000000
+});
+try {
+  for (const number of [2, 1, 2]) {
+    const status = job.select(number);
+    for (let top = 0; top < 6600; top += 192) {
+      const rgba = job.readBand(top, Math.min(192, 6600 - top));
+      draw(number, status, top, rgba);
+    }
+  }
+} finally {
+  job.close();
+}
+```
+
+Supply a byte string or Uint8Array up to one million bytes. This API
+uses the module's raster defaults. For host fonts or larger trusted jobs
+use the raw API. Each read returns owned RGBA bytes, with a limit of
+four million pixels per call. Selection starts at page one. The result
+is start, resume, repeat or restore. A failed selection closes the job.
+Call finish() after the expected final page to verify EOF and release it.
+It returns false for unexpected extra output.
+
+The checkpoint allowance defaults to zero. A positive value up to four
+million logical VM units enables one optional saved position on backward
+seeks. If eligible, the later cursor and its page move to the saved slot.
+Returning there or beyond consumes that cursor. The first backward seek
+still executes the earlier pages. A refused checkpoint falls back to replay.
+Use dropCheckpoint() to free the extra state. This limit does not bound
+actual heap bytes, decoded resources or output buffers.
+
 ## Raw module exports
 
+For a multipage viewer call `openRasterJob(source, budget, widthPx, heightPx, dpi)`
+once per document and worker. Select each one-based page with
+`selectRasterPage(number)` before reading its bands. Forward requests can
+reuse the interpreter. A backward seek starts again. Release the job with
+`clearRasterPage()` in a finally block. See the [complete job example](../docs/document-core.md#forward-page-navigation).
+
 The generated target/browser modules provide openFirstRaster,
-openRasterPage, copyRasterBand, clearRasterPage, exportRaster and
+openRasterPage, openRasterJob, selectRasterPage, finishRasterJob,
+copyRasterBand, clearRasterPage, exportRaster and
 renderVectorPdf. These are lower-level entry points separate from the
 npm SVG wrapper below. Use the [raw module guide](../docs/document-core.md)
 for packed RGBA layout, font setup, program limits and PDF/A validation.

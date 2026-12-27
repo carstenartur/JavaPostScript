@@ -1,4 +1,5 @@
-import { renderSvg as javaScriptRender } from './dist/postscript.js';
+import * as javaScript from "./dist/postscript.js";
+import { createRasterNavigator } from "./navigation.js";
 
 function sourceText(source) {
   if (typeof source === 'string') {
@@ -45,7 +46,7 @@ function invoke(fn, source, options) {
   }
 }
 export function renderSvg(source, options) {
-  return invoke(javaScriptRender, source, options);
+  return invoke(javaScript.renderSvg, source, options);
 }
 /** The optional argument can be an already-fetched ArrayBuffer or typed-array view. */
 export async function createWasmRenderer(wasmSource) {
@@ -58,5 +59,63 @@ export async function createWasmRenderer(wasmSource) {
     } else wasmSource = url.href;
   }
   const engine = await globalThis.TeaVM.wasmGC.load(wasmSource);
-  return Object.freeze({ renderSvg(source, options) { return invoke(engine.exports.renderSvg, source, options); } });
+  return Object.freeze({ openRasterDocument(source, options) { return open(engine.exports, source, options); }, renderSvg(source, options) { return invoke(engine.exports.renderSvg, source, options); } });
+}
+
+const active = new WeakSet();
+function open(vm, source, {columns, rows, dpi = 600, budget = 1_000_000, checkpointUnits = 0}) {
+  if (active.has(vm)) throw new Error('Close the previous raster document first');
+  if (![columns, rows, budget].every(Number.isSafeInteger) || !Number.isFinite(dpi) ||
+      columns < 1 || rows < 1 || columns > 16384 || rows > 32768 || columns*rows > 100_000_000 ||
+      dpi <= 0 || dpi > 9600 || budget < 1 || budget > 120_000_000)
+    throw new RangeError('Invalid raster device or budget');
+  const nav = createRasterNavigator(vm, checkpointUnits);
+  vm.openRasterJob(sourceText(source), budget, columns, rows, dpi);
+  active.add(vm);
+  let live = true;
+  function check() {
+    if (!live) throw new Error('Closed raster document');
+  }
+  function close() {
+    if (!live) return;
+    live = false;
+    active.delete(vm);
+    nav.close();
+  }
+  return Object.freeze({
+    select(page) {
+      check();
+      try { return ['start','resume','repeat','restore'][nav.select(page)]; }
+      catch (error) { close(); throw error; }
+    },
+    readBand(top, count) {
+      check();
+      if (![top,count].every(Number.isSafeInteger) || top < 0 || count < 1 ||
+          top+count > rows || count*columns > 4_000_000) throw new RangeError('Invalid band');
+      const pixels = new Uint8Array(4*count*columns);
+      const view = new DataView(pixels.buffer);
+      let offset = 0;
+      vm.copyRasterBand(columns, rows, top, count, (i,n,a,b,c,d,e,f,g,h) => {
+        if (offset !== i || n !== Math.min(8,columns*count-i)) throw new Error('Invalid pixel block');
+        if (n === 8) {
+          view.setUint32(4*i,a,true); view.setUint32(4*i+4,b,true);
+          view.setUint32(4*i+8,c,true); view.setUint32(4*i+12,d,true);
+          view.setUint32(4*i+16,e,true); view.setUint32(4*i+20,f,true);
+          view.setUint32(4*i+24,g,true); view.setUint32(4*i+28,h,true);
+        } else {
+          const words = [a,b,c,d,e,f,g,h];
+          for (let j=0; j<n; j++) view.setUint32(4*(i+j),words[j],true);
+        }
+        offset += n;
+      });
+      if (offset !== count*columns) throw new Error('Incomplete band');
+      return pixels;
+    },
+    dropCheckpoint() { check(); nav.drop(); },
+    finish() { check(); try { return nav.finish(); } finally { close(); } },
+    close
+  });
+}
+export function openRasterDocument(source, options) {
+  return open(javaScript, source, options);
 }

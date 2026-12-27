@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { renderSvg, createWasmRenderer } from './index.js';
+import { renderSvg, createWasmRenderer, openRasterDocument } from './index.js';
 const options = { width: 40, height: 40, budget: 100000 };
 const wasm = await createWasmRenderer();
 const examples = {
@@ -57,3 +57,37 @@ test('binary Type 1 input resumes the original stream', () => {
   for (const render of [renderSvg, wasm.renderSvg.bind(wasm)])
     assert.equal(render(ps, options), render('2 3 4 5 rectfill', options));
 });
+
+for (const [kind,open] of [['js',openRasterDocument],['wasm',wasm.openRasterDocument]]) {
+  test(kind+' bounded backward seek, restoration and cleanup', () => {
+    const source='/a [1] def 1 0 0 setrgbcolor 0 0 20 20 rectfill showpage '+
+      'a 0 7 put 0 0 1 setrgbcolor 0 0 20 20 rectfill showpage '+
+      'a 0 get 7 ne {unexpected} if 0 1 0 setrgbcolor 0 0 20 20 rectfill showpage';
+    const opts={columns:101,rows:101,checkpointUnits:4000000};
+    const job=open(source,opts);
+    assert.throws(()=>open(source,opts));
+    assert.equal(job.select(2),'start');
+    const page=job.readBand(98,3);
+    assert.deepEqual([...page.slice(-4)],[0,0,255,255]);
+    assert.equal(job.select(1),'start');
+    assert.equal(job.select(2),'restore');
+    assert.deepEqual(job.readBand(98,3),page);
+    assert.equal(job.select(2),'repeat');
+    assert.equal(job.select(3),'resume');
+    assert.equal(job.finish(),true);
+    assert.throws(()=>job.select(1));
+    for (const units of [0,1,4000000]) {
+      const next=open(source,{...opts,checkpointUnits:units});
+      next.select(2); next.select(1);
+      if (units===4000000) next.dropCheckpoint();
+      assert.equal(next.select(3),'resume');
+      next.close(); next.close();
+    }
+    const last=open(source,opts);
+    last.select(2); last.select(1);
+    assert.equal(last.select(3),'restore');
+    assert.equal(last.finish(),true);
+    assert.throws(()=>open(source,opts).select(4));
+    open(source,opts).close();
+  });
+}

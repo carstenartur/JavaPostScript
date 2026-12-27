@@ -13,7 +13,25 @@ export interface RenderOptions {
   fonts?: Record<string, Uint8Array>;
 }
 export interface Renderer {
+  openRasterDocument(source: string | Uint8Array, options: RasterOptions): RasterDocument;
   renderSvg(source: string | Uint8Array, options: RenderOptions): string;
 }
 export function renderSvg(source: string | Uint8Array, options: RenderOptions): string;
 export function createWasmRenderer(source?: string | ArrayBuffer | ArrayBufferView): Promise<Renderer>;
+
+export interface RasterOptions {
+  columns: number;
+  rows: number;
+  dpi?: number;
+  budget?: number;
+  /** Logical VM units, 0 disables the optional backward-seek checkpoint. */
+  checkpointUnits?: number;
+}
+export interface RasterDocument {
+  select(page: number): 'start' | 'resume' | 'repeat' | 'restore';
+  readBand(top: number, count: number): Uint8Array;
+  dropCheckpoint(): void;
+  finish(): boolean;
+  close(): void;
+}
+export function openRasterDocument(source: string | Uint8Array, options: RasterOptions): RasterDocument;

@@ -286,11 +286,87 @@ public final class Interpreter {
         catch(SelectedPage result){return result.page;}
         throw error("missing page");
     }
+    /**
+     * Forward-only job, retaining the lexer and interpreter between requests.
+     * The caller owns the stream and must dedicate this interpreter to the job.
+     * A page boundary inside an operator can only be resumed after that operator
+     * returns. Check canAdvance() before asking for another page.
+     */
+    public PageCursor openPages(InputStream source){
+        return new PageCursor(streamCursor(Objects.requireNonNull(source)));
+    }
+
+    public final class PageCursor implements AutoCloseable {
+        private Lexer.Cursor input;
+        private State state;
+        private int emitted,requested;
+        private GraphicsModel.Page selected;
+
+        private PageCursor(Lexer.Cursor source){
+            input=source;
+            state=new State(this::accept);
+            state.input=source;
+        }
+        private void accept(GraphicsModel.Page page){
+            // A second output in the same operation has no safe continuation.
+            // Stop instead of accumulating an unbounded page queue.
+            if(selected!=null)throw new SelectedPage(selected);
+            if(++emitted==requested)selected=page;
+        }
+        public boolean canAdvance(){return state!=null;}
+        /** Logical PostScript VM units, not resident heap bytes. */
+        public long liveVmUnits(){
+            if(state==null)throw new IllegalStateException("Closed page cursor");
+            return state.allocatedUnits+state.globalUnits;
+        }
+        public GraphicsModel.Page advanceTo(int number){
+            var page=advanceOrNull(number);
+            if(page==null)throw error("missing page");
+            return page;
+        }
+        /** Returns null only when execution ended before the requested page. */
+        public GraphicsModel.Page advanceOrNull(int number){
+            if(state==null)throw new IllegalStateException("Closed page cursor");
+            if(number<=emitted)throw new IllegalArgumentException("Expected a later page");
+            requested=number;
+            boolean resume=false;
+            try{
+                try{
+                    executeCursor(state,input,0,this);
+                    if(selected!=null){
+                        resume=state.input==input;
+                        return selected;
+                    }
+                }catch(SelectedPage stop){
+                    return stop.page;
+                }catch(QuitSignal quit){
+                    // Finish any unshown page, as in renderPagesStreaming.
+                }
+                state.finishIo();
+                state.graphics.finishPages();
+                return selected;
+            }finally{
+                selected=null;
+                if(!resume)close();
+            }
+        }
+        @Override public void close(){
+            var active=state;
+            state=null;
+            input=null;
+            if(active!=null)active.closeFilters();
+        }
+    }
+
     public List<GraphicsModel.Page> renderPagesStreaming(InputStream source) {return evaluateStreaming(streamCursor(source)).graphics.pages();}
     public List<GraphicsModel.Page> renderPagesStreaming(String source) {return evaluateStreaming(source).graphics.pages();}
     /** Emits completed pages synchronously, without retaining previous pages in the interpreter. */
     public void renderPagesStreaming(InputStream source,java.util.function.Consumer<GraphicsModel.Page> sink){
         evaluateStreaming(streamCursor(source),Objects.requireNonNull(sink)).graphics.finishPages();
+    }
+    /** Stream text input without first retaining every page in a list. */
+    public void renderPagesStreaming(String source,java.util.function.Consumer<GraphicsModel.Page> sink){
+        evaluateStreaming(new Lexer.Cursor(source,limit,maxSourceChars),Objects.requireNonNull(sink)).graphics.finishPages();
     }
     private Lexer.Cursor streamCursor(InputStream source){
         return Lexer.Cursor.fromStream(source,limit,maxSourceChars);
@@ -401,6 +477,9 @@ public final class Interpreter {
     }
 
     private void executeCursor(State state,Lexer.Cursor cursor,int depth) {
+        executeCursor(state,cursor,depth,null);
+    }
+    private void executeCursor(State state,Lexer.Cursor cursor,int depth,PageCursor job) {
         var frames=new ArrayDeque<List<Object>>();
         frames.push(new ArrayList<>());
         var debug=state.debug;
@@ -428,7 +507,10 @@ public final class Interpreter {
             }
             cursor.consumeTokenSeparator();
             if(debug!=null)state.before(item,debug.source==cursor?token.offset():-1);
-            try {state.runSingle(item,depth);}
+            try {
+                state.runSingle(item,depth);
+                if(job!=null && job.selected!=null)return;
+            }
             catch(IllegalArgumentException e){throw new IllegalArgumentException(e.getMessage()+" [source offset "+token.offset()+", token "+token.kind()+"]",e);}
         }
         if(frames.size()!=1) throw error("unclosed procedure");

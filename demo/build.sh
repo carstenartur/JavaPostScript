@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 npm ci --ignore-scripts --no-fund --no-audit
 mkdir -p site/engine
-cp -R node_modules/@carstenhammer/java-postscript/{LICENSE,THIRD_PARTY_NOTICES.md,licenses,dist,index.js,worker.js,package.json} site/engine/
+cp -R node_modules/@carstenhammer/java-postscript/{LICENSE,THIRD_PARTY_NOTICES.md,licenses,dist,index.js,navigation.js,worker.js,package.json} site/engine/
 # The released npm archive supplies normal rendering. Debug mode uses this revision.
 mkdir -p site/engine/debug
 cp ../target/browser/{postscript.js,postscript.wasm,classes.wasm-runtime.js} site/engine/debug/

@@ -12,6 +12,7 @@ const packageUrl = process.env.POSTSCRIPT_TEST_PACKAGE
   : import.meta.url;
 const product = new Map([
   ['/index.js', 'text/javascript'],
+  ['/navigation.js', 'text/javascript'],
   ['/triangle-fixture.ps', 'text/plain'],
   ['/jpeg-fixture.ps', 'text/plain'],
   ['/progressive-fixture.ps', 'text/plain'],
@@ -47,8 +48,16 @@ try {
   await page.goto('http://127.0.0.1:' + server.address().port);
   const instance = process.env.POSTSCRIPT_TEST_INSTANCE ? await readFile(process.env.POSTSCRIPT_TEST_INSTANCE, 'utf8') : null;
   const results = await page.evaluate(async (instance) => {
-    const { renderSvg, createWasmRenderer } = await import('/index.js');
+    const { renderSvg, createWasmRenderer, openRasterDocument } = await import('/index.js');
     const wasm = await createWasmRenderer();
+    for (const open of [openRasterDocument, wasm.openRasterDocument]) {
+      const job = open('showpage 0 0 20 20 rectfill showpage 1 0 0 setrgbcolor showpage',
+        {columns:101, rows:101, checkpointUnits:4000000});
+      if (job.select(2)!=='start' || job.readBand(98,3)[0]!==0 ||
+          job.select(1)!=='start' || job.readBand(98,3)[0]!==255 ||
+          job.select(2)!=='restore' || job.readBand(98,3)[0]!==0 ||
+          job.select(3)!=='resume' || !job.finish()) throw Error('Raster navigation');
+    }
     const options = { width: 20, height: 20, budget: 20000 };
     const source = '1 0 0 setrgbcolor 0 0 20 20 rectfill 0 0 1 setrgbcolor 0 0 10 10 rectfill';
     const js = renderSvg(source, options), w = wasm.renderSvg(source, options);
