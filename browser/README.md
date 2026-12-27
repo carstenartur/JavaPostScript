@@ -4,6 +4,15 @@ The npm package is a portable build of the same Java interpreter used for JVM
 rendering, not a second hand-written interpreter. The build profile uses
 TeaVM 0.17.1 and generates ES modules and WebAssembly GC.
 
+## Install the browser package
+
+```sh
+npm install @carstenhammer/java-postscript@0.1.0-alpha.2
+```
+
+Use `@carstenhammer/java-postscript@alpha` to follow the alpha channel.
+The JavaScript and WebAssembly GC renderers share the same SVG API.
+
 ## Build and test locally
 
 The source build includes the portable document-core code.

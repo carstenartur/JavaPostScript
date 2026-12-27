@@ -14,7 +14,7 @@ the runtime packages.
 mvn -B clean verify
 # Populate target/corpus with the five EPS files after cleaning.
 cc -O2 benchmarks/libgs_persistent.c -lgs -o target/libgs_persistent
-python3 benchmarks/compare_local.py target/java-postscript-0.1.0-alpha.1.jar \
+python3 benchmarks/compare_local.py target/java-postscript-0.1.0-alpha.2.jar \
   target/libgs_persistent --corpus target/corpus > target/paired.json
 ```
 

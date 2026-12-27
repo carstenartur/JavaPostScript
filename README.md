@@ -18,6 +18,15 @@ source build. Published packages may expose an earlier interface.
 of PostScript Levels 1–3. Test representative documents before relying on
 text layout, print colors or exact geometry. Treat PostScript as executable input.
 
+## Install the browser package
+
+```sh
+npm install @carstenhammer/java-postscript@0.1.0-alpha.2
+```
+
+Use `@carstenhammer/java-postscript@alpha` to follow the alpha channel.
+The JavaScript and WebAssembly GC renderers share the same SVG API.
+
 ## Convert your first EPS
 
 Use JDK 25 and Maven 3.9 or later. Run these commands in a POSIX shell
