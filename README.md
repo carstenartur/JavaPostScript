@@ -5,7 +5,6 @@ Development branch · [Portable SVG comparison at 600 dpi](docs/svg-comparison.m
 [![CI](https://github.com/carstenartur/JavaPostScript/actions/workflows/ci.yml/badge.svg)](https://github.com/carstenartur/JavaPostScript/actions/workflows/ci.yml)
 [![Raster reference](https://github.com/carstenartur/JavaPostScript/actions/workflows/raster-reference.yml/badge.svg)](https://github.com/carstenartur/JavaPostScript/actions/workflows/raster-reference.yml)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![ORCID](https://img.shields.io/badge/ORCID-0009--0005--1047--6381-A6CE39)](https://orcid.org/0009-0005-1047-6381)
 [![SBOM](https://img.shields.io/badge/SBOM-CycloneDX_1.6-blue)](docs/PUBLICATION.md#software-bills-of-materials)
 [![Project DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.25680025-blue)](https://doi.org/10.5281/zenodo.25680025)
 [![Cite](https://img.shields.io/badge/Cite-CFF_1.2.0-blue)](CITATION.md)
