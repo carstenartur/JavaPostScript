@@ -1,5 +1,7 @@
 import {documentSource, readProgram} from './source.js';
 import { editor } from "./highlight.js";
+import {editorTools} from './editor-tools.js';
+import {drawingTools} from './drawings.js';
 const examples = [
 `% Orbit — rotate a Bézier curve
 240 240 translate
@@ -60,7 +62,37 @@ let worker, timer, url, playback, playing = false, busy = false, frame;
 
 const stops = new Map(), scopes = byId('scopes'), filter = byId('filter');
 let program, opened, pendingFile = 0;
-const note = byId('fileNote');
+const note = byId('fileNote'), trace = byId('trace');
+const tools = editorTools(code, view, () => program, raw => {
+  code.value = raw;
+  edit(raw);
+  code.focus();
+});
+const drawings = drawingTools({image,view,source:() => program,viewport,request:queryDrawing,
+  jump:step => {
+    if (busy) return;
+    pause();
+    debug.checked = true;
+    debugControls();
+    seek(step);
+  }
+});
+function queryDrawing(query,receive) {
+  if (busy || !trace.checked || !worker) return;
+  pause();
+  busy = true;
+  buttons();
+  const current = worker;
+  timer = setTimeout(() => fail('Selection timed out.'), 5000);
+  current.onmessage = ({data}) => {
+    if (current !== worker) return;
+    clearTimeout(timer);
+    busy = false;
+    buttons();
+    receive(data);
+  };
+  current.postMessage({query});
+}
 function setProgram(raw) {
   program = documentSource(raw);
   const {width, height} = viewport();
@@ -134,6 +166,7 @@ function stop() {
   pause();
 }
 function removePreview() {
+  if (trace.checked || image.classList.contains('pickable')) drawings.reset();
   if (url) URL.revokeObjectURL(url);
   url = undefined;
   image.hidden = save.hidden = true;
@@ -144,6 +177,7 @@ function clear() {
   removePreview();
   frame = undefined;
   view.focus(-1);
+  if (program) tools.runtime();
   for (const key of ['position', 'stack', 'size', 'bindings', 'state', 'scopes', 'calls', 'depth', 'dictCount']) byId(key).replaceChildren();
   status.className = '';
   status.textContent = 'Edited · Render to update';
@@ -154,6 +188,8 @@ function fail(message) {
   removePreview();
   status.className = 'error';
   status.textContent = message;
+  const offset = /\[source offset (\d+)/.exec(message);
+  tools.runtime(message,offset ? Number(offset[1]) : -1);
 }
 function textNode(tag, text) {
   const node = document.createElement(tag);
@@ -190,10 +226,11 @@ function seek(step, targets = []) {
   if (!code.value.trim()) return fail('Enter a PostScript program.');
   busy = true;
   buttons();
+  tools.runtime();
   status.className = '';
   status.textContent = 'Rendering…';
   try {
-    const current = worker ??= new Worker(debug.checked ? './debug-worker.js' : './engine/worker.js',
+    const current = worker ??= new Worker(debug.checked || trace.checked ? './debug-worker.js' : './engine/worker.js',
       {type: 'module'});
     timer = setTimeout(() => fail('Time limit reached. Try a simpler program.'), 5000);
     current.onerror = () => {
@@ -205,18 +242,21 @@ function seek(step, targets = []) {
       busy = false;
       if (typeof data.svg !== 'string') return fail(data.error || 'Rendering failed.');
       if (data.svg.length > 4000000) return fail('Output exceeds the demo limit.');
+      if (data.failure) tools.runtime(data.failure,data.offset);
       if (debug.checked) inspect(data);
-      else stop();
+      else if (!trace.checked) stop();
+      else buttons();
       removePreview();
       url = URL.createObjectURL(new Blob([data.svg], {type:'image/svg+xml'}));
       image.src = save.href = url;
       image.hidden = false;
+      if (trace.checked) drawings.reset(data.drawings);
       save.hidden = !!data.failure;
       status.className = data.failure ? 'error' : '';
-      status.textContent = data.failure || (debug.checked ? 'Debug preview · ' : 'Rendered · ') +
+      status.textContent = data.failure || (debug.checked ? 'Debug preview · ' : trace.checked ? 'Inspected · ' : 'Rendered · ') +
         engine.selectedOptions[0].textContent;
     };
-    current.postMessage({id: 1, source: program.raw, engine: engine.value, step,
+    current.postMessage({id: 1, trace:trace.checked, source: program.raw, engine: engine.value, step,
       stops: targets.map(program.toSource), resume: frame ? frame.step + 1 : 0,
       options: {...viewport(), budget: 100000}});
   } catch (error) {
@@ -225,7 +265,7 @@ function seek(step, targets = []) {
 }
 function restart() {
   clear();
-  seek(0);
+  seek(debug.checked ? 0 : 100000);
 }
 function reset() {
   clear();
@@ -236,6 +276,7 @@ function reset() {
   code.value = raw;
   code.scrollTop = code.scrollLeft = 0;
   view.refresh();
+  tools.changed();
   showStops();
   if (opened) {
     note.hidden = false;
@@ -288,12 +329,21 @@ run.onclick = () => {
   stop();
   seek(100000);
 };
-debug.onchange = () => {
+function debugControls() {
   document.body.classList.toggle('debugging', debug.checked);
   for (const id of ['controls','inspector','guide']) byId(id).hidden = !debug.checked;
   showStops();
   run.textContent = debug.checked ? 'Run to end' : '▶ Render';
+  byId('drawingTools').hidden = !trace.checked;
+}
+debug.onchange = () => {
+  debugControls();
   changeMode();
+};
+trace.onchange = () => {
+  debugControls();
+  clear();
+  status.textContent = trace.checked ? 'Ready · Render to inspect drawings' : 'Ready · Render to update';
 };
 byId('step').onclick = () => seek((frame?.step ?? -1) + 1);
 byId('back').onclick = () => seek(frame.step - 1);
@@ -310,16 +360,19 @@ play.onclick = () => {
   playing = true;
   advance();
 };
-code.oninput = () => {
+code.oninput = () => edit(code.value);
+function edit(raw) {
   pendingFile++;
   clear();
-  setProgram(code.value);
+  setProgram(raw);
+  view.schedule();
+  tools.changed();
   if (stops.size) {
     stops.clear();
     showStops();
     status.textContent = 'Edited · Breakpoints cleared';
   }
-};
+}
 fetch('./engine/package.json').then(r => r.json()).then(pkg => {
   byId('version').textContent = 'Render · npm ' + pkg.version + ' · Debug · Pages source build';
 });

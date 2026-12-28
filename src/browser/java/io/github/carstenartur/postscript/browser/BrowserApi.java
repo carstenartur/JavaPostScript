@@ -363,6 +363,12 @@ public final class BrowserApi {
     @JSExport
     public static String inspectSvg(String source,int step,int resume,String stops,
                                     double x,double y,double width,double height) {
+        var offsets=debugStops(source,stops,width,height);
+        var frame=interpreter(100000).debug(source,step,resume,offsets);
+        return debugOutput(frame,x,y,width,height,true);
+    }
+
+    private static java.util.Set<Integer> debugStops(String source,String stops,double width,double height) {
         if(source.length()>262144 || stops.length()>16384 || width>20000 || height>20000)
             throw new IllegalArgumentException("debug limits");
         var offsets=new java.util.HashSet<Integer>();
@@ -371,8 +377,37 @@ public final class BrowserApi {
             if(offset<0 || offset>=source.length())throw new IllegalArgumentException("invalid breakpoint");
             offsets.add(offset);
         }
-        var frame=interpreter(100000).debug(source,step,resume,offsets);
-        return debugOutput(frame,x,y,width,height,true);
+        return offsets;
+    }
+
+    // Only the optional inspection worker retains the current page.
+    private static DrawingPreview preview;
+
+    @JSExport
+    public static String traceSvg(String source, int step, int resume, String stops,
+                                  double x, double y, double width, double height) {
+        preview = null;
+        var offsets = debugStops(source, stops, width, height);
+        var inspection = interpreter(100000).inspect(source, step, resume, offsets);
+        var output = debugOutput(inspection.frame(), x, y, width, height, true);
+        preview = new DrawingPreview(inspection,
+                new io.github.carstenartur.postscript.render.Viewport(x, y, width, height));
+        return inspection.drawings().size() + "\n" + output;
+    }
+
+    @JSExport
+    public static String pickDrawing(double x, double y, double pixel) {
+        return DrawingPreview.indices(preview.session().at(x, y, pixel));
+    }
+
+    @JSExport
+    public static String findDrawings(int offset) {
+        return DrawingPreview.indices(preview.session().from(offset));
+    }
+
+    @JSExport
+    public static String describeDrawing(int index, String selection) {
+        return preview.describe(index, selection);
     }
 
     private static String debugOutput(io.github.carstenartur.postscript.Interpreter.DebugFrame frame,
@@ -418,7 +453,7 @@ public final class BrowserApi {
         return out.append('\n').append(svg).toString();
     }
 
-    private static String field(String s){
+    static String field(String s){
         return s.replace('\n',' ').replace('\r',' ').replace('\t',' ');
     }
 

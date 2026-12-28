@@ -1,0 +1,44 @@
+name: Compare normal rendering
+on:
+  pull_request:
+    types: [opened]
+  workflow_dispatch:
+    inputs:
+      base:
+        description: Baseline commit SHA
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  compare:
+    if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && contains(github.event.pull_request.title, '[compare-render]'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.base.sha || inputs.base }}
+          path: baseline
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Build both renderers and compare identical jobs
+        run: |
+          git -C baseline rev-parse HEAD
+          git rev-parse HEAD
+          lscpu
+          (cd baseline && mvn -B -ntp -Pbrowser -DskipTests clean package)
+          mvn -B -ntp -Pbrowser -DskipTests clean package
+          python3 benchmarks/normal_svg.py baseline .

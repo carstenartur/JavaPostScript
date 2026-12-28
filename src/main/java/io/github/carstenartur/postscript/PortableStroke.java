@@ -14,8 +14,10 @@ final class PortableStroke {
     private final List<Segment> output=new ArrayList<>();
     private long work;
     private record Run(List<Point> points,boolean closed){}
-    PortableStroke(Drawing drawing,int max){
-        this.drawing=drawing;this.max=max;transform=drawing.strokeMatrix();hairline=drawing.lineWidth()==0;radius=hairline?.5:drawing.lineWidth()/2;
+    PortableStroke(Drawing drawing,int max){this(drawing,max,1);}
+    // The preview uses a non-scaling, one-device-pixel stroke at width zero.
+    PortableStroke(Drawing drawing,int max,double hairlineWidth){
+        this.drawing=drawing;this.max=max;transform=drawing.strokeMatrix();hairline=drawing.lineWidth()==0;radius=hairline?hairlineWidth/2:drawing.lineWidth()/2;
         double scale=Math.hypot(transform.a(),transform.b())+Math.hypot(transform.c(),transform.d());
         flatness=Math.min(.05/scale,radius/16);
         if(!Double.isFinite(radius)||radius<=0||!Double.isFinite(flatness)||flatness<=0)throw new IllegalArgumentException("unsupported: hairline or singular stroke");
