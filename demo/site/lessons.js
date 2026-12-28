@@ -1,4 +1,3 @@
-// Original teaching programs. Names mirror the topics in CS390, Fall 2026.
 // Share stable identifiers, never fetch a program from a URL.
 const fan = `1 1 20 {
   /i exch def
