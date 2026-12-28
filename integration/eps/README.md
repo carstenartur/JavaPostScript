@@ -20,7 +20,8 @@ external assets or marks. See upstream licenses and font notices.
 ## Reproduce
 
 Use a disposable Linux environment with JDK 25, Maven, Node 24, Ghostscript
-and Pillow for the system Python. Treat EPS as executable input. Work from
+and Pillow for the system Python. Install fontconfig and the Liberation
+fonts or provide your own path to a compatible font. Treat EPS as executable input. Work from
 the repository root.
 
 ```sh
@@ -28,17 +29,26 @@ mvn -B -ntp install
 mvn -B -ntp -Pbrowser -DskipTests package
 node browser/build.mjs --copy-only
 /usr/bin/python3 integration/eps/fetch.py
+export POSTSCRIPT_SANS="$(fc-match -f '%{file}' 'Liberation Sans:style=Regular')"
 node integration/eps/regression.mjs
 node examples/eps/test.mjs
 mvn -B -ntp -f java-postscript-fop/pom.xml -Deps.cases="$PWD/target/eps-cases" -Dtest=PublicationTest test
 ```
 
+The VisiCutR text sample requests Helvetica without embedding it. The JVM
+uses the configured Java2D fonts. The functional checks on both portable
+engines map that name to the local Liberation Sans Regular file and verify
+both glyph regions separately from the line beneath them. A second call
+without the font must fail to prevent state leaking between jobs. The
+[original measurement](../../benchmarks/eps-interop/RESULTS.md) supplied
+no host fonts to either engine and excluded this case from timing ratios.
+
 The regression checks validate the directory and expected DSC bounds.
 Each of the 90 PDFs must rasterize to one nonblank transparent page with
 the specified dimensions at 144 dpi, within one pixel. This catches empty
 output and incorrect cropping. The [matched comparison](../../benchmarks/eps-interop/README.md)
-separately checks rendered alpha and ink against the source, then measures
-relative cost on the cases where both converters qualify.
+compares alpha and ink against the source outside the timed interval and
+includes only qualified pairs in the relative cost.
 
 The **EPS interoperability** workflow is opt-in. Dispatch it manually for
 integration tests. Enable its comparison checkbox only when needed. A

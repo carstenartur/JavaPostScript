@@ -1,6 +1,6 @@
 // Give the adapter a Blob obtained by the authenticated workflow file client.
 // It receives neither credentials nor a workflow URL.
-export function previewEps(blob, image, failed) {
+export function previewEps(blob, image, failed, {fonts}={}) {
   if (blob.size > 16 * 1024 * 1024) throw RangeError('EPS preview exceeds 16 MiB');
   const worker = new Worker(new URL('./reana-worker.mjs',import.meta.url),{type:'module'});
   let closed = false, url;
@@ -33,7 +33,7 @@ export function previewEps(blob, image, failed) {
     image.decode().catch(fail);
   };
   blob.arrayBuffer().then(buffer=>{
-    if (!closed) worker.postMessage(new Uint8Array(buffer),[buffer]);
+    if (!closed) worker.postMessage({bytes:new Uint8Array(buffer),fonts},[buffer]);
   }).catch(fail);
   return dispose;
 }

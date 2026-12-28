@@ -69,8 +69,21 @@ The default engine is `js`. The async helper caches one Wasm instance per
 module on demand. An explicit `createWasmRenderer(bytes)` supplies a synchronous
 `convertEpsToPdf(source, {budget})` on that instance. Conversion executes on the
 calling thread. For a responsive browser use the package worker with
-`{id, operation:'epsToPdf', source, engine, options:{budget}}`. It transfers
+`{id, operation:'epsToPdf', source, engine, options:{budget,fonts}}`. It transfers
 `{id,pdf}` or reports `{id,error}`. Terminate the worker to cancel.
+
+For a standard font referenced by name only, pass an explicit local file
+using the [same mapping as SVG](#supply-a-host-font). For example, to map
+Helvetica to a compatible sfnt in Node, use
+
+```js
+const fonts = {Helvetica: await readFile(process.env.POSTSCRIPT_SANS)};
+const pdfWithText = await convertEpsToPdf(source, {engine: 'wasm', fonts});
+```
+
+The mapping belongs to one conversion. A missing font raises an error.
+Embedded Type 3 and Type 42 fonts do not need a local replacement.
+Check glyph geometry before relying on any substitute for print.
 
 Inputs are Latin-1 text or bytes. DOS EPS needs bytes. A file may contain up
 to 16 MiB including the preview and up to 1,000,000 program bytes. Inspection

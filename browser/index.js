@@ -14,22 +14,25 @@ function sourceText(source) {
   for (let i = 0; i < source.length; i += 8192) chunks.push(String.fromCharCode(...source.subarray(i, i + 8192)));
   return chunks.join('');
 }
-function args(source, options = {}) {
-  const { x = 0, y = 0, width, height, budget = 1_000_000 } = options;
-  if (![x, y, width, height].every(Number.isFinite) || width <= 0 || height <= 0 ||
-      width > 20000 || height > 20000 || !Number.isSafeInteger(budget) || budget <= 0 || budget > 1_000_000) {
-    throw new RangeError('Invalid viewport or execution budget');
-  }
-  const fonts = Object.entries(options.fonts ?? {});
+function fontPayload(input) {
+  const fonts = Object.entries(input ?? {});
   if (fonts.length > 16) throw new RangeError('Too many fonts');
   let total = 0;
-  const payload = fonts.map(([name, bytes]) => {
+  return fonts.map(([name, bytes]) => {
     if (!/^[A-Za-z0-9._+-]{1,128}$/.test(name) || !(bytes instanceof Uint8Array) || !bytes.length)
       throw new TypeError('Expected a font name and sfnt bytes');
     total += bytes.byteLength;
     if (total > 4_000_000) throw new RangeError('Font data exceeds limit');
     return name + ':' + bytes.length + ':' + sourceText(bytes);
   }).join('');
+}
+function args(source, options = {}) {
+  const { x = 0, y = 0, width, height, budget = 1_000_000 } = options;
+  if (![x, y, width, height].every(Number.isFinite) || width <= 0 || height <= 0 ||
+      width > 20000 || height > 20000 || !Number.isSafeInteger(budget) || budget <= 0 || budget > 1_000_000) {
+    throw new RangeError('Invalid viewport or execution budget');
+  }
+  const payload = fontPayload(options.fonts);
   const sampling = options.maskSampling === undefined ? 'honor' : options.maskSampling;
   if (sampling !== 'honor' && sampling !== 'nearest') throw new RangeError('Invalid mask sampling');
   const table = options.cmykTable;
@@ -74,22 +77,22 @@ export function inspectEps(source) {
   return {...input,viewport:{x,y,width,height}};
 }
 
-function convert(vm, source, budget) {
+function convert(vm, source, budget, fonts) {
   if (!Number.isSafeInteger(budget) || budget < 1 || budget > 1_000_000)
     throw new RangeError('Invalid EPS execution budget');
   const {postScript} = unpack(source, vm);
-  return asBytes(vm.renderEpsPdf(sourceText(postScript),budget));
+  return asBytes(vm.renderEpsPdf(sourceText(postScript),budget,fonts == null ? '' : fontPayload(fonts)));
 }
 
 let conversionEngine;
-export async function convertEpsToPdf(source, {engine='js',budget=1_000_000}={}) {
-  if (engine === 'js') return convert(javaScript,source,budget);
+export async function convertEpsToPdf(source, {engine='js',budget=1_000_000,fonts}={}) {
+  if (engine === 'js') return convert(javaScript,source,budget,fonts);
   if (engine !== 'wasm') throw new TypeError('Unknown renderer');
   const renderer = await (conversionEngine ??= createWasmRenderer().catch(error => {
     conversionEngine = undefined;
     throw error;
   }));
-  return renderer.convertEpsToPdf(source,{budget});
+  return renderer.convertEpsToPdf(source,{budget,fonts});
 }
 
 /** The optional argument can be an already-fetched ArrayBuffer or typed-array view. */
@@ -106,7 +109,7 @@ export async function createWasmRenderer(wasmSource) {
   return Object.freeze({
     openRasterDocument(source, options) { return open(engine.exports, source, options); },
     renderSvg(source, options) { return invoke(engine.exports.renderSvg, source, options); },
-    convertEpsToPdf(source, {budget=1_000_000}={}) { return convert(engine.exports,source,budget); }
+    convertEpsToPdf(source, {budget=1_000_000,fonts}={}) { return convert(engine.exports,source,budget,fonts); }
   });
 }
 

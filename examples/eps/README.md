@@ -5,6 +5,11 @@ to an upstream installation to run the tests. Build the browser package
 first. Replace the relative browser import with the package name when
 using a release that includes the EPS helpers.
 
+For named fonts that the EPS omits, supply the optional `fonts` map as
+described in the [browser API](../../browser/README.md#supply-a-host-font).
+Use `withEpsFigures(files,{fonts})` or `previewEps(blob,img,failed,{fonts})`.
+The original is never used to choose a file path on the host.
+
 ## GlyphTeX
 
 [GlyphTeX issue 46](https://github.com/kanakkholwal/glyphtex/issues/46)

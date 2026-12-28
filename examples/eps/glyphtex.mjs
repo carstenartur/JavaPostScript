@@ -8,7 +8,7 @@ function replaceFigures(text, edits) {
     (match, command, path) => edits.has(path) ? command + edits.get(path) + '}' : match));
 }
 
-export async function withEpsFigures(files,{engine='wasm',signal}={}) {
+export async function withEpsFigures(files,{engine='wasm',signal,fonts}={}) {
   const names = new Set(files.map(f=>f.name));
   const edits = new Map(), generated = [];
   if (names.size !== files.length) throw Error('Duplicate compile file');
@@ -20,7 +20,7 @@ export async function withEpsFigures(files,{engine='wasm',signal}={}) {
     const pdf = name.slice(0,-4)+'.pdf';
     if (names.has(pdf)) throw Error('PDF name conflict: '+pdf);
     names.add(pdf);
-    const bytes = await convertEpsToPdf(data ?? text,{engine});
+    const bytes = await convertEpsToPdf(data ?? text,{engine,fonts});
     signal?.throwIfAborted();
     generated.push({name:pdf,data:bytes});
     edits.set(name,pdf);

@@ -5,6 +5,10 @@ import { convertEpsToPdf, inspectEps } from '../../browser/index.js';
 
 const groups = JSON.parse(await readFile(new URL('./cases.json', import.meta.url)));
 const dir = 'target/eps-regression';
+const fontPath = process.env.POSTSCRIPT_SANS;
+if (!fontPath) throw Error('Set POSTSCRIPT_SANS to a local Helvetica-compatible sfnt');
+const helvetica = await readFile(fontPath);
+console.log('For the text fixture only, map Helvetica to',fontPath);
 await mkdir(dir, {recursive:true});
 const errors = [];
 for (const {group,files} of groups) {
@@ -29,7 +33,11 @@ for (const {group,files} of groups) {
           execFileSync('java',['-Xmx256m','-Djava.awt.headless=true','-cp','target/classes',
             'io.github.carstenartur.postscript.render.EpsPdfCli',file,out+'.pdf'],{timeout:15000});
         } else {
-          await writeFile(out+'.pdf',await convertEpsToPdf(input,{engine}));
+          const fonts = name === 'import_eps_text.eps' ? {Helvetica:helvetica} : undefined;
+          await writeFile(out+'.pdf',await convertEpsToPdf(input,{engine,fonts}));
+          // A per-job font must never leak to the next caller or a benchmark.
+          if (fonts) await assert.rejects(convertEpsToPdf(input,{engine}),
+            error => String(error?.message ?? error).includes('Helvetica'));
         }
         // Unpainted paper is transparent. Even all-white artwork must leave an alpha mask.
         execFileSync('gs',['-q','-dSAFER','-dBATCH','-dNOPAUSE','-dPDFSTOPONERROR',

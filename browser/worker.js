@@ -5,7 +5,7 @@ self.addEventListener('message', async ({ data }) => {
   try {
     if (engine !== 'js' && engine !== 'wasm') throw new TypeError('Unknown renderer');
     if (data?.operation === 'epsToPdf') {
-      const pdf = await convertEpsToPdf(source,{engine,budget:options?.budget});
+      const pdf = await convertEpsToPdf(source,{engine,budget:options?.budget,fonts:options?.fonts});
       self.postMessage({id,pdf},[pdf.buffer]);
       return;
     }

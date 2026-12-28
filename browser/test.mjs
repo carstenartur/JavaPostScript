@@ -130,4 +130,8 @@ test('EPS boundary failures are explicit',async () => {
   }
   await assert.rejects(convertEpsToPdf(eps,{engine:'native'}));
   await assert.rejects(convertEpsToPdf(eps,{budget:0}));
+  for (const engine of ['js','wasm']) {
+    await assert.rejects(convertEpsToPdf(eps,{engine,fonts:{'bad:name':new Uint8Array(1)}}),TypeError);
+    await assert.rejects(convertEpsToPdf(eps,{engine,fonts:{Helvetica:new Uint8Array(1_000_001)}}),RangeError);
+  }
 });

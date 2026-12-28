@@ -10,6 +10,9 @@ release archive digest, extracts runtime files into a temporary directory
 and calls the published module API. No comparator code or fonts ship with
 JavaPostScript. Neither converter is used as the other's reference.
 
+[Read the 28 December 2026 results](RESULTS.md), including the missing
+font case, color differences, memory and per-input CPU medians.
+
 ## Run
 
 Use the repository's pinned external EPS fixtures with 18 Cassandra logos,

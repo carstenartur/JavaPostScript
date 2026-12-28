@@ -49,9 +49,18 @@ public final class BrowserApi {
     }
 
     @JSExport
-    public static String renderEpsPdf(String source, int budget) throws java.io.IOException {
+    public static String renderEpsPdf(String source, int budget, String fonts) throws java.io.IOException {
         if (budget <= 0 || budget > 1_000_000) throw new IllegalArgumentException("browser limits");
-        var vm = interpreter(budget);
+        if (fonts == null || fonts.isEmpty()) return epsPdf(interpreter(budget), source);
+        var provider = fontMap(fonts);
+        try {
+            return epsPdf(interpreter(budget, provider), source);
+        } finally {
+            if (provider instanceof io.github.carstenartur.postscript.HostFontMap map) map.close();
+        }
+    }
+
+    private static String epsPdf(Interpreter vm, String source) throws java.io.IOException {
         var document = eps(vm, source);
         var box = document.viewport();
         if (box.width() > 14400 || box.height() > 14400)
