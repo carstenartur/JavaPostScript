@@ -335,10 +335,15 @@ function restart() {
   clear();
   seek(debug.checked ? 0 : 100000);
 }
+let edited = false;
 function reset() {
+  edited = false;
   clear();
   stops.clear();
   filter.value = '';
+  byId('linkText').hidden = true;
+  byId('linkText').value = byId('linkStatus').textContent = '';
+  byId('local').textContent = opened?.linked ? 'Debugger link' : 'Local file';
   const raw = opened ? opened.raw : examples[example.selectedIndex];
   setProgram(raw);
   code.value = raw;
@@ -351,7 +356,7 @@ function reset() {
   if (opened?.preview) embedded.textContent = 'Save embedded ' + opened.preview.format.toUpperCase() + ' preview';
   if (opened) {
     note.hidden = false;
-    note.textContent = opened.name + ' · local file · ' +
+    note.textContent = opened.name + (opened.linked ? ' · review before running · ' : ' · local file · ') +
       (program.viewport ? 'DSC bounds' : 'default page size') +
       (opened.offset ? ' · DOS EPS · program at byte ' + opened.offset : '');
     status.textContent = 'Ready. Only run files you trust.';
@@ -400,7 +405,7 @@ code.onkeydown = event => {
   }
 };
 function changeMode() {
-  if (!opened || debug.checked) return restart();
+  if (!opened || (debug.checked && !opened.linked)) return restart();
   clear();
   status.textContent = 'Ready. Only run files you trust.';
 }
@@ -450,6 +455,9 @@ play.onclick = () => {
 };
 code.oninput = () => edit(code.value);
 function edit(raw) {
+  edited = true;
+  byId('linkText').hidden = true;
+  byId('linkText').value = byId('linkStatus').textContent = '';
   pendingFile++;
   clear();
   setProgram(raw);
@@ -464,11 +472,14 @@ function edit(raw) {
 attach({
   version:byId('version'),
   example:reset,
+  source:()=>program.raw,
+  edited:()=>edited,
   snapshot(file) {
     opened = file;
     pendingFile++;
     example.selectedIndex = examples.length;
-    debug.checked = trace.checked = profile.checked = true;
+    debug.checked = true;
+    trace.checked = profile.checked = !file.linked;
     debugControls();
     reset();
   }

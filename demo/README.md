@@ -297,3 +297,44 @@ commit is already live, a same-repository PR opened with `[live-webkit]`
 in its title also runs this check on the public URL during preview. This
 tests the PR's verification script against the published base, without
 deploying the PR. The check fails if a different revision is served.
+
+## Sharing a debugger exercise
+
+Open a program or edit it, then choose **Copy debug link**. If the browser
+blocks clipboard access, copy the displayed URL manually. The recipient
+can read the code before choosing **Step** or **Run to end**. Changing the
+engine also leaves a linked program paused. Only run code you trust.
+
+A matching built-in exercise uses a short `#lesson=` identifier. Other
+programs use percent-encoded source in `#debug=`. No remote program URL
+is fetched. A link contains source only, excluding breakpoints, file names,
+previews and execution state. Anyone with the link can read it, including
+through browser history or email. Avoid confidential material. The generator
+limits links to 8192 characters and rejects NUL bytes. Use a file for larger
+programs or if an email client truncates the link.
+
+### Classroom examples
+
+These are independent exercises covering the topics in
+[ODU CS390, Fall 2026](https://www.cs.odu.edu/~zeil/cs390/f26A/Public/turing-complete/index.html). The seven graphics
+share their topic names with the course files. For example, the random
+boxes exercise uses a fixed seed to keep debugger replay reproducible.
+To share the exact text of a course file you have permission to distribute,
+open the file and copy its debug link.
+
+- [stack](https://carstenartur.github.io/JavaPostScript/#lesson=stack), [assignment](https://carstenartur.github.io/JavaPostScript/#lesson=assignment), [double](https://carstenartur.github.io/JavaPostScript/#lesson=double), [if](https://carstenartur.github.io/JavaPostScript/#lesson=if), [ifelse](https://carstenartur.github.io/JavaPostScript/#lesson=ifelse), [absolute](https://carstenartur.github.io/JavaPostScript/#lesson=absolute), [repeat](https://carstenartur.github.io/JavaPostScript/#lesson=repeat), [loop](https://carstenartur.github.io/JavaPostScript/#lesson=loop), [for](https://carstenartur.github.io/JavaPostScript/#lesson=for), [inch](https://carstenartur.github.io/JavaPostScript/#lesson=inch)
+- [box1](https://carstenartur.github.io/JavaPostScript/#lesson=box1), [fan](https://carstenartur.github.io/JavaPostScript/#lesson=fan), [box2](https://carstenartur.github.io/JavaPostScript/#lesson=box2), [fancolor](https://carstenartur.github.io/JavaPostScript/#lesson=fancolor), [box4](https://carstenartur.github.io/JavaPostScript/#lesson=box4), [arcs](https://carstenartur.github.io/JavaPostScript/#lesson=arcs), [fanclip](https://carstenartur.github.io/JavaPostScript/#lesson=fanclip)
+
+Supply a value for x before the arithmetic and conditional fragments.
+Use `mul` for multiplication and `repeat` for counted iteration. Both
+the doubling loop and countdown need an initial operand. Replace the
+placeholders in the for-loop with numbers and an executable body.
+The two inputs to `atan` are the numerator and denominator.
+
+The browser suite checks the exercises and expected errors offline.
+For an integration check set `COURSE_TEST=true` when running
+`node demo/test.mjs http://127.0.0.1:8362/` against the built site.
+This also checks file sharing, debugging and rendering in JS and Wasm
+using the seven course files (or their inline listings if unavailable).
+The preview workflow opts in on opening a same-repository PR with
+`[cs390]` in its title. No downloaded material is published.

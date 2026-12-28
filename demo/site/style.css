@@ -104,3 +104,6 @@ dd{margin:0;text-align:right}dt{color:#47685c}
 #profileArea{margin-bottom:20px}
 #graphicsState{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(360px,100%),1fr));align-items:center}
 @media(pointer:coarse){#argument{min-height:44px}}
+
+#linkText{width:100%;box-sizing:border-box;padding:8px;margin:6px 0 12px}
+#linkStatus{overflow-wrap:anywhere}
