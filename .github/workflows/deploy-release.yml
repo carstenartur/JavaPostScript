@@ -2,7 +2,7 @@ name: JavaPostScript release
 on:
   push:
     branches: [main]
-    paths: ['demo/package-lock.json']
+    paths: ['.github/workflows/deploy-release.yml']
   workflow_dispatch:
     inputs:
       version:
@@ -145,7 +145,8 @@ jobs:
       github.ref == 'refs/heads/main' &&
       (needs.npm.result == 'success' ||
        (github.event_name == 'push' && github.run_attempt == 1 &&
-        startsWith(github.event.head_commit.message, 'Update playground to alpha.6 [promote-alpha.6] [check-live]')))
+        github.event.before == '8893117a000178409a2e2809b80283c49893c7ec' &&
+        startsWith(github.event.head_commit.message, 'Verify npm latest [promote-alpha.6]')))
     runs-on: ubuntu-24.04
     environment: release
     permissions:
@@ -179,9 +180,14 @@ jobs:
               jq -e --arg v "$VERSION" '.alpha == $v and .latest == $v'; then
               echo "Verified alpha and latest at $VERSION"
               cd "$(mktemp -d)"
-              npm install --no-audit --no-fund --ignore-scripts "$package"
+              npm install --prefer-online --no-audit --no-fund --ignore-scripts "$package"
+              npm ls --depth=0 "$package"
+              if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+                test "$(jq -r '.packages["node_modules/@carstenhammer/java-postscript"].integrity' package-lock.json)" = 'sha512-G+Va/ukbe0LCQlS5008tOgrasfriBViZWwVxB4xo+kULH9cy1sF34AZtQPcaS6U2t+Y1JgLqv1QjuDIJvcIY8g=='
+              fi
               test "$(jq -r .version "node_modules/$package/package.json")" = "$VERSION"
               node --input-type=module -e 'import {inspectEps} from "@carstenhammer/java-postscript"; if (typeof inspectEps !== "function") process.exit(1)'
+              echo "Confirmed default installation and inspectEps import for $package@$VERSION"
               exit 0
             fi
           done
