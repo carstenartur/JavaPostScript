@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import {mkdir} from 'node:fs/promises';
 import {chromium, webkit} from '../browser/node_modules/playwright/index.mjs';
 
-const [base, revision, screenshots] = process.argv.slice(2).filter(arg => arg !== '--webkit');
+const cliArgs = process.argv.slice(2);
+const webkitOnly = cliArgs.includes('--webkit-only');
+const [base, revision, screenshots] = cliArgs.filter(arg => arg !== '--webkit' && arg !== '--webkit-only');
 const url = new URL(base);
 if (revision) url.searchParams.set('revision', revision);
 if (screenshots) await mkdir(screenshots, {recursive:true});
@@ -33,11 +35,10 @@ async function exercise(type, name, mobile) {
     const noOverflow = async () => {
       const layout = await page.evaluate(() => ({
         width:document.documentElement.scrollWidth,
-        viewport:innerWidth, touch:navigator.maxTouchPoints > 0
+        viewport:innerWidth
       }));
       assert.equal(layout.viewport, viewport.width);
       assert.ok(layout.width <= layout.viewport, JSON.stringify(layout));
-      assert.equal(layout.touch, mobile);
     };
     const response = await page.goto(url.href, {waitUntil:'domcontentloaded',timeout:30000});
     assert.ok(response.ok(), 'HTTP ' + response.status());
@@ -60,7 +61,7 @@ async function exercise(type, name, mobile) {
     await use('#check');
     await wait('#problems .error','Unclosed');
     await use('#problems .error');
-    assert.equal(await code.evaluate(input => input.selectionStart), 5);
+    await page.waitForFunction(() => document.querySelector('#code').selectionStart === 5);
 
     await find('#example').selectOption({label:'Stack lab'});
     await wait('#status','Rendered');
@@ -68,10 +69,29 @@ async function exercise(type, name, mobile) {
     await use('#run');
     await wait('#drawingInfo','4 drawings');
     await image.evaluate(img => img.decode());
+    // A capabilities counter cannot prove which input reached the drawing.
+    // Listen on the actual target and require a browser-generated event.
+    const inputEvents = await image.evaluateHandle(node => {
+      const events = [];
+      node.addEventListener('touchstart', event => {
+        if (event.isTrusted && event.touches.length) events.push('touchstart');
+      }, {passive:true, once:true});
+      node.addEventListener('pointerdown', event => {
+        if (event.isTrusted) events.push('pointerdown:' + event.pointerType);
+      }, {passive:true, once:true});
+      return events;
+    });
     const box = await image.boundingBox();
     assert.ok(box.width > 200 && box.height > 200);
     await use('#image', {position:{x:box.width / 3,y:2 * box.height / 3}});
     await wait('#drawingInfo','Occurrence 3');
+    const events = await inputEvents.jsonValue();
+    await inputEvents.dispose();
+    const points = await page.evaluate(() => navigator.maxTouchPoints);
+    console.log(name, 'maxTouchPoints', points, 'preview input', events);
+    if (mobile) assert.ok(events.includes('touchstart') || events.includes('pointerdown:touch'),
+      'The drawing received no trusted touch input');
+    else assert.ok(events.includes('pointerdown:mouse'), 'The drawing received no mouse input');
     assert.equal(await find('#colors .painted').textContent(), 'rectfill');
     await find('#selection').evaluate(img => img.decode());
     assert.equal(await image.getAttribute('src'), await find('#save').getAttribute('href'));
@@ -105,8 +125,8 @@ async function exercise(type, name, mobile) {
   }
 }
 
-const cases = [[chromium,'desktop',false],[chromium,'phone-chromium',true]];
-if (process.argv.includes('--webkit')) cases.push([webkit,'phone-webkit',true]);
+const cases = webkitOnly ? [] : [[chromium,'desktop',false],[chromium,'phone-chromium',true]];
+if (webkitOnly || cliArgs.includes('--webkit')) cases.push([webkit,'phone-webkit',true]);
 for (const args of cases) {
   try {
     await exercise(...args);
