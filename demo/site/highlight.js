@@ -80,10 +80,10 @@ export function editor(input, layer) {
       }
     }
   }
-  function reveal(offset, end) {
+  function reveal(offset, end, focusEditor = true) {
     const token = byOffset.get(offset);
     if (!token) return;
-    input.focus({preventScroll:true});
+    if (focusEditor) input.focus({preventScroll:true});
     input.setSelectionRange(offset, end ?? token.end);
     const y = token.span.offsetTop;
     input.scrollTop = y - input.clientHeight / 3;

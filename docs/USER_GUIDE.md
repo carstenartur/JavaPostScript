@@ -16,6 +16,60 @@ document-core JAR alongside the application JAR.
 | Raw browser bytes | renderSvg with Uint8Array | Explicit viewport |
 | Browser raster bands | [openRasterPage and copyRasterBand](document-core.md#packed-browser-delivery-and-selected-pages) | Device dimensions in pixels and dpi, one-based pages |
 
+## Trace a drawing to its source
+
+In the [playground](https://carstenartur.github.io/JavaPostScript/), choose
+**Stack lab**, enable **Inspect drawings** and press **Render**. Select
+the lower-left square. The same instruction paints all four squares, so
+the occurrence number tells you which visit produced this one.
+[See how to navigate on a phone, check syntax and debug the selected visit](../demo/README.md).
+
+### Java 25 example for a source build
+
+Build the current checkout with `mvn compile`. The inspection API was added
+after the published 0.1.0-alpha.5 artifacts. Save the example as `Pick.java`
+and run `java -cp target/classes Pick.java` from the repository root.
+
+```java
+import io.github.carstenartur.postscript.InspectionSession;
+import io.github.carstenartur.postscript.Interpreter;
+import java.util.Set;
+
+void main() {
+    String ps = "/box { 0 0 5 5 rectfill } bind def 3 { box 10 0 translate } repeat";
+    var vm = new Interpreter(100_000);
+    var result = vm.inspect(ps, Integer.MAX_VALUE, 0, Set.of());
+    if (result.frame().failure() != null) {
+        throw new IllegalStateException(result.frame().failure());
+    }
+
+    var session = new InspectionSession(result);
+    var hits = session.at(23, 3, 1.0);
+    if (hits.isEmpty()) return;
+    var origin = session.origin(hits.getFirst());
+    System.out.println(origin.occurrence());  // 3
+    System.out.println(session.from(origin.offset()));  // [0, 1, 2]
+
+    var before = vm.debug(ps, origin.step(), -1);
+    System.out.println(before.page().drawings().size());  // 2
+}
+```
+
+The example translates by ten points after each five-point square. The
+point (23, 3) lies inside the third square. `at(x, y, unitsPerPixel)` takes
+page coordinates with positive Y upward and a positive scale for hairline
+strokes. Convert screen coordinates using the actual displayed page
+rectangle, excluding any letterboxing. Hits are zero-based indices ordered
+front to back.
+
+`from(offset)` takes the start of a token in the original Java string and
+returns drawing indices in paint order. Use `session.selection(indices)`
+for an overlay. It keeps the original clip and geometry. A generated
+instruction may have offset −1. Check `origin.calls()` for a known caller.
+Keep the session with its exact source revision and discard it after edits.
+Queries reuse the retained page. A call to `debug` replays the program, so
+time-dependent code can produce different results.
+
 ## Operate within limits
 
 The desktop CLIs default to one million input bytes, steps, decoded samples

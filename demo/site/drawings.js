@@ -25,12 +25,13 @@ export function drawingTools({image,view,source,viewport,request,jump}) {
   }
   function clear(note) {
     generation++;
+    get('showSource').onclick = null;
     selected = undefined;
     if (url) URL.revokeObjectURL(url);
     url = undefined;
     overlay.remove();
     view.trace(-1);
-    for (const id of ['nextDrawing','findAll','beforeDrawing','afterDrawing','clearDrawing']) get(id).hidden = true;
+    for (const id of ['showSource','nextDrawing','findAll','beforeDrawing','afterDrawing','clearDrawing']) get(id).hidden = true;
     info.textContent = note ?? (count + ' drawings · Click the preview or choose a source token.');
   }
   function reset(n = 0) {
@@ -54,7 +55,14 @@ export function drawingTools({image,view,source,viewport,request,jump}) {
       ' · Step ' + hit.step + group + (chain.length ? ' · ' + chain.join(' → ') : '');
     view.trace(at, hit.path.map(doc.toEditor), callers, hit.style.map(doc.toEditor));
     const target = at >= 0 ? at : callers.findLast(x => x >= 0);
-    view.reveal(target, target);
+    // On touch screens picking must not summon the keyboard or move the page.
+    const touch = matchMedia('(pointer: coarse)').matches;
+    view.reveal(target, target, !touch);
+    get('showSource').hidden = !(target >= 0);
+    get('showSource').onclick = () => {
+      view.reveal(target, target, !touch);
+      get('code').scrollIntoView({block:'center'});
+    };
     url = URL.createObjectURL(new Blob([hit.overlay],{type:'image/svg+xml'}));
     overlay.src = url;
     image.after(overlay);

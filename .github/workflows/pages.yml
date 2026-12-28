@@ -1,6 +1,11 @@
 name: Browser playground
 on:
   workflow_dispatch:
+    inputs:
+      check_live:
+        description: Check the published site in desktop and touch browsers
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths: ['demo/**', '.github/workflows/pages.yml', 'browser/package*.json', 'src/browser/**', 'src/main/java/**', 'pom.xml']
@@ -29,6 +34,7 @@ jobs:
       - run: |
           mvn -B -ntp -Pbrowser -DskipTests package
           bash demo/build.sh
+          sed -i "/^<meta charset=/a <meta name=\"revision\" content=\"$GITHUB_SHA\">" demo/site/index.html
           npm ci --prefix browser --ignore-scripts
           browser/node_modules/.bin/playwright install --with-deps chromium
           python3 -m http.server 8362 --bind 127.0.0.1 --directory demo/site &
@@ -36,6 +42,7 @@ jobs:
           trap 'kill "$server"' EXIT
           curl --retry 5 --retry-connrefused -fsS http://127.0.0.1:8362/ >/dev/null
           node demo/test.mjs http://127.0.0.1:8362/
+          node demo/check-site.mjs http://127.0.0.1:8362/ "$GITHUB_SHA"
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         if: github.ref == 'refs/heads/main'
         with:
@@ -46,6 +53,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     concurrency: github-pages
+    outputs:
+      site: ${{ steps.deployment.outputs.page_url }}
     permissions:
       pages: write
       id-token: write
@@ -55,3 +64,39 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+  check-live:
+    needs: deploy
+    if: inputs.check_live || contains(github.event.head_commit.message, '[check-live]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Verify the deployed revision on desktop and phone
+        env:
+          SITE: ${{ needs.deploy.outputs.site }}
+        run: |
+          npm ci --prefix browser --ignore-scripts
+          browser/node_modules/.bin/playwright install --with-deps chromium webkit
+          # Wait for the new Pages revision to reach the CDN before opening the browser.
+          for attempt in {1..12}; do
+            if curl -fsS --max-time 8 "$SITE?revision=$GITHUB_SHA" | grep -F "content=\"$GITHUB_SHA\"" >/dev/null; then
+              break
+            fi
+            sleep 5
+          done
+          node demo/check-site.mjs "$SITE" "$GITHUB_SHA" screenshots --webkit
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: playground-browser-views
+          path: screenshots/*.jpg
+          if-no-files-found: ignore
+          retention-days: 3

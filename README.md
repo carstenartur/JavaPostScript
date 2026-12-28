@@ -38,7 +38,9 @@ Inspect the execution and dictionary stacks and step through the multiplication.
 Use **Format** and **Check syntax** for editor assistance. Enable **Inspect
 drawings**, render and select a mark to trace the responsible operator,
 browse overlaps or debug that occurrence.
-[Playground controls and limits](demo/README.md).
+On a phone, tap **Show source** below the preview to see the selected
+instruction. [Playground guide](demo/README.md) ·
+[Java inspection example](docs/USER_GUIDE.md#trace-a-drawing-to-its-source).
 
 ## Use the standalone JAR
 

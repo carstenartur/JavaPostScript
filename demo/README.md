@@ -1,9 +1,27 @@
 # PostScript playground
 
 [Open the live editor](https://carstenartur.github.io/JavaPostScript/).
-Normal rendering uses the npm version pinned in this directory. Debug mode
-uses a TeaVM build of the source revision deployed to Pages. Both run in
+Normal rendering uses the npm version pinned in this directory. Debugging
+and drawing inspection use a TeaVM build of the source revision deployed to Pages. Both run in
 a dedicated worker on your device. Each supports JavaScript and Wasm GC.
+
+## Quick start on desktop and phone
+
+| Goal | Action | Expected result |
+| --- | --- | --- |
+| Identify a repeated drawing | Select **Stack lab**, enable **Inspect drawings**, then **Render**. Click or tap the lower-left square. | The preview reports `rectfill` on line 7, occurrence 3. |
+| Read its source on a narrow screen | Tap **Show source** below the preview. | The editor scrolls into view with the painting instruction highlighted. |
+| Find every use | Choose **All occurrences** under the preview. | All four squares are highlighted. |
+| Examine the operands | Select the lower-left square again and choose **Debug before**. | The preview contains the first two squares. The next operator is `rectfill`. |
+| Inspect the result | Choose **Step**. | The third square appears. |
+
+On phones the editor, optional stack inspector and preview are stacked.
+Selecting a mark leaves the preview in place on touch devices. Use
+**Show source** to move to the editor and tap the text to start editing.
+For thin paths or overlapping shapes, use **Browse drawings** and **Next hit**.
+If **Debug** is already on, use **Run to end** in place of **Render**.
+Opening a file or changing the inspection mode can clear the preview.
+Render again to rebuild its drawing map.
 
 ## Open a file
 
@@ -39,6 +57,17 @@ prefix. Procedures, dictionaries and executable strings can change what a
 name does. Select a problem to jump to its line and column. The list shows
 up to 100 static diagnostics plus an execution failure when available.
 The interpreter remains authoritative at run time.
+
+Try these short inputs separately. **Check syntax** never runs them.
+
+| Input | Meaning | Example fix |
+| --- | --- | --- |
+| `/box { 0 0 5 5 rectfill` | Red, the procedure is incomplete. | Add `} def`. |
+| `1 add` | Amber, a second operand appears to be missing. | Use `1 2 add`. |
+| `currentfile read A` | Analysis stops when program text may turn into input bytes. | Keep the original file unchanged and inspect it manually. |
+
+Use **Undo format** before any further edit to restore the previous text.
+Formatting clears the current trace and breakpoints, just like typing.
 
 ## Follow a drawing back to its source
 
@@ -119,6 +148,11 @@ model, document-core and SVG format carry no trace fields. An
 Geometry queries have a separate work limit and use the portable path and
 stroke implementations. The demo discards the session with its worker.
 
+The [Java inspection example](../docs/USER_GUIDE.md#trace-a-drawing-to-its-source)
+uses the same page coordinates and occurrence numbers. The
+[matched rendering report](../benchmarks/playground-rendering.md)
+records the measured scope and uncertainty.
+
 For a matched performance comparison build two clean checkouts with
 `mvn -B -ntp -Pbrowser -DskipTests clean package` on Linux. From the
 candidate checkout run `python3 benchmarks/normal_svg.py ../baseline .` with
@@ -149,3 +183,28 @@ python3 -m http.server 8362 --bind 127.0.0.1 --directory demo/site
 
 Open http://127.0.0.1:8362/ or run
 `node demo/test.mjs http://127.0.0.1:8362/` in a second terminal.
+
+To exercise source navigation in Chromium on desktop and a touch-enabled
+390 × 844 phone viewport, run this against the local server.
+
+```sh
+node demo/check-site.mjs http://127.0.0.1:8362/
+```
+
+The Pages build stamps the deployed commit in the document head. A main
+branch push with `[check-live]` in the commit message or a manual Pages
+run with **check_live** enabled verifies the published URL after deployment.
+The check uses desktop Chromium and phone profiles in Chromium and WebKit.
+It checks the commit, rendering, formatting, diagnostics, selection in both
+directions, visibility of the selected token, debugger stepping and horizontal
+overflow. The workflow retains screenshots from Stack lab for three days.
+The phone profiles emulate touch and viewport size. They do not measure
+physical device performance or the behavior of a native software keyboard.
+
+For a direct check of a deployed revision without publishing again, use
+the full SHA of the Pages build and an output directory.
+
+```sh
+browser/node_modules/.bin/playwright install chromium webkit
+node demo/check-site.mjs https://carstenartur.github.io/JavaPostScript/ "$SHA" /tmp/playground-views --webkit
+```
