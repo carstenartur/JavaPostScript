@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<fo:root xmlns:fo="http://www.w3.org/1999/XSL/Format">
+  <fo:layout-master-set>
+    <fo:simple-page-master master-name="sheet" page-width="612pt" page-height="792pt">
+      <fo:region-body/>
+    </fo:simple-page-master>
+  </fo:layout-master-set>
+  <fo:page-sequence master-reference="sheet">
+    <fo:flow flow-name="xsl-region-body" font-family="Helvetica" font-size="11pt"
+             line-height="16pt" color="#182A43">
+      <fo:block start-indent="48pt" padding-before="35pt" font-size="9pt"
+                font-weight="bold" letter-spacing="1.2pt" color="#146C64">
+        PRINT STUDIES &#160; / &#160; 01
+      </fo:block>
+      <fo:block start-indent="48pt" font-family="Times" font-size="32pt" line-height="42pt">
+        Three figures in EPS
+      </fo:block>
+      <fo:block start-indent="48pt" color="#485D72">
+        A mark, a scientific plot and a cutting path share the same printed page.
+      </fo:block>
+
+      <fo:block-container absolute-position="absolute" left="48pt" top="128pt" width="516pt"
+                          border-top="0.7pt solid #A1B8BC" padding-top="39pt">
+        <fo:block font-size="9pt" font-weight="bold" color="#146C64">01 &#160; / &#160; IDENTITY</fo:block>
+        <fo:block font-family="Times" font-size="21pt" line-height="32pt">Cassandra Collective</fo:block>
+        <fo:block end-indent="289pt" space-before="6pt">
+          Three small segments follow the open edge of the C. The EPS file also carries a TIFF
+          preview. The printed mark comes from the filled paths in the PostScript program.
+        </fo:block>
+      </fo:block-container>
+      <fo:block-container absolute-position="absolute" left="357pt" top="145pt" width="150pt">
+        <fo:block font-size="0pt" line-height="0pt">
+          <fo:external-graphic src="url(mark.eps)" content-width="144pt"/>
+        </fo:block>
+      </fo:block-container>
+
+      <fo:block-container absolute-position="absolute" left="48pt" top="311pt" width="516pt"
+                          border-top="0.7pt solid #A1B8BC" padding-top="39pt">
+        <fo:block font-size="9pt" font-weight="bold" color="#146C64">02 &#160; / &#160; SCIENCE</fo:block>
+        <fo:block font-family="Times" font-size="21pt" line-height="32pt">Matplotlib</fo:block>
+        <fo:block end-indent="289pt" space-before="6pt">
+          The blue line falls from two to one and rises to four. Embedded Type 3 fonts draw the
+          tick labels and the Greek letters in the title. The plot travels with its own glyphs.
+        </fo:block>
+      </fo:block-container>
+      <fo:block-container absolute-position="absolute" left="305pt" top="328pt" width="256pt">
+        <fo:block font-size="0pt" line-height="0pt">
+          <fo:external-graphic src="url(plot.eps)" content-width="252pt"/>
+        </fo:block>
+      </fo:block-container>
+
+      <fo:block-container absolute-position="absolute" left="48pt" top="514pt" width="516pt"
+                          border-top="0.7pt solid #A1B8BC" padding-top="39pt">
+        <fo:block font-size="9pt" font-weight="bold" color="#146C64">03 &#160; / &#160; FABRICATION</fo:block>
+        <fo:block font-family="Times" font-size="21pt" line-height="32pt">VisiCutR</fo:block>
+        <fo:block end-indent="289pt" space-before="6pt">
+          A cubic curve bends through the centre of a circle. This import example pairs an open
+          stroke with a closed contour. Both keep their thin outlines when enlarged.
+        </fo:block>
+      </fo:block-container>
+      <fo:block-container absolute-position="absolute" left="305pt" top="535pt" width="256pt">
+        <fo:block font-size="0pt" line-height="0pt">
+          <fo:external-graphic src="url(curves.eps)" content-width="252pt"/>
+        </fo:block>
+      </fo:block-container>
+
+      <fo:block-container absolute-position="absolute" left="48pt" top="713pt" width="516pt"
+                          border-top="0.7pt solid #A1B8BC" padding-top="9pt">
+        <fo:block font-size="9pt" color="#485D72" text-align-last="justify">
+          JavaPostScript &#160; / &#160; Apache FOP
+          <fo:leader leader-pattern="space"/>
+          EPS &#160; / &#160; <fo:page-number/>
+        </fo:block>
+      </fo:block-container>
+    </fo:flow>
+  </fo:page-sequence>
+</fo:root>
