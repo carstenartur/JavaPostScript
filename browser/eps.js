@@ -28,3 +28,84 @@ export function sections(bytes, directory, maxSource = 1_000_000) {
   if (length > maxSource) throw new RangeError('PostScript section exceeds ' + maxSource + ' bytes');
   return {offset,postScript:bytes.subarray(offset,offset+length),preview};
 }
+
+export function sourceText(source) {
+  if (typeof source === 'string') {
+    if (source.length > 1_000_000) throw new RangeError('PostScript input exceeds limit');
+    return source;
+  }
+  if (!(source instanceof Uint8Array)) throw new TypeError('Expected string or Uint8Array');
+  if (source.byteLength > 1_000_000) throw new RangeError('PostScript input exceeds limit');
+  // Node can widen the exact view without allocating an array of argument words.
+  if (typeof Buffer !== 'undefined' && typeof Buffer.from === 'function')
+    return Buffer.from(source.buffer, source.byteOffset, source.byteLength).toString('latin1');
+  // Do not decode as UTF-8/Windows-1252: currentfile must preserve every byte.
+  const chunks = [];
+  for (let i = 0; i < source.length; i += 8192) chunks.push(String.fromCharCode(...source.subarray(i, i + 8192)));
+  return chunks.join('');
+}
+export function fontPayload(input) {
+  const fonts = Object.entries(input ?? {});
+  if (fonts.length > 16) throw new RangeError('Too many fonts');
+  let total = 0;
+  return fonts.map(([name, bytes]) => {
+    if (!/^[A-Za-z0-9._+-]{1,128}$/.test(name) || !(bytes instanceof Uint8Array) || !bytes.length)
+      throw new TypeError('Expected a font name and sfnt bytes');
+    total += bytes.byteLength;
+    if (total > 4_000_000) throw new RangeError('Font data exceeds limit');
+    return name + ':' + bytes.length + ':' + sourceText(bytes);
+  }).join('');
+}
+
+export function colorTable(table) {
+  if (table !== undefined && (!Number.isInteger(table?.grid) || table.grid < 2 || table.grid > 21 ||
+      !(table.rgb instanceof Uint8Array) || table.rgb.length !== 3 * table.grid ** 4))
+    throw new RangeError('Invalid CMYK table');
+  return [table?.grid ?? 0, table ? sourceText(table.rgb) : ''];
+}
+
+function asBytes(text) {
+  const data = new Uint8Array(text.length);
+  for (let i=0; i<data.length; i++) {
+    const value = text.charCodeAt(i);
+    if (value > 255) throw new TypeError('Expected Latin-1 text or bytes');
+    data[i] = value;
+  }
+  return data;
+}
+
+export function unpack(source, vm) {
+  const bytes = typeof source === 'string' ? asBytes(sourceText(source)) : source;
+  const result = sections(bytes, vm.epsDirectory);
+  if (!result.postScript.length || result.postScript[0] !== 37 || result.postScript[1] !== 33)
+    throw new Error('Expected EPS program header');
+  return result;
+}
+
+export function convert(vm, source, budget, fonts) {
+  if (!Number.isSafeInteger(budget) || budget < 1 || budget > 1_000_000)
+    throw new RangeError('Invalid EPS execution budget');
+  const {postScript} = unpack(source, vm);
+  return asBytes(vm.renderEpsPdf(sourceText(postScript),budget,fonts == null ? '' : fontPayload(fonts)));
+}
+
+export async function loadWasm(wasmSource) {
+  await import('./dist/classes.wasm-runtime.js');
+  const url = new URL('./dist/postscript.wasm', import.meta.url);
+  if (wasmSource === undefined) {
+    if (typeof process !== 'undefined' && process.versions?.node && url.protocol === 'file:') {
+      const { readFile } = await import('node:fs/promises');
+      wasmSource = await readFile(url);
+    } else wasmSource = url.href;
+  }
+  const engine = await globalThis.TeaVM.wasmGC.load(wasmSource);
+  return engine;
+}
+
+/** One isolated VM and immutable color configuration for a stream of independent jobs. */
+export async function createEpsConverter({wasmSource,cmykTable}={}) {
+  const colors = colorTable(cmykTable);
+  const {exports:vm} = await loadWasm(wasmSource);
+  if (colors[0]) vm.configureEpsColors(...colors);
+  return (source,{budget=1_000_000,fonts}={}) => convert(vm,source,budget,fonts);
+}

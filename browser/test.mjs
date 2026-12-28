@@ -135,3 +135,21 @@ test('EPS boundary failures are explicit',async () => {
     await assert.rejects(convertEpsToPdf(eps,{engine,fonts:{Helvetica:new Uint8Array(1_000_001)}}),RangeError);
   }
 });
+
+test('Wasm-only converter snapshots its profile and isolates jobs and renderers', async () => {
+  const {createEpsConverter} = await import('./eps-only.js');
+  const rgb = new Uint8Array(48);
+  for (let i=0; i<48; i+=3) rgb[i] = 255;
+  const convert = await createEpsConverter({cmykTable:{grid:2,rgb}});
+  rgb.fill(0);
+  const scene = '%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 24 24\n' +
+    '1 0 0 0 setcmykcolor 0 0 24 24 rectfill showpage';
+  const red = convert(scene);
+  const plain = await convertEpsToPdf(scene,{engine:'wasm'});
+  assert.notDeepEqual(red,plain);
+  assert.match(Buffer.from(red).toString('latin1'),/1(?:\.0+)? 0(?:\.0+)? 0(?:\.0+)? rg/);
+  assert.throws(()=>convert(scene,{budget:0}),RangeError);
+  const bytes = Buffer.from('xx'+scene+'yy','latin1');
+  assert.deepEqual(convert(bytes.subarray(2,-2)),red);
+  await assert.rejects(createEpsConverter({cmykTable:{grid:2,rgb:rgb.subarray(1)}}),RangeError);
+});

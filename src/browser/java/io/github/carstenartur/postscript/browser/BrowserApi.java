@@ -37,8 +37,9 @@ public final class BrowserApi {
 
     private static io.github.carstenartur.postscript.eps.EpsReader.StreamingDocument eps(
             Interpreter vm, String source) {
-        return new io.github.carstenartur.postscript.eps.EpsReader(vm, 1_000_000)
-                .readStreaming(bytes(source, 1_000_000));
+        var reader = new io.github.carstenartur.postscript.eps.EpsReader(vm, 1_000_000);
+        return new io.github.carstenartur.postscript.eps.EpsReader.StreamingDocument(
+                source, reader.inspectProgram(bytes(source, 1_000_000)));
     }
 
     /** Inspect DSC without executing the program. */
@@ -48,13 +49,23 @@ public final class BrowserApi {
         return box.x() + "," + box.y() + "," + box.width() + "," + box.height();
     }
 
+    // Each dedicated Wasm converter owns its own static storage, separate
+    // from the shared SVG, raster and unprofiled EPS entry points.
+    private static io.github.carstenartur.postscript.CmykColorTransform epsColors;
+
+    @JSExport
+    public static void configureEpsColors(int grid, String samples) {
+        if (epsColors != null) throw new IllegalStateException("EPS colors already configured");
+        epsColors = new io.github.carstenartur.postscript.SampledCmykTransform(grid, bytes(samples, 600000));
+    }
+
     @JSExport
     public static String renderEpsPdf(String source, int budget, String fonts) throws java.io.IOException {
         if (budget <= 0 || budget > 1_000_000) throw new IllegalArgumentException("browser limits");
-        if (fonts == null || fonts.isEmpty()) return epsPdf(interpreter(budget), source);
+        if (fonts == null || fonts.isEmpty()) return epsPdf(interpreter(budget, new io.github.carstenartur.postscript.PortableTrueType(), epsColors), source);
         var provider = fontMap(fonts);
         try {
-            return epsPdf(interpreter(budget, provider), source);
+            return epsPdf(interpreter(budget, provider, epsColors), source);
         } finally {
             if (provider instanceof io.github.carstenartur.postscript.HostFontMap map) map.close();
         }
@@ -108,9 +119,15 @@ public final class BrowserApi {
 
     private static io.github.carstenartur.postscript.Interpreter interpreter(int budget,
             io.github.carstenartur.postscript.FontMetricsProvider provider) {
+        return interpreter(budget, provider, null);
+    }
+
+    private static Interpreter interpreter(int budget,
+            io.github.carstenartur.postscript.FontMetricsProvider provider,
+            io.github.carstenartur.postscript.CmykColorTransform transform) {
         return new io.github.carstenartur.postscript.Interpreter(budget,
                 provider,1000000,budget,budget,
-                new io.github.carstenartur.postscript.PortableJpegDecoder(),null,null,
+                new io.github.carstenartur.postscript.PortableJpegDecoder(),transform,null,
                 new io.github.carstenartur.postscript.PortablePathResolver(),MaskSampling.HONOR_HINT);
     }
 

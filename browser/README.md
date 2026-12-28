@@ -93,6 +93,30 @@ HiResBoundingBox or BoundingBox, at most 14,400 pt per side, up to 1,000,000
 steps and 32 MiB of vector PDF. Unsupported syntax or missing bounds rejects
 the promise. No preview codec runs. See the [examples](../examples/eps/README.md).
 
+## Reuse a profiled Wasm converter
+
+For batch conversion import the dedicated EPS entry point. This avoids
+loading the generated JavaScript interpreter beside the Wasm engine. Build
+this revision first. In a checkout use `./browser/eps-only.js`.
+
+```js
+import {createEpsConverter} from '@carstenhammer/java-postscript/eps';
+import {readFile, writeFile} from 'node:fs/promises';
+const rgb = await readFile('press-to-screen.rgb');
+const convert = await createEpsConverter({cmykTable:{grid:16,rgb}});
+for (const name of ['figure','legend']) {
+  await writeFile(name+'.pdf',convert(await readFile(name+'.eps')));
+}
+```
+
+Generate the table using [the sampling tool](../scripts/sample-cmyk.py)
+with the desired CMYK source and RGB destination profiles. The converter
+copies it once at creation. Reuse that converter for all jobs with the
+same profiles. Each call creates a new interpreter with its own budget and
+optional fonts. Drop the converter to release its Wasm instance. The PDF
+contains RGB output and does not preserve separation plates. With no table
+the existing unprofiled approximation remains in effect.
+
 ## Raster navigation in the development build
 
 The local source build adds a typed raster API. The published alpha.4

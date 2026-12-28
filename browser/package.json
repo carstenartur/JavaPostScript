@@ -15,6 +15,10 @@
       "types": "./index.d.ts",
       "import": "./index.js"
     },
+    "./eps": {
+      "types": "./eps.d.ts",
+      "import": "./eps-only.js"
+    },
     "./worker": "./worker.js",
     "./wasm": "./dist/postscript.wasm"
   },
@@ -23,6 +27,8 @@
     "index.js",
     "navigation.js",
     "eps.js",
+    "eps-only.js",
+    "eps.d.ts",
     "index.d.ts",
     "worker.js",
     "README.md",

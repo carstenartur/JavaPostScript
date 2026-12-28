@@ -21,7 +21,8 @@ RELEASE = ('https://github.com/corca-ai/wasmtex/releases/download/'
            'snapshot-29a859720813614a/wasmtex-eps-converter-0.1.0.tgz')
 SHA256 = '29a859720813614a0c89c61495fb57b7fc22233131669a98d2e1009e1df602ce'
 ENGINES = ('WasmTex', 'JavaPostScript')
-ORDER = 'ABBABAAB'
+TARGETS = (*ENGINES, 'Baseline')
+ORDER = 'ABCCBABCAACB'
 CPU_SECONDS = 4
 RSS_KIB = 512 * 1024
 WALL_SECONDS = 6
@@ -84,22 +85,24 @@ def worker(engine, source, runtime, work):
     with subprocess.Popen(cmd, preexec_fn=limits, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                           bufsize=0) as proc:
         try:
-            if not receive(proc).get('ready'):
+            setup = receive(proc)
+            if not setup.get('ready'):
                 raise ValueError(f'Could not start {engine}')
-            yield proc
+            yield proc, setup
         finally:
             proc.kill()
 
 
 def measure(source, runtime, work):
-    stats = {engine: {'warm': [], 'measured': []} for engine in ENGINES}
+    stats = {engine: {'warm': [], 'measured': []} for engine in TARGETS}
     with ExitStack() as stack:
         workers = {engine: stack.enter_context(worker(engine, source, runtime, work))
-                   for engine in ENGINES}
+                   for engine in TARGETS}
         for phase, order in [('warm', ORDER), ('measured', ORDER * 2)]:
             for side in order:
-                engine = ENGINES[0] if side == 'A' else ENGINES[1]
-                row, proc = stats[engine], workers[engine]
+                engine = TARGETS['ABC'.index(side)]
+                row, (proc, setup) = stats[engine], workers[engine]
+                row['setup'] = setup
                 if 'error' in row:
                     continue
                 try:
@@ -189,6 +192,43 @@ def report(cases):
     return '\n'.join(lines) + '\n'
 
 
+def control_report(cases):
+    lines = ['', '## Candidate versus the original JavaPostScript build', '',
+             '| Input | Baseline | CPU ratio | Elapsed ratio | RSS MiB before / after |',
+             '|---|---|---:|---:|---:|']
+    pairs = []
+    for case in cases:
+        before, after = (case['results'][name] for name in ('Baseline', 'JavaPostScript'))
+        row = '| ' + case['file'] + ' | ' + describe(before) + ' | '
+        if not (before.get('valid') and after.get('valid')):
+            lines.append(row + 'excluded | — | — |')
+            continue
+        pairs.append((before, after))
+        lines.append(row + f"{after['cpuUs']/before['cpuUs']:.4f} | "
+                     f"{after['wallUs']/before['wallUs']:.4f} | "
+                     f"{before['peakRssKiB']/1024:.2f} / {after['peakRssKiB']/1024:.2f} |")
+    lines.extend(['', f'Paired controls {len(pairs)} of {len(cases)}. Ratios below one favor the candidate.', ''])
+    if pairs:
+        for name in TARGETS:
+            rows = [case['results'][name] for case in cases]
+            setup = statistics.median(row['setup']['setupCpuUs'] for row in rows)
+            first = statistics.median(row['warm'][0]['cpuUs'] for row in rows if row['warm'])
+            lines.append(f'- {name} median adapter initialization {setup:.1f} µs, first conversion {first:.1f} µs')
+        for metric in ('cpuUs', 'wallUs', 'peakRssKiB'):
+            ratio = statistics.geometric_mean(b[metric] / a[metric] for a, b in pairs)
+            lines.append(f'- {metric} geometric ratio {ratio:.5f}')
+        for label, rows in zip(('Baseline', 'Candidate'), zip(*pairs)):
+            peak = max(row['peakRssKiB'] for row in rows) / 1024
+            lines.append(f'- {label} maximum RSS {peak:.2f} MiB')
+        for key, name in [('Baseline','Baseline'), ('JavaPostScript','Candidate')]:
+            inks = [max(x['inkError'] for x in c['results'][key]['checks'].values())
+                    for c in cases if c['file'].startswith('cassandra/')
+                    and all(c['results'][key].get('valid') for key in ('Baseline','JavaPostScript'))]
+            if inks:
+                lines.append(f'- {name} Cassandra ink error mean {statistics.mean(inks):.5f}, max {max(inks):.5f}')
+    return '\n'.join(lines) + '\n'
+
+
 def main(source, output):
     fixtures = sorted(source.rglob('*.eps'))
     for group, count in [('cassandra', 18), ('visicut', 10), ('science', 2)]:
@@ -207,7 +247,10 @@ def main(source, output):
             'node': subprocess.check_output(['node', '-v'], text=True).strip(),
             'ghostscript': subprocess.check_output(['gs', '--version'], text=True).strip(),
             'dpi': DPI, 'alphaTolerance': ALPHA_TOLERANCE, 'inkTolerance': INK_TOLERANCE,
-            'engines': ENGINES, 'warm': ORDER, 'measure': ORDER * 2, 'cases': cases}
+            'engines': TARGETS,
+            'control': digest(HERE.parents[1] / 'target/eps-baseline/browser/dist/postscript.wasm'),
+            'colors': digest(HERE.parents[1] / 'target/eps-colors.rgb'),
+            'font': digest(Path(os.environ['POSTSCRIPT_SANS'])), 'warm': ORDER, 'measure': ORDER * 2, 'cases': cases}
     print(json.dumps(data), flush=True)
     with TemporaryDirectory() as tmp:
         runtime = prepare(Path(tmp))
@@ -218,7 +261,7 @@ def main(source, output):
                 results = evaluate(fixture, runtime, Path(work))
             cases.append({'file': name, 'sha256': digest(fixture), 'results': results})
             (output / 'summary.json').write_text(json.dumps(data, indent=2) + '\n', encoding='utf8')
-    markdown = report(cases)
+    markdown = report(cases) + control_report(cases)
     (output / 'compare.md').write_text(markdown, encoding='utf8')
     print(markdown)
     if any(c['results'][ENGINES[0]].get('oracleError') for c in cases):
