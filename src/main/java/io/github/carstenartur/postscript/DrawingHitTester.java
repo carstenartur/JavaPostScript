@@ -36,7 +36,9 @@ public final class DrawingHitTester {
         if (d.raster() != null) {
             var image = d.raster();
             var m = image.imageToPage();
-            if (m.a() * m.d() == m.b() * m.c()) return false;
+            double determinant = m.a() * m.d() - m.b() * m.c();
+            // The same domain as Matrix.inverse(), including signed zero.
+            if (!Double.isFinite(determinant) || !(Math.abs(determinant) > 0)) return false;
             var local = m.inverse().apply(p.x(), p.y());
             if (!(local.x() >= 0 && local.y() >= 0 && local.x() < image.width()
                     && local.y() < image.height())) return false;

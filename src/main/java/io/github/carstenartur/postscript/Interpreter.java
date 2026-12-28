@@ -447,7 +447,8 @@ public final class Interpreter {
     public Inspection inspect(String source,int step,int resumeFrom,Set<Integer> breakpoints) {
         var state=new State(null,true);
         var frame=replay(state,source,step,resumeFrom,breakpoints);
-        return new Inspection(frame,((DrawingTrace.Recorder)state.graphics).traces());
+        var recorder=Objects.requireNonNull(state.debug.recorder, "Missing inspection recorder");
+        return new Inspection(frame,recorder.traces());
     }
 
     private DebugFrame replay(State state,String source,int step,int resumeFrom,Set<Integer> breakpoints) {

@@ -40,6 +40,13 @@ class DrawingHitTesterTest {
         assertEquals(List.of(0), ring.at(15, 0, 1));
     }
 
+    @Test void singularRasterPlacementHasNoArea() {
+        var collapsed = new Matrix(1, 2, 2, 4, 0, 0);
+        var raster = new RasterImage(1, 1, RasterImage.Format.GRAY8, new byte[]{42}, collapsed, 1);
+        var drawing = Drawing.image(raster, new Color(0, 0, 0), null);
+        assertTrue(DrawingHitTester.at(new Page(List.of(drawing)), new Point(1, 2), 1).isEmpty());
+    }
+
     @Test void transparentSamplesAndHairlines() {
         var raster = new RasterImage(2, 1, RasterImage.Format.MASK8, new byte[]{0, -1}, Matrix.identity(), 2);
         var page = new Page(List.of(Drawing.image(raster, new Color(0, 0, 0), null)));
