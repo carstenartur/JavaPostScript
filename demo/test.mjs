@@ -111,6 +111,12 @@ try {
     await waitFor('Finished');
     await page.locator('img').evaluate(img => img.decode());
     assert.equal(await page.locator("img").evaluate(img => img.naturalWidth / img.naturalHeight), 2);
+    await file('arithmetic.ps',Buffer.from('/x 25 def 10 x 1 add mul'));
+    await page.getByText('Ready. Only run files you trust.').waitFor();
+    await page.click('#run');
+    await waitFor('Finished');
+    assert.deepEqual(await page.locator('#stack li').allTextContents(), ['260']);
+    console.log('Arithmetic stack example passed',engine);
     await file('local.ps',Buffer.from('%!PS\n1 2 add'));
     await page.getByText('Ready. Only run files you trust.').waitFor();
     await page.click('#run');

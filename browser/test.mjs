@@ -153,3 +153,21 @@ test('Wasm-only converter snapshots its profile and isolates jobs and renderers'
   assert.deepEqual(convert(bytes.subarray(2,-2)),red);
   await assert.rejects(createEpsConverter({cmykTable:{grid:2,rgb:rgb.subarray(1)}}),RangeError);
 });
+
+test('URW Latin mapping covers all twelve styles without implicit substitutes', async () => {
+  const {standardLatinFonts} = await import('./eps-only.js');
+  const files = {};
+  for (const family of ['NimbusSans','NimbusRoman','NimbusMonoPS'])
+    for (const style of ['Regular','Bold','Italic','BoldItalic'])
+      files[family+'-'+style+'.otf'] = Uint8Array.of(Object.keys(files).length);
+  const fonts = standardLatinFonts(files);
+  assert.deepEqual(Object.keys(fonts),[
+    'Helvetica','Helvetica-Bold','Helvetica-Oblique','Helvetica-BoldOblique',
+    'Times-Roman','Times-Bold','Times-Italic','Times-BoldItalic',
+    'Courier','Courier-Bold','Courier-Oblique','Courier-BoldOblique']);
+  assert.equal(fonts.Helvetica,files['NimbusSans-Regular.otf']);
+  assert.equal(fonts['Courier-BoldOblique'],files['NimbusMonoPS-BoldItalic.otf']);
+  assert.deepEqual(standardLatinFonts({}),{});
+  assert.throws(()=>standardLatinFonts({'../NimbusSans-Regular.otf':fonts.Helvetica}),TypeError);
+  assert.throws(()=>standardLatinFonts({'NimbusSans-Regular.otf':new Uint8Array()}),TypeError);
+});

@@ -1,1 +1,1 @@
-export {createEpsConverter} from './eps.js';
+export {createEpsConverter, standardLatinFonts} from './eps.js';
