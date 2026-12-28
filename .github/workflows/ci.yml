@@ -19,3 +19,33 @@ jobs:
       - run: python3 scripts/check-document-core.py
       - run: mvn -B install
       - run: bash scripts/build-plugins.sh
+      - name: Prepare desktop integration tests
+        id: desktop
+        if: github.event_name == 'pull_request' && github.event.action == 'opened' && github.event.pull_request.head.repo.full_name == github.repository && contains(github.event.pull_request.title, '[desktop]')
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth libgtk-3-0t64 libasound2t64 libnss3 libgbm1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.desktop.outcome == 'success'
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Package and test the installed VSIX in VS Code
+        if: steps.desktop.outcome == 'success'
+        timeout-minutes: 12
+        run: |
+          mvn -B -ntp -Pbrowser -DskipTests package
+          npm ci --prefix browser --ignore-scripts
+          npm run copy --prefix browser
+          bash demo/build.sh
+          npm install --prefix vscode --ignore-scripts --no-package-lock --no-audit --no-fund
+          npm run build --prefix vscode
+          node --test vscode/test-host.cjs
+          npm run package --prefix vscode
+          bash integration/desktop/vscode.sh
+          browser/node_modules/.bin/playwright install --with-deps chromium
+          node vscode/test.mjs
+      - name: Test the installed ImageIO importer in Fiji
+        if: "!cancelled() && steps.desktop.outcome == 'success'"
+        timeout-minutes: 14
+        run: bash integration/desktop/fiji.sh

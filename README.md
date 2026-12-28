@@ -26,12 +26,12 @@ for workers and fonts.
 > [implementation provenance](CLEANROOM.md) and the
 > [CIDFont review](docs/CID-PROVENANCE.md).
 
-**Experimental release [0.1.0-alpha.5](https://github.com/carstenartur/JavaPostScript/releases/tag/v0.1.0-alpha.5).**
+**Experimental release [0.1.0-alpha.6](https://github.com/carstenartur/JavaPostScript/releases/tag/v0.1.0-alpha.6).**
 The interpreter supports a [subset of PostScript Levels 1–3](docs/CONFORMANCE.md).
 Test representative documents for text layout, color and geometry.
 PostScript is executable input. [Isolate untrusted jobs](SECURITY.md).
 
-**New in the source build** · [DOS EPS and previews](docs/USER_GUIDE.md#eps-programs-and-previews) ·
+**New in alpha.6** · [DOS EPS and previews](docs/USER_GUIDE.md#eps-programs-and-previews) ·
 [30 external fixtures](integration/eps/README.md) ·
 [EPS to PDF for npm](browser/README.md#convert-eps-to-pdf-in-the-development-build) ·
 [GlyphTeX and REANA](examples/eps/README.md) ·
@@ -61,13 +61,13 @@ edit the line width and render again to see the changed pixels and work per line
 ## Use the standalone JAR
 
 Install a Java 25 runtime and download
-[JavaPostScript-0.1.0-alpha.5.zip](https://github.com/carstenartur/JavaPostScript/releases/download/v0.1.0-alpha.5/JavaPostScript-0.1.0-alpha.5.zip).
+[JavaPostScript-0.1.0-alpha.6.zip](https://github.com/carstenartur/JavaPostScript/releases/download/v0.1.0-alpha.6/JavaPostScript-0.1.0-alpha.6.zip).
 Extract it into a new directory. From that directory, run the following
 commands in a POSIX shell with a trusted EPS file that has a bounding box.
 
 ```sh
 sha256sum -c SHA256SUMS
-java -cp java-postscript-0.1.0-alpha.5.jar io.github.carstenartur.postscript.render.EpsRasterCli input.eps output.png
+java -cp java-postscript-0.1.0-alpha.6.jar io.github.carstenartur.postscript.render.EpsRasterCli input.eps output.png
 ```
 
 The ZIP includes the standalone JAR, Maven POM, sources, Javadoc, npm
@@ -76,15 +76,15 @@ use the bundled POM. This alpha has not been published to Maven Central.
 
 ## Install optional Java plugins without Maven Central
 
-Download just the JAR you need from the [GitHub release](https://github.com/carstenartur/JavaPostScript/releases/tag/v0.1.0-alpha.5).
+Download just the JAR you need from the [GitHub release](https://github.com/carstenartur/JavaPostScript/releases/tag/v0.1.0-alpha.6).
 Both include the interpreter and require JDK 25. Verify the SHA-256 digest
 against SHA256SUMS. Install only in processes that handle trusted input.
 Discovery enables execution of PostScript in existing applications.
 
-- [ImageIO JAR](https://github.com/carstenartur/JavaPostScript/releases/download/v0.1.0-alpha.5/java-postscript-imageio-0.1.0-alpha.5.jar)
+- [ImageIO JAR](https://github.com/carstenartur/JavaPostScript/releases/download/v0.1.0-alpha.6/java-postscript-imageio-0.1.0-alpha.6.jar)
   — put it on the class path for ImageIO.read. For ImageJ, save it as
   plugins/JavaPostScript_ImageIO.jar. See the [ImageIO guide](java-postscript-imageio/README.md).
-- [FOP JAR](https://github.com/carstenartur/JavaPostScript/releases/download/v0.1.0-alpha.5/java-postscript-fop-0.1.0-alpha.5.jar)
+- [FOP JAR](https://github.com/carstenartur/JavaPostScript/releases/download/v0.1.0-alpha.6/java-postscript-fop-0.1.0-alpha.6.jar)
   — add to the FOP 2.12 class path for vector EPS output. See the
   [FOP guide](java-postscript-fop/README.md). Use matching versions together.
 
@@ -95,7 +95,7 @@ provides both plugins under `io.github.carstenartur` at version `0.1.0-alpha.5`.
 ## Install the browser package
 
 ```sh
-npm install --save-exact @carstenhammer/java-postscript@0.1.0-alpha.5
+npm install --save-exact @carstenhammer/java-postscript@0.1.0-alpha.6
 ```
 
 ```js

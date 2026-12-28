@@ -2,7 +2,7 @@ import ij.*;
 public class MenuTest {
   public static void main(String[] args) {
     try {
-      new ImageJ(ImageJ.NO_SHOW);
+      if (IJ.getInstance() == null) new ImageJ(ImageJ.NO_SHOW);
       String cmd = "Trusted PostScript or EPS...";
       System.out.println("ImageJ " + IJ.getVersion() + " menu " + Menus.getCommands().get(cmd));
       if (Menus.getCommands().get(cmd) == null) throw new AssertionError("Menu not installed");

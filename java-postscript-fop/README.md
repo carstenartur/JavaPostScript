@@ -14,7 +14,7 @@ Set PLUGIN to the absolute path of the downloaded or locally built JAR.
 ```sh
 export JAVA_HOME=/path/to/jdk-25
 FOP=/path/to/fop-2.12/fop
-PLUGIN=/path/to/java-postscript-fop-0.1.0-alpha.5.jar
+PLUGIN=/path/to/java-postscript-fop-0.1.0-alpha.6.jar
 CLASSPATH="$PLUGIN" "$FOP/fop" -fo document.fo -pdf document.pdf
 ```
 
@@ -32,7 +32,7 @@ From the repository root at this revision, with Maven 3.9+ and JDK 25:
 ```sh
 mvn clean install
 mvn -f java-postscript-fop/pom.xml clean verify
-PLUGIN="$PWD/java-postscript-fop/target/java-postscript-fop-0.1.0-alpha.5.jar"
+PLUGIN="$PWD/java-postscript-fop/target/java-postscript-fop-0.1.0-alpha.6.jar"
 python3 java-postscript-fop/check_cli.py "$FOP/fop" "$PLUGIN"
 ```
 

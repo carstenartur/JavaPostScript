@@ -12,7 +12,7 @@ trust boundary. See [SECURITY.md](../SECURITY.md).
 
 ## Java
 
-Put java-postscript-imageio-0.1.0-alpha.5.jar on the application class path.
+Put java-postscript-imageio-0.1.0-alpha.6.jar on the application class path.
 ImageIO.read(new File("drawing.eps")) reads the first page at 72 dpi.
 For page selection and higher resolution use the reader directly:
 
@@ -137,7 +137,7 @@ For all pages, pass zero as the last argument. If the count is unknown,
 
 ## Apache FOP and TwelveMonkeys
 
-Keep the separate [FOP converter](https://github.com/carstenartur/JavaPostScript/releases/tag/v0.1.0-alpha.5)
+Keep the separate [FOP converter](https://github.com/carstenartur/JavaPostScript/releases/tag/v0.1.0-alpha.6)
 for vector PDF output. Use matching interpreter versions when loading
 both JARs. This reader advertises image/x-eps and image/x-ps. Registering
 application/postscript would make XML Graphics Commons consider the raster
@@ -154,7 +154,7 @@ At the repository root with Maven 3.9+:
 mvn clean install
 cd java-postscript-imageio
 mvn clean verify
-JAR="$PWD/target/java-postscript-imageio-0.1.0-alpha.5.jar"
+JAR="$PWD/target/java-postscript-imageio-0.1.0-alpha.6.jar"
 java -Xmx256m -Djava.awt.headless=true -cp "$JAR" integration/Standalone.java
 python3 integration/check_fop.py "$FOP/fop" "$FOP_PLUGIN" "$JAR"
 ```

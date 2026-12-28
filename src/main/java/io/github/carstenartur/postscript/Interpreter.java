@@ -1476,7 +1476,7 @@ public final class Interpreter {
             numericVersion.set(0,'0');numericVersion.set(1,'.');numericVersion.set(2,'1');
             readOnlyObjects.add(numericVersion);
             system.put("version",numericVersion);
-            system.put("productversion","0.1.0-alpha.5");
+            system.put("productversion","0.1.0-alpha.6");
             status.put("product",system.get("product"));
             status.put("version",system.get("version"));
             // Legacy image prologs query this procedure before selecting RGB planes.

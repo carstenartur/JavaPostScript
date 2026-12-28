@@ -1,5 +1,8 @@
 name: JavaPostScript release
 on:
+  push:
+    branches: [main]
+    paths: ['docs/RELEASE-NOTES.md']
   workflow_dispatch:
     inputs:
       version:
@@ -15,11 +18,15 @@ on:
 permissions: {}
 concurrency: java-postscript-release
 env:
-  VERSION: ${{ inputs.version }}
+  VERSION: ${{ github.event_name == 'push' && '0.1.0-alpha.6' || inputs.version }}
 
 jobs:
   prepare:
-    if: github.ref == 'refs/heads/main' && github.repository == 'carstenartur/JavaPostScript'
+    if: >-
+      github.ref == 'refs/heads/main' && github.repository == 'carstenartur/JavaPostScript' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event_name == 'push' && github.run_attempt == 1 &&
+        startsWith(github.event.head_commit.message, 'Publish JavaPostScript 0.1.0-alpha.6 [github+npm]')))
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -32,16 +39,23 @@ jobs:
         with:
           persist-credentials: false
       - name: Require successful main checks for this commit before publishing
-        if: inputs.destination != 'verify'
+        if: github.event_name == 'push' || inputs.destination != 'verify'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          for workflow in ci.yml quality.yml; do
-            result=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs?branch=main&event=push&head_sha=$GITHUB_SHA" --jq '.workflow_runs[0].conclusion')
+          workflows=(ci.yml quality.yml)
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then workflows+=(pages.yml); fi
+          for workflow in "${workflows[@]}"; do
+            for n in {1..60}; do
+              result=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs?branch=main&event=push&head_sha=$GITHUB_SHA" --jq '.workflow_runs[0].conclusion // "pending"')
+              [[ "$result" == pending && "$GITHUB_EVENT_NAME" == push ]] || break
+              sleep 10
+            done
             echo "$workflow: $result"
             test "$result" = success
           done
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
@@ -58,6 +72,7 @@ jobs:
           cd target/distribution
           sha256sum -c SHA256SUMS
           echo "digest=$(sha256sum SHA256SUMS | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          echo "Release tarball integrity sha512-$(openssl dgst -sha512 -binary "carstenhammer-java-postscript-$VERSION.tgz" | openssl base64 -A)"
           npm publish "./carstenhammer-java-postscript-$VERSION.tgz" --dry-run --ignore-scripts --access public --tag alpha
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -68,7 +83,7 @@ jobs:
 
   github-release:
     needs: prepare
-    if: inputs.destination == 'github' || inputs.destination == 'both'
+    if: github.event_name == 'push' || inputs.destination == 'github' || inputs.destination == 'both'
     runs-on: ubuntu-24.04
     environment: release
     permissions:
@@ -98,7 +113,7 @@ jobs:
     needs: [prepare, github-release]
     if: >-
       always() && !cancelled() && needs.prepare.result == 'success' &&
-      (inputs.destination == 'npm' || (inputs.destination == 'both' && needs.github-release.result == 'success'))
+      (inputs.destination == 'npm' || ((github.event_name == 'push' || inputs.destination == 'both') && needs.github-release.result == 'success'))
     runs-on: ubuntu-24.04
     environment: release
     permissions:
@@ -125,6 +140,15 @@ jobs:
           sha256sum -c SHA256SUMS
           npm publish "./carstenhammer-java-postscript-$VERSION.tgz" --ignore-scripts --access public \
             --tag alpha --provenance="$PUBLIC_REPO" --registry=https://registry.npmjs.org/
+          package=@carstenhammer/java-postscript
+          expected="sha512-$(openssl dgst -sha512 -binary "carstenhammer-java-postscript-$VERSION.tgz" | openssl base64 -A)"
+          for delay in 0 2 4 8 16; do
+            sleep "$delay"
+            actual=$(npm view "$package@$VERSION" dist.integrity --prefer-online || true)
+            [[ "$actual" == "$expected" ]] && break
+          done
+          test "$actual" = "$expected"
+          echo "Verified registry integrity $actual"
       - name: Promote the published alpha to latest and verify both tags
         env:
           NPM_CONFIG_REGISTRY: https://registry.npmjs.org/
@@ -137,6 +161,10 @@ jobs:
             if npm view "$package" dist-tags --prefer-online --json |
               jq -e --arg v "$VERSION" '.alpha == $v and .latest == $v'; then
               echo "Verified alpha and latest at $VERSION"
+              cd "$(mktemp -d)"
+              npm install --no-audit --no-fund --ignore-scripts "$package"
+              test "$(jq -r .version "node_modules/$package/package.json")" = "$VERSION"
+              node --input-type=module -e 'import {inspectEps} from "@carstenhammer/java-postscript"; if (typeof inspectEps !== "function") process.exit(1)'
               exit 0
             fi
           done

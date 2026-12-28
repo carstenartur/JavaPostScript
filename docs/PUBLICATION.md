@@ -44,7 +44,7 @@ source tree with JDK 25. Verify the release checksums before using the
 following commands with an extracted ZIP and an empty output location:
 
 ```sh
-mvn install:install-file -Dfile="$RELEASE_DIR/java-postscript-0.1.0-alpha.5.jar" -DpomFile="$RELEASE_DIR/java-postscript-0.1.0-alpha.5.pom"
+mvn install:install-file -Dfile="$RELEASE_DIR/java-postscript-0.1.0-alpha.6.jar" -DpomFile="$RELEASE_DIR/java-postscript-0.1.0-alpha.6.pom"
 for plugin in fop imageio; do
   mvn -f "java-postscript-$plugin/pom.xml" org.apache.maven.plugins:maven-dependency-plugin:3.8.1:build-classpath -Dmdep.outputFile=target/deps.txt
 done
@@ -144,7 +144,7 @@ job can request an OIDC token. No stored npm token is needed.
 the source repository is public. Publishing the npm package makes the
 browser code public even if the repository is private.
 
-For a local check, run `bash scripts/prepare-alpha.sh 0.1.0-alpha.5` with
+For a local check, run `bash scripts/prepare-alpha.sh 0.1.0-alpha.6` with
 the version of your checkout, JDK 25, Maven, Node 24, Python 3.12 and jq.
 Use a fresh checkout. Set `CHROMIUM_EXECUTABLE` to an installed Chromium
 to avoid Playwright's browser and system dependency installation.

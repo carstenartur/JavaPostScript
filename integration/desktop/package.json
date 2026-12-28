@@ -1,0 +1,9 @@
+{
+  "name": "postscript-host-test",
+  "version": "0.0.1",
+  "private": true,
+  "publisher": "local",
+  "engines": {
+    "vscode": "^1.90.0"
+  }
+}
