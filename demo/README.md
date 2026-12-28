@@ -276,9 +276,11 @@ The Pages build stamps the deployed commit in the document head. A main
 branch push with `[check-live]` in the commit message or a manual Pages
 run with **check_live** enabled verifies the published URL after deployment.
 The check uses desktop Chromium and phone profiles in Chromium and WebKit.
-It checks the commit, rendering, formatting, diagnostics, selection in both
-directions, visibility of the selected token, debugger stepping and horizontal
-overflow. The workflow retains screenshots from Stack lab for three days.
+It checks the commit, pinned npm version, rendering, formatting, diagnostics,
+selection in both directions, visibility of the selected token, debugger
+stepping and horizontal overflow. It also opens a paused debugger link,
+runs the stack exercise and verifies the result of 260. The workflow retains
+screenshots from Stack lab for three days.
 The phone profiles require a trusted touch event on the preview and the
 correct drawing selection. The browser's reported maximum touch count is
 logged for diagnosis. These profiles emulate touch and viewport size.

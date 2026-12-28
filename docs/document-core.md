@@ -35,7 +35,7 @@ use straight ARGB with an optional soft mask. Interpolation is rejected for
 archival output. Axial and radial DeviceRGB shading with a unit domain and
 linear Type 2 function stays vector. Meshes, stencil clips, duplex and
 print-specific inks require the native renderer. Run the module in a worker
-and validate archival results. The source wrapper adds [raster navigation](../browser/README.md#raster-navigation-in-the-development-build) alongside SVG.
+and validate archival results. The npm API includes [raster navigation](../browser/README.md#raster-navigation) alongside SVG.
 
 The JS and Wasm modules also export
 `renderRgba(source,budget,width,height,columns,rows)` for a single page.
@@ -78,12 +78,15 @@ delegates JPEG and CCITT to the desktop package. The portable provider handles
 bounded Group 4 strips and JPEG. The JVM polygon path keeps PostScript clip and
 stroke eligibility in this repository and delegates scan conversion to the library.
 
-## Portable jobs on this branch
+<a id="portable-jobs-on-this-branch"></a>
+
+## Portable jobs
 
 The [job contract](https://github.com/carstenartur/afp/blob/f21e682dc114ad2cc00b9d7b92ec94d5b2815e75/docs/document-jobs.md)
 connects AFP and PostScript to the same portable PDF, SVG and raster targets.
-Build both projects from the paired dev/channel-adapters branches. The navigation
-and resource controls on this branch are not part of the alpha.4 release.
+JavaPostScript alpha.6 bundles the portable core for standalone use.
+The [joint reactor](../DEVELOPMENT.md) uses one matching core JAR for
+both interpreters.
 
 ```java
 var source = PostScriptSource.stream(vm, input, 612, 792);
@@ -93,7 +96,7 @@ DocumentJob.Usage usage = DocumentJob.run(source, target, limits);
 ```
 
 Use PostScriptSource.program for String input. The browser vector PDF
-entry point now emits pages directly to the sink. It retains the output
+entry point emits pages directly to the sink. It retains the output
 PDF and its resources, without building a list of all graphics models.
 
 Each target reports available operations via capabilities(). Missing
@@ -298,7 +301,7 @@ and output mass with the final run. The separate 19-case test passed in
 both JS and Wasm with identical error metrics. The nine small stroke tests
 averaged 0.2961 gray levels of error against Ghostscript in both runtimes.
 
-### Streaming and print coverage follow-up
+### Streaming and print coverage
 
 Use `streamRasterBand(columns,rows,top,count,sink)` on a prepared page
 to synchronously receive binary RGBA strings of at most 65,536 bytes.
@@ -788,8 +791,8 @@ faster transferring these bands. Browser runs overlapped other document
 checks. These samples do not establish which runtime is faster on an
 idle machine or identify a specific V8 optimization failure.
 
-See the [input and output roadmap](input-output-roadmap.md) for shared
-job lifecycle, capabilities, resource limits and semantic events.
+See [input and output contracts](input-output-roadmap.md) for the shared
+job lifecycle, capabilities, resource limits and semantic boundaries.
 
 #### Results for all seven jobs
 
@@ -932,7 +935,7 @@ resolution, input budgets, or acceptance thresholds.
 
 ### Controlled memory and backward navigation
 
-The 600 dpi rerun on this development build passed **1,250/1,250**
+The recorded 600 dpi rerun passed **1,250/1,250**
 first pages in Chromium Wasm. The original 1,000 documents and the
 additional 250 ran serially with `--compact-v8 --old-space-mib 192`.
 Median selection plus delivery was 126.90 ms and p95 was 1,325.20 ms.
@@ -1006,7 +1009,7 @@ separate profiling. No specific allocator or leak can be inferred from RSS.
 
 ### Full rerun of the seven documents
 
-The development build completed all seven jobs against freshly streamed
+The measured build completed all seven jobs against freshly streamed
 Ghostscript RGB24 output in Chromium JS and Node 24. Each document
 started once and resumed through its last page. For the six shorter jobs
 (indices 352, 703, 450, 195, 165, 160), run each with its own complete
@@ -1023,11 +1026,10 @@ the earlier JVM and Chromium Wasm results. Those two full-document
 baselines were reused. The new 1,250-document Wasm run covers first
 pages only. These populations overlap and must not be added together.
 
-### Shared SVG output
+## Shared SVG output
 
-Use the paired dev/channel-adapters source builds. The existing SVG renderer
-remains the default for specialized PostScript operations. The shared
-renderer accepts the portable Page subset. A file can contain multiple
+The dedicated SVG renderer remains the default for specialized
+PostScript operations. The shared renderer accepts the portable Page subset. A file can contain multiple
 pages. Each callback receives one complete, independent SVG.
 
 ```java

@@ -11,11 +11,11 @@ The [external checks](../integration/eps/README.md) exercise public documents.
 The [WasmTex comparison](../benchmarks/eps-interop/README.md) uses the binary
 package as an external comparator only.
 
-The TSV is an implementation and known-missing inventory, NOT an exhaustive Adobe operator
-list or a conformance percentage. Registered names include constants and delimiters.
-No entry has completed the full verification procedure.
-
-Statuses: missing, partial, implemented-unverified, verified.
+The [implementation inventory](conformance.tsv) matches all 362 names in
+the interpreter registry, including constants and delimiters. It records
+243 as `partial` and 119 as `implemented-unverified`. Neither status
+certifies full operator semantics. The inventory also supports `missing`
+and `verified` entries.
 Verification requires documented specification semantics, operand variants,
 error conditions, boundary cases and differential tests where applicable.
 The inventory test prevents registered names from silently escaping tracking.
@@ -270,13 +270,12 @@ display color space and does not preserve native ink planes.
 Run `python3 scripts/audit-reference-operators.py` (optionally `--gs PATH`).
 It reports registry status and whether each name is a native operator in the
 installed Ghostscript system dictionary. On local Ghostscript 10.05.1, the
-non-dot native set contains 344 names. The file `ghostscript-classification.tsv`
-records seven registered names and 21 other names provisionally categorized as implementation, host/device, display,
-application, or optional operators. The classification is a discovery audit,
-not an independently certified Adobe inventory; Ghostscript also implements
-some standard names as procedures. The script flags previously unseen names.
-A complete independently reviewed Adobe edition inventory and per-operator
-semantic certification remain necessary.
+non-dot native set contains 344 names. The [classification table](ghostscript-classification.tsv)
+records six registered names and 21 other names grouped as implementation,
+host/device, display, application or optional operators. Ghostscript also
+implements some standard names as procedures. The script flags previously
+unseen names. This discovery audit measures neither Adobe language coverage
+nor semantic equivalence.
 
 References:
 - Adobe PostScript Language Reference, third edition, sections 3.14 and 4.8

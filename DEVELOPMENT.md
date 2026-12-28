@@ -33,7 +33,10 @@ For standalone release builds, omit the property and use a clean checkout.
 
 JMH runs in an external JVM, with its own forks and GC profiler. Results are in target/jmh-results.json by default. Override jmh.output, jmh.forks, jmh.warmup, jmh.measurements, jmh.warmupTime and jmh.measurementTime as needed. Use a clean build for published measurements. Do not treat smoke measurements as evidence.
 
-For paired comparisons, check out baseline and candidate in separate directories and run the same Maven command in ABBA order on the same host, with distinct jmh.output paths. The existing CI comparison workflows still orchestrate checkout and aggregation separately; migration to a common local comparison driver is pending.
+For paired comparisons, run identical Maven commands from separate
+checkouts in ABBA order on one host. Use distinct `jmh.output` paths.
+The [local EPS comparison](BENCHMARKS.md) and the dedicated CI
+comparison workflows use their own workload definitions.
 
 ## Verify a change
 
@@ -43,7 +46,7 @@ run `mvn -B -Pghostscript -Dit.test=NumericDifferentialIT,ErrorDifferentialIT,De
 Some decoder checks need an explicit `-Dpostscript.testCmykProfile=/path/to/default_cmyk.icc`.
 The [corpus guide](corpus/README.md) lists additional generators. For JavaScript
 or Wasm changes follow the [Chromium test instructions](browser/README.md).
-The [publication checklist](docs/PUBLICATION.md) covers packaging and notices.
+The [distribution guide](docs/PUBLICATION.md) covers packaging and notices.
 
 For a new operator update the registry, docs/conformance.tsv and a focused
 test covering operand order, errors and budget exhaustion. Check
@@ -51,9 +54,10 @@ test covering operand order, errors and budget exhaustion. Check
 Use a small original input when adding a regression. Record the producing
 tool and license of any new binary fixture.
 
-Performance, JMH and allocation-profiling workflows are manual (`workflow_dispatch`)
-so source or documentation changes do not repeatedly run expensive benchmarks.
-Use local `mvn test` first; dispatch measurement workflows only when an explicit
-comparison is needed. Normal CI, code quality, the EPS corpus and raster reference
-checks remain automatic. A commit published with `[skip ci]` still needs the normal
-validation before merging; do not treat a skipped check as green.
+The [JMH workflow](.github/workflows/benchmarks.yml) is manually dispatched.
+The [normal rendering](.github/workflows/compare-normal-svg.yml) and
+[EPS interoperability](.github/workflows/eps-interop.yml) workflows also
+support explicit opt-in markers on same-repository pull requests.
+The [desktop checks](integration/desktop/README.md) run on opening a
+marked pull request. Ordinary CI and quality checks have separate triggers.
+A skipped workflow provides no validation evidence.

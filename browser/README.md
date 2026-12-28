@@ -14,11 +14,11 @@ The 0.1.0-alpha.6 npm package provides the JavaScript and Wasm engines.
 The optional [Java plugins for FOP and ImageIO](https://github.com/carstenartur/JavaPostScript/releases/tag/v0.1.0-alpha.6)
 are separate downloads for JVM applications.
 
-Version 0.1.0-alpha.4 includes the revised CIDFontType 0 reader. In Hex
+The CIDFontType 0 reader checks the payload length. In Hex
 `StartData`, terminate the payload with `>` and give its decoded byte count.
 A single final hex digit is padded with a zero. See the
-[CID review](https://github.com/carstenartur/JavaPostScript/blob/v0.1.0-alpha.4/docs/CID-PROVENANCE.md)
-and [AI development disclosure](https://github.com/carstenartur/JavaPostScript/blob/v0.1.0-alpha.4/AI-DEVELOPMENT.md).
+[CID review](https://github.com/carstenartur/JavaPostScript/blob/v0.1.0-alpha.6/docs/CID-PROVENANCE.md)
+and [AI development disclosure](https://github.com/carstenartur/JavaPostScript/blob/v0.1.0-alpha.6/AI-DEVELOPMENT.md).
 
 Use `@carstenhammer/java-postscript@alpha` to follow the alpha channel.
 The JavaScript and WebAssembly GC renderers share the same SVG API.
@@ -98,8 +98,8 @@ the promise. No preview codec runs. See the [examples](../examples/eps/README.md
 ## Reuse a profiled Wasm converter
 
 For batch conversion import the dedicated EPS entry point. This avoids
-loading the generated JavaScript interpreter beside the Wasm engine. Build
-this revision first. In a checkout use `./browser/eps-only.js`.
+loading the generated JavaScript interpreter beside the Wasm engine.
+The package exports this module as `@carstenhammer/java-postscript/eps`.
 
 ```js
 import {createEpsConverter} from '@carstenhammer/java-postscript/eps';
@@ -119,12 +119,14 @@ optional fonts. Drop the converter to release its Wasm instance. The PDF
 contains RGB output and does not preserve separation plates. With no table
 the existing unprofiled approximation remains in effect.
 
-## Raster navigation in the development build
+<a id="raster-navigation-in-the-development-build"></a>
 
-The local source build adds a typed raster API. The published alpha.4
-package predates this API. Use a dedicated worker per active JS module
-or Wasm instance. Use the same options with the openRasterDocument method
-of a renderer returned by createWasmRenderer().
+## Raster navigation
+
+The npm API exposes `openRasterDocument` for JavaScript and Wasm GC.
+Use a dedicated worker per active JS module or Wasm instance. The renderer
+returned by `createWasmRenderer()` accepts the same options in its
+`openRasterDocument` method.
 
 ```js
 import { openRasterDocument } from '@carstenhammer/java-postscript';
@@ -267,9 +269,9 @@ to the absolute path of a 16-node table for the four extra reference cases.
 ## Map standard Latin fonts
 
 For EPS that names Helvetica, Times or Courier without embedding a font,
-the source build provides an optional mapping for twelve URW Base 35
-OpenType faces. Provide only the files you have and need. For example,
-after building this checkout, run from the project root using Node.
+the npm package provides an optional mapping for twelve URW Base 35
+OpenType faces. This Node example uses a locally installed Nimbus Sans
+font. The package does not include font files.
 
 ```js
 import {readFile, writeFile} from 'node:fs/promises';
@@ -319,8 +321,8 @@ uses Ghostscript at 72 dpi with 4-bit text and graphics antialiasing and
 the normalized RGB error limits from GhostscriptIT. The local rehearsal
 used Liberation Sans Regular and Liberation Serif Regular.
 
-### Shared SVG source build
+### Shared SVG output
 
-The development branch also offers a [portable multipage SVG callback](../docs/document-core.md#shared-svg-output)
-in both raw TeaVM modules. It is separate from the published renderSvg
-API. Use it when the same output profile must accept AFP and PostScript.
+Both raw TeaVM modules export a [portable multipage SVG callback](../docs/document-core.md#shared-svg-output).
+It uses the common AFP and PostScript output profile. The typed npm
+`renderSvg` entry point uses the dedicated PostScript SVG renderer.

@@ -37,4 +37,4 @@ separation between specification and implementation teams.
 The Java and browser interpreters run without Ghostscript. Optional native
 benchmark harnesses link to libgs outside the distributed packages. Browser
 builds include third-party runtime components. See the [package inventory
-and publication checklist](docs/PUBLICATION.md) and [browser notices](browser/THIRD_PARTY_NOTICES.md).
+and distribution guide](docs/PUBLICATION.md) and [browser notices](browser/THIRD_PARTY_NOTICES.md).

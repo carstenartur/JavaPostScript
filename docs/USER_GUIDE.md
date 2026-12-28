@@ -14,11 +14,12 @@ document-core JAR alongside the application JAR.
 | Multi-page PostScript | PsPdfCli or renderPagesStreaming | Page device or explicit fallback in points |
 | A program fragment | PortableSvg.render | Explicit viewport |
 | Raw browser bytes | renderSvg with Uint8Array | Explicit viewport |
-| Browser raster bands | [openRasterPage and copyRasterBand](document-core.md#packed-browser-delivery-and-selected-pages) | Device dimensions in pixels and dpi, one-based pages |
+| Browser raster bands | [openRasterDocument and readBand](../browser/README.md#raster-navigation) | Device dimensions in pixels and dpi, one-based pages |
+| Browser EPS conversion | [inspectEps and convertEpsToPdf](../browser/README.md#convert-eps-to-pdf) | DSC bounding box |
 
 ## EPS programs and previews
 
-The source build reads plain DSC EPS and DOS EPS with an optional TIFF
+The EPS reader accepts plain DSC EPS and DOS EPS with an optional TIFF
 or Windows metafile preview. Both EPS CLIs use the shared reader. Use
 `EpsContainer.parse(bytes, limit)` to check a complete envelope and obtain
 the offsets and lengths of `postScript()`, `tiff()` and `wmf()`. Extract an
@@ -35,7 +36,7 @@ supported EPS syntax and rejects DSC BeginBinary and BeginData blocks.
 Programs without DSC bounds belong in a PostScript API with explicit
 dimensions.
 
-The [npm helper](../browser/README.md#convert-eps-to-pdf-in-the-development-build)
+The [npm helper](../browser/README.md#convert-eps-to-pdf)
 uses the same directory and DSC parser. [ImageIO](../java-postscript-imageio/README.md)
 decodes a TIFF thumbnail only on request and offers raw WMF bytes. Fiji
 renders a fresh calibrated image at the requested DPI. The size estimate
@@ -50,11 +51,11 @@ the lower-left square. The same instruction paints all four squares, so
 the occurrence number tells you which visit produced this one.
 [See how to navigate on a phone, check syntax and debug the selected visit](../demo/README.md).
 
-### Java 25 example for a source build
+### Java 25 inspection example
 
-Build the current checkout with `mvn compile`. The inspection API was added
-after the published 0.1.0-alpha.5 artifacts. Save the example as `Pick.java`
-and run `java -cp target/classes Pick.java` from the repository root.
+Save the example as `Pick.java`. With the alpha.6 JAR or compiled
+classes on the [class path](#using-javapostscript), run
+`java -cp "$CP" Pick.java`.
 
 ```java
 import io.github.carstenartur.postscript.InspectionSession;
@@ -98,8 +99,8 @@ time-dependent code can produce different results.
 
 ## Profile a replay
 
-Use the current source build as above. Save this example as `Profile.java`
-and run `java -cp target/classes Profile.java` with JDK 25.
+Save this example as `Profile.java` and run `java -cp "$CP" Profile.java`
+with JDK 25 and the same class path as the inspection example.
 
 ```java
 import io.github.carstenartur.postscript.ExecutionProfile;
@@ -175,8 +176,8 @@ single ASCII space after `StartData`, then the exact payload. The scanner
 also accepts a line break for compatibility. For Hex, count decoded bytes,
 end the data with `>` and allow one trailing hex digit to supply the high
 nibble of the final byte. For example, `(Hex) 2 StartData AB C>` yields
-`AB C0`. The [revised reader](CID-PROVENANCE.md) in alpha.5 rejects missing
-terminators and extra digits. The alpha.3 release predates these fixes.
+`AB C0`. The [CID reader](CID-PROVENANCE.md) rejects missing
+terminators and extra digits.
 
 The eexec operator accepts the current input, readable strings, filters
 and virtual input files. Its initial dictionary is the read-only systemdict.
@@ -374,7 +375,9 @@ for CMYK. The CLI stages archive output beside the destination and requires
 atomic replacement support. Library users writing to streams should discard
 incomplete output on failure. Validate every finished file before archival
 ingestion and visually compare it with an approved rendering. A passing file
-can still contain the wrong glyphs or colors. Browser builds produce SVG.
+can still contain the wrong glyphs or colors. The browser
+[EPS-to-PDF API](../browser/README.md#convert-eps-to-pdf) produces ordinary
+PDF. It does not apply the JVM archive policy.
 
 Run `python3 scripts/verify-pdfa.py --srgb "$SRGB" --verapdf verapdf` from the root.
 The script checks thirty-eight positive files, a deliberately ordinary PDF and two

@@ -2,7 +2,7 @@
 
 JDK 25 is required. This example resolves the two optional JARs from
 [the Maven branch](https://github.com/carstenartur/JavaPostScript/tree/maven-repository).
-The plugin coordinates are identical to the ones prepared for Central.
+The example uses version `0.1.0-alpha.5` for both plugins.
 For a fixed repository snapshot replace maven-repository in the URL with
 baa4d8ea0925a53e2c2d7eedf69d2a5c3ae330fc.
 
@@ -40,5 +40,6 @@ PY
 The example resolves third-party dependencies such as Apache FOP from
 Maven Central. For a fully offline application with preinstalled FOP,
 use the [standalone JARs](https://github.com/carstenartur/JavaPostScript/releases/tag/v0.1.0-alpha.5).
-After the same coordinates are available from Central, remove the GitHub
-repository from pom.xml or the exclusiveContent block from build.gradle.
+The [alpha.6 release](https://github.com/carstenartur/JavaPostScript/releases/tag/v0.1.0-alpha.6)
+provides newer standalone JARs. The Maven and Gradle builds in this
+directory use the versions published on the Maven branch.

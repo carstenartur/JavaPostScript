@@ -36,12 +36,16 @@ or remote runtime is needed. The host accepts a ready notification and
 bounded source offsets, with no arbitrary file or command interface.
 It ignores messages for changed or closed documents.
 
-For tests, install Playwright Chromium with the browser package and run
-`node --test vscode/test-host.cjs` and `node vscode/test.mjs`. These exercise
-host helpers and the packaged panel with a simulated VS Code message bridge.
-For a desktop smoke test, open a local file containing
-`10 10 100 100 rectfill`, run the command, inspect the square and confirm
-that the editor selects `rectfill`. Modify the original, then verify the
-next selection shows a stale snapshot notice.
+## Verification
+
+The [desktop test](../integration/desktop/README.md) installs a packaged
+VSIX in an isolated profile, opens a local PostScript file and checks that
+the debugger panel opens beside the file. The [alpha.6 test run](https://github.com/carstenartur/JavaPostScript/actions/runs/52285062456/job/161694389514)
+used VS Code 1.151.1 and extension version 0.1.0.
+
+The separate `node --test vscode/test-host.cjs` and `node vscode/test.mjs`
+checks exercise host helpers and panel interactions with a simulated
+message bridge. The latter uses Playwright Chromium from the browser
+package. The desktop smoke test does not automate every panel interaction.
 
 MIT. See the bundled license and third-party notices for the portable engine.
