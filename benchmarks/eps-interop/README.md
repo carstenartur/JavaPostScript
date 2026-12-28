@@ -22,12 +22,16 @@ Run only on this reviewed corpus in an isolated job. Both PostScript and
 external binaries are executable inputs.
 
 From the repository root with Node 24, Python 3.12, Pillow, curl, Ghostscript
-and the built browser package available, run
+and the built browser package available, use the commands below.
 
 The control is the unmodified merge of PR 240. Prepare its build in an
 empty directory. Generate a local RGB table from the same reference profiles
 used for raster evaluation. No profiles are distributed. Both JavaPostScript
-variants use the same local font for the one unembedded Helvetica request.
+variants use the same local Nimbus Sans Regular OTF for the one unembedded
+Helvetica request. This aligns the family with the Java2D mapping.
+The separate [functional suite](../../integration/eps/README.md) holds
+the engine fixed and compares Liberation Sans to Nimbus Sans. Results
+from earlier measurements with Liberation Sans use a different font.
 WasmTex uses its built-in handling. The warmed result includes any per-call
 font work. Table generation is a one-time host operation outside the timer.
 The report separates module initialization and the first warm call since
@@ -37,7 +41,7 @@ the original adapter defers its Wasm load until that call.
 mkdir -p target/eps-baseline
 git archive fc7487bb47bf9fd5097a8c6b06cd53fb3006c5e8 | tar -x -C target/eps-baseline
 (cd target/eps-baseline && mvn -B -Pbrowser -DskipTests package && node browser/build.mjs --copy-only)
-export POSTSCRIPT_SANS="$(fc-match -f '%{file}' 'Liberation Sans:style=Regular')"
+export POSTSCRIPT_SANS=/usr/share/fonts/opentype/urw-base35/NimbusSans-Regular.otf
 icc=/usr/share/color/icc/ghostscript
 time /usr/bin/python3 scripts/sample-cmyk.py "$icc/default_cmyk.icc" "$icc/default_rgb.icc" target/eps-colors.rgb
 /usr/bin/python3 -m unittest discover -s benchmarks/eps-interop

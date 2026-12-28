@@ -262,6 +262,33 @@ transform. Neither profiles nor display tables are bundled. Supply the
 same profiles used by Ghostscript for comparison. Set POSTSCRIPT_CMYK_TABLE
 to the absolute path of a 16-node table for the four extra reference cases.
 
+## Map standard Latin fonts
+
+For EPS that names Helvetica, Times or Courier without embedding a font,
+the source build provides an optional mapping for twelve URW Base 35
+OpenType faces. Provide only the files you have and need. For example,
+after building this checkout, run from the project root using Node.
+
+```js
+import {readFile, writeFile} from 'node:fs/promises';
+import {standardLatinFonts, createEpsConverter} from './browser/eps-only.js';
+const directory = '/usr/share/fonts/opentype/urw-base35/';
+const file = 'NimbusSans-Regular.otf';
+const fonts = standardLatinFonts({[file]:await readFile(directory+file)});
+const convert = await createEpsConverter();
+await writeFile('figure.pdf',convert(await readFile('figure.eps'),{fonts}));
+```
+
+The same map works with renderSvg and convertEpsToPdf. The mapping
+uses NimbusSans for Helvetica, NimbusRoman for Times and NimbusMonoPS
+for Courier. Supply Regular, Bold, Italic or BoldItalic files by basename.
+Italic maps to Oblique for Helvetica and Courier. Missing styles stay
+unmapped. The helper borrows byte arrays and validates names. Font
+decoding and size checks take place when rendering. A host may override
+an entry explicitly, for example `{...fonts, Helvetica: licensedBytes}`.
+No fonts are distributed or resolved from paths in the document. Font
+substitution can still change metrics and glyph contours.
+
 ## Supply a host font
 
 Pass a local sfnt as a Uint8Array under its exact PostScript name. The

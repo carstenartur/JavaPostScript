@@ -1,4 +1,4 @@
-export {createEpsConverter} from './eps.js';
+export {createEpsConverter, standardLatinFonts} from './eps.js';
 export interface RenderOptions {
   width: number;
   height: number;

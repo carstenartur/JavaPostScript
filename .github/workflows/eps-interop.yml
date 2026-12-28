@@ -15,6 +15,8 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && contains(github.event.pull_request.title, '[compare-wasmtex]'))
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    env:
+      POSTSCRIPT_SANS: /usr/share/fonts/opentype/urw-base35/NimbusSans-Regular.otf
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -32,7 +34,8 @@ jobs:
         id: corpus
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends ghostscript python3-pil xvfb xauth fonts-liberation fontconfig
+          sudo apt-get install -y --no-install-recommends ghostscript python3-pil xvfb xauth fonts-liberation fontconfig fonts-urw-base35
+          test -s "$POSTSCRIPT_SANS"
           /usr/bin/python3 integration/eps/fetch.py
           /usr/bin/python3 -m unittest discover -s benchmarks/eps-interop
       - name: Install local Java core
@@ -54,7 +57,6 @@ jobs:
         if: github.run_attempt == 1 && (inputs.compare || github.event.action == 'opened')
         run: |
           (cd target/eps-baseline && mvn -B -ntp -Pbrowser -DskipTests package && node browser/build.mjs --copy-only)
-          export POSTSCRIPT_SANS="$(fc-match -f '%{file}' 'Liberation Sans:style=Regular')"
           icc=/usr/share/color/icc/ghostscript
           time /usr/bin/python3 scripts/sample-cmyk.py "$icc/default_cmyk.icc" "$icc/default_rgb.icc" target/eps-colors.rgb
           /usr/bin/python3 benchmarks/eps-interop/compare.py target/eps-cases target/eps-comparison
@@ -62,9 +64,10 @@ jobs:
       - name: Check page geometry and marks on all three targets
         if: "!cancelled() && steps.engines.outcome == 'success'"
         run: |
-          export POSTSCRIPT_SANS="$(fc-match -f '%{file}' 'Liberation Sans:style=Regular')"
-          test "$(basename "$POSTSCRIPT_SANS")" = LiberationSans-Regular.ttf
+          export POSTSCRIPT_CONTROL_SANS="$(fc-match -f '%{file}' 'Liberation Sans:style=Regular')"
+          test "$(basename "$POSTSCRIPT_CONTROL_SANS")" = LiberationSans-Regular.ttf
           node integration/eps/regression.mjs
+          /usr/bin/python3 benchmarks/eps-interop/check_fonts.py
       - name: Check FOP publication workflow
         if: "!cancelled() && steps.core.outcome == 'success'"
         run: mvn -B -ntp -f java-postscript-fop/pom.xml -Deps.cases="$PWD/target/eps-cases" -Dtest=PublicationTest test

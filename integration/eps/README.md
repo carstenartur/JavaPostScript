@@ -20,8 +20,7 @@ external assets or marks. See upstream licenses and font notices.
 ## Reproduce
 
 Use a disposable Linux environment with JDK 25, Maven, Node 24, Ghostscript
-and Pillow for the system Python. Install fontconfig and the Liberation
-fonts or provide your own path to a compatible font. Treat EPS as executable input. Work from
+and Pillow for the system Python. Install fontconfig, fonts-urw-base35 and fonts-liberation. Treat EPS as executable input. Work from
 the repository root.
 
 ```sh
@@ -29,15 +28,17 @@ mvn -B -ntp install
 mvn -B -ntp -Pbrowser -DskipTests package
 node browser/build.mjs --copy-only
 /usr/bin/python3 integration/eps/fetch.py
-export POSTSCRIPT_SANS="$(fc-match -f '%{file}' 'Liberation Sans:style=Regular')"
+export POSTSCRIPT_SANS=/usr/share/fonts/opentype/urw-base35/NimbusSans-Regular.otf
+export POSTSCRIPT_CONTROL_SANS="$(fc-match -f '%{file}' 'Liberation Sans:style=Regular')"
 node integration/eps/regression.mjs
+/usr/bin/python3 benchmarks/eps-interop/check_fonts.py
 node examples/eps/test.mjs
 mvn -B -ntp -f java-postscript-fop/pom.xml -Deps.cases="$PWD/target/eps-cases" -Dtest=PublicationTest test
 ```
 
 The VisiCutR text sample requests Helvetica without embedding it. The JVM
 uses the configured Java2D fonts. The functional checks on both portable
-engines map that name to the local Liberation Sans Regular file and verify
+engines map that name to the local Nimbus Sans Regular OTF file and verify
 both glyph regions separately from the line beneath them. A second call
 without the font must fail to prevent state leaking between jobs. The
 [original measurement](../../benchmarks/eps-interop/RESULTS.md) supplied

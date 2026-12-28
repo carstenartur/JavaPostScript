@@ -109,3 +109,22 @@ export async function createEpsConverter({wasmSource,cmykTable}={}) {
   if (colors[0]) vm.configureEpsColors(...colors);
   return (source,{budget=1_000_000,fonts}={}) => convert(vm,source,budget,fonts);
 }
+
+// Map only faces the host supplied. Do not consult a filesystem, download
+// anything or synthesize missing styles. Values are borrowed until rendering.
+export function standardLatinFonts(files) {
+  const fonts = {};
+  const families = {
+    NimbusSans: ['Helvetica','Helvetica-Bold','Helvetica-Oblique','Helvetica-BoldOblique'],
+    NimbusRoman: ['Times-Roman','Times-Bold','Times-Italic','Times-BoldItalic'],
+    NimbusMonoPS: ['Courier','Courier-Bold','Courier-Oblique','Courier-BoldOblique']
+  };
+  const styles = ['Regular','Bold','Italic','BoldItalic'];
+  for (const [file,bytes] of Object.entries(files)) {
+    const match = /^(NimbusSans|NimbusRoman|NimbusMonoPS)-(Regular|Bold|Italic|BoldItalic)\.otf$/.exec(file);
+    if (!match || !(bytes instanceof Uint8Array) || bytes.length === 0)
+      throw new TypeError('Expected URW Base 35 Latin OTF filename and bytes');
+    fonts[families[match[1]][styles.indexOf(match[2])]] = bytes;
+  }
+  return fonts;
+}

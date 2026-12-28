@@ -1,6 +1,6 @@
 import * as javaScript from "./dist/postscript.js";
 import {sourceText,fontPayload,colorTable,unpack,convert,loadWasm} from './eps.js';
-export {createEpsConverter} from './eps.js';
+export {createEpsConverter, standardLatinFonts} from './eps.js';
 import { createRasterNavigator } from "./navigation.js";
 
 function args(source, options = {}) {

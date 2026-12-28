@@ -1,13 +1,15 @@
 import assert from 'node:assert/strict';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
-import { convertEpsToPdf, inspectEps } from '../../browser/index.js';
+import { convertEpsToPdf, inspectEps, standardLatinFonts } from '../../browser/index.js';
 
 const groups = JSON.parse(await readFile(new URL('./cases.json', import.meta.url)));
 const dir = 'target/eps-regression';
 const fontPath = process.env.POSTSCRIPT_SANS;
 if (!fontPath) throw Error('Set POSTSCRIPT_SANS to a local Helvetica-compatible sfnt');
-const helvetica = await readFile(fontPath);
+const mapped = standardLatinFonts({'NimbusSans-Regular.otf':await readFile(fontPath)});
+const control = process.env.POSTSCRIPT_CONTROL_SANS;
+const liberation = control ? await readFile(control) : undefined;
 console.log('For the text fixture only, map Helvetica to',fontPath);
 await mkdir(dir, {recursive:true});
 const errors = [];
@@ -33,8 +35,12 @@ for (const {group,files} of groups) {
           execFileSync('java',['-Xmx256m','-Djava.awt.headless=true','-cp','target/classes',
             'io.github.carstenartur.postscript.render.EpsPdfCli',file,out+'.pdf'],{timeout:15000});
         } else {
-          const fonts = name === 'import_eps_text.eps' ? {Helvetica:helvetica} : undefined;
+          const fonts = name === 'import_eps_text.eps' ? mapped : undefined;
           await writeFile(out+'.pdf',await convertEpsToPdf(input,{engine,fonts}));
+          if (fonts && liberation) {
+            const comparison = await convertEpsToPdf(input,{engine,fonts:{Helvetica:liberation}});
+            await writeFile(out+'.control.pdf',comparison);
+          }
           // A per-job font must never leak to the next caller or a benchmark.
           if (fonts) await assert.rejects(convertEpsToPdf(input,{engine}),
             error => String(error?.message ?? error).includes('Helvetica'));
