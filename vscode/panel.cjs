@@ -14,7 +14,7 @@ function html(template,root,cspSource) {
     .replace('src="app.js"', 'src="'+root+'app.js"')
     .replace('<option value="wasm">WebAssembly GC</option>', '')
     .replace('PostScript playground</h1>', 'PostScript debugger</h1>')
-    .replace('Edit a program and render it locally in your browser. Your code stays on this device.',
+    .replace('Edit a program and render it locally in your browser. Shared links include your source.',
       'This is a local snapshot. Run to inspect it. Changes here stay in the panel.')
     .replaceAll('href="engine/', 'href="'+root+'engine/');
 }

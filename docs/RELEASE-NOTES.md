@@ -1,4 +1,27 @@
-# JavaPostScript 0.1.0-alpha.5
+# JavaPostScript 0.1.0-alpha.6
+
+## Changes since 0.1.0-alpha.5
+
+- Read DOS EPS containers and inspect embedded previews independently of
+  rendering. The [npm API](../browser/README.md#convert-eps-to-pdf) exposes
+  EPS inspection and PDF conversion in JavaScript and Wasm, including worker
+  support and optional host font mappings. No substitute fonts are bundled.
+- Reduce memory use in EPS conversion and improve CMYK output. See the
+  [interoperability measurements](../benchmarks/eps-interop/README.md)
+  for the inputs and limits of the comparison.
+- Use the [ImageJ and Fiji importer](../java-postscript-imageio/README.md)
+  to estimate memory, choose a page or import a calibrated stack.
+  The ImageIO and FOP plugins require Java 25. Open only trusted files.
+- Explore the [playground](../demo/README.md) with formatting, diagnostics,
+  drawing selection, execution profiles and links to paused exercises.
+  The [VS Code debugger](../vscode/README.md) is a separate extension.
+- The GitHub archive contains unsigned alpha artifacts. Verify SHA256SUMS
+  after extraction. Install the matching npm build with
+  `npm install --save-exact @carstenhammer/java-postscript@0.1.0-alpha.6`.
+  This release does not publish to Maven Central.
+- OpenAI Codex assisted with development, testing and release preparation.
+
+## Previous release 0.1.0-alpha.5
 
 ## Changes since 0.1.0-alpha.4
 

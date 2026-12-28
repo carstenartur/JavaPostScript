@@ -7,11 +7,11 @@ TeaVM 0.17.1 and generates ES modules and WebAssembly GC.
 ## Install the browser package
 
 ```sh
-npm install --save-exact @carstenhammer/java-postscript@0.1.0-alpha.5
+npm install --save-exact @carstenhammer/java-postscript@0.1.0-alpha.6
 ```
 
-The 0.1.0-alpha.5 npm package provides the JavaScript and Wasm engines.
-The optional [Java plugins for FOP and ImageIO](https://github.com/carstenartur/JavaPostScript/releases/tag/v0.1.0-alpha.5)
+The 0.1.0-alpha.6 npm package provides the JavaScript and Wasm engines.
+The optional [Java plugins for FOP and ImageIO](https://github.com/carstenartur/JavaPostScript/releases/tag/v0.1.0-alpha.6)
 are separate downloads for JVM applications.
 
 Version 0.1.0-alpha.4 includes the revised CIDFontType 0 reader. In Hex
@@ -49,15 +49,17 @@ No registry publication is part of these commands. The Wasm and JS products
 are generated, not committed. The source and release archive carry separate
 license and third-party notice files.
 
-## Convert EPS to PDF in the development build
+<a id="convert-eps-to-pdf-in-the-development-build"></a>
 
-Build this checkout first. These exports are newer than the published alpha.5.
+## Convert EPS to PDF
+
+Install version 0.1.0-alpha.6 or build this checkout first.
 For Node use `readFile` from `node:fs/promises`. For a browser file picker
 use `new Uint8Array(await file.arrayBuffer())` as input.
 
 ```js
 import {readFile, writeFile} from 'node:fs/promises';
-import {inspectEps, convertEpsToPdf} from './browser/index.js';
+import {inspectEps, convertEpsToPdf} from '@carstenhammer/java-postscript';
 const source = await readFile('figure.eps');
 const {offset, viewport, preview} = inspectEps(source);
 console.log(offset, viewport, preview?.format);
@@ -271,7 +273,7 @@ after building this checkout, run from the project root using Node.
 
 ```js
 import {readFile, writeFile} from 'node:fs/promises';
-import {standardLatinFonts, createEpsConverter} from './browser/eps-only.js';
+import {standardLatinFonts, createEpsConverter} from '@carstenhammer/java-postscript/eps';
 const directory = '/usr/share/fonts/opentype/urw-base35/';
 const file = 'NimbusSans-Regular.otf';
 const fonts = standardLatinFonts({[file]:await readFile(directory+file)});

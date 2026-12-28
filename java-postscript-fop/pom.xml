@@ -2,7 +2,7 @@
   <modelVersion>4.0.0</modelVersion>
   <groupId>io.github.carstenartur</groupId>
   <artifactId>java-postscript-fop</artifactId>
-  <version>0.1.0-alpha.5</version>
+  <version>0.1.0-alpha.6</version>
   <name>JavaPostScript EPS converter for Apache FOP</name>
   <properties>
     <maven.compiler.release>25</maven.compiler.release>
