@@ -2,6 +2,10 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 npm ci --ignore-scripts --no-fund --no-audit
+node -e 'const pkg = require("./node_modules/@carstenhammer/java-postscript/package.json");
+  const expected = require("./package.json").dependencies[pkg.name];
+  if (pkg.version !== expected) throw Error("Unexpected playground engine");
+  console.log("Installed verified playground package",pkg.name,pkg.version)'
 mkdir -p site/engine
 cp -R node_modules/@carstenhammer/java-postscript/{LICENSE,THIRD_PARTY_NOTICES.md,licenses,dist,index.js,worker.js,package.json} site/engine/
 # Older releases predate the optional navigation module.

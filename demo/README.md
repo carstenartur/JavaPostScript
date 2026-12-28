@@ -1,7 +1,7 @@
 # PostScript playground
 
 [Open the live editor](https://carstenartur.github.io/JavaPostScript/).
-Normal rendering uses the npm version pinned in this directory. Debugging,
+Normal rendering uses the pinned npm package `@carstenhammer/java-postscript@0.1.0-alpha.6`. Debugging,
 drawing inspection and profiling use a TeaVM build of the source revision deployed
 to Pages. All modes run in a dedicated worker on your device and support
 JavaScript and Wasm GC.
