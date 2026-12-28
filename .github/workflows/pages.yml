@@ -31,7 +31,9 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
-      - run: |
+      - env:
+          COURSE_TEST: ${{ github.event_name == 'pull_request' && github.event.action == 'opened' && github.event.pull_request.head.repo.full_name == github.repository && contains(github.event.pull_request.title, '[cs390]') }}
+        run: |
           mvn -B -ntp -Pbrowser -DskipTests package
           bash demo/build.sh
           sed -i "/^<meta charset=/a <meta name=\"revision\" content=\"$GITHUB_SHA\">" demo/site/index.html

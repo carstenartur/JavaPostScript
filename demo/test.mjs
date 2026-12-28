@@ -1,3 +1,4 @@
+import {testLessons} from './lessons.test.mjs';
 import { chromium } from '../browser/node_modules/playwright/index.mjs';
 import assert from 'node:assert/strict';
 import './language.test.mjs';
@@ -231,6 +232,7 @@ try {
     console.log('Drawing inspection passed',engine);
   }
   for (const engine of ['js','wasm']) await testProfile(browser,process.argv[2],engine);
+  await testLessons(browser,process.argv[2]);
 } finally {
   await browser.close();
 }

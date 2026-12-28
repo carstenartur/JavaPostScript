@@ -10,7 +10,7 @@
 <a href="https://github.com/carstenartur/JavaPostScript">GitHub ↗</a></nav></header>
 <main>
 <h1>PostScript playground</h1>
-<p>Edit a program and render it locally in your browser. Your code stays on this device.
+<p>Edit a program and render it locally in your browser. Shared links include your source.
 <a href="https://github.com/carstenartur/JavaPostScript/blob/main/demo/README.md">Playground guide</a></p>
 <div class="bar">
 <input hidden type="file" id="file" accept=".ps,.eps,.epsf,application/postscript">
@@ -20,8 +20,11 @@
 <label class="toggle"><input id="debug" type="checkbox" aria-controls="controls inspector"> Debug</label>
 <label class="toggle"><input id="trace" type="checkbox" aria-controls="drawingTools"> Inspect drawings</label>
 <label class="toggle"><input id="profile" type="checkbox" aria-controls="profileArea"> Profile</label>
+<button id="share" type="button" hidden>Copy debug link</button>
 <button id="run">▶ Render</button>
 </div>
+<div id="linkStatus" role="status"></div>
+<input id="linkText" readonly hidden aria-label="Debugger link containing program text">
 <div id="fileNote" role="status" hidden></div>
 <button id="embedded" hidden></button>
 <div id="controls" hidden>
