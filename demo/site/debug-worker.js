@@ -66,6 +66,18 @@ self.onmessage = async ({data}) => {
     const api = await (renderer ??= load(data.engine));
     if (data.query) return self.postMessage({selection:selection(api,data.query)});
     const {x,y,width,height} = data.options;
+    if (data.profile) {
+      const {trigger,argument} = data.profile;
+      const result = api.profileSvg(data.source, data.step, data.resume, data.stops.join(','),
+        x,y,width,height,data.trace,trigger,argument);
+      const end = result.indexOf('\n');
+      if (end < 0 || end > 2000000) throw new Error('Invalid profile response.');
+      const {graphics,...report} = JSON.parse(result.slice(0,end));
+      const frame = unpack(result.slice(end + 1));
+      if (frame.svg.length > 4000000) throw new Error('Output exceeds the demo limit.');
+      report.svgBytes = new Blob([frame.svg]).size;
+      return self.postMessage({...frame,report,graphics,drawings:report.drawings});
+    }
     const run = data.trace ? api.traceSvg : api.inspectSvg;
     const result = run(data.source, data.step, data.resume, data.stops.join(','), x,y,width,height);
     if (data.trace) {

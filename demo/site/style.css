@@ -94,3 +94,13 @@ dd{margin:0;text-align:right}dt{color:#47685c}
   .tools .toggle{padding-inline:4px}
   .tools select,#filter,#scopes{font-size:16px}
 }
+
+#conditionTools{padding:10px 12px;border:1px solid #c9cfc5;border-radius:8px;background:#eef2ec}
+#conditionTools label{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#conditionTools select,#argument{font-size:16px;max-width:100%}
+#argument{padding:7px 10px;border:1px solid #b1c2ba;border-radius:6px;color:inherit;width:12em;font-family:monospace}
+#conditionHint{color:#425950}
+#comparison:empty{display:none}
+#profileArea{margin-bottom:20px}
+#graphicsState{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(360px,100%),1fr));align-items:center}
+@media(pointer:coarse){#argument{min-height:44px}}

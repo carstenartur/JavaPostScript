@@ -39,7 +39,13 @@ Use **Format** and **Check syntax** for editor assistance. Enable **Inspect
 drawings**, render and select a mark to trace the responsible operator,
 browse overlaps or debug that occurrence.
 On a phone, tap **Show source** below the preview to see the selected
-instruction. [Playground guide](demo/README.md) ·
+instruction.
+
+Enable **Profile** and select **Profile lab** to follow a memory peak to
+its source, inspect font substitutions and compare two renders. **Pin baseline**,
+edit the line width and render again to see the changed pixels and work per line.
+[Profiling guide](demo/README.md#profile-a-program) ·
+[Playground guide](demo/README.md) ·
 [Java inspection example](docs/USER_GUIDE.md#trace-a-drawing-to-its-source).
 
 ## Use the standalone JAR

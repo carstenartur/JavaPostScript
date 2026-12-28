@@ -396,6 +396,23 @@ public final class BrowserApi {
     }
 
     @JSExport
+    public static String profileSvg(String source, int step, int resume, String stops,
+            double x, double y, double width, double height, boolean trace, String trigger, String argument) {
+        preview = null;
+        var offsets = debugStops(source, stops, width, height);
+        var condition = new io.github.carstenartur.postscript.ExecutionProfile.Condition(
+                io.github.carstenartur.postscript.ExecutionProfile.Trigger.valueOf(trigger), argument);
+        var profile = interpreter(100000).profile(source, step, resume, offsets, trace, condition);
+        var output = debugOutput(profile.frame(), x, y, width, height, true);
+        if (trace) {
+            var inspection = new Interpreter.Inspection(profile.frame(), profile.drawings());
+            preview = new DrawingPreview(inspection,
+                    new io.github.carstenartur.postscript.render.Viewport(x, y, width, height));
+        }
+        return ProfileOutput.header(profile) + output;
+    }
+
+    @JSExport
     public static String pickDrawing(double x, double y, double pixel) {
         return DrawingPreview.indices(preview.session().at(x, y, pixel));
     }
