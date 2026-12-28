@@ -1,9 +1,8 @@
 # Local EPS adapters
 
-These are integration examples in this checkout. Neither requires changes
-to an upstream installation to run the tests. Build the browser package
-first. Replace the relative browser import with the package name when
-using a release that includes the EPS helpers.
+The examples run locally without changing an upstream installation.
+Their relative imports use a local browser build. Applications using
+alpha.6 can import the EPS helpers from `@carstenhammer/java-postscript`.
 
 For named fonts that the EPS omits, supply the optional `fonts` map as
 described in the [browser API](../../browser/README.md#supply-a-host-font).

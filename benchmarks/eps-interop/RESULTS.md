@@ -1,14 +1,27 @@
 # EPS conversion on one Linux CPU
 
+## Measured results with font mapping
+
+In the [PR 242 measurement](https://github.com/carstenartur/JavaPostScript/actions/runs/52279350280/job/161675475425)
+all 30 inputs passed for WasmTex and both JavaPostScript builds. The
+geometric mean of the per-file warmed median CPU time ratios was 4.96%
+for JavaPostScript relative to WasmTex. Peak process RSS was 98.05 MiB
+and 95.1 MiB respectively. The two JavaPostScript builds had the same
+Nimbus Sans font. WasmTex used its own font handling. These figures
+apply to the measured EPS workload and include changes beyond fonts.
+See the [comparison and control results](https://github.com/carstenartur/JavaPostScript/pull/242).
+
+## Historical baseline without a font mapping
+
 [PR 240, measurement job](https://github.com/carstenartur/JavaPostScript/actions/runs/52271237204/job/161648534932)
 ran on 28 December 2026 on the proposed merge tree
 `c91127e59cb3016589694f88bae1440046d33501` at head
 `37d3b8cd2f21087ff463ae25ca7ef39b707f6031`. The timing step passed.
 A separate regression check in the same job detected missing Helvetica
-in the two portable renderers. The later font mapping fix has functional
-tests only. These numbers belong to the initial tree.
+in the two portable renderers. The figures below describe that initial
+tree and exclude the later font mapping.
 
-## Findings
+### Baseline findings
 
 JavaPostScript used 5.82% of WasmTex's CPU time by geometric mean of the
 29 per-file median ratios. The maximum measured process RSS on the paired

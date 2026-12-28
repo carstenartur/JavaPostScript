@@ -7,7 +7,23 @@ Use the project DOI when referring to JavaPostScript across versions.
 Hammer, Carsten. *JavaPostScript* [Software]. Zenodo.
 [https://doi.org/10.5281/zenodo.25680025](https://doi.org/10.5281/zenodo.25680025)
 
-## Version 0.1.0-alpha.4
+## Version 0.1.0-alpha.6
+
+Hammer, Carsten. (2026). *JavaPostScript* (v0.1.0-alpha.6) [Software].
+[GitHub release](https://github.com/carstenartur/JavaPostScript/releases/tag/v0.1.0-alpha.6),
+commit `f33cad869f7745f3b2a1005e68242dba7bb05af4`.
+
+```bibtex
+@misc{hammer2026javapostscriptalpha6,
+  author = {Hammer, Carsten},
+  title = {{JavaPostScript}},
+  year = {2026},
+  note = {Software, version 0.1.0-alpha.6},
+  url = {https://github.com/carstenartur/JavaPostScript/releases/tag/v0.1.0-alpha.6}
+}
+```
+
+## Historical citation for 0.1.0-alpha.4
 
 Use this citation for results obtained with the
 [GitHub release](https://github.com/carstenartur/JavaPostScript/releases/tag/v0.1.0-alpha.4).

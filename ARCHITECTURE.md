@@ -35,7 +35,17 @@ without buffering the entire font program. Type1Cipher remains independent
 of both the lexical cursor and the input representation.
 
 ## Decisions and limitations
-The current single Maven module uses package boundaries; split core and adapters into artifacts before publishing if consumers require a java.base-only module. Avoid premature service registries. Paths are stored in page coordinates; strokes retain the painting CTM so anisotropic scaling can be represented. Singular strokes are rejected; normal hairline strokes use device-width painting (SVG non-scaling stroke and Java2D zero width), while geometry uses a nominal one-point outline. Rendering is not yet a hardened sandbox: geometry complexity, output size and time need dedicated budgets. Java2D currently bounds pixel allocation only. The opcode registry dispatches instructions. EpsReader parses DSC metadata. The integration tests compare representative output with Ghostscript. Structured errors and complete graphics semantics remain open. Do not copy implementation code from historical iText or Ghostscript.
+The main Maven build includes document-core and the JVM renderers.
+FOP and ImageIO are separate Maven projects. Each plugin JAR bundles
+the interpreter. The [joint reactor](DEVELOPMENT.md) instead shares one
+document-core JAR between AFP and JavaPostScript.
+
+Paths use page coordinates. Strokes retain the painting CTM for anisotropic
+scaling. Singular strokes are rejected. Hairlines use device-width painting
+in SVG and Java2D and a nominal one-point outline for geometry. The
+[conformance notes](docs/CONFORMANCE.md) describe device and error limits.
+The interpreter's operation and allocation limits do not isolate untrusted
+jobs. See [host controls](SECURITY.md).
 
 ## Streaming input and bounded decoding
 
@@ -142,9 +152,8 @@ objects, streams and cross references for both modes. No ICC file access or
 veraPDF dependency enters the portable core. The CLI stages archive files and
 the host chooses whether and when to validate them. See the [archive guide](docs/USER_GUIDE.md#archive-output-on-the-jvm).
 
-The largest remaining coupling is in Interpreter.State. Separate font resource
-resolution and device configuration next, keeping save/restore, access checks and
-resource budgets explicit at each boundary.
+`Interpreter.State` coordinates font resolution, device configuration,
+save and restore, access checks and resource budgets for a single job.
 
 BinaryObjectReader now owns record boundaries, byte order, cycles and shared
 storage. Its Runtime interface delegates allocation, name lookup, procedure

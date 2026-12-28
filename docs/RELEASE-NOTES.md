@@ -23,7 +23,7 @@
 
 ## Previous release 0.1.0-alpha.5
 
-## Changes since 0.1.0-alpha.4
+### Changes since 0.1.0-alpha.4
 
 - The [ImageIO reader](../java-postscript-imageio/README.md) handles textual
   EPS and multi-page PS. ImageJ users can install the same JAR as
@@ -35,9 +35,8 @@
   Each JAR also works as a direct download. No Maven Central setup is needed.
   Use JDK 25 and trusted documents only. Automatic discovery can execute
   PostScript. Read the [security guidance](../SECURITY.md).
-- Install the matching JavaScript and Wasm package with
-  `npm install --save-exact @carstenhammer/java-postscript@0.1.0-alpha.5`.
-  It reports the new product version. JVM plugins are separate.
+- The matching npm release was `@carstenhammer/java-postscript@0.1.0-alpha.5`.
+  JVM plugins were distributed separately.
 - OpenAI Codex assisted with development, testing and release preparation.
 
 ## Previous release 0.1.0-alpha.4
@@ -48,40 +47,39 @@ WebAssembly GC. It supports a documented subset of PostScript. Review
 
 [Zenodo archive for v0.1.0-alpha.4](https://doi.org/10.5281/zenodo.25681621) · [Citation guide](../CITATION.md)
 
-## Changes since 0.1.0-alpha.3
+### Changes since 0.1.0-alpha.3
 
 - Replaced the CIDFontType 0 data readers using Adobe Technical Note 5014.
   Hex `StartData` requires a final `>`, pads an odd last digit and rejects
   incorrect lengths and invalid characters. Check the decoded byte count
   if previously accepted input now fails. Use the CIDInit scope when
   defining the font. See the [input guide](USER_GUIDE.md).
-- Validate all absolute SubrMap boundaries before extracting subroutines.
+- The reader validates all absolute SubrMap boundaries before extracting subroutines.
   The [CID provenance review](CID-PROVENANCE.md) explains the evidence,
   implementation decisions and limits.
-- Document [AI-assisted development](../AI-DEVELOPMENT.md), the
+- The release documented [AI-assisted development](../AI-DEVELOPMENT.md), the
   [implementation history](../CLEANROOM.md) and expectations for contributors.
-- GitHub and npm use the same tested browser tarball. Install it with
-  `npm install --save-exact @carstenhammer/java-postscript@0.1.0-alpha.4`.
-  This release uses the npm `alpha` channel and skips Maven Central.
+- GitHub and npm used the same tested alpha.4 browser tarball.
+  The release used the npm `alpha` channel and skipped Maven Central.
   PostScript `version` remains `0.1`. Use `systemdict /productversion get`
   for the build version.
 
-## Also new for npm users since 0.1.0-alpha.2
+### Changes for npm users since 0.1.0-alpha.2
 
-- [Open local PS and EPS files](../demo/README.md) in the playground. Set
+- The [playground](../demo/README.md) added local PS and EPS files. Users can set
   multiple breakpoints, follow repeated calls and inspect every active
   procedure and dictionary. The debugger preserves call sites on errors.
 - Java callers can pass multiple offsets to `Interpreter.debug`. The original
   overload remains available. The experimental `DebugFrame` record constructor
   now includes calls, scopes and a breakpoint-hit flag.
 
-## Scope
+### Scope of the alpha.4 release
 
 - Standalone builds include the shared MIT document-core code. Applications
   combining AFP and JavaPostScript should use the [joint reactor](../DEVELOPMENT.md).
 - Browser clients can try packed raster strips and vector PDF via the
-  [raw exports](document-core.md). The npm wrapper exposes SVG. The
-  experimental exports are outside its typed API.
+  [raw exports](document-core.md). The alpha.4 npm wrapper exposed SVG.
+  The [alpha.6 API](../browser/README.md) also supports raster navigation and EPS-to-PDF conversion.
 - JVM previews can opt into polygon scan conversion and bounded surface
   reuse. FAST PNG can encode exact palettes and matches across adjacent
   rows. File sizes may increase on individual inputs.
@@ -136,15 +134,7 @@ and [conformance](CONFORMANCE.md) for remaining implementation limits.
 
 ## Build evidence
 
-Generate fresh evidence for each release following the [publication checklist](PUBLICATION.md).
-Keep the evidence outside version control. Start with the generated
-`target/rehearsal.md` and add the reviewed results and limitations. In `target/release-evidence.md`,
-record the two SHA-256 values as Markdown rows, replacing HASH below with the
-corresponding 64 lowercase hexadecimal digits.
-
-    | Java JAR | `HASH` |
-    | npm tarball | `HASH` |
-
-Run `python3 scripts/check-release-evidence.py` and attach the reviewed
-report to the matching release. Include tool versions, test results,
-reference deviations and limitations. Rebuild and sign the final version.
+The [distribution guide](PUBLICATION.md#release-evidence) describes how
+the verification tools check the Java JAR, npm tarball and both plugins.
+The [alpha.6 desktop checks](https://github.com/carstenartur/JavaPostScript/actions/runs/52285062456/job/161694389514)
+covered an installed VSIX and the ImageIO importer in Fiji.

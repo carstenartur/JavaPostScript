@@ -1,6 +1,6 @@
 # JavaPostScript
 
-Development branch · [Portable SVG comparison at 600 dpi](docs/svg-comparison.md) and [shared document jobs](docs/document-core.md).
+[Portable SVG comparison at 600 dpi](docs/svg-comparison.md) · [Shared document jobs](docs/document-core.md)
 
 [![CI](https://github.com/carstenartur/JavaPostScript/actions/workflows/ci.yml/badge.svg)](https://github.com/carstenartur/JavaPostScript/actions/workflows/ci.yml)
 [![Raster reference](https://github.com/carstenartur/JavaPostScript/actions/workflows/raster-reference.yml/badge.svg)](https://github.com/carstenartur/JavaPostScript/actions/workflows/raster-reference.yml)
@@ -10,7 +10,7 @@ Development branch · [Portable SVG comparison at 600 dpi](docs/svg-comparison.m
 [![Cite](https://img.shields.io/badge/Cite-CFF_1.2.0-blue)](CITATION.md)
 
 Render EPS and PostScript to PNG, SVG or PDF on the JVM. In a browser,
-use JavaScript or WebAssembly GC for SVG and, in the development build,
+use JavaScript or WebAssembly GC for SVG, raster navigation and
 EPS-to-PDF conversion. All targets use
 the same Java interpreter. See the [API guide](docs/USER_GUIDE.md)
 for multi-page documents and the [browser examples](browser/README.md)
@@ -33,7 +33,7 @@ PostScript is executable input. [Isolate untrusted jobs](SECURITY.md).
 
 **New in alpha.6** · [DOS EPS and previews](docs/USER_GUIDE.md#eps-programs-and-previews) ·
 [30 external fixtures](integration/eps/README.md) ·
-[EPS to PDF for npm](browser/README.md#convert-eps-to-pdf-in-the-development-build) ·
+[EPS to PDF for npm](browser/README.md#convert-eps-to-pdf) ·
 [GlyphTeX and REANA](examples/eps/README.md) ·
 [Apache FOP publication](java-postscript-fop/README.md) ·
 [VS Code debugger](vscode/README.md) ·
@@ -70,8 +70,8 @@ sha256sum -c SHA256SUMS
 java -cp java-postscript-0.1.0-alpha.6.jar io.github.carstenartur.postscript.render.EpsRasterCli input.eps output.png
 ```
 
-The ZIP includes the standalone JAR, Maven POM, sources, Javadoc, npm
-archive and CycloneDX inventories. For [local Maven installation](docs/USER_GUIDE.md#local-maven-installation),
+The ZIP includes the standalone JAR, both plugin JARs, Maven POM, sources,
+Javadoc, npm archive and four CycloneDX inventories. For [local Maven installation](docs/USER_GUIDE.md#local-maven-installation),
 use the bundled POM. This alpha has not been published to Maven Central.
 
 ## Install optional Java plugins without Maven Central
@@ -107,13 +107,13 @@ const svg = renderSvg('0 .4 .8 setrgbcolor 5 5 90 40 rectfill',
 
 The [npm package](https://www.npmjs.com/package/@carstenhammer/java-postscript)
 requires Node.js 22 or later for Node use. Use `@carstenhammer/java-postscript@alpha`
-to follow the alpha channel. For low-level raster strips and PDF exports,
-see the [experimental source APIs](docs/document-core.md).
+to follow the alpha channel. An unversioned installation follows `latest`.
+The [browser guide](browser/README.md) covers the typed API and worker entry point.
 
 ## Convert your first EPS
 
 Use JDK 25 and Maven 3.9 or later. Run these commands in a POSIX shell
-after cloning the repository. The standalone JAR includes the shared MIT
+from a directory where you can clone the repository. The standalone JAR includes the shared MIT
 [document-core sources](docs/document-core.md). Conversion needs neither
 a sibling checkout nor a Ghostscript installation.
 
@@ -150,9 +150,9 @@ using the streaming API described in the [user guide](docs/USER_GUIDE.md).
 | --- | --- | --- |
 | JVM preview | EpsRasterCli or Java2DRenderer | Java2D is the default. POLYGON is an opt-in preview. |
 | JVM document | PsPdfCli or PdfRenderer | PDF/A-2b requires a trusted sRGB profile and validation. |
-| Browser or worker | npm renderSvg | This is the typed JavaScript API for SVG. |
-| Browser raster, shared SVG and PDF | [Experimental raw exports](docs/document-core.md) | Build from source. See [typed raster navigation](browser/README.md#raster-navigation-in-the-development-build). |
-| Portable document conversion | [Job lifecycle, capabilities and budgets](docs/document-core.md#portable-jobs-on-this-branch) | Development branch. Use matching AFP and JavaPostScript source builds. |
+| Browser or worker | [npm API](browser/README.md) | `renderSvg`, `openRasterDocument` and `convertEpsToPdf` support JavaScript and Wasm GC. |
+| Shared SVG and low-level PDF | [Raw TeaVM exports](docs/document-core.md) | Separate from the typed npm API. |
+| Portable document conversion | [Job lifecycle, capabilities and budgets](docs/document-core.md#portable-jobs) | AFP and JavaPostScript share the document-core page contract. |
 | JVM with AFP | [Shared library build](DEVELOPMENT.md) | Build both thin JARs with one copy of document-core. |
 
 ## Rendering at 600 dpi
@@ -178,7 +178,7 @@ pair on page two fails the nonblank gate. See the
 | Select variable font axes | [Embedded fonts](docs/USER_GUIDE.md#variable-truetype-fonts) |
 | Preview a process or spot plate | [Duplex and plates](docs/USER_GUIDE.md#duplex-and-vector-plates) |
 | Use JavaScript, WebAssembly or a worker | [Browser guide](browser/README.md) |
-| Review the unsigned packages | [Pre-release notes](docs/RELEASE-NOTES.md) and [publication checks](docs/PUBLICATION.md) |
+| Review the unsigned packages | [Release notes](docs/RELEASE-NOTES.md) and [distribution guide](docs/PUBLICATION.md) |
 | Check language support | [Compatibility](COMPATIBILITY.md) and [conformance](docs/CONFORMANCE.md) |
 | Build, test or contribute | [Developer guide](DEVELOPMENT.md), [architecture](ARCHITECTURE.md) and [contributing](CONTRIBUTING.md) |
 | Reproduce measurements | [Benchmarks](BENCHMARKS.md) and [performance](PERFORMANCE.md) |
@@ -189,13 +189,12 @@ pair on page two fails the nonblank gate. See the
 Hammer, Carsten. *JavaPostScript* [Software]. Zenodo.
 [https://doi.org/10.5281/zenodo.25680025](https://doi.org/10.5281/zenodo.25680025)
 
-This DOI covers all archived versions. For reproducible results, cite the
-specific release you used. For [0.1.0-alpha.4](https://doi.org/10.5281/zenodo.25681621),
-see the [citation guide and BibTeX example](CITATION.md).
+The project DOI covers multiple versions. For reproducible results, see
+the [alpha.6 citation and BibTeX example](CITATION.md#version-010-alpha6).
 
 ## Licensing
 
 Original source is under the [MIT License](LICENSE). Browser bundles include
 third-party runtime code. Keep the [notices](browser/THIRD_PARTY_NOTICES.md)
 with the generated files. See [provenance](CLEANROOM.md) and the
-[distribution checklist](docs/PUBLICATION.md) for what each artifact includes.
+[distribution guide](docs/PUBLICATION.md) for what each artifact includes.

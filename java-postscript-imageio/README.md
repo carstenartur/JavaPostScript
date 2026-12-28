@@ -47,7 +47,7 @@ class Example {
 
 The reader recognizes textual %!PS, %! followed by a space and bare %!
 headers. EPS requires the Adobe EPSF header and a DSC BoundingBox.
-The source build also recognizes DOS EPS containers and isolates their
+The alpha.6 reader recognizes DOS EPS containers and isolates their
 PostScript section before reading DSC and rendering. The input limit covers
 the whole file including the preview. DSC binary/data blocks inside the
 program are unsupported. For PS, all pages use the document
@@ -82,15 +82,18 @@ the first TIFF image to 2 million pixels and 65,535 pixels per axis.
 A malformed preview can fail separately from rendering a valid program.
 
 `getTiffPreview(0)` and `getWmfPreview(0)` return independent byte arrays,
-empty if absent. WMF is available only as raw bytes. These APIs require a
-build of this revision. Tests generate their own DOS headers, programs
+empty if absent. WMF is available only as raw bytes. These APIs ship in
+alpha.6. Tests generate their own DOS headers, programs
 and TIFF images in memory under the project's MIT license.
 
 ## ImageJ 1.x and Fiji
 
-1. Build the shaded JAR from this checkout using the commands below.
-   The source changes for DOS EPS, size estimates and page selection
-   require this build.
+The [desktop integration run](https://github.com/carstenartur/JavaPostScript/actions/runs/52285062456/job/161694389514)
+loaded the plugin in Fiji with ImageJ2 2.18.0 and the ImageJ 1.54p legacy
+UI on Java 25. It checked the stack, page selection, pixels and calibration.
+
+1. Download the [alpha.6 ImageIO JAR](https://github.com/carstenartur/JavaPostScript/releases/download/v0.1.0-alpha.6/java-postscript-imageio-0.1.0-alpha.6.jar)
+   or build the shaded JAR using the commands below.
 2. Copy the JAR to `plugins/JavaPostScript_ImageIO.jar` under the ImageJ
    or Fiji installation. Keep the underscore for plugin discovery.
    Start the application with JDK 25. Check the actual running Java version

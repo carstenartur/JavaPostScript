@@ -12,5 +12,6 @@ Generate chronological SVG charts (one per benchmark, parameter set and metric):
 Requires Python 3 and Matplotlib. The supplied order defines the x-axis.
 Missing measurements are gaps, not zeros. JMH score errors are shown when finite.
 Time and allocation are separate charts, with original JMH units.
-CI currently publishes single-run smoke charts; a persistent full-run history
-and automated same-runner comparisons are follow-up work.
+The [JMH workflow](../.github/workflows/benchmarks.yml) stores the result
+JSON and environment details. The plotting command uses the result files
+supplied on its command line.
