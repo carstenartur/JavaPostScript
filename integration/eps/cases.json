@@ -1,0 +1,233 @@
+[
+  {
+    "group": "cassandra",
+    "repository": "Cassandra-Collective/.github",
+    "revision": "69d045d62ae767916e6de346d4491c9e9c340db4",
+    "files": [
+      {
+        "path": "brand/eps/cassandra-compact-black.eps",
+        "name": "cassandra-compact-black.eps",
+        "size": 147366,
+        "blob": "8b124baba7de1626c6fa22d47bf39d4e2ad7f282",
+        "box": [0, -0.0009, 929.8, 200.0018]
+      },
+      {
+        "path": "brand/eps/cassandra-compact-on-dark.eps",
+        "name": "cassandra-compact-on-dark.eps",
+        "size": 149917,
+        "blob": "9b4a617da0ad238aaec0a515f83d8f41f10540cf",
+        "box": [0, -0.0009, 929.8, 200.0018]
+      },
+      {
+        "path": "brand/eps/cassandra-compact-on-light.eps",
+        "name": "cassandra-compact-on-light.eps",
+        "size": 151658,
+        "blob": "733c28662d6f157ac87d99493f8dba62fd5f99f0",
+        "box": [0, -0.0009, 929.8, 200.0018]
+      },
+      {
+        "path": "brand/eps/cassandra-compact-white.eps",
+        "name": "cassandra-compact-white.eps",
+        "size": 53460,
+        "blob": "1c68de9d97f14353270bfbce271245186927702e",
+        "box": [0, -0.0009, 929.8, 200.0018]
+      },
+      {
+        "path": "brand/eps/cassandra-horizontal-black.eps",
+        "name": "cassandra-horizontal-black.eps",
+        "size": 150278,
+        "blob": "78f9a65b403d3ef4e6b3d96fe991831b3909be00",
+        "box": [0, -0.0009, 851, 200.0018]
+      },
+      {
+        "path": "brand/eps/cassandra-horizontal-on-dark.eps",
+        "name": "cassandra-horizontal-on-dark.eps",
+        "size": 153130,
+        "blob": "ac159721b61b8b7313501633c8c2bfb8ed90b146",
+        "box": [0, -0.0009, 851, 200.0018]
+      },
+      {
+        "path": "brand/eps/cassandra-horizontal-on-light.eps",
+        "name": "cassandra-horizontal-on-light.eps",
+        "size": 155057,
+        "blob": "a64dcdc4170e73c1336d911b82e868f2d403f9fd",
+        "box": [0, -0.0009, 851, 200.0018]
+      },
+      {
+        "path": "brand/eps/cassandra-horizontal-white.eps",
+        "name": "cassandra-horizontal-white.eps",
+        "size": 62229,
+        "blob": "4da95ff0cb9d30bc962fba0ae573612a16f6a51e",
+        "box": [0, -0.0009, 851, 200.0018]
+      },
+      {
+        "path": "brand/eps/cassandra-mark-black.eps",
+        "name": "cassandra-mark-black.eps",
+        "size": 413454,
+        "blob": "ed13d9b7e965d969dce88d9dbf7d49928cd15612",
+        "box": [0, -0.0023, 488.96, 512.0046]
+      },
+      {
+        "path": "brand/eps/cassandra-mark-on-dark.eps",
+        "name": "cassandra-mark-on-dark.eps",
+        "size": 415904,
+        "blob": "02d36277381744d89edce1b5692309c15b7a7fa5",
+        "box": [0, -0.0023, 488.96, 512.0046]
+      },
+      {
+        "path": "brand/eps/cassandra-mark-on-light.eps",
+        "name": "cassandra-mark-on-light.eps",
+        "size": 418221,
+        "blob": "8a62cdc572a943909cd8fbc4d860882be07b2d41",
+        "box": [0, -0.0023, 488.96, 512.0046]
+      },
+      {
+        "path": "brand/eps/cassandra-mark-red-figure-on-dark.eps",
+        "name": "cassandra-mark-red-figure-on-dark.eps",
+        "size": 416244,
+        "blob": "98b034bceda885f9304e4def61690624d02da201",
+        "box": [0, -0.0023, 488.96, 512.0046]
+      },
+      {
+        "path": "brand/eps/cassandra-mark-red-figure-on-light.eps",
+        "name": "cassandra-mark-red-figure-on-light.eps",
+        "size": 418232,
+        "blob": "336cdfeb3c880864bf9862687f48e48fdfb246c4",
+        "box": [0, -0.0023, 488.96, 512.0046]
+      },
+      {
+        "path": "brand/eps/cassandra-mark-white.eps",
+        "name": "cassandra-mark-white.eps",
+        "size": 36535,
+        "blob": "dfc0c8405706fd8250a5f4771e49543e5d3f476c",
+        "box": [0, -0.0023, 488.96, 512.0046]
+      },
+      {
+        "path": "brand/eps/cassandra-stacked-black.eps",
+        "name": "cassandra-stacked-black.eps",
+        "size": 166458,
+        "blob": "05e6860139a8a8f53743c1a06b3a69cdd31c8dd3",
+        "box": [0, 0, 472.8, 382.3211]
+      },
+      {
+        "path": "brand/eps/cassandra-stacked-on-dark.eps",
+        "name": "cassandra-stacked-on-dark.eps",
+        "size": 167328,
+        "blob": "d7551f7381e517bbb98ee768234c500b05a28b2a",
+        "box": [0, 0, 472.8, 382.3211]
+      },
+      {
+        "path": "brand/eps/cassandra-stacked-on-light.eps",
+        "name": "cassandra-stacked-on-light.eps",
+        "size": 170662,
+        "blob": "08fa68d2552dead96ed367543efb578f4ffe975d",
+        "box": [0, 0, 472.8, 382.3211]
+      },
+      {
+        "path": "brand/eps/cassandra-stacked-white.eps",
+        "name": "cassandra-stacked-white.eps",
+        "size": 61159,
+        "blob": "032af6fdbd9cfabbaea4c38592eca09f952ee163",
+        "box": [0, 0, 472.8, 382.3211]
+      }
+    ]
+  },
+  {
+    "group": "visicut",
+    "repository": "dbambus/VisiCutR",
+    "revision": "b9a5cfff86bfe5ee3a986417c88d0881e1efcbb9",
+    "files": [
+      {
+        "path": "tests/java_parity/import_eps_bbox_offset/drawing.eps",
+        "name": "import_eps_bbox_offset.eps",
+        "size": 154,
+        "blob": "b30d8a1cce143d89a97002c3a71dcc49307a6e93",
+        "box": [100, 200, 200, 120]
+      },
+      {
+        "path": "tests/java_parity/import_eps_curves/drawing.eps",
+        "name": "import_eps_curves.eps",
+        "size": 181,
+        "blob": "e4d232205cc0fb4b5ba4163bd28a6993ad14aadc",
+        "box": [0, 0, 200, 120]
+      },
+      {
+        "path": "tests/java_parity/import_eps_dash/drawing.eps",
+        "name": "import_eps_dash.eps",
+        "size": 138,
+        "blob": "3475d27422cd6419c6f8af68410b31e8f4f81f24",
+        "box": [0, 0, 200, 120]
+      },
+      {
+        "path": "tests/java_parity/import_eps_fill_only/drawing.eps",
+        "name": "import_eps_fill_only.eps",
+        "size": 145,
+        "blob": "fb656f600f38e3cc9a1a578467079b08d5701464",
+        "box": [0, 0, 200, 120]
+      },
+      {
+        "path": "tests/java_parity/import_eps_hires_bbox/drawing.eps",
+        "name": "import_eps_hires_bbox.eps",
+        "size": 200,
+        "blob": "87def6696eafb30ea06bc8d738d4f782c1d0f12c",
+        "box": [10.5, 10.5, 140, 70]
+      },
+      {
+        "path": "tests/java_parity/import_eps_lines/drawing.eps",
+        "name": "import_eps_lines.eps",
+        "size": 217,
+        "blob": "7a9c531cdc503bb0c0e306f77b4d260f0805e427",
+        "box": [0, 0, 200, 120]
+      },
+      {
+        "path": "tests/java_parity/import_eps_linewidth_zero/drawing.eps",
+        "name": "import_eps_linewidth_zero.eps",
+        "size": 162,
+        "blob": "1d1e3fc29c1516957a90c1f46d15634920b73e41",
+        "box": [0, 0, 200, 120]
+      },
+      {
+        "path": "tests/java_parity/import_eps_procedure_loop/drawing.eps",
+        "name": "import_eps_procedure_loop.eps",
+        "size": 200,
+        "blob": "03e731b3776dbe4a1e03b4472835b72bbd53b8a7",
+        "box": [0, 0, 200, 120]
+      },
+      {
+        "path": "tests/java_parity/import_eps_text/drawing.eps",
+        "name": "import_eps_text.eps",
+        "size": 186,
+        "blob": "42be404db6387d835d29f300136f6c82f08062ce",
+        "box": [0, 0, 200, 120]
+      },
+      {
+        "path": "tests/java_parity/import_eps_transform/drawing.eps",
+        "name": "import_eps_transform.eps",
+        "size": 256,
+        "blob": "bb1803c41229f1b36d0cde9a36bbf535fdd9653e",
+        "box": [0, 0, 200, 120]
+      }
+    ]
+  },
+  {
+    "group": "science",
+    "repository": "corca-ai/wasmtex",
+    "revision": "1e9267bf2b724dac810e40ce43fb4e666d1bdbb1",
+    "files": [
+      {
+        "path": "packages/eps-converter/test/fixtures/type3.eps",
+        "name": "type3.eps",
+        "size": 13924,
+        "blob": "1bbd4c6ee5ad10f733be6339f88b7d329cfee6e5",
+        "box": [0, 0, 216, 144]
+      },
+      {
+        "path": "packages/eps-converter/test/fixtures/type42.eps",
+        "name": "type42.eps",
+        "size": 68353,
+        "blob": "1e9365cdb836344df0557fb372abadb1e0aafc60",
+        "box": [0, 0, 216, 144]
+      }
+    ]
+  }
+]

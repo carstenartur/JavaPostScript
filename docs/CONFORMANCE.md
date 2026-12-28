@@ -1,6 +1,16 @@
 # PostScript Level 3 conformance
 
-Reference: Adobe PostScript Language Reference, third edition (1999).
+The language reference is the Adobe PostScript Language Reference, third edition (1999).
+
+The DOS EPS envelope follows Adobe's [Encapsulated PostScript File Format
+Specification 3.0](https://printtechnologies.org/standards/files/epsf_spec_v3_0.pdf#page=23),
+section 5.2, table 1. The reader validates little-endian offsets, lengths,
+exclusive TIFF or WMF sections and the optional XOR checksum. Support for
+the envelope is independent of operators and data blocks in the program.
+The [external checks](../integration/eps/README.md) exercise public documents.
+The [WasmTex comparison](../benchmarks/eps-interop/README.md) uses the binary
+package as an external comparator only.
+
 The TSV is an implementation and known-missing inventory, NOT an exhaustive Adobe operator
 list or a conformance percentage. Registered names include constants and delimiters.
 No entry has completed the full verification procedure.

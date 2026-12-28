@@ -26,6 +26,65 @@ public final class BrowserApi {
                 target,DocumentJob.Limits.DEFAULT).pages();
     }
 
+    /** Validate the directory without sending a potentially large TIFF to TeaVM. */
+    @JSExport
+    public static String epsDirectory(String prefix, int size) {
+        var file = io.github.carstenartur.postscript.eps.EpsContainer.parseHeader(bytes(prefix, 30), size);
+        return file.postScript().offset() + "," + file.postScript().length() + ","
+                + file.tiff().offset() + "," + file.tiff().length() + ","
+                + file.wmf().offset() + "," + file.wmf().length();
+    }
+
+    private static io.github.carstenartur.postscript.eps.EpsReader.StreamingDocument eps(
+            Interpreter vm, String source) {
+        return new io.github.carstenartur.postscript.eps.EpsReader(vm, 1_000_000)
+                .readStreaming(bytes(source, 1_000_000));
+    }
+
+    /** Inspect DSC without executing the program. */
+    @JSExport
+    public static String epsBounds(String source) {
+        var box = eps(interpreter(1_000_000), source).viewport();
+        return box.x() + "," + box.y() + "," + box.width() + "," + box.height();
+    }
+
+    @JSExport
+    public static String renderEpsPdf(String source, int budget, String fonts) throws java.io.IOException {
+        if (budget <= 0 || budget > 1_000_000) throw new IllegalArgumentException("browser limits");
+        if (fonts == null || fonts.isEmpty()) return epsPdf(interpreter(budget), source);
+        var provider = fontMap(fonts);
+        try {
+            return epsPdf(interpreter(budget, provider), source);
+        } finally {
+            if (provider instanceof io.github.carstenartur.postscript.HostFontMap map) map.close();
+        }
+    }
+
+    private static String epsPdf(Interpreter vm, String source) throws java.io.IOException {
+        var document = eps(vm, source);
+        var box = document.viewport();
+        if (box.width() > 14400 || box.height() > 14400)
+            throw new IllegalArgumentException("EPS page exceeds 14400 points");
+        var page = new io.github.carstenartur.postscript.render.PostScriptPage(
+                document.interpret(vm), box.width(), box.height());
+        var out = new java.io.ByteArrayOutputStream();
+        var pdf = new io.github.carstenartur.document.pdf.PdfDocument(out, null, null, null, 32L << 20);
+        DocumentJob.run(sink -> sink.accept(new CroppedPage(page, box.x(), box.y())),
+                pdf, DocumentJob.Limits.DEFAULT);
+        return out.toString(java.nio.charset.StandardCharsets.ISO_8859_1);
+    }
+
+    private record CroppedPage(io.github.carstenartur.document.Page page, double x, double y)
+            implements io.github.carstenartur.document.Page {
+        @Override public double width() { return page.width(); }
+        @Override public double height() { return page.height(); }
+        @Override public void replay(Canvas canvas) throws java.io.IOException {
+            // The portable page flips PostScript's y axis about its height.
+            canvas.transform(1, 0, 0, 1, -x, y);
+            page.replay(canvas);
+        }
+    }
+
     /** Binary strings transport raw ICC and ID bytes. Returns a binary PDF string.
      * Use null for both parameters for ordinary PDF. */
     @JSExport

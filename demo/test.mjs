@@ -117,8 +117,24 @@ try {
     await waitFor('Finished');
     assert.deepEqual(await page.locator('#stack li').allTextContents(), ['3']);
     await file('binary.eps',Buffer.from([0xc5,0xd0,0xd3,0xc6]));
-    await page.getByText(/Binary files are unsupported/).waitFor();
+    await page.getByText(/Truncated DOS EPS header/).waitFor();
     assert.equal(await page.inputValue('#code'), '%!PS\n1 2 add');
+    const bytes = Buffer.from(source,'latin1');
+    const header = Buffer.alloc(30);
+    header.writeUInt32BE(0xc5d0d3c6);
+    header.writeUInt32LE(30,4);
+    header.writeUInt32LE(bytes.length,8);
+    header.writeUInt32LE(30+bytes.length,20);
+    header.writeUInt32LE(4,24);
+    header.writeUInt16LE(0xffff,28);
+    await file('wrapped.eps',Buffer.concat([header,bytes,Buffer.from([73,73,42,0])]));
+    await page.getByText(/DOS EPS · program at byte 30/).waitFor();
+    assert.equal(await page.inputValue('#code'),source.replaceAll('\r\n','\n'));
+    assert.match(await page.locator('#embedded').innerText(),/TIFF/);
+    await page.click('#run');
+    await waitFor('Finished');
+    await page.locator('#image').evaluate(img => img.decode());
+    assert.match(await page.locator('#bounds').textContent(),/100 × 50/);
     console.log('File, stack and breakpoint tests passed',engine);
   }
   await page.setViewportSize({width: 375, height: 812});

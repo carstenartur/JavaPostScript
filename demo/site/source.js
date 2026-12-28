@@ -45,11 +45,15 @@ function bounds(raw) {
 
 export async function readProgram(file) {
   if (!/\.(?:ps|eps|epsf)$/i.test(file.name)) throw new Error('Choose a .ps, .eps or .epsf file.');
-  if (file.size > 262144) throw new Error('File exceeds the 256 KiB playground limit.');
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  if (bytes.includes(0) || bytes[0] === 0xc5) throw new Error('Open textual PostScript or EPS. Binary files are unsupported.');
+  if (file.size > 16 * 1024 * 1024) throw new Error('File exceeds the 16 MiB container limit.');
+  const input = new Uint8Array(await file.arrayBuffer());
+  const {sections,isDos} = await import('./engine/debug/eps.js');
+  const directory = isDos(input) ? (await import('./engine/debug/postscript.js')).epsDirectory : undefined;
+  const {postScript:bytes,preview,offset} = sections(input,directory,262144);
+  if (bytes.includes(0)) throw new Error('Binary PostScript content is unsupported.');
   let raw = '';
   for (let i=0; i<bytes.length; i+=8192) raw += String.fromCharCode(...bytes.subarray(i,i+8192));
   if (!raw.trim()) throw new Error('The selected file is empty.');
-  return raw;
+  if (offset && !raw.startsWith('%!PS-Adobe-')) throw new Error('Missing EPS program header.');
+  return {raw,preview,offset};
 }

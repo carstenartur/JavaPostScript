@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { renderSvg, createWasmRenderer, openRasterDocument } from './index.js';
+import { inspectEps, convertEpsToPdf, renderSvg, createWasmRenderer, openRasterDocument } from './index.js';
 const options = { width: 40, height: 40, budget: 100000 };
 const wasm = await createWasmRenderer();
 const examples = {
@@ -91,3 +91,47 @@ for (const [kind,open] of [['js',openRasterDocument],['wasm',wasm.openRasterDocu
     open(source,opts).close();
   });
 }
+
+const eps = '%!PS-Adobe-3.0 EPSF-3.0\r\n%%BoundingBox: (atend)\r\n%%EndComments\r\n' +
+  '12 -8 16 24 rectfill showpage\r\n%%Trailer\r\n%%BoundingBox: 12 -8 28 16\r\n%%EOF\n';
+test('EPS envelope preserves byte offsets, ignores executable-looking preview bytes', async () => {
+  const postScript = Buffer.from(eps);
+  const preview = Buffer.from('not_a_real_operator');
+  const header = Buffer.alloc(30);
+  header.writeUInt32BE(0xc5d0d3c6);
+  header.writeUInt32LE(30,4);
+  header.writeUInt32LE(postScript.length,8);
+  header.writeUInt32LE(30+postScript.length,12);
+  header.writeUInt32LE(preview.length,16);
+  header.writeUInt16LE(0xffff,28);
+  const source = Buffer.concat([header,postScript,preview]);
+  const info = inspectEps(source);
+  assert.deepEqual(info.viewport,{x:12,y:-8,width:16,height:24});
+  assert.equal(info.offset,30);
+  assert.equal(info.preview.format,'wmf');
+  assert.equal(Buffer.compare(info.preview.bytes,preview),0);
+  assert.equal(Buffer.compare(info.postScript,postScript),0);
+  for (const engine of ['js','wasm']) {
+    const pdf = await convertEpsToPdf(source,{engine});
+    assert.ok(pdf instanceof Uint8Array);
+    const text = Buffer.from(pdf).toString('latin1');
+    assert.match(text,/^%PDF-/);
+    assert.match(text,/%%EOF\s*$/);
+    assert.doesNotMatch(text,/not_a_real_operator/);
+    await assert.rejects(convertEpsToPdf(source.subarray(0,-1),{engine}));
+    await assert.rejects(convertEpsToPdf(eps,{engine,budget:1}));
+  }
+});
+test('EPS boundary failures are explicit',async () => {
+  assert.throws(()=>inspectEps('showpage'));
+  for (const bad of ['showpage',eps+'\u2603',eps.replace('28 16','12 16'),
+      eps.replace('28 16','30000 16'),new Uint8Array(16*1024*1024+1)]) {
+    await assert.rejects(convertEpsToPdf(bad));
+  }
+  await assert.rejects(convertEpsToPdf(eps,{engine:'native'}));
+  await assert.rejects(convertEpsToPdf(eps,{budget:0}));
+  for (const engine of ['js','wasm']) {
+    await assert.rejects(convertEpsToPdf(eps,{engine,fonts:{'bad:name':new Uint8Array(1)}}),TypeError);
+    await assert.rejects(convertEpsToPdf(eps,{engine,fonts:{Helvetica:new Uint8Array(1_000_001)}}),RangeError);
+  }
+});

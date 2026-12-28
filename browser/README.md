@@ -49,6 +49,50 @@ No registry publication is part of these commands. The Wasm and JS products
 are generated, not committed. The source and release archive carry separate
 license and third-party notice files.
 
+## Convert EPS to PDF in the development build
+
+Build this checkout first. These exports are newer than the published alpha.5.
+For Node use `readFile` from `node:fs/promises`. For a browser file picker
+use `new Uint8Array(await file.arrayBuffer())` as input.
+
+```js
+import {readFile, writeFile} from 'node:fs/promises';
+import {inspectEps, convertEpsToPdf} from './browser/index.js';
+const source = await readFile('figure.eps');
+const {offset, viewport, preview} = inspectEps(source);
+console.log(offset, viewport, preview?.format);
+const pdf = await convertEpsToPdf(source, {engine: 'wasm', budget: 1_000_000});
+await writeFile('figure.pdf', pdf);
+```
+
+The default engine is `js`. The async helper caches one Wasm instance per
+module on demand. An explicit `createWasmRenderer(bytes)` supplies a synchronous
+`convertEpsToPdf(source, {budget})` on that instance. Conversion executes on the
+calling thread. For a responsive browser use the package worker with
+`{id, operation:'epsToPdf', source, engine, options:{budget,fonts}}`. It transfers
+`{id,pdf}` or reports `{id,error}`. Terminate the worker to cancel.
+
+For a standard font referenced by name only, pass an explicit local file
+using the [same mapping as SVG](#supply-a-host-font). For example, to map
+Helvetica to a compatible sfnt in Node, use
+
+```js
+const fonts = {Helvetica: await readFile(process.env.POSTSCRIPT_SANS)};
+const pdfWithText = await convertEpsToPdf(source, {engine: 'wasm', fonts});
+```
+
+The mapping belongs to one conversion. A missing font raises an error.
+Embedded Type 3 and Type 42 fonts do not need a local replacement.
+Check glyph geometry before relying on any substitute for print.
+
+Inputs are Latin-1 text or bytes. DOS EPS needs bytes. A file may contain up
+to 16 MiB including the preview and up to 1,000,000 program bytes. Inspection
+validates DSC and returns borrowed byte views without executing the program.
+Copy views before transferring their buffer. Conversion uses the declared
+HiResBoundingBox or BoundingBox, at most 14,400 pt per side, up to 1,000,000
+steps and 32 MiB of vector PDF. Unsupported syntax or missing bounds rejects
+the promise. No preview codec runs. See the [examples](../examples/eps/README.md).
+
 ## Raster navigation in the development build
 
 The local source build adds a typed raster API. The published alpha.4
@@ -133,7 +177,7 @@ the worker independently of the interpreter budget:
 
 ```js
 const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
-// Serve the package's worker.js, index.js and dist/ together.
+// Serve worker.js, index.js, eps.js, navigation.js and dist/ together.
 worker.postMessage({ id: 1, source, options, engine: 'wasm' });
 worker.onmessage = ({ data }) => console.log(data.svg ?? data.error);
 ```

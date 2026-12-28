@@ -22,6 +22,7 @@
     "dist/",
     "index.js",
     "navigation.js",
+    "eps.js",
     "index.d.ts",
     "worker.js",
     "README.md",

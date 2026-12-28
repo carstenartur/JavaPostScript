@@ -12,6 +12,7 @@ const packageUrl = process.env.POSTSCRIPT_TEST_PACKAGE
   : import.meta.url;
 const product = new Map([
   ['/index.js', 'text/javascript'],
+  ['/eps.js', 'text/javascript'],
   ['/navigation.js', 'text/javascript'],
   ['/triangle-fixture.ps', 'text/plain'],
   ['/jpeg-fixture.ps', 'text/plain'],
@@ -48,8 +49,25 @@ try {
   await page.goto('http://127.0.0.1:' + server.address().port);
   const instance = process.env.POSTSCRIPT_TEST_INSTANCE ? await readFile(process.env.POSTSCRIPT_TEST_INSTANCE, 'utf8') : null;
   const results = await page.evaluate(async (instance) => {
-    const { renderSvg, createWasmRenderer, openRasterDocument } = await import('/index.js');
+    const { convertEpsToPdf, inspectEps, renderSvg, createWasmRenderer, openRasterDocument } = await import('/index.js');
     const wasm = await createWasmRenderer();
+    const eps = '%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: -5 0 15 10\n-5 0 20 10 rectfill';
+    if (inspectEps(eps).viewport.width !== 20) throw Error('EPS bounds');
+    const workerPdf = await new Promise((resolve,reject) => {
+      const worker = new Worker('/worker.js',{type:'module'});
+      const timer = setTimeout(()=>{worker.terminate();reject(Error('EPS timeout'));},15000);
+      worker.onmessage = ({data}) => {
+        worker.terminate();
+        clearTimeout(timer);
+        if (data.error) reject(Error(data.error)); else resolve(data.pdf);
+      };
+      worker.onerror = e => {worker.terminate();clearTimeout(timer);reject(Error(e.message));};
+      worker.postMessage({id:9,operation:'epsToPdf',source:eps,engine:'wasm'});
+    });
+    for (const pdf of [await convertEpsToPdf(eps),workerPdf]) {
+      if (!(pdf instanceof Uint8Array) || new TextDecoder().decode(pdf.slice(0,5)) !== '%PDF-')
+        throw Error('Browser EPS to PDF');
+    }
     for (const open of [openRasterDocument, wasm.openRasterDocument]) {
       const job = open('showpage 0 0 20 20 rectfill showpage 1 0 0 setrgbcolor showpage',
         {columns:101, rows:101, checkpointUnits:4000000});

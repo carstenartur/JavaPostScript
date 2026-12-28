@@ -12,7 +12,19 @@ export interface RenderOptions {
   /** Explicit PostScript font names mapped to local sfnt bytes. */
   fonts?: Record<string, Uint8Array>;
 }
+export interface EpsInput {
+  offset: number;
+  postScript: Uint8Array;
+  preview?: {format: 'wmf' | 'tiff'; bytes: Uint8Array};
+  viewport: {x:number; y:number; width:number; height:number};
+}
+/** Returns borrowed views of byte input. Does not execute PostScript. */
+export function inspectEps(source: string | Uint8Array): EpsInput;
+export type EpsOptions = Pick<RenderOptions, 'fonts' | 'budget'>;
+export function convertEpsToPdf(source: string | Uint8Array,
+  options?: EpsOptions & {engine?: 'js' | 'wasm'}): Promise<Uint8Array>;
 export interface Renderer {
+  convertEpsToPdf(source: string | Uint8Array, options?: EpsOptions): Uint8Array;
   openRasterDocument(source: string | Uint8Array, options: RasterOptions): RasterDocument;
   renderSvg(source: string | Uint8Array, options: RenderOptions): string;
 }

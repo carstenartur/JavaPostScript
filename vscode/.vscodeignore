@@ -1,0 +1,7 @@
+**/*
+!extension.cjs
+!panel.cjs
+!package.json
+!README.md
+!LICENSE
+!media/**

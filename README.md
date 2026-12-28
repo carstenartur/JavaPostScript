@@ -10,7 +10,8 @@ Development branch · [Portable SVG comparison at 600 dpi](docs/svg-comparison.m
 [![Cite](https://img.shields.io/badge/Cite-CFF_1.2.0-blue)](CITATION.md)
 
 Render EPS and PostScript to PNG, SVG or PDF on the JVM. In a browser,
-use the JavaScript or WebAssembly GC renderer to produce SVG. Both use
+use JavaScript or WebAssembly GC for SVG and, in the development build,
+EPS-to-PDF conversion. All targets use
 the same Java interpreter. See the [API guide](docs/USER_GUIDE.md)
 for multi-page documents and the [browser examples](browser/README.md)
 for workers and fonts.
@@ -30,9 +31,18 @@ The interpreter supports a [subset of PostScript Levels 1–3](docs/CONFORMANCE.
 Test representative documents for text layout, color and geometry.
 PostScript is executable input. [Isolate untrusted jobs](SECURITY.md).
 
+**New in the source build** · [DOS EPS and previews](docs/USER_GUIDE.md#eps-programs-and-previews) ·
+[30 external fixtures](integration/eps/README.md) ·
+[EPS to PDF for npm](browser/README.md#convert-eps-to-pdf-in-the-development-build) ·
+[GlyphTeX and REANA](examples/eps/README.md) ·
+[Apache FOP publication](java-postscript-fop/README.md) ·
+[VS Code debugger](vscode/README.md) ·
+[Fiji and ImageJ](java-postscript-imageio/README.md#imagej-1x-and-fiji).
+
 [Open the browser playground](https://carstenartur.github.io/JavaPostScript/) to edit
 highlighted PostScript and download the SVG. Open a trusted local PS or EPS
-file (text, up to 256 KiB) or select **Stack lab**. Enable **Debug**, place
+file (up to 256 KiB of program text, including DOS EPS with a separate
+preview in a container up to 16 MiB) or select **Stack lab**. Enable **Debug**, place
 the caret on `mul`, press **F9** or click **Breakpoint**, then **Continue**.
 Inspect the execution and dictionary stacks and step through the multiplication.
 Use **Format** and **Check syntax** for editor assistance. Enable **Inspect

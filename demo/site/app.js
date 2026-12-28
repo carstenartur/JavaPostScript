@@ -1,3 +1,4 @@
+import {createWorker,attach,reveal} from './platform.js';
 import {documentSource, readProgram} from './source.js';
 import { editor } from "./highlight.js";
 import {editorTools} from './editor-tools.js';
@@ -82,6 +83,7 @@ let reports;
 function revealCost(offset) {
   const start = program.toEditor(offset);
   view.focus(start);
+  reveal(program.raw,offset);
   view.reveal(start,undefined,!matchMedia('(pointer: coarse)').matches);
   code.scrollIntoView({block:'center'});
 }
@@ -117,7 +119,7 @@ const tools = editorTools(code, view, () => program, raw => {
   edit(raw);
   code.focus();
 });
-const drawings = drawingTools({image,view,source:() => program,viewport,request:queryDrawing,
+const drawings = drawingTools({image,view,reveal,source:() => program,viewport,request:queryDrawing,
   jump:step => {
     if (busy) return;
     pause();
@@ -254,6 +256,7 @@ function inspect(data) {
   data.offset = program.toEditor(data.offset);
   frame = data;
   view.focus(data.offset);
+  if (data.offset >= 0) reveal(program.raw,program.toSource(data.offset));
   const line = data.offset < 0 ? '' : ' · Line ' + program.line(data.offset);
   byId('position').textContent = 'Step ' + data.step + line +
     (data.hit ? ' · ' + (data.report?.reason || 'Breakpoint') : '') + (data.failure ? ' · Error' : data.next ? ' · Next ' + data.next : ' · Finished');
@@ -283,8 +286,8 @@ function seek(step, targets) {
   status.className = '';
   status.textContent = 'Rendering…';
   try {
-    const current = worker ??= new Worker(debug.checked || trace.checked || profile.checked ? './debug-worker.js' : './engine/worker.js',
-      {type: 'module'});
+    const current = worker ??= createWorker(debug.checked || trace.checked || profile.checked
+      ? './debug-worker.js' : './engine/worker.js');
     timer = setTimeout(() => fail('Time limit reached. Try a simpler program.'), 5000);
     current.onerror = () => {
       if (current === worker) fail('Renderer unavailable. Try JavaScript or reload.');
@@ -343,10 +346,14 @@ function reset() {
   view.refresh();
   tools.changed();
   showStops();
+  const embedded = byId('embedded');
+  embedded.hidden = !opened?.preview;
+  if (opened?.preview) embedded.textContent = 'Save embedded ' + opened.preview.format.toUpperCase() + ' preview';
   if (opened) {
     note.hidden = false;
     note.textContent = opened.name + ' · local file · ' +
-      (program.viewport ? 'DSC bounds' : 'default page size');
+      (program.viewport ? 'DSC bounds' : 'default page size') +
+      (opened.offset ? ' · DOS EPS · program at byte ' + opened.offset : '');
     status.textContent = 'Ready. Only run files you trust.';
   } else {
     note.hidden = true;
@@ -356,15 +363,24 @@ function reset() {
 byId('reset').onclick = reset;
 example.onchange = () => { pendingFile++; opened = undefined; reset(); };
 byId('open').onclick = () => byId('file').click();
+byId('embedded').onclick = () => {
+  if (!opened?.preview) return;
+  const {format,bytes} = opened.preview;
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([bytes],{type:'application/octet-stream'}));
+  link.download = 'original-preview.' + format;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href),1000);
+};
 byId('file').onchange = async event => {
   const file = event.target.files[0];
   event.target.value = '';
   if (!file) return;
   const request = ++pendingFile;
   try {
-    const raw = await readProgram(file);
+    const contents = await readProgram(file);
     if (pendingFile !== request) return;
-    opened = {name: file.name, raw};
+    opened = {name:file.name, ...contents};
     example.selectedIndex = examples.length;
     reset();
   } catch (error) {
@@ -445,7 +461,15 @@ function edit(raw) {
     status.textContent = 'Edited · Breakpoints cleared';
   }
 }
-fetch('./engine/package.json').then(r => r.json()).then(pkg => {
-  byId('version').textContent = 'Render · npm ' + pkg.version + ' · Debug · Pages source build';
+attach({
+  version:byId('version'),
+  example:reset,
+  snapshot(file) {
+    opened = file;
+    pendingFile++;
+    example.selectedIndex = examples.length;
+    debug.checked = trace.checked = profile.checked = true;
+    debugControls();
+    reset();
+  }
 });
-reset();

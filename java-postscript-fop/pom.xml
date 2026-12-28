@@ -70,4 +70,53 @@
       </plugin>
     </plugins>
   </build>
+  <profiles>
+    <!-- Opt in with -Deps.cases=/absolute/path/to/local/eps-cases. -->
+    <profile>
+      <id>publication</id>
+      <activation>
+        <property><name>eps.cases</name></property>
+      </activation>
+      <properties>
+        <pdfbox.version>3.0.7</pdfbox.version>
+      </properties>
+      <dependencyManagement>
+        <dependencies>
+          <!-- FOP also requests FontBox. Keep it aligned with the test reader. -->
+          <dependency>
+            <groupId>org.apache.pdfbox</groupId>
+            <artifactId>fontbox</artifactId>
+            <version>${pdfbox.version}</version>
+          </dependency>
+        </dependencies>
+      </dependencyManagement>
+      <dependencies>
+        <dependency>
+          <groupId>org.apache.pdfbox</groupId>
+          <artifactId>pdfbox</artifactId>
+          <version>${pdfbox.version}</version>
+          <scope>test</scope>
+        </dependency>
+      </dependencies>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.codehaus.mojo</groupId>
+            <artifactId>build-helper-maven-plugin</artifactId>
+            <version>3.9.0</version>
+            <executions>
+              <execution>
+                <id>publication-example</id>
+                <phase>generate-test-sources</phase>
+                <goals><goal>add-test-source</goal></goals>
+                <configuration>
+                  <sources><source>${project.basedir}/publication/java</source></sources>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
 </project>

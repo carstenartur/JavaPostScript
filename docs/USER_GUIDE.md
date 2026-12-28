@@ -16,6 +16,32 @@ document-core JAR alongside the application JAR.
 | Raw browser bytes | renderSvg with Uint8Array | Explicit viewport |
 | Browser raster bands | [openRasterPage and copyRasterBand](document-core.md#packed-browser-delivery-and-selected-pages) | Device dimensions in pixels and dpi, one-based pages |
 
+## EPS programs and previews
+
+The source build reads plain DSC EPS and DOS EPS with an optional TIFF
+or Windows metafile preview. Both EPS CLIs use the shared reader. Use
+`EpsContainer.parse(bytes, limit)` to check a complete envelope and obtain
+the offsets and lengths of `postScript()`, `tiff()` and `wmf()`. Extract an
+independent preview with `section.copyOf(bytes)` when `section.present()`.
+An offset from the interpreter is relative to the program. Add
+`postScript().offset()` to locate the byte in the original file.
+
+On disk, `EpsReader.readStreaming(path)` validates the directory and streams
+only the program on both passes. Keep the path immutable until execution
+finishes. The maximum input length applies to the whole file. For example,
+specify `-Dpostscript.maxInputBytes=16777216` for a 16 MiB CLI limit.
+Preview bytes cannot reach `currentfile`. The interpreter still requires
+supported EPS syntax and rejects DSC BeginBinary and BeginData blocks.
+Programs without DSC bounds belong in a PostScript API with explicit
+dimensions.
+
+The [npm helper](../browser/README.md#convert-eps-to-pdf-in-the-development-build)
+uses the same directory and DSC parser. [ImageIO](../java-postscript-imageio/README.md)
+decodes a TIFF thumbnail only on request and offers raw WMF bytes. Fiji
+renders a fresh calibrated image at the requested DPI. The size estimate
+covers retained RGB pixel arrays. Leave headroom for the runtime, the
+interpreter and temporary images.
+
 ## Trace a drawing to its source
 
 In the [playground](https://carstenartur.github.io/JavaPostScript/), choose
