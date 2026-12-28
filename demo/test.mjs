@@ -1,5 +1,6 @@
 import { chromium } from '../browser/node_modules/playwright/index.mjs';
 import assert from 'node:assert/strict';
+import './language.test.mjs';
 const browser = await chromium.launch({args: ['--disable-gpu'], executablePath: process.env.CHROMIUM_EXECUTABLE});
 try {
   const page = await browser.newPage();
@@ -131,6 +132,80 @@ try {
   assert.match(await page.locator('#status').innerText(), /stackunderflow/);
   await page.uncheck('#debug');
   assert.equal(await page.locator('#inspector').isVisible(), false);
+  await page.setViewportSize({width:1320,height:900});
+  const editor = page.locator('#code');
+  await editor.fill('/sq {\ndup mul\n} def');
+  await page.click('#format');
+  await page.waitForSelector('#undoFormat');
+  assert.equal(await editor.inputValue(), '/sq {\n  dup mul\n} def');
+  await page.click('#undoFormat');
+  assert.equal(await editor.inputValue(), '/sq {\ndup mul\n} def');
+  await page.check('#autoIndent');
+  await editor.fill('4 {');
+  await editor.press('End');
+  await editor.press('Enter');
+  assert.equal(await editor.inputValue(), '4 {\n  ');
+  await page.click('#check');
+  await page.waitForSelector('#problems .error');
+  await page.click('#problems .error');
+  assert.equal(await editor.evaluate(input => input.selectionStart), 2);
+  await page.check('#live');
+  await editor.fill('1 add');
+  await page.waitForSelector('#problems .warning');
+  assert.equal(await page.locator('#colors .issue-warning').textContent(), 'add');
+  await page.uncheck('#live');
+  assert.equal(await page.locator('#problems').isVisible(), false);
+  const drawingInfo = text => page.waitForFunction(t => document.querySelector('#drawingInfo')
+      .textContent.includes(t), text, {timeout:9000});
+  for (const engine of ['js','wasm']) {
+    await page.selectOption('#engine',engine);
+    await page.selectOption('#example',{label:'Stack lab'});
+    await check();
+    await page.check('#trace');
+    await page.click('#run');
+    await drawingInfo('4 drawings');
+    const preview = page.locator('#image');
+    await preview.evaluate(img => img.decode());
+    const box = await preview.boundingBox();
+    await preview.click({position:{x:box.width/3,y:2*box.height/3}});
+    await drawingInfo('Occurrence 3');
+    assert.equal(await page.locator('.painted').textContent(),'rectfill');
+    assert.match(await page.locator('#drawingInfo').innerText(),/repeat/);
+    await page.locator('#selection').evaluate(img => img.decode());
+    assert.equal(await page.locator('#save').getAttribute('href'), await preview.getAttribute('src'));
+    await page.click('#beforeDrawing');
+    await waitFor('Next rectfill');
+    await drawingInfo('2 drawings');
+    await page.click('#run');
+    await waitFor('Finished');
+    await caret('rectfill');
+    await page.click('#findDrawing');
+    await drawingInfo('Showing all 4');
+    await page.click('#afterDrawing');
+    await waitFor('Next 90');
+    await drawingInfo('1 drawings');
+    // Letterboxed EPS, negative origin, original CRLF offsets, two overlapping fills.
+    const eps = ['%!PS','%%BoundingBox: -10 20 90 70','0 25 80 40 rectfill',
+      '10 30 moveto 80 30 lineto 40 65 lineto closepath 1 setgray fill'].join('\r\n');
+    await file('layers.eps',Buffer.from(eps,'latin1'));
+    await page.getByText('Ready. Only run files you trust.').waitFor();
+    await page.click('#run');
+    await waitFor('Finished');
+    await preview.evaluate(img => img.decode());
+    await preview.click();
+    await drawingInfo('Match 1/2');
+    assert.equal(await page.locator('.painted').textContent(),'fill');
+    assert.equal(await page.locator('.geometry').count(),4);
+    await page.click('#nextDrawing');
+    await drawingInfo('Match 2/2');
+    assert.equal(await page.locator('.painted').textContent(),'rectfill');
+    await editor.fill('clear');
+    assert.equal(await page.locator('#selection').count(),0);
+    assert.equal(await page.locator('#findDrawing').isDisabled(),true);
+    await page.uncheck('#trace');
+    await page.uncheck('#debug');
+    console.log('Drawing inspection passed',engine);
+  }
 } finally {
   await browser.close();
 }

@@ -35,7 +35,12 @@ highlighted PostScript and download the SVG. Open a trusted local PS or EPS
 file (text, up to 256 KiB) or select **Stack lab**. Enable **Debug**, place
 the caret on `mul`, press **F9** or click **Breakpoint**, then **Continue**.
 Inspect the execution and dictionary stacks and step through the multiplication.
-[Debugger controls and limits](demo/README.md).
+Use **Format** and **Check syntax** for editor assistance. Enable **Inspect
+drawings**, render and select a mark to trace the responsible operator,
+browse overlaps or debug that occurrence.
+On a phone, tap **Show source** below the preview to see the selected
+instruction. [Playground guide](demo/README.md) ·
+[Java inspection example](docs/USER_GUIDE.md#trace-a-drawing-to-its-source).
 
 ## Use the standalone JAR
 

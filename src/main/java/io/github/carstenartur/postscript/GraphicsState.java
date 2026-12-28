@@ -3,7 +3,7 @@ package io.github.carstenartur.postscript;
 import java.util.*;
 import static io.github.carstenartur.postscript.GraphicsModel.*;
 
-final class GraphicsState {
+sealed class GraphicsState permits DrawingTrace.Recorder {
     record Saved(Matrix matrix,Color color,Space space,double cyan,double magenta,double yellow,double black,double width,double flatness,double miterLimit,int lineCap,int lineJoin,List<Double> dash,double dashOffset,Clip clip,PageDevice device,Interpreter.PatternPaint pattern,boolean patternSpace,Space patternBase,List<Segment> path,Point current,Point start,List<ClipSlot> clipSaves,List<Point> declaredBounds,boolean nullDevice,boolean strokeAdjust,double smoothness,ColorSetup colors) {}
     private record ClipSlot(Clip value){}
     private final Deque<Saved> saved=new ArrayDeque<>();
@@ -145,7 +145,7 @@ final class GraphicsState {
         if(!drawings.isEmpty()&&!copiedUnchanged||result.isEmpty()) result.add(new Page(drawings,device.media()==null?null:device.physicalPageSize(),device.sides()));
         return List.copyOf(result);
     }
-    private void emitPage(){
+    void emitPage(){
         for(int n=drawings.size();n>0;n--)tick.run();
         var page=new Page(drawings,device.media()==null?null:device.physicalPageSize(),device.sides());
         if(pageSink instanceof Interpreter.StructuredSink structured)structured.page(page,List.copyOf(runs));
@@ -168,9 +168,10 @@ final class GraphicsState {
         private final List<Saved> stack;
         private Checkpoint(Saved state,List<Saved> stack){this.state=state;this.stack=stack;}
     }
+    List<Segment> savedPath(){return pathSnapshot();}
     Saved snapshot() {
         for(int i=0;i<pathSize();i++) tick.run();
-        return new Saved(matrix,color,space,cyan,magenta,yellow,black,width,flatness,miterLimit,lineCap,lineJoin,dash,dashOffset,clip,device,pattern,patternSpace,patternBase,pathSnapshot(),current,start,List.copyOf(clipSaves),declaredBounds,nullDevice,strokeAdjust,smoothness,colors.copy());
+        return new Saved(matrix,color,space,cyan,magenta,yellow,black,width,flatness,miterLimit,lineCap,lineJoin,dash,dashOffset,clip,device,pattern,patternSpace,patternBase,savedPath(),current,start,List.copyOf(clipSaves),declaredBounds,nullDevice,strokeAdjust,smoothness,colors.copy());
     }
     Checkpoint checkpoint() {
         for(int n=saved.size();n>0;n--) tick.run();
@@ -347,7 +348,7 @@ final class GraphicsState {
     void rectClip(double[] values) {clipPath(rectangles(values),false);clear();}
     void rectPaint(double[] values,Paint paint) {
         var segments=rectangles(values);
-        if(!nullDevice&&!colors.noInk&&suppressPaint==0&&!segments.isEmpty()){drawings.add(new Drawing(segments,paint,paintColor(),width,matrix,miterLimit,lineCap,lineJoin,dash,dashOffset,clip,null,null,paintInk(),colors.threshold));copiedUnchanged=false;}
+        if(!nullDevice&&!colors.noInk&&suppressPaint==0&&!segments.isEmpty()){draw(new Drawing(segments,paint,paintColor(),width,matrix,miterLimit,lineCap,lineJoin,dash,dashOffset,clip,null,null,paintInk(),colors.threshold),false);}
     }
     void clipSave(){if(clipSaves.size()>=128)throw new IllegalArgumentException("limitcheck: clip stack");clipSaves.add(new ClipSlot(clip));}
     void clipRestore(){if(!clipSaves.isEmpty())clip=clipSaves.removeLast().value();}
@@ -368,7 +369,12 @@ final class GraphicsState {
         for(int n=segments.size();n>0;n--) tick.run();
         clip=new Clip(segments,evenOdd,clip,stencil);
     }
-    void shade(Shading shade){if(!nullDevice&&suppressPaint==0){drawings.add(Drawing.shade(colors.transfer.isIdentity()?shade:new TransferredShading(shade,colors.transfer),clip).withThreshold(colors.threshold));copiedUnchanged=false;}}
+    void shade(Shading shade){if(!nullDevice&&suppressPaint==0){draw(Drawing.shade(colors.transfer.isIdentity()?shade:new TransferredShading(shade,colors.transfer),clip).withThreshold(colors.threshold),false);}}
+    /** Keep all actual emissions in one place. Non-painting operations never reach this hook. */
+    void draw(Drawing drawing,boolean usesCurrentPath){
+        drawings.add(drawing);
+        copiedUnchanged=false;
+    }
     int drawingCount(){return drawings.size();}
     RasterImage markGlyphStencil(int before,Point origin){
         if(drawings.size()!=before+1||!colors.transfer.isIdentity()||patternSpace)return null;
@@ -389,8 +395,7 @@ final class GraphicsState {
             case MASK8 -> paintInk();
             default -> null;
         };
-        drawings.add(Drawing.image(image,paintColor(),clip,ink).withThreshold(colors.threshold));
-        copiedUnchanged=false;
+        draw(Drawing.image(image,paintColor(),clip,ink).withThreshold(colors.threshold),false);
     }
     private static void validateGlyphPoint(Matrix m,Point p){
         if(!Double.isFinite(m.a()*p.x()+m.c()*p.y()+m.e())||!Double.isFinite(m.b()*p.x()+m.d()*p.y()+m.f()))
@@ -411,15 +416,14 @@ final class GraphicsState {
             }
         }
         if(!nullDevice&&!colors.noInk&&suppressPaint==0&&!outline.isEmpty()){
-            drawings.add(new Drawing(new TextPath(outline,m),Paint.FILL,paintColor(),width,m,miterLimit,
-                    lineCap,lineJoin,dash,dashOffset,clip,null,null,paintInk(),colors.threshold));
-            copiedUnchanged=false;
+            draw(new Drawing(new TextPath(outline,m),Paint.FILL,paintColor(),width,m,miterLimit,
+                    lineCap,lineJoin,dash,dashOffset,clip,null,null,paintInk(),colors.threshold),false);
         }
     }
     void paint(Paint paint){paint(paint,false);}
     void paint(Paint paint,boolean text) {
         for(int i=0;i<pathSize();i++) tick.run();
-        if(!nullDevice&&!colors.noInk&&suppressPaint==0&&pathSize()!=0){var segments=packed==null?path:packed.snapshot();drawings.add(new Drawing(text?new TextPath(segments):segments,paint,paintColor(),width,matrix,miterLimit,lineCap,lineJoin,dash,dashOffset,clip,null,null,paintInk(),colors.threshold));copiedUnchanged=false;}
+        if(!nullDevice&&!colors.noInk&&suppressPaint==0&&pathSize()!=0){var segments=packed==null?path:packed.snapshot();draw(new Drawing(text?new TextPath(segments):segments,paint,paintColor(),width,matrix,miterLimit,lineCap,lineJoin,dash,dashOffset,clip,null,null,paintInk(),colors.threshold),true);}
         clear();
     }
     private static int lineStyle(double value) {

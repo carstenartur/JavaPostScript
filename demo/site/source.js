@@ -21,6 +21,7 @@ export function documentSource(raw) {
     return lo;
   }
   return {raw, viewport: bounds(raw), line: pos => count(starts, pos),
+    column: pos => pos - starts[count(starts, pos) - 1] + 1,
     toSource: pos => pos + count(extra, pos),
     toEditor: pos => pos - count(extra, pos, true)};
 }

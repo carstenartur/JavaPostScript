@@ -431,11 +431,32 @@ public final class Interpreter {
     /** Stop before the target instruction or the first enabled breakpoint at
      * or after resumeFrom. Repeated visits to an offset are distinct hits. */
     public DebugFrame debug(String source,int step,int resumeFrom,Set<Integer> breakpoints) {
+        return replay(new State(),source,step,resumeFrom,breakpoints);
+    }
+
+    /** Drawing i describes frame.page().drawings().get(i), including partial previews. */
+    public record Inspection(DebugFrame frame,List<DrawingTrace> drawings) {
+        public Inspection {
+            drawings=List.copyOf(drawings);
+            if(frame.page().drawings().size()!=drawings.size())
+                throw error("inconsistent drawing trace");
+        }
+    }
+
+    /** Opt in to source attribution during the same bounded replay that paints the page. */
+    public Inspection inspect(String source,int step,int resumeFrom,Set<Integer> breakpoints) {
+        var state=new State(null,true);
+        var frame=replay(state,source,step,resumeFrom,breakpoints);
+        var recorder=Objects.requireNonNull(state.debug.recorder, "Missing inspection recorder");
+        return new Inspection(frame,recorder.traces());
+    }
+
+    private DebugFrame replay(State state,String source,int step,int resumeFrom,Set<Integer> breakpoints) {
         if(step<0 || resumeFrom<0)throw error("invalid debug target");
         var cursor=new Lexer.Cursor(source,limit,maxSourceChars);
-        var state=new State();
         state.input=cursor;
         state.debug=new DebugTarget(cursor,step,resumeFrom,Set.copyOf(breakpoints));
+        if(state.graphics instanceof DrawingTrace.Recorder recorder)state.debug.recorder=recorder;
         try {
             try {executeCursor(state,cursor,0);} catch(QuitSignal ignored){/* normal completion */}
             state.finishIo();
@@ -464,6 +485,7 @@ public final class Interpreter {
         final int target, resumeFrom;
         final Set<Integer> breakpoints;
         final ArrayList<DebugCall> calls=new ArrayList<>();
+        DrawingTrace.Recorder recorder;
         Throwable fault;
         static Throwable origin(Throwable ex){
             while(ex.getCause() instanceof IllegalArgumentException cause)ex=cause;
@@ -483,7 +505,13 @@ public final class Interpreter {
     }
 
     private void executeCursor(State state,Lexer.Cursor cursor,int depth) {
-        executeCursor(state,cursor,depth,null);
+        // A nested file or executable string has its own source coordinate system.
+        if(depth>0 && state.debug!=null && state.debug.recorder!=null){
+            var recorder=state.debug.recorder;
+            recorder.enter(0);
+            try {executeCursor(state,cursor,depth,null);}
+            finally {recorder.leave();}
+        }else executeCursor(state,cursor,depth,null);
     }
     private void executeCursor(State state,Lexer.Cursor cursor,int depth,PageCursor job) {
         var frames=new ArrayDeque<List<Object>>();
@@ -570,6 +598,13 @@ public final class Interpreter {
             debug.hit=offset>=0 && debug.count>=debug.resumeFrom && debug.breakpoints.contains(offset);
             if(debug.count>=debug.target || debug.hit)
                 throw new DebugPause(frame(false,null));
+            if(debug.recorder!=null){
+                // lookup is read-only. Bound operators are already resolved.
+                Object resolved=item instanceof Command command?lookup(command.text()):item;
+                String name=resolved instanceof Opcode op?op.text:
+                        item instanceof Command command?shortText(command.text()):"exec";
+                debug.recorder.before(name,offset,debug.count);
+            }
             debug.count++;
         }
 
@@ -1376,9 +1411,11 @@ public final class Interpreter {
             return result;
         }
         State(){this(null);}
-        State(java.util.function.Consumer<GraphicsModel.Page> sink) {
+        State(java.util.function.Consumer<GraphicsModel.Page> sink) {this(sink,false);}
+        State(java.util.function.Consumer<GraphicsModel.Page> sink,boolean inspect) {
             glyphBudget.reset(cacheMax,cacheUpper);
-            graphics=new GraphicsState(this::tick,sink,cmykTransform);
+            graphics=inspect?new DrawingTrace.Recorder(this::tick,cmykTransform)
+                    :new GraphicsState(this::tick,sink,cmykTransform);
             if(rasterDevice!=null)graphics.rasterDevice(rasterDevice);
             for(var entry:Opcode.BY_NAME.entrySet())if(!entry.getValue().cidOperator())system.put(entry.getKey(),entry.getValue());
             system.put("true",Boolean.TRUE);system.put("false",Boolean.FALSE);system.put("null",NullValue.INSTANCE);
@@ -1529,7 +1566,10 @@ public final class Interpreter {
         }
         void runProcedure(Procedure p,int depth){
             executionFrames.add(p);
-            if(debug!=null)debug.calls.add(new DebugCall(describe(debug.instruction),debug.offset,0,p.body.size()));
+            if(debug!=null){
+                debug.calls.add(new DebugCall(describe(debug.instruction),debug.offset,0,p.body.size()));
+                if(debug.recorder!=null)debug.recorder.enter(p.body.size());
+            }
             try{run(p.executable(),depth,p);}
             catch(IllegalArgumentException ex){
                 // Save the innermost snapshot before the procedure stack unwinds.
@@ -1540,7 +1580,10 @@ public final class Interpreter {
                 throw ex;
             }finally{
                 executionFrames.removeLast();
-                if(debug!=null)debug.calls.removeLast();
+                if(debug!=null){
+                    debug.calls.removeLast();
+                    if(debug.recorder!=null)debug.recorder.leave();
+                }
             }
         }
         void run(Instructions body,int depth,Procedure owner) {
@@ -1550,6 +1593,7 @@ public final class Interpreter {
                 if(debug!=null){
                     var call=debug.calls.getLast();
                     debug.calls.set(debug.calls.size()-1,new DebugCall(call.name(),call.offset(),i+1,call.length()));
+                    if(debug.recorder!=null)debug.recorder.position(i+1);
                     var positions=debug.positions.get(owner);
                     before(owner.body.get(i),positions==null?-1:positions.get(i));
                 }
