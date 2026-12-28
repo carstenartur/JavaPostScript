@@ -128,7 +128,7 @@ async function exercise(type, name, mobile) {
     await page.goto(lesson.href,{waitUntil:'domcontentloaded'});
     await wait('#status','Ready.');
     assert.ok(await find('#debug').isChecked());
-    assert.equal(await find('#position').textContent,'');
+    assert.equal(await find('#position').textContent(),'');
     await use('#run');
     await wait('#position','Finished');
     assert.deepEqual(await page.locator('#stack li').allTextContents(),['260']);
