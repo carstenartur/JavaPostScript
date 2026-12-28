@@ -1,0 +1,100 @@
+name: EPS interoperability
+on:
+  workflow_dispatch:
+    inputs:
+      compare:
+        description: Include the matched CPU comparison with WasmTex
+        type: boolean
+        default: false
+  pull_request:
+    types: [opened, synchronize]
+permissions:
+  contents: read
+jobs:
+  integrations:
+    if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && contains(github.event.pull_request.title, '[compare-wasmtex]'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install reference renderer and fetch verified fixtures
+        id: corpus
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ghostscript python3-pil xvfb xauth
+          /usr/bin/python3 integration/eps/fetch.py
+          /usr/bin/python3 -m unittest discover -s benchmarks/eps-interop
+      - name: Install local Java core
+        id: core
+        run: mvn -B -ntp -DskipTests install
+      - name: Build portable engines
+        id: engines
+        run: |
+          mvn -B -ntp -Pbrowser -DskipTests package
+          node browser/build.mjs --copy-only
+      - name: Measure both converters once on a single core
+        if: github.run_attempt == 1 && (inputs.compare || github.event.action == 'opened')
+        run: |
+          /usr/bin/python3 benchmarks/eps-interop/compare.py target/eps-cases target/eps-comparison
+          cat target/eps-comparison/compare.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Check page geometry and marks on all three targets
+        if: "!cancelled() && steps.engines.outcome == 'success'"
+        run: node integration/eps/regression.mjs
+      - name: Check FOP publication workflow
+        if: "!cancelled() && steps.core.outcome == 'success'"
+        run: mvn -B -ntp -f java-postscript-fop/pom.xml -Deps.cases="$PWD/target/eps-cases" -Dtest=PublicationTest test
+      - name: Run ImageJ import menu macros on a virtual display
+        if: "!cancelled() && steps.core.outcome == 'success'"
+        run: |
+          cd java-postscript-imageio
+          mvn -B -ntp -DskipTests package
+          app=$(mktemp -d)
+          mkdir -p "$app/plugins"
+          cp target/java-postscript-imageio-*.jar "$app/plugins/JavaPostScript_ImageIO.jar"
+          ij="$HOME/.m2/repository/net/imagej/ij/1.54p/ij-1.54p.jar"
+          timeout 75s xvfb-run -a java -Xmx384m -Duser.home="$app" -Dplugins.dir="$app" -cp "$ij" integration/MenuTest.java "$PWD/integration/pages.ps"
+      - name: Test npm archive and GlyphTeX adapter
+        if: "!cancelled() && steps.engines.outcome == 'success'"
+        run: |
+          node examples/eps/test.mjs
+          (cd browser && npm pack)
+          python3 scripts/check-distribution.py
+      - name: Run Chromium against the package
+        id: chromium
+        if: "!cancelled() && steps.engines.outcome == 'success'"
+        run: |
+          npm ci --prefix browser --ignore-scripts
+          browser/node_modules/.bin/playwright install --with-deps chromium
+          node browser/test-browser.mjs
+      - name: Assemble VS Code panel and VSIX
+        id: extension
+        if: "!cancelled() && steps.engines.outcome == 'success'"
+        run: |
+          bash demo/build.sh
+          npm install --prefix vscode --ignore-scripts --no-package-lock --no-audit --no-fund
+          npm run build --prefix vscode
+          node --test vscode/test-host.cjs
+          npm run package --prefix vscode
+          unzip -Z1 target/java-postscript-debugger.vsix | grep -Fx extension/media/debug.bundle.js
+      - name: Check the VS Code panel and REANA preview in Chromium
+        if: "!cancelled() && steps.extension.outcome == 'success'"
+        run: node vscode/test.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: eps-interop
+          retention-days: 7
+          path: |
+            target/eps-comparison/
+            target/java-postscript-debugger.vsix

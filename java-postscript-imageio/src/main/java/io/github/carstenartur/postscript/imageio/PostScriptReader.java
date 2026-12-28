@@ -24,7 +24,7 @@ import javax.imageio.stream.ImageInputStream;
 public final class PostScriptReader extends ImageReader {
     static final int MAX_BYTES = 8_000_000;
     static final int MAX_PAGES = 256;
-    private static final long PIXELS = 40_000_000;
+    static final long PIXELS = 40_000_000;
     private static final ImageTypeSpecifier ARGB =
             ImageTypeSpecifier.createFromBufferedImageType(BufferedImage.TYPE_INT_ARGB);
     private byte[] data;
@@ -132,6 +132,11 @@ public final class PostScriptReader extends ImageReader {
         } catch (IllegalArgumentException ex) {
             throw new IIOException("Invalid raster extent", ex);
         }
+    }
+
+    // Same outward rounding and raster limits as read(), without running PostScript.
+    Dimension pageSize(PostScriptReadParam param) throws IOException {
+        return size(new Java2DRenderer(param.getDpi() / 72.0, PIXELS), getImageMetadata(0).bounds());
     }
 
     @Override public int getWidth(int index) throws IOException {

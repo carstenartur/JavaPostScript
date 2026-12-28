@@ -12,6 +12,13 @@ public class MenuTest {
           || (imp.getStack().getProcessor(1).getPixel(10,10) & 0xffffff)!=0xff0000
           || (imp.getStack().getProcessor(2).getPixel(10,10) & 0xffffff)!=0xff) throw new AssertionError(imp);
       System.out.println("PASS "+imp);
+      imp.close();
+      IJ.run(cmd, "open=[" + args[0] + "] resolution=144 page=2");
+      ImagePlus selected = WindowManager.getCurrentImage();
+      if (selected == null || selected.getStackSize()!=1 || selected.getWidth()!=144 || selected.getHeight()!=72
+          || selected.getCalibration().pixelWidth!=1.0/144 || selected.getCalibration().pixelHeight!=1.0/144
+          || (selected.getProcessor().getPixel(10,10) & 0xffffff)!=0xff) throw new AssertionError(selected);
+      System.out.println("PASS "+selected);
       System.exit(0);
     } catch (Throwable t) { t.printStackTrace(); System.exit(1); }
   }

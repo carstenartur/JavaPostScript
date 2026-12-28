@@ -86,14 +86,54 @@ empty if absent. WMF is available only as raw bytes. These APIs require a
 build of this revision. Tests generate their own DOS headers, programs
 and TIFF images in memory under the project's MIT license.
 
-## ImageJ 1.x
+## ImageJ 1.x and Fiji
 
-Copy the same JAR to plugins/JavaPostScript_ImageIO.jar (the underscore
-matters for ImageJ discovery). Run ImageJ with JDK 25 and restart it.
-Choose File > Import > Trusted PostScript or EPS... and enter the dpi.
-The importer creates a calibrated RGB stack on white in one execution.
-The combined stack is limited to 40 million pixels. ImageJ's ordinary
-File > Open dispatch is unchanged.
+1. Build the shaded JAR from this checkout using the commands below.
+   The source changes for DOS EPS, size estimates and page selection
+   require this build.
+2. Copy the JAR to `plugins/JavaPostScript_ImageIO.jar` under the ImageJ
+   or Fiji installation. Keep the underscore for plugin discovery.
+   Start the application with JDK 25. Check the actual running Java version
+   if the launcher uses a bundled runtime. Fiji needs its ImageJ 1.x
+   compatibility layer. The plugin leaves the normal File > Open route alone.
+3. Choose **File > Import > Trusted PostScript or EPS...**. Set a resolution
+   from 1 to 1200 dpi and a page number. Leave **Page** at zero for the
+   whole stack. Positive page numbers start at one. Selecting one page
+   still executes instructions from earlier pages to preserve definitions.
+
+The dialog recalculates the pixel dimensions and RGB storage estimate as
+you edit the fields. It reads the document header and trailer without
+running the program. With no declared page count the estimate covers
+one page. The importer enforces the 40 million pixel stack limit during
+execution too. For a large stack, select one page or lower the resolution.
+
+An EPS with a 360 by 648 point bounding box at 600 dpi gives a calibrated
+5 by 9 inch image with 3000 by 5400 pixels. ImageJ stores four bytes per
+RGB pixel, or 64,800,000 bytes for that example (about 61.8 MiB).
+This is only the retained pixel data. Allow more heap for the interpreter,
+input, rendering buffers and ImageJ. The importer paints white behind the
+marks and transfers each finished raster to ImageJ. The image's Info
+property records format, resolution, page selection and source bounds.
+
+For a macro that imports page two of a trusted document, use
+
+```javascript
+run("Trusted PostScript or EPS...", "open=[/data/plots.ps] resolution=600 page=2");
+```
+
+Java callers with ImageJ on the class path can inspect a file and import
+without opening a dialog. `PostScriptImporter.open(path, dpi)` still
+imports the entire stack. Each call opens its own input snapshot.
+
+```java
+var plan = PostScriptImporter.plan(path, 600, 2);
+System.out.println(plan.width() + " x " + plan.height() + " / " + plan.stackBytes() + " bytes");
+var image = PostScriptImporter.open(path, 600, 2);
+```
+
+For all pages, pass zero as the last argument. If the count is unknown,
+`documentPages()` and the all-pages `stackBytes()` return -1. Use
+`bytesPerPage()` for planning in that case.
 
 ## Apache FOP and TwelveMonkeys
 
@@ -126,7 +166,10 @@ reader argument. The script compares both class path orders to the
 converter alone, counting paths and image objects and checking pixels
 at 216 dpi. Fixtures are synthetic.
 
-For the desktop smoke test, set IJ to the absolute path of ij-1.54p.jar,
+The headless tests cover a 3000 by 5400 DOS EPS render, physical
+calibration, page selection, unknown counts and allocation limits. The
+desktop smoke test runs both an all-pages and a single-page macro.
+Set IJ to the absolute path of ij-1.54p.jar,
 use a disposable plugin directory and a graphical display:
 
 ```sh
