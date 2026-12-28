@@ -1,3 +1,4 @@
+import {createWorker,attach,reveal} from './platform.js';
 import {documentSource, readProgram} from './source.js';
 import { editor } from "./highlight.js";
 import {editorTools} from './editor-tools.js';
@@ -82,6 +83,7 @@ let reports;
 function revealCost(offset) {
   const start = program.toEditor(offset);
   view.focus(start);
+  reveal(program.raw,offset);
   view.reveal(start,undefined,!matchMedia('(pointer: coarse)').matches);
   code.scrollIntoView({block:'center'});
 }
@@ -117,7 +119,7 @@ const tools = editorTools(code, view, () => program, raw => {
   edit(raw);
   code.focus();
 });
-const drawings = drawingTools({image,view,source:() => program,viewport,request:queryDrawing,
+const drawings = drawingTools({image,view,reveal,source:() => program,viewport,request:queryDrawing,
   jump:step => {
     if (busy) return;
     pause();
@@ -254,6 +256,7 @@ function inspect(data) {
   data.offset = program.toEditor(data.offset);
   frame = data;
   view.focus(data.offset);
+  if (data.offset >= 0) reveal(program.raw,program.toSource(data.offset));
   const line = data.offset < 0 ? '' : ' · Line ' + program.line(data.offset);
   byId('position').textContent = 'Step ' + data.step + line +
     (data.hit ? ' · ' + (data.report?.reason || 'Breakpoint') : '') + (data.failure ? ' · Error' : data.next ? ' · Next ' + data.next : ' · Finished');
@@ -283,8 +286,8 @@ function seek(step, targets) {
   status.className = '';
   status.textContent = 'Rendering…';
   try {
-    const current = worker ??= new Worker(debug.checked || trace.checked || profile.checked ? './debug-worker.js' : './engine/worker.js',
-      {type: 'module'});
+    const current = worker ??= createWorker(debug.checked || trace.checked || profile.checked
+      ? './debug-worker.js' : './engine/worker.js');
     timer = setTimeout(() => fail('Time limit reached. Try a simpler program.'), 5000);
     current.onerror = () => {
       if (current === worker) fail('Renderer unavailable. Try JavaScript or reload.');
@@ -458,7 +461,15 @@ function edit(raw) {
     status.textContent = 'Edited · Breakpoints cleared';
   }
 }
-fetch('./engine/package.json').then(r => r.json()).then(pkg => {
-  byId('version').textContent = 'Render · npm ' + pkg.version + ' · Debug · Pages source build';
+attach({
+  version:byId('version'),
+  example:reset,
+  snapshot(file) {
+    opened = file;
+    pendingFile++;
+    example.selectedIndex = examples.length;
+    debug.checked = trace.checked = profile.checked = true;
+    debugControls();
+    reset();
+  }
 });
-reset();

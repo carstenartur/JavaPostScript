@@ -8,7 +8,7 @@ export function pagePoint(rect, viewport, clientX, clientY) {
   return u >= 0 && u <= width && v >= 0 && v <= height ? [x + u, y + height - v, 1 / scale] : null;
 }
 
-export function drawingTools({image,view,source,viewport,request,jump}) {
+export function drawingTools({image,view,source,viewport,request,jump,reveal}) {
   const get = id => document.getElementById(id);
   const info = get('drawingInfo');
   const overlay = document.createElement('img');
@@ -55,6 +55,7 @@ export function drawingTools({image,view,source,viewport,request,jump}) {
       ' · Step ' + hit.step + group + (chain.length ? ' · ' + chain.join(' → ') : '');
     view.trace(at, hit.path.map(doc.toEditor), callers, hit.style.map(doc.toEditor));
     const target = at >= 0 ? at : callers.findLast(x => x >= 0);
+    if (target >= 0) reveal?.(doc.raw,doc.toSource(target));
     // On touch screens picking must not summon the keyboard or move the page.
     const touch = matchMedia('(pointer: coarse)').matches;
     view.reveal(target, target, !touch);

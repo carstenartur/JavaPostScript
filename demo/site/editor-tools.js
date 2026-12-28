@@ -1,3 +1,4 @@
+import {createWorker} from './platform.js';
 import {indentation} from './language.js';
 
 // Each request belongs to one source revision. Opening, editing or replacing
@@ -34,7 +35,7 @@ export function editorTools(code, view, source, replace) {
   function request(options) {
     cancel();
     message.textContent = options ? 'Formatting…' : 'Checking…';
-    const current = worker = new Worker('./analysis-worker.js',{type:'module'});
+    const current = worker = createWorker('./analysis-worker.js');
     function finish(data) {
       if (current !== worker) return;
       cancel();

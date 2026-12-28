@@ -1,0 +1,51 @@
+{
+  "name": "java-postscript-debugger",
+  "displayName": "JavaPostScript Debugger",
+  "version": "0.1.0",
+  "publisher": "carstenhammer",
+  "description": "Step through PostScript, inspect drawings and profile a local snapshot.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/carstenartur/JavaPostScript.git",
+    "directory": "vscode"
+  },
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Debuggers",
+    "Visualization"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    }
+  },
+  "main": "./extension.cjs",
+  "contributes": {
+    "commands": [
+      {
+        "command": "javaPostScript.debug",
+        "title": "PostScript: Debug and Profile Active Editor"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "javaPostScript.debug",
+          "when": "resourceExtname == .ps || resourceExtname == .eps || resourceExtname == .epsf",
+          "group": "navigation"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "package": "vsce package --no-dependencies --out ../target/java-postscript-debugger.vsix"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12",
+    "@vscode/vsce": "3.6.2"
+  }
+}
