@@ -315,26 +315,44 @@ programs or if an email client truncates the link.
 
 ### Classroom examples
 
-These are independent exercises covering the topics in
-[ODU CS390, Fall 2026](https://www.cs.odu.edu/~zeil/cs390/f26A/Public/turing-complete/index.html). The seven graphics
-share their topic names with the course files. For example, the random
-boxes exercise uses a fixed seed to keep debugger replay reproducible.
-To share the exact text of a course file you have permission to distribute,
-open the file and copy its debug link.
+Use these exercises to teach or explore PostScript. Open a link, choose
+**Step**, and watch the operand stack and drawing change. Edit the program
+to try a prediction, then use **Reset** to restore the original exercise.
 
-- [stack](https://carstenartur.github.io/JavaPostScript/#lesson=stack), [assignment](https://carstenartur.github.io/JavaPostScript/#lesson=assignment), [double](https://carstenartur.github.io/JavaPostScript/#lesson=double), [if](https://carstenartur.github.io/JavaPostScript/#lesson=if), [ifelse](https://carstenartur.github.io/JavaPostScript/#lesson=ifelse), [absolute](https://carstenartur.github.io/JavaPostScript/#lesson=absolute), [repeat](https://carstenartur.github.io/JavaPostScript/#lesson=repeat), [loop](https://carstenartur.github.io/JavaPostScript/#lesson=loop), [for](https://carstenartur.github.io/JavaPostScript/#lesson=for), [inch](https://carstenartur.github.io/JavaPostScript/#lesson=inch)
-- [box1](https://carstenartur.github.io/JavaPostScript/#lesson=box1), [fan](https://carstenartur.github.io/JavaPostScript/#lesson=fan), [box2](https://carstenartur.github.io/JavaPostScript/#lesson=box2), [fancolor](https://carstenartur.github.io/JavaPostScript/#lesson=fancolor), [box4](https://carstenartur.github.io/JavaPostScript/#lesson=box4), [arcs](https://carstenartur.github.io/JavaPostScript/#lesson=arcs), [fanclip](https://carstenartur.github.io/JavaPostScript/#lesson=fanclip)
+#### Stack and control flow
 
-Supply a value for x before the arithmetic and conditional fragments.
-Use `mul` for multiplication and `repeat` for counted iteration. Both
-the doubling loop and countdown need an initial operand. Replace the
-placeholders in the for-loop with numbers and an executable body.
-The two inputs to `atan` are the numerator and denominator.
+- [Stack arithmetic](https://carstenartur.github.io/JavaPostScript/#lesson=stack)
+- [Variable assignment](https://carstenartur.github.io/JavaPostScript/#lesson=assignment)
+- [Doubling a number](https://carstenartur.github.io/JavaPostScript/#lesson=double)
+- [A single condition](https://carstenartur.github.io/JavaPostScript/#lesson=if)
+- [Two branches](https://carstenartur.github.io/JavaPostScript/#lesson=ifelse)
+- [Absolute value](https://carstenartur.github.io/JavaPostScript/#lesson=absolute)
+- [Counted repetition](https://carstenartur.github.io/JavaPostScript/#lesson=repeat)
+- [Exiting a loop](https://carstenartur.github.io/JavaPostScript/#lesson=loop)
+- [Summing a sequence](https://carstenartur.github.io/JavaPostScript/#lesson=for)
+- [Converting inches to points](https://carstenartur.github.io/JavaPostScript/#lesson=inch)
 
-The browser suite checks the exercises and expected errors offline.
-For an integration check set `COURSE_TEST=true` when running
-`node demo/test.mjs http://127.0.0.1:8362/` against the built site.
-This also checks file sharing, debugging and rendering in JS and Wasm
-using the seven course files (or their inline listings if unavailable).
-The preview workflow opts in on opening a same-repository PR with
-`[cs390]` in its title. No downloaded material is published.
+Try changing the initial value of `x` from negative to positive in the
+two-branch example. Step through `ifelse` and see which procedure runs.
+
+#### Graphics
+
+- [Drawing a square](https://carstenartur.github.io/JavaPostScript/#lesson=box1)
+- [Line fan](https://carstenartur.github.io/JavaPostScript/#lesson=fan)
+- [Reusing a drawing procedure](https://carstenartur.github.io/JavaPostScript/#lesson=box2)
+- [Color gradient](https://carstenartur.github.io/JavaPostScript/#lesson=fancolor)
+- [Random squares](https://carstenartur.github.io/JavaPostScript/#lesson=box4)
+- [Circular arcs](https://carstenartur.github.io/JavaPostScript/#lesson=arcs)
+- [Clipping a fan](https://carstenartur.github.io/JavaPostScript/#lesson=fanclip)
+
+Compare the color gradient with the clipped fan. Both draw the same lines.
+The clipping path determines which parts remain visible. The random squares
+exercise uses a fixed seed so you can replay the same drawing.
+
+#### Checking the exercises
+
+The browser suite checks the built-in exercises and expected errors offline.
+To include external examples, run `COURSE_TEST=true node demo/test.mjs http://127.0.0.1:8362/`
+against the built site. The [integration test](lessons.test.mjs) records
+the sources and checks sharing, debugging and rendering in JavaScript and
+WebAssembly. Downloaded files are not included in the published site.
