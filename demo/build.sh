@@ -11,8 +11,11 @@ if [[ -f "$navigation" ]]; then
 else
   rm -f site/engine/navigation.js
 fi
+eps=node_modules/@carstenhammer/java-postscript/eps.js
+if [[ -f "$eps" ]]; then cp "$eps" site/engine/; else rm -f site/engine/eps.js; fi
 # The released npm archive supplies normal rendering. Debug mode uses this revision.
 mkdir -p site/engine/debug
+cp ../browser/eps.js site/engine/debug/
 cp ../target/browser/{postscript.js,postscript.wasm,classes.wasm-runtime.js} site/engine/debug/
 python3 - <<'PY'
 from pathlib import Path

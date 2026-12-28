@@ -343,10 +343,14 @@ function reset() {
   view.refresh();
   tools.changed();
   showStops();
+  const embedded = byId('embedded');
+  embedded.hidden = !opened?.preview;
+  if (opened?.preview) embedded.textContent = 'Save embedded ' + opened.preview.format.toUpperCase() + ' preview';
   if (opened) {
     note.hidden = false;
     note.textContent = opened.name + ' · local file · ' +
-      (program.viewport ? 'DSC bounds' : 'default page size');
+      (program.viewport ? 'DSC bounds' : 'default page size') +
+      (opened.offset ? ' · DOS EPS · program at byte ' + opened.offset : '');
     status.textContent = 'Ready. Only run files you trust.';
   } else {
     note.hidden = true;
@@ -356,15 +360,24 @@ function reset() {
 byId('reset').onclick = reset;
 example.onchange = () => { pendingFile++; opened = undefined; reset(); };
 byId('open').onclick = () => byId('file').click();
+byId('embedded').onclick = () => {
+  if (!opened?.preview) return;
+  const {format,bytes} = opened.preview;
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([bytes],{type:'application/octet-stream'}));
+  link.download = 'original-preview.' + format;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href),1000);
+};
 byId('file').onchange = async event => {
   const file = event.target.files[0];
   event.target.value = '';
   if (!file) return;
   const request = ++pendingFile;
   try {
-    const raw = await readProgram(file);
+    const contents = await readProgram(file);
     if (pendingFile !== request) return;
-    opened = {name: file.name, raw};
+    opened = {name:file.name, ...contents};
     example.selectedIndex = examples.length;
     reset();
   } catch (error) {

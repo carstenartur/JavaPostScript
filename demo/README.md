@@ -35,7 +35,11 @@ shows the current page or the last completed page after showpage.
 
 The editor maps each byte to a Latin-1 character. It retains original line
 endings until editing, then uses LF. This can affect byte-counted data.
-Binary EPS wrappers and files containing NUL are unsupported. **Reset** reloads
+DOS EPS can wrap the program in a file up to 16 MiB. Only the PostScript
+section enters the editor (still limited to 256 KiB). The file note shows
+its starting byte. Offsets refer to this section. Save the original TIFF
+or WMF preview separately if needed. Preview bytes are never executed.
+The editor rejects programs containing NUL. **Reset** reloads
 the in-memory original. Selecting another example replaces the current file.
 
 ## Format and check source

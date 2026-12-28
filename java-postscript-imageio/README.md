@@ -47,8 +47,11 @@ class Example {
 
 The reader recognizes textual %!PS, %! followed by a space and bare %!
 headers. EPS requires the Adobe EPSF header and a DSC BoundingBox.
-Binary wrappers and DSC binary/data blocks are unsupported. For PS,
-all pages use the document HiResBoundingBox or BoundingBox, falling back
+The source build also recognizes DOS EPS containers and isolates their
+PostScript section before reading DSC and rendering. The input limit covers
+the whole file including the preview. DSC binary/data blocks inside the
+program are unsupported. For PS, all pages use the document
+HiResBoundingBox or BoundingBox, falling back
 to US Letter (612 by 792 points). No per-page media switching is inferred.
 The reader returns ARGB with transparent unpainted areas.
 
@@ -67,6 +70,21 @@ The reader returns ARGB with transparent unpainted areas.
   Embedded image limits are 4 million samples and 2 million pixels.
   Limits do not cap total heap, native buffers, caller allocations or
   elapsed time. Different pages can each consume their full step budget.
+
+### Embedded previews in DOS EPS
+
+Normal `read` and ImageJ imports always render the program at the requested
+resolution. An embedded TIFF can be read independently without executing
+PostScript. On a `PostScriptReader` with its input already set, check
+`getNumThumbnails(0)` and call `readThumbnail(0, 0)` for that TIFF.
+The decoder checks the dimensions before allocating the raster and limits
+the first TIFF image to 2 million pixels and 65,535 pixels per axis.
+A malformed preview can fail separately from rendering a valid program.
+
+`getTiffPreview(0)` and `getWmfPreview(0)` return independent byte arrays,
+empty if absent. WMF is available only as raw bytes. These APIs require a
+build of this revision. Tests generate their own DOS headers, programs
+and TIFF images in memory under the project's MIT license.
 
 ## ImageJ 1.x
 

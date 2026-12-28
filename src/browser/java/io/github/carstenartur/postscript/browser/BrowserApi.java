@@ -26,6 +26,15 @@ public final class BrowserApi {
                 target,DocumentJob.Limits.DEFAULT).pages();
     }
 
+    /** Validate the directory without sending a potentially large TIFF to TeaVM. */
+    @JSExport
+    public static String epsDirectory(String prefix, int size) {
+        var file = io.github.carstenartur.postscript.eps.EpsContainer.parseHeader(bytes(prefix, 30), size);
+        return file.postScript().offset() + "," + file.postScript().length() + ","
+                + file.tiff().offset() + "," + file.tiff().length() + ","
+                + file.wmf().offset() + "," + file.wmf().length();
+    }
+
     /** Binary strings transport raw ICC and ID bytes. Returns a binary PDF string.
      * Use null for both parameters for ordinary PDF. */
     @JSExport

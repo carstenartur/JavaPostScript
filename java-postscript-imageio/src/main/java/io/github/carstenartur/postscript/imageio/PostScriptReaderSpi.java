@@ -1,5 +1,6 @@
 package io.github.carstenartur.postscript.imageio;
 
+import io.github.carstenartur.postscript.eps.EpsContainer;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
@@ -33,7 +34,8 @@ public final class PostScriptReaderSpi extends ImageReaderSpi {
                 if (b < 0 || b == 10 || b == 13) break;
                 prefix[n++] = (byte)b;
             }
-            return matches(new String(prefix, 0, n, StandardCharsets.US_ASCII));
+            return EpsContainer.isDos(prefix)
+                    || matches(new String(prefix, 0, n, StandardCharsets.US_ASCII));
         } finally {
             in.reset();
         }
@@ -44,6 +46,6 @@ public final class PostScriptReaderSpi extends ImageReaderSpi {
     }
 
     @Override public String getDescription(Locale locale) {
-        return "JavaPostScript reader for trusted textual PS and EPS";
+        return "JavaPostScript reader for trusted PS, EPS and DOS EPS";
     }
 }

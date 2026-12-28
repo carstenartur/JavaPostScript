@@ -3,17 +3,19 @@ package io.github.carstenartur.postscript.eps;
 import io.github.carstenartur.postscript.Interpreter;
 import io.github.carstenartur.postscript.GraphicsModel.Page;
 import io.github.carstenartur.postscript.render.Viewport;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.io.FilterInputStream;
 import java.io.ByteArrayInputStream;
+import java.io.EOFException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.nio.channels.Channels;
+import java.nio.channels.SeekableByteChannel;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Objects;
 
-/** Reader for textual DSC EPS with explicit top-level bounding boxes. */
+/** Textual DSC EPS programs with explicit bounds, optionally inside a DOS EPS container. */
 public final class EpsReader {
     public record Document(Interpreter.Program program,Viewport viewport) {
         public Page interpret(Interpreter interpreter) {return interpreter.render(program);}
@@ -24,8 +26,8 @@ public final class EpsReader {
     /** A two-pass EPS source. Do not modify the path between inspection and interpretation. */
     public record FileDocument(Path source,Viewport viewport,int maxBytes) {
         public Page interpret(Interpreter interpreter) throws IOException {
-            try(var in=new LimitedInput(Files.newInputStream(source),maxBytes)) {
-                return interpreter.renderStreaming(in);
+            try(var file=Files.newByteChannel(source)) {
+                return interpreter.renderStreaming(program(file,maxBytes));
             }catch(UncheckedIOException e){throw e.getCause();}
         }
     }
@@ -41,34 +43,63 @@ public final class EpsReader {
         return new Document(interpreter.compile(document.source()),document.viewport());
     }
     public StreamingDocument readStreaming(byte[] bytes) {
-        Objects.requireNonNull(bytes);
-        if(bytes.length>maxBytes) throw new IllegalArgumentException("EPS input limit");
-        String source=new String(bytes,StandardCharsets.ISO_8859_1);
-        try(var in=new ByteArrayInputStream(bytes)) {
-            return new StreamingDocument(source,inspect(in));
-        }catch(IOException e){throw new UncheckedIOException(e);}
+        var section = EpsContainer.parse(bytes, maxBytes).postScript();
+        try (var in = new ByteArrayInputStream(bytes, section.offset(), section.length())) {
+            var viewport = inspect(in);
+            String source = new String(bytes, section.offset(), section.length(), StandardCharsets.ISO_8859_1);
+            return new StreamingDocument(source, viewport);
+        } catch (IOException e) { throw new UncheckedIOException(e); }
     }
-    /** Inspect DSC metadata without materializing the PostScript body. */
+
+    /** Snapshot a non-seekable input for replay. Leaves the caller's stream open. */
+    public StreamingDocument readStreaming(InputStream input) throws IOException {
+        byte[] bytes = input.readNBytes(maxBytes);
+        if (bytes.length == maxBytes && input.read() >= 0)
+            throw new IllegalArgumentException("EPS input limit");
+        return readStreaming(bytes);
+    }
+
+    /** Inspect DSC metadata without materializing the PostScript body or the preview. */
     public FileDocument readStreaming(Path path) throws IOException {
         Path source=Objects.requireNonNull(path).toAbsolutePath();
-        try(var in=new LimitedInput(Files.newInputStream(source),maxBytes)) {
-            return new FileDocument(source,inspect(in),maxBytes);
+        try (var file = Files.newByteChannel(source)) {
+            return new FileDocument(source, inspect(program(file, maxBytes)), maxBytes);
         }
     }
-    private static final class LimitedInput extends FilterInputStream {
+
+    // Repeat the size and header checks on each pass. The caller owns the
+    // channel. Even currentfile and its filters must see EOF before a preview.
+    private static InputStream program(SeekableByteChannel file, int maxBytes) throws IOException {
+        long size = file.size();
+        if (maxBytes <= 0 || size > maxBytes) throw new IllegalArgumentException("EPS input limit");
+        var in = Channels.newInputStream(file);
+        var prefix = in.readNBytes(EpsContainer.HEADER_SIZE);
+        var section = EpsContainer.parseHeader(prefix, Math.toIntExact(size)).postScript();
+        file.position(section.offset());
+        return new SectionInput(in, section.length());
+    }
+
+    private static final class SectionInput extends InputStream {
+        private final InputStream source;
         private int remaining;
-        LimitedInput(InputStream source,int limit){super(source);remaining=limit;}
-        @Override public synchronized int read() throws IOException {
-            int value=super.read();
-            if(value>=0&&remaining--<=0)throw new IllegalArgumentException("EPS input limit");
+        SectionInput(InputStream source, int length) {
+            this.source = source;
+            remaining = length;
+        }
+        @Override public int read() throws IOException {
+            if (remaining == 0) return -1;
+            int value = source.read();
+            if (value < 0) throw new EOFException("Truncated EPS section");
+            remaining--;
             return value;
         }
-        @Override public synchronized int read(byte[] b,int off,int len) throws IOException {
-            Objects.checkFromIndexSize(off,len,b.length);
-            if(len==0)return 0;
-            if(remaining==0)return read(); // EOF or limit exception
-            int n=super.read(b,off,Math.min(len,remaining));
-            if(n>0)remaining-=n;
+        @Override public int read(byte[] b, int off, int len) throws IOException {
+            Objects.checkFromIndexSize(off, len, b.length);
+            if (len == 0) return 0;
+            if (remaining == 0) return -1;
+            int n = source.read(b, off, Math.min(len, remaining));
+            if (n < 0) throw new EOFException("Truncated EPS section");
+            remaining -= n;
             return n;
         }
     }

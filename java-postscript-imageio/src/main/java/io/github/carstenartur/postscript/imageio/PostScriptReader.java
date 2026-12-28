@@ -1,6 +1,7 @@
 package io.github.carstenartur.postscript.imageio;
 
 import io.github.carstenartur.postscript.Interpreter;
+import io.github.carstenartur.postscript.eps.EpsContainer;
 import io.github.carstenartur.postscript.render.Java2DFontMetrics;
 import io.github.carstenartur.postscript.render.Java2DRenderer;
 import io.github.carstenartur.postscript.render.Viewport;
@@ -27,6 +28,7 @@ public final class PostScriptReader extends ImageReader {
     private static final ImageTypeSpecifier ARGB =
             ImageTypeSpecifier.createFromBufferedImageType(BufferedImage.TYPE_INT_ARGB);
     private byte[] data;
+    private EmbeddedPreview preview = EmbeddedPreview.NONE;
     private PostScriptMetadata metadata;
     private int count = -1;
 
@@ -39,6 +41,7 @@ public final class PostScriptReader extends ImageReader {
     @Override public void setInput(Object input, boolean forward, boolean ignore) {
         super.setInput(input, forward, ignore);
         data = null;
+        preview = EmbeddedPreview.NONE;
         metadata = null;
         count = -1;
     }
@@ -65,10 +68,22 @@ public final class PostScriptReader extends ImageReader {
         }
         byte[] snapshot = bytes.toByteArray();
         try {
-            Header header = Header.parse(snapshot);
+            byte[] program = snapshot;
+            EmbeddedPreview embedded = EmbeddedPreview.NONE;
+            boolean wrapped = EpsContainer.isDos(snapshot);
+            if (wrapped) {
+                var container = EpsContainer.parse(snapshot, MAX_BYTES);
+                program = container.postScript().copyOf(snapshot);
+                embedded = EmbeddedPreview.extract(container, snapshot);
+            }
+            Header header = Header.parse(program);
+            if (wrapped && !header.metadata().isEps()) {
+                throw new IIOException("Missing EPSF header in DOS EPS");
+            }
             metadata = header.metadata();
             count = header.pages();
-            data = snapshot;
+            data = program;
+            preview = embedded;
         } catch (IllegalArgumentException ex) {
             throw new IIOException("Invalid PostScript header", ex);
         }
@@ -124,6 +139,54 @@ public final class PostScriptReader extends ImageReader {
     }
     @Override public int getHeight(int index) throws IOException {
         return size(new Java2DRenderer(1, PIXELS), getImageMetadata(index).bounds()).height;
+    }
+
+    /** A copy of the embedded TIFF stream, or an empty array if absent. */
+    public byte[] getTiffPreview(int index) throws IOException {
+        check(index);
+        return preview.tiffBytes();
+    }
+
+    /** A copy of the embedded Windows Metafile, or an empty array if absent. */
+    public byte[] getWmfPreview(int index) throws IOException {
+        check(index);
+        return preview.wmfBytes();
+    }
+
+    @Override public boolean readerSupportsThumbnails() { return true; }
+
+    @Override public int getNumThumbnails(int index) throws IOException {
+        check(index);
+        return preview.hasTiff() ? 1 : 0;
+    }
+
+    private EmbeddedPreview thumbnail(int index, int thumbnail) throws IOException {
+        check(index);
+        if (thumbnail != 0 || !preview.hasTiff()) {
+            throw new IndexOutOfBoundsException("Thumbnail " + thumbnail);
+        }
+        return preview;
+    }
+
+    @Override public int getThumbnailWidth(int index, int thumbnail) throws IOException {
+        return thumbnail(index, thumbnail).dimensions().width;
+    }
+
+    @Override public int getThumbnailHeight(int index, int thumbnail) throws IOException {
+        return thumbnail(index, thumbnail).dimensions().height;
+    }
+
+    @Override public BufferedImage readThumbnail(int index, int thumbnail) throws IOException {
+        var embedded = thumbnail(index, thumbnail);
+        clearAbortRequest();
+        processThumbnailStarted(index, thumbnail);
+        var image = embedded.read();
+        if (abortRequested()) processReadAborted();
+        else {
+            processThumbnailProgress(100);
+            processThumbnailComplete();
+        }
+        return image;
     }
 
     // Single-pass path for ImageJ. Do not retain the interpreter's page models.
