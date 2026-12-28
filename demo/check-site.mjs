@@ -1,8 +1,10 @@
 // Exercise the real published page in a fresh context. No intercepted requests.
 import assert from 'node:assert/strict';
-import {mkdir} from 'node:fs/promises';
+import {mkdir,readFile} from 'node:fs/promises';
 import {chromium, webkit} from '../browser/node_modules/playwright/index.mjs';
 
+const manifest = JSON.parse(await readFile(new URL('./package.json',import.meta.url),'utf8'));
+const expected = manifest.dependencies['@carstenhammer/java-postscript'];
 const cliArgs = process.argv.slice(2);
 const webkitOnly = cliArgs.includes('--webkit-only');
 const [base, revision, screenshots] = cliArgs.filter(arg => arg !== '--webkit' && arg !== '--webkit-only');
@@ -45,6 +47,8 @@ async function exercise(type, name, mobile) {
     if (revision) assert.equal(await find('meta[name=revision]').getAttribute('content'), revision);
     console.log(name, browser.version(), viewport, page.url());
     await wait('#status','Rendered');
+    await wait('#version','npm '+expected+' ·');
+    console.log(name, 'verified npm', expected);
     const image = find('#image');
     await image.evaluate(img => img.decode());
     await noOverflow();
@@ -118,6 +122,17 @@ async function exercise(type, name, mobile) {
     await noOverflow();
     await use('#step');
     await wait('#drawingInfo','3 drawings');
+    const lesson = new URL(url);
+    lesson.searchParams.set('exercise','stack');
+    lesson.hash = 'lesson=stack';
+    await page.goto(lesson.href,{waitUntil:'domcontentloaded'});
+    await wait('#status','Ready.');
+    assert.ok(await find('#debug').isChecked());
+    assert.equal(await find('#position').textContent,'');
+    await use('#run');
+    await wait('#position','Finished');
+    assert.deepEqual(await page.locator('#stack li').allTextContents(),['260']);
+    console.log(name, 'shared debugger exercise passed');
     assert.deepEqual(errors, []);
     console.log(name, 'passed: render, format, warning, error, pick #3, source visibility, reverse lookup, debug step, layout');
   } finally {
