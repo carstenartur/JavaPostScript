@@ -1,4 +1,5 @@
 import * as javaScript from "./dist/postscript.js";
+import { sections } from "./eps.js";
 import { createRasterNavigator } from "./navigation.js";
 
 function sourceText(source) {
@@ -48,6 +49,49 @@ function invoke(fn, source, options) {
 export function renderSvg(source, options) {
   return invoke(javaScript.renderSvg, source, options);
 }
+function asBytes(text) {
+  const data = new Uint8Array(text.length);
+  for (let i=0; i<data.length; i++) {
+    const value = text.charCodeAt(i);
+    if (value > 255) throw new TypeError('Expected Latin-1 text or bytes');
+    data[i] = value;
+  }
+  return data;
+}
+
+function unpack(source, vm) {
+  const bytes = typeof source === 'string' ? asBytes(sourceText(source)) : source;
+  const result = sections(bytes, vm.epsDirectory);
+  if (!result.postScript.length || result.postScript[0] !== 37 || result.postScript[1] !== 33)
+    throw new Error('Expected EPS program header');
+  return result;
+}
+
+/** Inspect without executing PostScript. Byte views borrow the caller's buffer. */
+export function inspectEps(source) {
+  const input = unpack(source, javaScript);
+  const [x,y,width,height] = javaScript.epsBounds(sourceText(input.postScript)).split(',').map(Number);
+  return {...input,viewport:{x,y,width,height}};
+}
+
+function convert(vm, source, budget) {
+  if (!Number.isSafeInteger(budget) || budget < 1 || budget > 1_000_000)
+    throw new RangeError('Invalid EPS execution budget');
+  const {postScript} = unpack(source, vm);
+  return asBytes(vm.renderEpsPdf(sourceText(postScript),budget));
+}
+
+let conversionEngine;
+export async function convertEpsToPdf(source, {engine='js',budget=1_000_000}={}) {
+  if (engine === 'js') return convert(javaScript,source,budget);
+  if (engine !== 'wasm') throw new TypeError('Unknown renderer');
+  const renderer = await (conversionEngine ??= createWasmRenderer().catch(error => {
+    conversionEngine = undefined;
+    throw error;
+  }));
+  return renderer.convertEpsToPdf(source,{budget});
+}
+
 /** The optional argument can be an already-fetched ArrayBuffer or typed-array view. */
 export async function createWasmRenderer(wasmSource) {
   await import('./dist/classes.wasm-runtime.js');
@@ -59,7 +103,11 @@ export async function createWasmRenderer(wasmSource) {
     } else wasmSource = url.href;
   }
   const engine = await globalThis.TeaVM.wasmGC.load(wasmSource);
-  return Object.freeze({ openRasterDocument(source, options) { return open(engine.exports, source, options); }, renderSvg(source, options) { return invoke(engine.exports.renderSvg, source, options); } });
+  return Object.freeze({
+    openRasterDocument(source, options) { return open(engine.exports, source, options); },
+    renderSvg(source, options) { return invoke(engine.exports.renderSvg, source, options); },
+    convertEpsToPdf(source, {budget=1_000_000}={}) { return convert(engine.exports,source,budget); }
+  });
 }
 
 const active = new WeakSet();
