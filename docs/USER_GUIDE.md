@@ -70,6 +70,37 @@ Keep the session with its exact source revision and discard it after edits.
 Queries reuse the retained page. A call to `debug` replays the program, so
 time-dependent code can produce different results.
 
+## Profile a replay
+
+Use the current source build as above. Save this example as `Profile.java`
+and run `java -cp target/classes Profile.java` with JDK 25.
+
+```java
+import io.github.carstenartur.postscript.ExecutionProfile;
+import io.github.carstenartur.postscript.Interpreter;
+import java.util.Set;
+
+void main() {
+    var vm = new Interpreter(100_000);
+    String ps = "save\n1000 array pop\nrestore";
+    var threshold = new ExecutionProfile.Condition(ExecutionProfile.Trigger.VM, "8000");
+    var paused = vm.profile(ps, Integer.MAX_VALUE, 0, Set.of(), false, threshold);
+    System.out.println(paused.frame().next());       // pop
+    System.out.println(paused.memory().peakVm());    // 8032
+    var end = vm.profile(ps, Integer.MAX_VALUE, paused.frame().step() + 1,
+                         Set.of(), false, threshold);
+    System.out.println(end.memory().localVm());      // 0
+    end.lines().forEach(System.out::println);
+}
+```
+
+The fifth argument enables optional drawing origins. Pass
+`ExecutionProfile.Condition.NONE` to collect a report without a conditional
+stop. Each call starts a fresh replay. Check `frame().failure()` for a partial
+result, `frame().hit()` for a stop, and `truncated()` before comparing detailed
+groups. [Interpret the units and limits](../demo/README.md#reading-a-profile).
+Normal rendering creates no collector.
+
 ## Operate within limits
 
 The desktop CLIs default to one million input bytes, steps, decoded samples

@@ -1,9 +1,10 @@
 # PostScript playground
 
 [Open the live editor](https://carstenartur.github.io/JavaPostScript/).
-Normal rendering uses the npm version pinned in this directory. Debugging
-and drawing inspection use a TeaVM build of the source revision deployed to Pages. Both run in
-a dedicated worker on your device. Each supports JavaScript and Wasm GC.
+Normal rendering uses the npm version pinned in this directory. Debugging,
+drawing inspection and profiling use a TeaVM build of the source revision deployed
+to Pages. All modes run in a dedicated worker on your device and support
+JavaScript and Wasm GC.
 
 ## Quick start on desktop and phone
 
@@ -134,6 +135,82 @@ target runs to completion or the execution limit.
 Use trusted examples only. Each request has a 5-second worker timeout and
 a 100,000-unit interpreter budget. Programs can still exhaust browser memory.
 Edits stop playback and clear previous results.
+
+## Profile a program
+
+Enable **Profile** and select **Profile lab**. If the example is already open,
+press **Render**. On a phone, scroll past the preview to the report.
+
+1. Choose **Show peak**. The editor selects `array` on line 3. Creating
+   1,000 slots costs 32 + 8 × 1,000 = 8,032 logical VM units. Dropping
+   the reference with `pop` leaves the charge in place. The next line's
+   `restore` rolls back that local allocation.
+2. Select **Most VM released** to find that line. Choose any line number
+   to select its first executed token. **Hits** counts instruction visits,
+   including operands. **Work** counts budget units between successive
+   instruction boundaries. An operator can spend many units on one visit.
+   A callback has its own instructions. Work between visits goes to the
+   preceding token, so costs do not double count a procedure and its body.
+3. Filter **Resources** for `Garamond`. The interpreter selected `Times-Roman`.
+   Follow the line number to the request. The example only selects this font.
+   A text operation appears separately when the program actually uses it.
+4. In **Graphics state**, inspect the transformed axes, the green intersection
+   of active clipping paths, and the line sample. Change the rotation, line
+   cap or dash and render again. The diagrams leave the downloaded SVG intact.
+5. Choose **Pin baseline**, change `4 setlinewidth` to `12 setlinewidth`
+   and render again. Red pixels identify changes. The table shows current
+   minus baseline. Use **Discard baseline** to release the reference.
+6. **Export JSON** saves the current measurements, source offsets, resource
+   names, step, engine, viewport and completion status. Review the names
+   before sharing. The export excludes the program, SVG and stack values.
+
+### Stop on a condition
+
+Enable **Debug** and **Profile**. Restart, select **Pause on**, then
+use **Continue**, **Play** or **Run to cursor**. Ordinary breakpoints
+still apply. **Step**, **Back** and **Run to end** ignore conditions.
+
+| Condition | Example | Stop |
+| --- | --- | --- |
+| VM reaches | `8000` | Immediately after the allocation in Profile lab. |
+| Binding changes | `side` | After the definition in Stack lab. Enter the name without a slash. |
+| Before operator | `rectstroke` | Before each rectangle in Profile lab, including bound operators. |
+| Drawing count reaches | `2` | After two drawings have accumulated on the current page. |
+
+Thresholds fire when the value crosses upward. Continuing past a hit waits
+for a new crossing. Binding watches compare the resolved scalar value or
+composite identity. They do not detect edits inside an unchanged dictionary
+or array. A condition reached by the final instruction appears at completion.
+
+### Reading a profile
+
+- VM totals, peaks and positive and negative changes are samples at interpreter
+  instruction boundaries. A transient allocation inside one operator can
+  escape observation. Glyph and user-path cache bytes are modeled separately.
+  SVG bytes measure the UTF-8 output. Use a host profiler for actual heap
+  residency, allocations or elapsed time.
+- The resource table groups operations by kind, name and resolution, with
+  the first source offset. It includes requests, font selection, text and
+  measurement operations, images, forms, patterns, shading and explicit
+  resource lookups such as CMaps. Equal labels can cover multiple objects.
+  It is not a census of individual glyphs or every internal dependency.
+- Reports keep up to 4,096 line buckets plus one for generated or excess
+  locations, 512 resource groups and 96 characters per label. The panel flags
+  truncation. Total work and VM counters remain available. Offset −1 means
+  the original source location is unavailable.
+- The graphics view shows the current state at the halt. After a page break
+  the preview can still show the last completed page. The axes share a scale,
+  with the origin listed in the CTM. Stroke samples use bounded widths.
+  The view omits complex clips over 32 layers or 1,024 segments and long or
+  extreme dash patterns.
+- Only completed runs can be pinned or compared. The comparison uses the
+  preview page on white at 512 pixels on the longest side. It requires equal
+  page bounds for pixel differences. A zero count says the sampled pixels
+  match at that scale. The table compares job-wide costs and preview size.
+  Keep the same engine and limits for like-for-like measurements. The pinned
+  preview stays in this tab across edits until discarded or the tab reloads.
+
+[Java profile example](../docs/USER_GUIDE.md#profile-a-replay)
 
 ## Implementation and performance checks
 

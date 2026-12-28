@@ -15,10 +15,11 @@
 <div class="bar">
 <input hidden type="file" id="file" accept=".ps,.eps,.epsf,application/postscript">
 <button id="open">Open PS / EPS</button>
-<label>Example <select id="example"><option>Orbit</option><option>Signal</option><option>Steps</option><option>Stack lab</option><option hidden id="local" disabled>Local file</option></select></label>
+<label>Example <select id="example"><option>Orbit</option><option>Signal</option><option>Steps</option><option>Stack lab</option><option>Profile lab</option><option hidden id="local" disabled>Local file</option></select></label>
 <label>Engine <select id="engine"><option value="js">JavaScript</option><option value="wasm">WebAssembly GC</option></select></label>
 <label class="toggle"><input id="debug" type="checkbox" aria-controls="controls inspector"> Debug</label>
 <label class="toggle"><input id="trace" type="checkbox" aria-controls="drawingTools"> Inspect drawings</label>
+<label class="toggle"><input id="profile" type="checkbox" aria-controls="profileArea"> Profile</label>
 <button id="run">▶ Render</button>
 </div>
 <div id="fileNote" role="status" hidden></div>
@@ -30,6 +31,17 @@
 <button id="continue">Continue</button>
 <button id="until" title="Place the caret on a token to stop before its next execution">Run to cursor</button>
 <span id="position"></span>
+</div>
+<div id="conditionTools" class="tools" hidden>
+<label>Pause on <select id="trigger">
+<option value="NONE">No condition</option>
+<option value="VM">VM reaches</option>
+<option value="VARIABLE">Binding changes</option>
+<option value="OPERATOR">Before operator</option>
+<option value="DRAWINGS">Drawing count reaches</option>
+</select></label>
+<input id="argument" aria-label="Breakpoint condition value" maxlength="128" hidden>
+<span id="conditionHint">Use Continue or Play to check conditions.</span>
 </div>
 <div id="breaks" hidden><div id="markers"></div><button id="removeAll">Clear all</button></div>
 <div class="tools" aria-label="Source tools" role="group">
@@ -76,6 +88,11 @@
 </div>
 <div class="bar"><output id="status" role="status">Loading renderer…</output>
 <a id="save" download="drawing.svg" hidden>Download SVG ↓</a></div>
+<div id="profileArea" hidden>
+<section id="comparison"></section>
+<div id="metrics"></div>
+<section id="graphicsPanel" hidden><h2>Graphics state</h2><div id="graphicsState"></div></section>
+</div>
 <p id="guide" hidden>Yellow marks the next instruction. Place the caret on a token and choose Run to cursor to break there. Play updates the stack and drawing in batches. Each step replays from the start using the source build, so time-dependent results can vary. Set breakpoints with F9 or the Breakpoint button. Continue stops before the next hit. Browse all dictionaries in the selector. The operand panel shows the top 16 values.</p>
 <p>Use trusted examples. The worker stops after 5 seconds or 100,000 instructions. Complex programs can exhaust browser memory. Only part of PostScript is supported.</p>
 <footer><span id="version"></span> · <a href="engine/LICENSE">License</a> · <a href="engine/THIRD_PARTY_NOTICES.md">Third-party notices</a></footer>

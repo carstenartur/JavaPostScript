@@ -1,0 +1,50 @@
+.comparison {
+  padding: 14px 16px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.comparison .tools { margin: 0; }
+.comparison h3 { font-size: 16px; margin: 0 auto 0 0; }
+.comparison p { margin: 8px 0 0; }
+.comparison p:empty, .comparison-previews:empty { display: none; }
+.comparison-previews {
+  margin-top: 12px;
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 12px;
+}
+.comparison figure { margin: 0; text-align: center; }
+.comparison canvas {
+  display: block;
+  background: white;
+  border: 1px solid #c9cfc5;
+  border-radius: 6px;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+}
+.comparison figcaption { margin-top: 6px; color: #466164; }
+#comparisonMetrics {
+  margin: 16px 0 0;
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+#comparisonMetrics caption { text-align: left; font-weight: 600; padding-bottom: 6px; }
+#comparisonMetrics th:first-child { width: 36%; text-align: left; }
+#comparisonMetrics th, #comparisonMetrics td { padding: 5px 4px; border-bottom: 1px solid #dee4df; }
+#comparisonMetrics tbody th { font-weight: 400; }
+#comparisonMetrics thead { background: #eef2ec; }
+.comparison summary { cursor: pointer; color: #006759; padding: 12px 0; }
+.comparison ul { max-height: 12em; overflow: auto; margin: 0; padding-left: 20px; }
+@media (max-width: 650px) {
+  .comparison { padding: 12px 10px; font-size: 13px; }
+  .comparison h3 { width: 100%; }
+  .comparison-previews { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .comparison figure:nth-child(3) { grid-column: 1/-1; width: min(100%, 300px); justify-self: center; }
+  #comparisonMetrics th, #comparisonMetrics td { padding: 4px 2px; }
+}

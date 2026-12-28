@@ -1,6 +1,8 @@
 import { chromium } from '../browser/node_modules/playwright/index.mjs';
 import assert from 'node:assert/strict';
 import './language.test.mjs';
+import './comparison.test.mjs';
+import {testProfile} from './profile.test.mjs';
 const browser = await chromium.launch({args: ['--disable-gpu'], executablePath: process.env.CHROMIUM_EXECUTABLE});
 try {
   const page = await browser.newPage();
@@ -206,6 +208,7 @@ try {
     await page.uncheck('#debug');
     console.log('Drawing inspection passed',engine);
   }
+  for (const engine of ['js','wasm']) await testProfile(browser,process.argv[2],engine);
 } finally {
   await browser.close();
 }

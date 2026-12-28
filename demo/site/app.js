@@ -51,7 +51,21 @@ const examples = [
   8 8 side side rectfill
   90 rotate
 } repeat
-side 2 div`
+side 2 div`,
+`% Profile lab — pin a baseline, change 4 to 7, render again
+save
+1000 array pop
+restore
+/GaramondNo8-Reg 18 selectfont
+40 40 400 400 rectclip
+240 240 translate
+4 setlinewidth
+[8 4] 0 setdash
+0.02 0.42 0.40 setrgbcolor
+4 {
+  10 10 120 120 rectstroke
+  90 rotate
+} repeat`
 ];
 const byId = id => document.getElementById(id);
 const code = byId('code'), image = byId('image'), save = byId('save');
@@ -63,6 +77,41 @@ let worker, timer, url, playback, playing = false, busy = false, frame;
 const stops = new Map(), scopes = byId('scopes'), filter = byId('filter');
 let program, opened, pendingFile = 0;
 const note = byId('fileNote'), trace = byId('trace');
+const profile = byId('profile'), trigger = byId('trigger'), argument = byId('argument');
+let reports;
+function revealCost(offset) {
+  const start = program.toEditor(offset);
+  view.focus(start);
+  view.reveal(start,undefined,!matchMedia('(pointer: coarse)').matches);
+  code.scrollIntoView({block:'center'});
+}
+trigger.onchange = () => {
+  const kind = trigger.value;
+  const numeric = kind === 'VM' || kind === 'DRAWINGS';
+  argument.hidden = kind === 'NONE';
+  argument.inputMode = numeric ? 'numeric' : 'text';
+  argument.value = {NONE:'',VM:'8000',VARIABLE:'side',OPERATOR:'rectfill',DRAWINGS:'1'}[kind];
+  byId('conditionHint').textContent = ({
+    NONE:'Use Continue or Play to check conditions.',
+    VM:'Total logical units, crossing from below.',
+    VARIABLE:'Watch a name such as side, without a slash.',
+    OPERATOR:'Use an exact operator name, such as rectfill.',
+    DRAWINGS:'Current page, crossing from below.'
+  })[kind];
+};
+function profileRequest(check) {
+  if (!check || !debug.checked || trigger.value === 'NONE') return {trigger:'NONE',argument:''};
+  const value = argument.value.trim();
+  const numeric = trigger.value === 'VM' || trigger.value === 'DRAWINGS';
+  if (!value || (numeric && (!/^[0-9]+$/.test(value) || +value <= 0 || !Number.isSafeInteger(+value)))) {
+    pause();
+    status.className = 'error';
+    status.textContent = numeric ? 'Enter a positive integer threshold.' : 'Enter a name for the condition.';
+    argument.focus();
+    return null;
+  }
+  return {trigger:trigger.value,argument:value};
+}
 const tools = editorTools(code, view, () => program, raw => {
   code.value = raw;
   edit(raw);
@@ -175,6 +224,7 @@ function removePreview() {
 function clear() {
   stop();
   removePreview();
+  reports?.clear();
   frame = undefined;
   view.focus(-1);
   if (program) tools.runtime();
@@ -186,6 +236,7 @@ function clear() {
 function fail(message) {
   stop();
   removePreview();
+  reports?.clear();
   status.className = 'error';
   status.textContent = message;
   const offset = /\[source offset (\d+)/.exec(message);
@@ -205,7 +256,7 @@ function inspect(data) {
   view.focus(data.offset);
   const line = data.offset < 0 ? '' : ' · Line ' + program.line(data.offset);
   byId('position').textContent = 'Step ' + data.step + line +
-    (data.hit ? ' · Breakpoint' : '') + (data.failure ? ' · Error' : data.next ? ' · Next ' + data.next : ' · Finished');
+    (data.hit ? ' · ' + (data.report?.reason || 'Breakpoint') : '') + (data.failure ? ' · Error' : data.next ? ' · Next ' + data.next : ' · Finished');
   byId('size').textContent = data.count + ' · top first';
   byId('stack').replaceChildren(...data.stack.map(item => textNode('li', item)));
   byId('stack').scrollTop = 0;
@@ -221,8 +272,10 @@ function inspect(data) {
 function advance() {
   seek(frame ? frame.step + Number(byId('speed').value) : 0, [...stops.keys()]);
 }
-function seek(step, targets = []) {
+function seek(step, targets) {
   if (busy) return;
+  const request = profile.checked ? profileRequest(targets !== undefined) : undefined;
+  if (request === null) return;
   if (!code.value.trim()) return fail('Enter a PostScript program.');
   busy = true;
   buttons();
@@ -230,19 +283,30 @@ function seek(step, targets = []) {
   status.className = '';
   status.textContent = 'Rendering…';
   try {
-    const current = worker ??= new Worker(debug.checked || trace.checked ? './debug-worker.js' : './engine/worker.js',
+    const current = worker ??= new Worker(debug.checked || trace.checked || profile.checked ? './debug-worker.js' : './engine/worker.js',
       {type: 'module'});
     timer = setTimeout(() => fail('Time limit reached. Try a simpler program.'), 5000);
     current.onerror = () => {
       if (current === worker) fail('Renderer unavailable. Try JavaScript or reload.');
     };
-    current.onmessage = ({data}) => {
+    current.onmessage = async ({data}) => {
       if (current !== worker) return;
       clearTimeout(timer);
+      if (data.report && !reports) {
+        try {
+          const {profileTools} = await import('./profile-tools.js');
+          if (current !== worker) return;
+          reports = profileTools(revealCost);
+        } catch {
+          if (current === worker) fail('Unable to load profiling tools.');
+          return;
+        }
+      }
       busy = false;
       if (typeof data.svg !== 'string') return fail(data.error || 'Rendering failed.');
       if (data.svg.length > 4000000) return fail('Output exceeds the demo limit.');
       if (data.failure) tools.runtime(data.failure,data.offset);
+      if (data.report) reports.show(data,engine.value,viewport(),program);
       if (debug.checked) inspect(data);
       else if (!trace.checked) stop();
       else buttons();
@@ -253,11 +317,12 @@ function seek(step, targets = []) {
       if (trace.checked) drawings.reset(data.drawings);
       save.hidden = !!data.failure;
       status.className = data.failure ? 'error' : '';
-      status.textContent = data.failure || (debug.checked ? 'Debug preview · ' : trace.checked ? 'Inspected · ' : 'Rendered · ') +
+      status.textContent = data.failure || (debug.checked ? 'Debug preview · ' : profile.checked ? 'Profiled · ' : trace.checked ? 'Inspected · ' : 'Rendered · ') +
         engine.selectedOptions[0].textContent;
     };
     current.postMessage({id: 1, trace:trace.checked, source: program.raw, engine: engine.value, step,
-      stops: targets.map(program.toSource), resume: frame ? frame.step + 1 : 0,
+      stops: (targets ?? []).map(program.toSource), resume: frame ? frame.step + 1 : 0,
+      ...(request && {profile:request}),
       options: {...viewport(), budget: 100000}});
   } catch (error) {
     fail(error.message);
@@ -335,10 +400,17 @@ function debugControls() {
   showStops();
   run.textContent = debug.checked ? 'Run to end' : '▶ Render';
   byId('drawingTools').hidden = !trace.checked;
+  byId('profileArea').hidden = !profile.checked;
+  byId('conditionTools').hidden = !debug.checked || !profile.checked;
 }
 debug.onchange = () => {
   debugControls();
   changeMode();
+};
+profile.onchange = () => {
+  debugControls();
+  clear();
+  status.textContent = profile.checked ? 'Ready · Render to profile, or use Debug to step' : 'Ready · Render to update';
 };
 trace.onchange = () => {
   debugControls();

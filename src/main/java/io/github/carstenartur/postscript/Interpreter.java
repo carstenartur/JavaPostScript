@@ -451,11 +451,31 @@ public final class Interpreter {
         return new Inspection(frame,recorder.traces());
     }
 
+    /** Opt-in profiling and conditional stops share the debugger's replay.
+     * With trace=false the replay never constructs drawing provenance. */
+    public ExecutionProfile profile(String source, int step, int resumeFrom, Set<Integer> breakpoints,
+                                    boolean trace, ExecutionProfile.Condition condition) {
+        if (source.length() > maxSourceChars) throw error("source limit");
+        var state = new State(null, trace);
+        var usage = new ResourceUsage(value -> state.noAccessObjects.contains(value)
+                || state.executeOnlyObjects.contains(value));
+        var profile = new ProfileCollector(source, limit, condition, usage);
+        var frame = replay(state, source, step, resumeFrom, breakpoints, profile);
+        var recorder = state.debug.recorder;
+        return profile.result(frame, recorder == null ? List.of() : recorder.traces());
+    }
+
     private DebugFrame replay(State state,String source,int step,int resumeFrom,Set<Integer> breakpoints) {
+        return replay(state, source, step, resumeFrom, breakpoints, null);
+    }
+
+    private DebugFrame replay(State state,String source,int step,int resumeFrom,Set<Integer> breakpoints,
+                              ProfileCollector profile) {
         if(step<0 || resumeFrom<0)throw error("invalid debug target");
         var cursor=new Lexer.Cursor(source,limit,maxSourceChars);
         state.input=cursor;
         state.debug=new DebugTarget(cursor,step,resumeFrom,Set.copyOf(breakpoints));
+        state.debug.profile=profile;
         if(state.graphics instanceof DrawingTrace.Recorder recorder)state.debug.recorder=recorder;
         try {
             try {executeCursor(state,cursor,0);} catch(QuitSignal ignored){/* normal completion */}
@@ -486,6 +506,7 @@ public final class Interpreter {
         final Set<Integer> breakpoints;
         final ArrayList<DebugCall> calls=new ArrayList<>();
         DrawingTrace.Recorder recorder;
+        ProfileCollector profile;
         Throwable fault;
         static Throwable origin(Throwable ex){
             while(ex.getCause() instanceof IllegalArgumentException cause)ex=cause;
@@ -592,16 +613,36 @@ public final class Interpreter {
     private final class State {
         DebugTarget debug;
 
+        private void boundary(ProfileCollector profile, Opcode next, boolean failed) {
+            var condition = profile.condition;
+            Object binding = condition.trigger() == ExecutionProfile.Trigger.VARIABLE
+                    ? lookup(condition.argument()) : null;
+            profile.resources.settle(stack, currentFont, failed);
+            if (profile.boundary(remaining, allocatedUnits + globalUnits, stack.size(),
+                    graphics.drawingCount(), next, binding, !failed && debug.count >= debug.resumeFrom))
+                debug.hit = true;
+        }
+
         void before(Object item,int offset){
             debug.instruction=item;
             debug.offset=offset;
             debug.hit=offset>=0 && debug.count>=debug.resumeFrom && debug.breakpoints.contains(offset);
+            // Read-only lookup distinguishes bound operators from user procedures.
+            Opcode op = null;
+            var profile = debug.profile;
+            if (profile != null || debug.recorder != null) {
+                Object resolved = item instanceof Command command ? lookup(command.text()) : item;
+                if (resolved instanceof Opcode opcode) op = opcode;
+            }
+            if (profile != null) boundary(profile, op, false);
             if(debug.count>=debug.target || debug.hit)
                 throw new DebugPause(frame(false,null));
+            if (profile != null) {
+                profile.start(offset);
+                profile.resources.observe(op, offset, stack, currentFont, graphics);
+            }
             if(debug.recorder!=null){
-                // lookup is read-only. Bound operators are already resolved.
-                Object resolved=item instanceof Command command?lookup(command.text()):item;
-                String name=resolved instanceof Opcode op?op.text:
+                String name=op!=null?op.text:
                         item instanceof Command command?shortText(command.text()):"exec";
                 debug.recorder.before(name,offset,debug.count);
             }
@@ -609,6 +650,13 @@ public final class Interpreter {
         }
 
         DebugFrame frame(boolean done,String failure){
+            var profile = debug.profile;
+            if (profile != null) {
+                // Capture here, before a pause unwinds a nested graphics scope.
+                if (done || failure != null) boundary(profile, null, failure != null);
+                profile.snapshot(allocatedUnits, globalUnits, hardVm, maxLocalVm, maxGlobalVm,
+                        glyphBudget.bytes, cacheMax, userPathBytes, userPathMax, graphics);
+            }
             var values=new ArrayList<String>();
             for(int i=0;i<Math.min(16,stack.size());i++)values.add(describe(stack.inspect(i)));
             var scopes=new ArrayList<DebugDictionary>();
@@ -1131,6 +1179,8 @@ public final class Interpreter {
             }
         }
         void languageError(String name,Object command,int depth){
+            if (debug != null && debug.profile != null)
+                debug.profile.resources.settle(stack, currentFont, true);
             if(handlingError)throw error(name);
             Object handler=errorHandlers.get(name);
             if(handler!=null&&handler!=defaultStop){
@@ -1572,6 +1622,8 @@ public final class Interpreter {
             }
             try{run(p.executable(),depth,p);}
             catch(IllegalArgumentException ex){
+                if (debug != null && debug.profile != null)
+                    debug.profile.resources.settle(stack, currentFont, true);
                 // Save the innermost snapshot before the procedure stack unwinds.
                 if(debug!=null && debug.fault!=DebugTarget.origin(ex)){
                     debug.fault=DebugTarget.origin(ex);
@@ -1581,6 +1633,8 @@ public final class Interpreter {
             }finally{
                 executionFrames.removeLast();
                 if(debug!=null){
+                    // Callers such as stopped can push a result before the next instruction.
+                    if (debug.profile != null) debug.profile.resources.settle(stack, currentFont, false);
                     debug.calls.removeLast();
                     if(debug.recorder!=null)debug.recorder.leave();
                 }
