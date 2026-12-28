@@ -44,7 +44,9 @@ class QualityTest(unittest.TestCase):
             self.assertIn('-10.500000000 -10.500000000 translate', args)
 
     def test_paired_results_exclude_fast_invalid_outputs(self):
-        self.assertEqual(ORDER, 'ABBA' + 'BAAB')
+        self.assertEqual(sorted(ORDER), list('AAAABBBBCCCC'))
+        self.assertEqual(ORDER[:6], ORDER[:6][::-1])
+        self.assertEqual(ORDER[6:], ORDER[6:][::-1])
         def item(cpu, valid):
             return {'cpuUs': cpu, 'valid': valid, 'checks': {
                 'pdf': {'alphaError': 0.0, 'inkError': 0.0 if valid else 1.0}}}

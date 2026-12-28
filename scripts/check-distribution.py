@@ -35,7 +35,7 @@ with zipfile.ZipFile(jar) as z:
                 (entry.startswith(("io/github/carstenartur/postscript/", "io/github/carstenartur/document/")) and entry.endswith(".class"))):
             raise SystemExit("Unexpected JAR entry: " + entry)
 expected = {"package.json", "LICENSE", "README.md", "THIRD_PARTY_NOTICES.md",
-            "index.js", "navigation.js", "eps.js", "index.d.ts", "worker.js", "dist/postscript.js",
+            "index.js", "navigation.js", "eps.js", "eps-only.js", "eps.d.ts", "index.d.ts", "worker.js", "dist/postscript.js",
             "dist/postscript.wasm", "dist/classes.wasm-runtime.js",
             "licenses/Apache-2.0.txt", "licenses/JZlib.txt",
             "licenses/Joda-Time-NOTICE.txt", "licenses/TeaVM-attributions.txt"}

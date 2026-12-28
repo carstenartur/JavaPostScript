@@ -43,9 +43,20 @@ jobs:
         run: |
           mvn -B -ntp -Pbrowser -DskipTests package
           node browser/build.mjs --copy-only
-      - name: Measure both converters once on a single core
+      - name: Check out the unmodified JavaPostScript control
+        if: github.run_attempt == 1 && (inputs.compare || github.event.action == 'opened')
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: fc7487bb47bf9fd5097a8c6b06cd53fb3006c5e8
+          path: target/eps-baseline
+      - name: Measure three converters once on a single core
         if: github.run_attempt == 1 && (inputs.compare || github.event.action == 'opened')
         run: |
+          (cd target/eps-baseline && mvn -B -ntp -Pbrowser -DskipTests package && node browser/build.mjs --copy-only)
+          export POSTSCRIPT_SANS="$(fc-match -f '%{file}' 'Liberation Sans:style=Regular')"
+          icc=/usr/share/color/icc/ghostscript
+          time /usr/bin/python3 scripts/sample-cmyk.py "$icc/default_cmyk.icc" "$icc/default_rgb.icc" target/eps-colors.rgb
           /usr/bin/python3 benchmarks/eps-interop/compare.py target/eps-cases target/eps-comparison
           cat target/eps-comparison/compare.md >> "$GITHUB_STEP_SUMMARY"
       - name: Check page geometry and marks on all three targets

@@ -24,7 +24,22 @@ external binaries are executable inputs.
 From the repository root with Node 24, Python 3.12, Pillow, curl, Ghostscript
 and the built browser package available, run
 
+The control is the unmodified merge of PR 240. Prepare its build in an
+empty directory. Generate a local RGB table from the same reference profiles
+used for raster evaluation. No profiles are distributed. Both JavaPostScript
+variants use the same local font for the one unembedded Helvetica request.
+WasmTex uses its built-in handling. The warmed result includes any per-call
+font work. Table generation is a one-time host operation outside the timer.
+The report separates module initialization and the first warm call since
+the original adapter defers its Wasm load until that call.
+
 ```sh
+mkdir -p target/eps-baseline
+git archive fc7487bb47bf9fd5097a8c6b06cd53fb3006c5e8 | tar -x -C target/eps-baseline
+(cd target/eps-baseline && mvn -B -Pbrowser -DskipTests package && node browser/build.mjs --copy-only)
+export POSTSCRIPT_SANS="$(fc-match -f '%{file}' 'Liberation Sans:style=Regular')"
+icc=/usr/share/color/icc/ghostscript
+time /usr/bin/python3 scripts/sample-cmyk.py "$icc/default_cmyk.icc" "$icc/default_rgb.icc" target/eps-colors.rgb
 /usr/bin/python3 -m unittest discover -s benchmarks/eps-interop
 /usr/bin/python3 benchmarks/eps-interop/compare.py target/eps-cases target/eps-comparison
 ```
@@ -38,13 +53,13 @@ run. A converter incompatibility is reported against the individual case.
 ## Same compute allowance
 
 - The coordinator and all children inherit affinity to one allowed CPU.
-  Each file starts a fresh process for A (WasmTex) and B (JavaPostScript).
+  Each file starts a fresh process for A (WasmTex), B (JavaPostScript via the Wasm-only entry point) and C (baseline).
   Each side has a four-second total process CPU limit including loading,
   a six-second response deadline, a 256 MiB V8 old-space cap and a 512 MiB
   monitored process RSS cutoff. RSS monitoring samples the Linux high-water
   mark. It is not a hard allocation bound. Engine-specific interpreter
   limits remain active because their instruction counters are incompatible.
-- Use one ABBA/BAAB warmup block, then two measured blocks. That is four
+- Use one ABCCBA/BCAACB warmup block, then two measured blocks. That is four
   warmup and eight measured conversions per engine and input. There are no
   retries. A failed side stops for that input. Its unused budget expires.
 - The worker measures process CPU and elapsed time around the public

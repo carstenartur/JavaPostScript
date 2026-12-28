@@ -10,10 +10,17 @@ const source = readFileSync(fixture);
 const reply = data => process.stdout.write('sample ' + JSON.stringify(data) + '\n');
 
 async function load() {
-  if (name === 'JavaPostScript') {
-    const {convertEpsToPdf} = await import('../../browser/index.js');
-    if (typeof convertEpsToPdf !== 'function') throw new Error('Missing EPS-to-PDF adapter');
-    return bytes => convertEpsToPdf(bytes, {engine: 'wasm'});
+  if (name === 'JavaPostScript' || name === 'Baseline') {
+    const fonts = fixture.endsWith('/import_eps_text.eps')
+      ? {Helvetica:readFileSync(process.env.POSTSCRIPT_SANS)} : undefined;
+    if (name === 'Baseline') {
+      const {convertEpsToPdf} = await import('../../target/eps-baseline/browser/index.js');
+      return bytes => convertEpsToPdf(bytes, {engine:'wasm',fonts});
+    }
+    const {createEpsConverter} = await import('../../browser/eps-only.js');
+    const rgb = readFileSync(new URL('../../target/eps-colors.rgb',import.meta.url));
+    const convert = await createEpsConverter({cmykTable:{grid:16,rgb}});
+    return bytes => convert(bytes,{fonts});
   }
   if (name !== 'WasmTex') throw new Error('Unknown converter');
   const url = file => pathToFileURL(join(runtime, file)).href;
@@ -24,9 +31,14 @@ async function load() {
   return bytes => converter.convert({bytes, signal});
 }
 
+const setupStart = process.hrtime.bigint();
+const setupCpu = process.cpuUsage();
 const convert = await load();
+// Include any deferred initialization in the first warm sample as well.
+const startup = process.cpuUsage(setupCpu);
 const commands = createInterface({input: process.stdin, terminal: false});
-reply({ready: true});
+reply({ready:true,setupCpuUs:startup.user+startup.system,
+  setupWallUs:Number(process.hrtime.bigint()-setupStart)/1000});
 for await (const command of commands) {
   try {
     const bytes = new Uint8Array(source);

@@ -42,6 +42,14 @@ public final class EpsReader {
         var document=readStreaming(bytes);
         return new Document(interpreter.compile(document.source()),document.viewport());
     }
+    /** Inspect an already separated program. No string copy or retained input. */
+    public Viewport inspectProgram(byte[] program) {
+        if (program.length > maxBytes) throw new IllegalArgumentException("EPS input limit");
+        try {
+            return inspect(new ByteArrayInputStream(program));
+        } catch (IOException e) { throw new UncheckedIOException(e); }
+    }
+
     public StreamingDocument readStreaming(byte[] bytes) {
         var section = EpsContainer.parse(bytes, maxBytes).postScript();
         try (var in = new ByteArrayInputStream(bytes, section.offset(), section.length())) {
