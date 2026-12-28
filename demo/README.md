@@ -198,8 +198,10 @@ The check uses desktop Chromium and phone profiles in Chromium and WebKit.
 It checks the commit, rendering, formatting, diagnostics, selection in both
 directions, visibility of the selected token, debugger stepping and horizontal
 overflow. The workflow retains screenshots from Stack lab for three days.
-The phone profiles emulate touch and viewport size. They do not measure
-physical device performance or the behavior of a native software keyboard.
+The phone profiles require a trusted touch event on the preview and the
+correct drawing selection. The browser's reported maximum touch count is
+logged for diagnosis. These profiles emulate touch and viewport size.
+Testing device speed and native keyboards requires a physical phone.
 
 For a direct check of a deployed revision without publishing again, use
 the full SHA of the Pages build and an output directory.
@@ -208,3 +210,9 @@ the full SHA of the Pages build and an output directory.
 browser/node_modules/.bin/playwright install chromium webkit
 node demo/check-site.mjs https://carstenartur.github.io/JavaPostScript/ "$SHA" /tmp/playground-views --webkit
 ```
+
+To test only WebKit, replace `--webkit` with `--webkit-only`. When the base
+commit is already live, a same-repository PR opened with `[live-webkit]`
+in its title also runs this check on the public URL during preview. This
+tests the PR's verification script against the published base, without
+deploying the PR. The check fails if a different revision is served.
