@@ -11,6 +11,23 @@ class PageStreamingTest {
     private static ByteArrayInputStream stream(String program){
         return new ByteArrayInputStream(program.getBytes(StandardCharsets.US_ASCII));
     }
+    @Test void substitutionsFollowTheSelectedFontAcrossPagesAndRestores() throws java.io.IOException {
+        String ps = """
+                /Fixed 12 selectfont showpage
+                0 10 moveto (A) show showpage
+                0 10 moveto (B) show showpage
+                gsave /Courier 12 selectfont 0 10 moveto (C) show showpage grestore
+                0 10 moveto (D) show showpage
+                /Fixed findfont 10 scalefont setfont 0 10 moveto (E) show showpage
+                """;
+        var vm = new Interpreter(100_000, new io.github.carstenartur.postscript.render.Java2DFontMetrics());
+        var result = io.github.carstenartur.postscript.render.PostScriptAnalysis.analyze(
+                vm, stream(ps), 100, 20, 72, false);
+        assertEquals(java.util.List.of(false,true,true,false,true,true),
+                result.pages().stream().map(side -> side.findings().stream()
+                        .anyMatch(issue -> issue.code().equals("FONT_SUBSTITUTION")
+                                && issue.message().equals("Fixed -> Courier"))).toList());
+    }
     @Test void cursorCarriesOperandsDefinitionsAndTheImplicitLastPage(){
         String program="/side 3 def 5 showpage 0 0 side side rectfill showpage 1 1 3 3 rectfill showpage 0 0 3 -1 roll 1 rectfill";
         var expected=i.renderPages(program);

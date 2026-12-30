@@ -140,4 +140,124 @@ class ExecutionProfileTest {
         assertEquals(8400, profile.lines().stream().mapToInt(Line::hits).sum());
         assertThrows(UnsupportedOperationException.class, () -> profile.lines().clear());
     }
+
+    @Test void elapsedTimeIsPartitionedOnceAndIncludesNestedCalls() {
+        String ps = "/sq {dup mul} bind def\n/twice {sq sq} def\n3 {2 twice pop} repeat";
+        var result = run(ps);
+        assertNull(result.frame().failure());
+        assertEquals(vm.debug(ps, LIMIT, -1).remaining(), result.frame().remaining());
+        assertEquals(result.work(), result.lines().stream().mapToInt(Line::work).sum());
+        assertEquals(result.elapsedNanos(), result.lines().stream().mapToLong(Line::elapsedNanos).sum());
+        assertTrue(result.lines().stream().allMatch(line -> line.elapsedNanos() >= 0));
+        var procedures = result.procedures();
+        assertEquals(3, procedures.size());
+        var loop = procedures.getFirst();
+        var twice = procedures.get(1);
+        var sq = procedures.getLast();
+        assertEquals("repeat", loop.name());
+        assertEquals(3, loop.calls());
+        assertEquals("twice", twice.name());
+        assertEquals(3, twice.calls());
+        assertEquals("sq", sq.name());
+        assertEquals(6, sq.calls());
+        assertEquals(ps.indexOf("dup"), sq.offset());
+        assertEquals(12, sq.selfWork());
+        assertEquals(sq.selfWork(), sq.inclusiveWork());
+        assertEquals(twice.selfWork() + sq.inclusiveWork(), twice.inclusiveWork());
+        assertEquals(twice.selfNanos() + sq.inclusiveNanos(), twice.inclusiveNanos());
+        var repeat = result.operators().stream().filter(op -> op.name().equals("repeat")).findFirst().orElseThrow();
+        assertEquals(1, repeat.calls());
+        assertEquals(4, repeat.selfWork());
+        assertEquals(repeat.selfNanos() + loop.inclusiveNanos(), repeat.inclusiveNanos());
+        assertEquals(6, result.operators().stream().filter(op -> op.name().equals("mul")).findFirst().orElseThrow().calls());
+        assertThrows(UnsupportedOperationException.class, procedures::clear);
+    }
+
+    @Test void partialAndFaultedProfilesCloseActiveCallsWithoutChargingTheStop() {
+        String ps = "/sq {dup mul} def /outer {3 sq} def outer";
+        var result = stop(ps, Trigger.OPERATOR, "mul", 0);
+        assertTrue(result.frame().hit());
+        assertEquals(result.work(), result.lines().stream().mapToInt(Line::work).sum());
+        assertEquals(result.elapsedNanos(), result.lines().getFirst().elapsedNanos());
+        assertTrue(result.operators().stream().noneMatch(entry -> entry.name().equals("mul")));
+        assertEquals(1, result.procedures().getLast().selfWork());
+        assertEquals(3, result.procedures().getFirst().inclusiveWork());
+        var failed = run("/oops {pop} def oops");
+        assertNotNull(failed.frame().failure());
+        assertEquals(1, failed.procedures().getFirst().selfWork());
+        assertEquals(failed.work(), failed.lines().getFirst().work());
+        assertEquals(0, run("").elapsedNanos());
+    }
+
+    @Test void boundedProcedureTableRetainsWorkAndReportsTruncation() {
+        var result = run("true {1 pop} if\n".repeat(525));
+        assertTrue(result.truncated());
+        assertEquals(513, result.procedures().size());
+        assertEquals(13, result.procedures().getLast().calls());
+        assertEquals(result.work(), result.lines().stream().mapToInt(Line::work).sum());
+    }
+
+    @Test void recursionAndEmptyBodiesKeepTheCallerAndGlobalBudget() {
+        var result = run("/countdown {dup 0 gt {1 sub countdown} if} def\n3 countdown pop\n4 {} repeat");
+        assertNull(result.frame().failure());
+        var recursive = result.procedures().getFirst();
+        assertEquals("countdown", recursive.name());
+        assertEquals(4, recursive.calls());
+        assertTrue(recursive.inclusiveWork() > recursive.selfWork());
+        assertEquals(4, result.procedures().getLast().calls());
+        assertEquals(0, result.procedures().getLast().selfWork());
+        assertEquals(result.work(), result.lines().stream().mapToInt(Line::work).sum());
+        var limited = new Interpreter(100).profile("{} loop", 200, 0, Set.of(), false, Condition.NONE);
+        assertNotNull(limited.frame().failure());
+        assertEquals(100, limited.lines().getFirst().work());
+    }
+
+    @Test void pageConditionCountsActualOutputIncludingCopiesWithoutDsc() {
+        String ps = "0 0 3 3 rectfill copypage 0 0 4 4 rectstroke showpage 42";
+        var first = stop(ps, Trigger.PAGE, "1", 0);
+        assertTrue(first.frame().hit());
+        assertEquals(1, first.drawings().size());
+        var second = stop(ps, Trigger.PAGE, "2", first.frame().step() + 1);
+        assertEquals("Emitted page 2", second.reason());
+        assertEquals("42", second.frame().next());
+        assertEquals(2, second.drawings().size());
+        assertFalse(stop(ps, Trigger.PAGE, "2", second.frame().step() + 1).frame().hit());
+        assertTrue(stop("<< /NumCopies 3 >> setpagedevice showpage", Trigger.PAGE, "2", 0).frame().hit());
+        assertFalse(stop("nulldevice showpage", Trigger.PAGE, "1", 0).frame().hit());
+        assertFalse(stop("%%Page: 1 1\n1 2 3 4 rectfill", Trigger.PAGE, "1", 0).frame().hit());
+        assertThrows(IllegalArgumentException.class, () -> new Condition(Trigger.PAGE, "0"));
+    }
+
+    @Test void pointConditionRespectsClipAndVisitsNewPaintOnly() {
+        String ps = "gsave 0 0 2 2 rectclip 0 0 100 100 rectfill grestore "
+                + "10 20 translate 0 0 4 4 rectfill 55 pop showpage 10 20 4 4 rectfill";
+        var first = stop(ps, Trigger.POINT, "11,21", 0);
+        assertEquals("Painted point 11,21", first.reason());
+        assertEquals("55", first.frame().next());
+        assertEquals(2, first.drawings().size());
+        var second = vm.profile(ps, LIMIT, first.frame().step() + 1, Set.of(), false,
+                new Condition(Trigger.POINT, "11,21"));
+        assertTrue(second.frame().hit());
+        assertTrue(second.frame().next().isEmpty());
+        assertTrue(second.drawings().isEmpty());
+        assertEquals(1, second.frame().page().drawings().size());
+        assertEquals(vm.debug(ps, LIMIT, -1).remaining(), second.frame().remaining());
+        assertFalse(stop(ps, Trigger.POINT, "99,99", 0).frame().hit());
+        String line = "0 setlinewidth 0 0 moveto 20 0 lineto stroke";
+        assertFalse(stop(line, Trigger.POINT, "10,.75", 0).frame().hit());
+        assertTrue(stop(line, Trigger.POINT, "10,.75,2", 0).frame().hit());
+    }
+
+    @Test void sampledRegionCoversCellCentersAndRejectsBadCoordinates() {
+        String ps = "0 0 1 1 rectfill 9 9 2 2 rectfill 42";
+        var hit = stop(ps, Trigger.REGION, "0,0,100,100", 0);
+        assertTrue(hit.frame().hit());
+        assertEquals("42", hit.frame().next());
+        assertEquals(2, hit.drawings().size());
+        assertFalse(stop(ps, Trigger.REGION, "-10,-10,5,5", 0).frame().hit());
+        for (String invalid : Set.of("0", "1,", "1,2,-1", "NaN,1", "2,Infinity", "0,0,1,1"))
+            assertThrows(IllegalArgumentException.class, () -> new Condition(Trigger.POINT, invalid));
+        for (String invalid : Set.of("0,0", "0,0,1,0", "0,0,1,1,-1", "1e308,0,1e308,1"))
+            assertThrows(IllegalArgumentException.class, () -> new Condition(Trigger.REGION, invalid));
+    }
 }

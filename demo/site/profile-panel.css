@@ -19,6 +19,7 @@
 .profileTables :is(td,th):first-child,#profileResources :is(td,th):nth-child(2){text-align:left}
 #profileResources :is(td,th):nth-child(2){width:56%}
 #profileResources b{color:#774700}
+:is(#profileOperators,#profileProcedures) :is(td,th):first-child{width:26%}
 @media(pointer:coarse){
   #profileReport button,#profileFilter{min-height:44px}
   #profileReport select,#profileFilter{font-size:16px}

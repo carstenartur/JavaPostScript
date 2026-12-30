@@ -1,7 +1,7 @@
 # Shared library build and PDF export
 
 The default JavaPostScript build includes the MIT sources from
-[AFP document-core](https://github.com/carstenartur/afp/tree/f21e682dc114ad2cc00b9d7b92ec94d5b2815e75/document-core).
+[AFP document-core](https://github.com/carstenartur/afp/tree/a850daebdd34c0298fe3244a04d8c4a4a782ca80/document-core).
 The [source check](../scripts/check-document-core.py) uses the Git tree
 of the Java sources. It works offline. The standalone package includes
 the same license as the core. The two projects use the same development
@@ -82,7 +82,7 @@ stroke eligibility in this repository and delegates scan conversion to the libra
 
 ## Portable jobs
 
-The [job contract](https://github.com/carstenartur/afp/blob/f21e682dc114ad2cc00b9d7b92ec94d5b2815e75/docs/document-jobs.md)
+The [job contract](https://github.com/carstenartur/afp/blob/a850daebdd34c0298fe3244a04d8c4a4a782ca80/docs/document-jobs.md)
 connects AFP and PostScript to the same portable PDF, SVG and raster targets.
 JavaPostScript alpha.6 bundles the portable core for standalone use.
 The [joint reactor](../DEVELOPMENT.md) uses one matching core JAR for
@@ -1052,4 +1052,4 @@ The callback runs synchronously. A retained SVG counts towards application
 memory. The default 64 MiB reservation limit covers estimated output
 payloads within the page. It does not cap the process. Use a worker.
 The profile rejects print-only inks and unsupported gradients. Logical
-text depends on available fonts. See the [portable SVG guide and regression check](https://github.com/carstenartur/afp/blob/f21e682dc114ad2cc00b9d7b92ec94d5b2815e75/docs/document-jobs.md#portable-svg-pages).
+text depends on available fonts. See the [portable SVG guide and regression check](https://github.com/carstenartur/afp/blob/a850daebdd34c0298fe3244a04d8c4a4a782ca80/docs/document-jobs.md#portable-svg-pages).

@@ -6,7 +6,8 @@
 <title>PostScript playground · JavaPostScript</title>
 <link rel="stylesheet" href="style.css">
 <script type="module" src="app.js"></script>
-<header><strong>JavaPostScript</strong><nav><a href="https://github.com/carstenartur/JavaPostScript/blob/main/docs/CONFORMANCE.md">Operators</a>
+<header><strong>JavaPostScript</strong><nav><a id="openJobs" hidden href="jobs.html">Print jobs</a>
+<a href="https://github.com/carstenartur/JavaPostScript/blob/main/docs/CONFORMANCE.md">Operators</a>
 <a href="https://github.com/carstenartur/JavaPostScript">GitHub ↗</a></nav></header>
 <main>
 <h1>PostScript playground</h1>
@@ -43,6 +44,9 @@
 <option value="VARIABLE">Binding changes</option>
 <option value="OPERATOR">Before operator</option>
 <option value="DRAWINGS">Drawing count reaches</option>
+<option value="PAGE">After output page</option>
+<option value="POINT">Paint at point</option>
+<option value="REGION">Paint in sampled area</option>
 </select></label>
 <input id="argument" aria-label="Breakpoint condition value" maxlength="128" hidden>
 <span id="conditionHint">Use Continue or Play to check conditions.</span>
@@ -76,6 +80,11 @@
 </section>
 <section><h2>Preview <span id="bounds">480 × 480 pt</span></h2>
 <div class="sheet"><img id="image" hidden alt="Rendered PostScript"></div>
+<div class="tools" id="coordinateTools" hidden>
+<button id="pickPoint" aria-pressed="false">Break at point</button>
+<button id="pickRegion" aria-pressed="false">Break in area</button>
+<span id="pickHint" role="status"></span>
+</div>
 <div id="drawingTools" hidden>
 <div id="drawingInfo" role="status"></div>
 <div class="tools">

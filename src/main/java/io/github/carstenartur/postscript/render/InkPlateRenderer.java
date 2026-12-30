@@ -8,6 +8,11 @@ import java.util.Objects;
 
 /** One grayscale plate for a page with explicit native colorants. */
 public final class InkPlateRenderer implements PageRenderer<BufferedImage> {
+    static final class PlateLimit extends IllegalArgumentException {
+        private static final long serialVersionUID = 1L;
+        PlateLimit(String message) { super(message); }
+    }
+
     private final String colorant;
     private final Java2DRenderer rasterizer;
     private final long maxPixels;
@@ -56,7 +61,7 @@ public final class InkPlateRenderer implements PageRenderer<BufferedImage> {
                 result=composite(result,new Page(marks,page.pageSize(),page.sides()),viewport,screen);
                 long pixels=(long)result.getWidth()*result.getHeight();
                 remaining-=pixels;
-                if(remaining<pixels)throw new IllegalArgumentException("limitcheck: plate layers");
+                if(remaining<pixels)throw new PlateLimit("limitcheck: plate layers");
                 marks.clear();
                 screen=mark.threshold();
             }
@@ -64,7 +69,7 @@ public final class InkPlateRenderer implements PageRenderer<BufferedImage> {
             if(raster!=null){
                 if(!process&&raster.format()!=RasterImage.Format.MASK8)throw new IllegalArgumentException("Unsupported plate raster");
                 rasterBudget-=(long)raster.width()*raster.height();
-                if(rasterBudget<0)throw new IllegalArgumentException("limitcheck: plate samples");
+                if(rasterBudget<0)throw new PlateLimit("limitcheck: plate samples");
                 marks.add(Drawing.image(process?raster.processPlate(colorant,maxPixels):raster,new Color(v,v,v),mark.clip()));
                 continue;
             }

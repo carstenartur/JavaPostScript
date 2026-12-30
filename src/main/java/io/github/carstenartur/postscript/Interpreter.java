@@ -143,6 +143,8 @@ public final class Interpreter {
     private static class Dictionary extends HashMap<String,Object> {
         private static final long serialVersionUID = 1L;
         private transient CommandCache commands;
+        // Analysis metadata for a scaled font, never a PostScript dictionary entry.
+        private transient String fontSubstitution;
         @Override public Object put(String key,Object value){
             if(commands!=null)commands.invalidate(key);
             return super.put(key,value);
@@ -359,6 +361,11 @@ public final class Interpreter {
     }
 
     /** Optional mapped text in paint order. Unknown encodings invalidate extraction for the page. */
+    public interface AnalysisSink extends StructuredSink {
+        void resource(String type,String label);
+        void erased();
+    }
+
     @FunctionalInterface public interface StructuredSink extends java.util.function.Consumer<GraphicsModel.Page> {
         void page(GraphicsModel.Page page,List<String> runs);
         @Override default void accept(GraphicsModel.Page page){ page(page,List.of()); }
@@ -619,7 +626,7 @@ public final class Interpreter {
                     ? lookup(condition.argument()) : null;
             profile.resources.settle(stack, currentFont, failed);
             if (profile.boundary(remaining, allocatedUnits + globalUnits, stack.size(),
-                    graphics.drawingCount(), next, binding, !failed && debug.count >= debug.resumeFrom))
+                    graphics, next, binding, !failed && debug.count >= debug.resumeFrom))
                 debug.hit = true;
         }
 
@@ -637,13 +644,13 @@ public final class Interpreter {
             if (profile != null) boundary(profile, op, false);
             if(debug.count>=debug.target || debug.hit)
                 throw new DebugPause(frame(false,null));
+            String name=op!=null?op.text:
+                    item instanceof Command command?shortText(command.text()):"exec";
             if (profile != null) {
-                profile.start(offset);
+                profile.start(offset, op, name);
                 profile.resources.observe(op, offset, stack, currentFont, graphics);
             }
             if(debug.recorder!=null){
-                String name=op!=null?op.text:
-                        item instanceof Command command?shortText(command.text()):"exec";
                 debug.recorder.before(name,offset,debug.count);
             }
             debug.count++;
@@ -1307,6 +1314,7 @@ public final class Interpreter {
         void glyphShow(Name name,int depth) {
             if(graphics.collectText())graphics.unknownText();
             if(currentFont==null)throw error("invalidfont");
+            auditTextFont();
             if(number(currentFont.get("FontType"))==42){
                 paintSingleGlyph(trueTypeGlyph(name,true),depth);return;
             }
@@ -1417,6 +1425,24 @@ public final class Interpreter {
             mutations.put(fonts,name,result);
             return result;
         }
+        // Aliases and their standard fonts share the same dictionary. Remember
+        // only the last lookup per substitute face, and freeze its provenance
+        // in each derived font. This preserves findfont identity and VM costs.
+        private record Request(Dictionary font,String label) {}
+        private Map<String,Request> substitutions;
+        private String substitution(Dictionary source) {
+            if (source.fontSubstitution != null) return source.fontSubstitution;
+            if (substitutions == null || !(source.get("FontName") instanceof Name face)) return null;
+            Request request = substitutions.get(face.text());
+            return request != null && request.font() == source ? request.label() : null;
+        }
+        private void auditTextFont() {
+            if (!graphics.auditing() || noAccessObjects.contains(currentFont)
+                    || executeOnlyObjects.contains(currentFont)) return;
+            if (currentFont.get("FontName") instanceof Name face) graphics.resource("font",face.text());
+            String label = substitution(currentFont);
+            if (label != null) graphics.resource("substitution",label);
+        }
         Dictionary findFont(Object key) {
             if(key instanceof Dictionary dictionary){
                 var value=globalAllocation?globalFontKeys.get(dictionary):
@@ -1424,6 +1450,7 @@ public final class Interpreter {
                 return font(value);
             }
             String name=operandKey(key);
+            if (substitutions != null) substitutions.remove(name);
             Object value=globalAllocation?globalFonts.get(name):fonts.getOrDefault(name,globalFonts.get(name));
             if(value==null&&name.endsWith("-ISOLatin1")){
                 String family=name.substring(0,name.length()-"-ISOLatin1".length());
@@ -1446,7 +1473,14 @@ public final class Interpreter {
                     case "Century" -> "NewCenturySchlbk-Roman";
                     default -> null;
                 };
-                if(substitute!=null)return findFont(new Name(substitute));
+                if(substitute!=null) {
+                    var resolved = findFont(new Name(substitute));
+                    if (graphics.auditing()) {
+                        if (substitutions == null) substitutions = new HashMap<>();
+                        substitutions.put(substitute, new Request(resolved, name+" -> "+substitute));
+                    }
+                    return resolved;
+                }
             }
             if(value==null&&STANDARD_FONTS.contains(name)) return standardFont(name);
             if(value==null) throw error("invalidfont: "+name);
@@ -1455,6 +1489,7 @@ public final class Interpreter {
         Dictionary transformedFont(Dictionary source,GraphicsModel.Matrix transform) {
             var m=matrix(source.get("FontMatrix")).concat(transform);
             var result=allocated(new Dictionary());
+            if (graphics.auditing()) result.fontSubstitution = substitution(source);
             for(var entry:source.entrySet()) {tick();result.put(entry.getKey(),entry.getValue());}
             result.put("FontMatrix",allocated(new ArrayList<>(List.of(m.a(),m.b(),m.c(),m.d(),m.e(),m.f()))));
             result.readOnly=true;
@@ -1618,6 +1653,7 @@ public final class Interpreter {
             executionFrames.add(p);
             if(debug!=null){
                 debug.calls.add(new DebugCall(describe(debug.instruction),debug.offset,0,p.body.size()));
+                if (debug.profile != null) debug.profile.enter(remaining, debug.positions.get(p));
                 if(debug.recorder!=null)debug.recorder.enter(p.body.size());
             }
             try{run(p.executable(),depth,p);}
@@ -1634,7 +1670,10 @@ public final class Interpreter {
                 executionFrames.removeLast();
                 if(debug!=null){
                     // Callers such as stopped can push a result before the next instruction.
-                    if (debug.profile != null) debug.profile.resources.settle(stack, currentFont, false);
+                    if (debug.profile != null) {
+                        debug.profile.leave(remaining);
+                        debug.profile.resources.settle(stack, currentFont, false);
+                    }
                     debug.calls.removeLast();
                     if(debug.recorder!=null)debug.recorder.leave();
                 }
@@ -2565,6 +2604,7 @@ public final class Interpreter {
                             var item=compositeChar(parent,unit);currentFont=item.font();try{showText(item.text(),depth+1);}finally{currentFont=parent;}
                         }}finally{rootFont=previousRoot;}return;
                     }
+                    if (!text.isEmpty()) auditTextFont();
                     if(graphics.collectText()) {
                         if((type==1 || type==42) && !currentFont.containsKey("__CIDGlyph")
                                 && currentFont.get("Encoding") instanceof List<?> codes) {
