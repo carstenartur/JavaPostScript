@@ -1,7 +1,5 @@
 // One circuit of the interpreter per worker. Restarting a worker also releases
 // the VM, input and any partially computed raster when the user cancels.
-import * as vm from './engine/debug/postscript.js';
-
 import {load} from './debug-engine.js';
 import {fontPayload} from './engine/debug/eps.js';
 import {outline} from './outline.js';
@@ -18,12 +16,26 @@ async function program(file) {
   return chunks.join('');
 }
 
-let width, height, source;
+let width, height, source, vm, navigate, runtime;
 
-function scan(engine,budget) {
+async function startEngine(data) {
+  // Keep the original runtime for comparisons and cached previews even
+  // if a subsequent worker has different access to the Wasm module.
+  runtime = data.runtime ?? 'wasm';
+  if (runtime === 'js') return load('js');
+  try {
+    return await load('wasm');
+  } catch {
+    if (data.runtime) throw new Error('Cannot reload WebAssembly. Reopen the job to choose a new engine.');
+    runtime = 'js';
+    return load('js');
+  }
+}
+
+function scan(budget) {
   let batch = [], length = 0, update = 0;
   // Stream only the new rows. The final message confirms trailer success.
-  const count = engine.analyzePages(source, budget, width, height, 72, row => {
+  const count = vm.analyzePages(source, budget, width, height, 72, row => {
     length += row.length;
     if (length > 8_000_000) throw new Error('Analysis report exceeds the browser limit.');
     batch.push(JSON.parse(row));
@@ -56,8 +68,6 @@ function differences(pixels, base) {
   return count;
 }
 
-const navigate = jobNavigator(vm);
-
 function preview({number, analyze, operation, base, lookBehind}) {
   const preceding = lookBehind ? previous => {
     // A non-renderable preceding page need not prevent a later preview.
@@ -70,7 +80,7 @@ function preview({number, analyze, operation, base, lookBehind}) {
 function render({number,analyze,operation,base,prefetch}) {
   const {pixels,analysis} = previewPixels(vm,width,height,analyze,operation);
   const changed = base ? differences(pixels,base) : undefined;
-  self.postMessage({number, width, height, pixels, analysis, changed, prefetch}, [pixels.buffer]);
+  self.postMessage({number, width, height, pixels, analysis, changed, prefetch, runtime}, [pixels.buffer]);
 }
 
 self.onmessage = async ({data}) => {
@@ -81,17 +91,18 @@ self.onmessage = async ({data}) => {
       if (data.inspect) return self.postMessage({outline:outline(source)});
     }
     if (source != null) {
-      // Pick the scan engine once, before applying fonts or executing user code.
-      // An execution error must never cause a second run in another engine.
-      const engine = data.scan ? await load('wasm').catch(() => vm) : vm;
+      // Choose once per job. Only startup can fall back. Replaying a failed
+      // program would reset its budget and lose the cursor and pinned page.
+      vm = await startEngine(data);
       if (data.font) {
         if (!data.font.size || data.font.size > 1_000_000) throw new Error('Choose a font up to 1 MB.');
         const bytes = new Uint8Array(await data.font.arrayBuffer());
-        engine.setRasterFonts(fontPayload({[data.fontName]:bytes}));
+        vm.setRasterFonts(fontPayload({[data.fontName]:bytes}));
       }
-      if (data.scan) return scan(engine,data.trusted ? 600_000_000 : 120_000_000);
+      if (data.scan) return scan(data.trusted ? 600_000_000 : 120_000_000);
       if (data.trusted) vm.openTrustedRasterJob(source, 600_000_000, width, height, 72);
       else vm.openRasterJob(source, 120_000_000, width, height, 72);
+      navigate = jobNavigator(vm);
       source = undefined;
     }
     preview(data);

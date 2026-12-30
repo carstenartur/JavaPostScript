@@ -148,6 +148,17 @@ The example limit applies to every revisit. Choose pages that fit the
 cache when testing hit latency. A first visit far into a sequential job can
 still take time. The second command measures a complete scan separately.
 For a long trusted job add `--extended` to both commands on both builds.
+For example, this sequence includes two long forward jumps, two cache hits
+and a step back to a page that the viewer can prefetch.
+
+```sh
+python3 scripts/check-job-navigation.py demo/site book-1089.ps --paper Letter \
+  --extended --pages 1 2 33 545 546 545 546 1089 1088
+```
+
+Compare the `page` and `sha` fields of every row between builds. Time the
+first visit separately from revisits. A jump still runs the intervening
+PostScript, including definitions and changes to the graphics state.
 The demo tests also check navigation decisions, byte-based eviction,
 invalidation and scan cancellation without relying on wall-clock limits.
 

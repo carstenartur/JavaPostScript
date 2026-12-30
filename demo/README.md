@@ -27,8 +27,8 @@ Render again to rebuild its drawing map.
 ## Print jobs
 
 [Open the print job viewer](https://carstenartur.github.io/JavaPostScript/jobs.html)
-or choose **Print jobs** in the playground. This separate viewer uses the
-JavaScript engine built from the deployed source. It runs the built-in
+or choose **Print jobs** in the playground. This separate viewer uses engines
+built from the deployed source. It runs the built-in
 three-page example when opened. **Scan job** should find one color, one gray
 and one blank side. Filter for **Blank** and select the result to see page 3.
 
@@ -44,6 +44,12 @@ follow the [isolation guidance](../SECURITY.md).
   coverage. You can map one font name such as Helvetica to a trusted local
   TTF or OTF of up to 1,000,000 bytes. Substitution can change metrics.
   Opening a new file clears this mapping and resets the extended budget.
+  **Extended budget** raises the limit from 120 to 600 million steps for
+  trusted files. Both budgets use WebAssembly GC for preview and comparison
+  when available. If that engine cannot start, the worker loads
+  JavaScript before applying the font or running the file. Page jumps and
+  comparisons keep the original engine. If a new worker cannot reload it,
+  reopen the job to start again. A program error never triggers a retry.
 - **Contents** groups long jobs into ranges of 50. Search for a page
   number, DSC label or media name. After previewing, choose a row, type
   a page number and press Enter, or use the arrows. The worker executes
