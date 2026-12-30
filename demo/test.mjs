@@ -60,9 +60,21 @@ try {
     assert.deepEqual(await page.locator('#stack li').allTextContents(), ['144','/side']);
     await page.click('#back');
     await waitFor('Next mul');
+    // Pause on the first new frame. A round trip through Playwright can
+    // take longer than the 180 ms between two playback steps.
+    await page.evaluate(() => {
+      const position = document.querySelector('#position');
+      const play = document.querySelector('#play');
+      const observer = new MutationObserver(() => {
+        observer.disconnect();
+        if (play.textContent === 'Pause') play.click();
+      });
+      observer.observe(position,{childList:true});
+    });
     await page.click('#play');
     await waitFor('Next def');
-    await page.click('#play');
+    assert.equal(await page.locator('#play').innerText(),'Play');
+    assert.deepEqual(await page.locator('#stack li').allTextContents(), ['144','/side']);
     await page.click('#run');
     await waitFor('Finished');
     assert.deepEqual(await page.locator('#stack li').allTextContents(), ['72.0']);

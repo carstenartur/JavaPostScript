@@ -45,7 +45,7 @@ showpage
 %%EOF
 `], 'Field notes.ps');
 
-let cache, file, worker, timer, original, pages, current = 0, last;
+let cache, file, worker, runtime, timer, original, pages, current = 0, last;
 let cancelScan, provisional, previewBusy, displayedAnalysis;
 const progress = $('scanStatus');
 function controls(busy, updateNumber = true) {
@@ -141,6 +141,7 @@ function open(input, auto = false) {
   clearScan();
   displayedAnalysis = undefined;
   cache = pageCache();
+  runtime = undefined;
   tree.reset();
   pages = undefined;
   summary();
@@ -226,6 +227,7 @@ function request({number, inspect = false, auto = false, compare = false, operat
     };
     active.onmessage = ({data}) => {
       if (worker !== active) return;
+      if (data.pixels) runtime ??= data.runtime;
       if (data.prefetch) {
         cache.put(data.number,new ImageData(data.pixels, data.width, data.height),data.analysis);
         deadline();
@@ -258,7 +260,7 @@ function request({number, inspect = false, auto = false, compare = false, operat
       display(data.number,{image,analysis:data.analysis},false);
     };
     deadline();
-    active.postMessage({...settings(), number, inspect, operation, base:compare ? original.data : undefined,
+    active.postMessage({...settings(), runtime, number, inspect, operation, base:compare ? original.data : undefined,
       lookBehind:!compare && operation == null && number > 1 && !cache.has(number-1),
       analyze:!pages && !compare && operation == null,
       file:compare ? $('second').files[0] : fresh ? file : undefined});

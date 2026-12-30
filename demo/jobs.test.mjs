@@ -291,6 +291,62 @@ export async function testJobs(page, base) {
   assert.ok(!(await page.locator('#jobStatus').innerText()).includes('Cached'));
   await page.locator('#format').selectOption('A4');
   await wait('Ready');
+  // Use one engine throughout a preview, including on browsers
+  // where startup has to fall back. The second page needs the first's VM.
+  const hashes = [];
+  const extendedJob = '/box { 0 0 90 90 rectfill } def box showpage\n' +
+    '1 0 0 setrgbcolor box showpage\nunknownPostScriptToken';
+  for (const fallback of [false,true]) {
+    const loads = [];
+    let blockWasm = fallback;
+    const modules = '**/engine/debug/postscript.*';
+    await page.route(modules,route => {
+      const name = route.request().url().split('/').pop();
+      loads.push(name);
+      return blockWasm && name === 'postscript.wasm' ? route.abort() : route.continue();
+    });
+    try {
+      await upload(extendedJob);
+      await wait('Ready');
+      if (!fallback) {
+        await page.locator('#trusted').check();
+        await wait('Ready');
+      }
+      assert.deepEqual(loads,[]);
+      await page.locator('#preview').click();
+      await wait('Page 1');
+      assert.deepEqual(await pixel(),[0,0,0,255]);
+      await page.locator('#next').click();
+      await wait('Page 2');
+      assert.deepEqual(await pixel(),[255,0,0,255]);
+      hashes.push(await page.locator('#paper').evaluate(async canvas => {
+        const rgba = canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data;
+        return [...new Uint8Array(await crypto.subtle.digest('SHA-256',rgba))];
+      }));
+      // An execution error must not trigger another engine or replay.
+      await page.locator('#next').click();
+      await page.locator('#jobStatus.error').waitFor();
+      assert.deepEqual(loads,fallback ? ['postscript.wasm','postscript.js'] : ['postscript.wasm']);
+      // Changing module availability must never mix engines in a comparison.
+      blockWasm = !fallback;
+      loads.length = 0;
+      await page.locator('#second').setInputFiles({
+        name:'same.ps', mimeType:'application/postscript', buffer:Buffer.from(extendedJob)
+      });
+      await page.locator('#compare').click();
+      if (fallback) {
+        await wait('0 changed pixels');
+        assert.equal(await page.locator('#mode').textContent(),'Page 2 · 0 changed pixels');
+        assert.deepEqual(loads,['postscript.js']);
+      } else {
+        await page.locator('#jobStatus.error').filter({hasText:'Cannot reload WebAssembly'}).waitFor();
+        assert.deepEqual(loads,['postscript.wasm']);
+      }
+    } finally {
+      await page.unroute(modules);
+    }
+  }
+  assert.deepEqual(hashes[0],hashes[1]);
   await page.locator('#settings summary').click();
   // Keep the scanner busy while selecting a page on the independent cursor.
   await upload('1 0 0 setrgbcolor 0 0 90 90 rectfill showpage 2000 { 0 0 90 90 rectfill showpage } repeat');
