@@ -2,7 +2,7 @@ import {createWorker,attach,reveal} from './platform.js';
 import {documentSource, readProgram} from './source.js';
 import { editor } from "./highlight.js";
 import {editorTools} from './editor-tools.js';
-import {drawingTools} from './drawings.js';
+import {drawingTools,paintPicker} from './drawings.js';
 const examples = [
 `% Orbit — rotate a Bézier curve
 240 240 translate
@@ -89,26 +89,35 @@ function revealCost(offset) {
 }
 trigger.onchange = () => {
   const kind = trigger.value;
-  const numeric = kind === 'VM' || kind === 'DRAWINGS';
+  const numeric = ['VM','DRAWINGS','PAGE'].includes(kind);
   argument.hidden = kind === 'NONE';
   argument.inputMode = numeric ? 'numeric' : 'text';
-  argument.value = {NONE:'',VM:'8000',VARIABLE:'side',OPERATOR:'rectfill',DRAWINGS:'1'}[kind];
+  argument.value = {NONE:'',VM:'8000',VARIABLE:'side',OPERATOR:'rectfill',DRAWINGS:'1',
+    PAGE:'1',POINT:'20,20',REGION:'0,0,40,40'}[kind];
   byId('conditionHint').textContent = ({
     NONE:'Use Continue or Play to check conditions.',
     VM:'Total logical units, crossing from below.',
     VARIABLE:'Watch a name such as side, without a slash.',
     OPERATOR:'Use an exact operator name, such as rectfill.',
-    DRAWINGS:'Current page, crossing from below.'
+    DRAWINGS:'Current page, crossing from below.',
+    PAGE:'Count explicit output pages, including copies.',
+    POINT:'Enter x,y in page points or choose Break at point below the preview.',
+    REGION:'Enter x,y,width,height in page points. Tests 5 × 5 cell centers.'
   })[kind];
 };
 function profileRequest(check) {
   if (!check || !debug.checked || trigger.value === 'NONE') return {trigger:'NONE',argument:''};
   const value = argument.value.trim();
-  const numeric = trigger.value === 'VM' || trigger.value === 'DRAWINGS';
-  if (!value || (numeric && (!/^[0-9]+$/.test(value) || +value <= 0 || !Number.isSafeInteger(+value)))) {
+  const numeric = ['VM','DRAWINGS','PAGE'].includes(trigger.value);
+  const size = {POINT:2,REGION:4}[trigger.value];
+  const fields = value.split(',');
+  const invalid = size && ((fields.length !== size && fields.length !== size + 1)
+    || fields.some((v,i) => !v.trim() || !Number.isFinite(+v) || (i >= 2 && +v <= 0)));
+  if (!value || invalid || (numeric && (!/^[0-9]+$/.test(value) || +value <= 0 || !Number.isSafeInteger(+value)))) {
     pause();
     status.className = 'error';
-    status.textContent = numeric ? 'Enter a positive integer threshold.' : 'Enter a name for the condition.';
+    status.textContent = numeric ? 'Enter a positive integer threshold.' : size ? 'Check the coordinates and size.'
+      : 'Enter a name for the condition.';
     argument.focus();
     return null;
   }
@@ -119,6 +128,16 @@ const tools = editorTools(code, view, () => program, raw => {
   edit(raw);
   code.focus();
 });
+const picker = paintPicker(image,viewport,(kind,coordinates) => {
+  stop();
+  frame = undefined;
+  profile.checked = debug.checked = true;
+  debugControls();
+  trigger.value = kind;
+  trigger.onchange();
+  argument.value = coordinates;
+  seek(100000,[...stops.keys()]);
+},pause);
 const drawings = drawingTools({image,view,reveal,source:() => program,viewport,request:queryDrawing,
   jump:step => {
     if (busy) return;
@@ -199,6 +218,7 @@ function inspectStacks(data) {
 
 function buttons() {
   const end = frame && (!frame.next || frame.failure);
+  picker.enable(!busy);
   for (const id of ['step', 'until', 'continue']) byId(id).disabled = busy || playing || !!end;
   byId('back').disabled = busy || playing || !frame?.step;
   play.disabled = !playing && (busy || !!end);
@@ -217,6 +237,7 @@ function stop() {
   pause();
 }
 function removePreview() {
+  picker.clear();
   if (trace.checked || image.classList.contains('pickable')) drawings.reset();
   if (url) URL.revokeObjectURL(url);
   url = undefined;
@@ -317,6 +338,7 @@ function seek(step, targets) {
       url = URL.createObjectURL(new Blob([data.svg], {type:'image/svg+xml'}));
       image.src = save.href = url;
       image.hidden = false;
+      byId('coordinateTools').hidden = false;
       if (trace.checked) drawings.reset(data.drawings);
       save.hidden = !!data.failure;
       status.className = data.failure ? 'error' : '';

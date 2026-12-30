@@ -83,7 +83,9 @@ public record PostScriptPage(GraphicsModel.Page model, double width, double heig
 
     @Override
     public void replay(Canvas canvas) throws IOException {
-        if (model.sides() != GraphicsModel.Sides.UNSPECIFIED && canvas.band()==null)
+        if (canvas.inventory() && model.sides() != GraphicsModel.Sides.UNSPECIFIED)
+            canvas.resource("duplex",model.sides().name());
+        if (!canvas.inventory() && model.sides() != GraphicsModel.Sides.UNSPECIFIED && canvas.band()==null)
             throw new IOException("Duplex requires native output");
         canvas.transform(1, 0, 0, -1, 0, height);
         GraphicsModel.Clip active=null;
@@ -95,7 +97,7 @@ public record PostScriptPage(GraphicsModel.Page model, double width, double heig
                 active=d.clip();
                 if(active!=null)canvas.save();
                 for(var clip=active;clip!=null;clip=clip.parent()){
-                    if(clip.stencilTile() && canvas.band()==null)
+                    if(!canvas.inventory() && clip.stencilTile() && canvas.band()==null)
                         throw new IOException("Stencil clip requires raster output");
                     canvas.clip(shape(clip.path(),Matrix.identity()),clip.evenOdd());
                 }
@@ -103,6 +105,8 @@ public record PostScriptPage(GraphicsModel.Page model, double width, double heig
             canvas.save();
             var threshold=d.threshold();
             var ink=d.ink();
+            if (canvas.inventory() && ink!=null && ink.spot()!=null)
+                for (String name : ink.spot().names()) canvas.resource("spot",name);
             if(threshold!=null || ink!=null && ink.requiresNativeOutput())
                 canvas.printPaint(ink!=null && ink.overprint(),threshold==null?null:
                         new Screen(threshold.width(),threshold.height(),threshold.values()));
@@ -115,6 +119,8 @@ public record PostScriptPage(GraphicsModel.Page model, double width, double heig
             if(d.raster()!=null){
                 var r=d.raster();
                 samples(canvas,r,rgb,r.interpolate());
+            } else if (d.shading()!=null && canvas.inventory()) {
+                canvas.shadingResource();
             } else if(d.shading()!=null && canvas.band()!=null){
                 var band=canvas.band();
                 int cols=band.right()-band.left(),rows=band.end()-band.first();

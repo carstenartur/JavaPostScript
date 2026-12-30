@@ -157,7 +157,13 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
     private void emitCopies(int count){for(int i=0;i<count;i++){tick.run();emitPage();}}
     void showPage(int count){if(!nullDevice)emitCopies(count);erasePage();initGraphics();}
     void copyPage(int count){if(nullDevice)return;emitCopies(count);copiedUnchanged=true;}
-    void erasePage(){drawings.clear();runs.clear();units=0;unmapped=false;copiedUnchanged=false;}
+    boolean auditing() { return pageSink instanceof Interpreter.AnalysisSink; }
+    void resource(String type,String label) {
+        if (pageSink instanceof Interpreter.AnalysisSink sink) sink.resource(type,label);
+    }
+    void erasePage(){
+        if (pageSink instanceof Interpreter.AnalysisSink sink) sink.erased();
+        drawings.clear();runs.clear();units=0;unmapped=false;copiedUnchanged=false;}
     void initClip(){clip=device.media()==null?null:new Clip(devicePath(),false,null);}
     void initGraphics(){
         clear();matrix=defaultMatrix();gray(0);width=1;flatness=1;miterLimit=10;
@@ -376,6 +382,8 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
         copiedUnchanged=false;
     }
     int drawingCount(){return drawings.size();}
+    Drawing drawing(int index){return drawings.get(index);}
+    int emittedPages(){return emitted;}
     RasterImage markGlyphStencil(int before,Point origin){
         if(drawings.size()!=before+1||!colors.transfer.isIdentity()||patternSpace)return null;
         var drawing=drawings.getLast();

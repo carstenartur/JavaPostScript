@@ -24,6 +24,10 @@ with zipfile.ZipFile(jar) as z:
     if z.read("META-INF/jpms.args").splitlines() != [b"--add-modules", b"jdk.incubator.vector"]:
         raise SystemExit("Unexpected compiler module arguments")
     allowed.add("META-INF/jpms.args")
+    service = "META-INF/services/io.github.carstenartur.document.analysis.PrintInput"
+    if z.read(service) != (root / "src/main/resources" / service).read_bytes():
+        raise SystemExit("Incorrect PostScript input provider")
+    allowed.add(service)
     if z.read(metadata+"pom.xml") != (root / "pom.xml").read_bytes():
         raise SystemExit("Stale JAR metadata")
     if len(set(z.namelist())) != len(z.namelist()):

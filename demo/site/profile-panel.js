@@ -1,5 +1,6 @@
 // Opt-in replay results. Keep only the current measurements, never the source or SVG.
 const format = new Intl.NumberFormat('en-US').format;
+const ms = nanos => nanos > 0 && nanos < 1000 ? '<0.001' : format(nanos / 1e6);
 const pageSize = 8;
 
 function node(tag, text = '', id = '') {
@@ -97,7 +98,7 @@ export function profilePanel(container, reveal) {
   const notice = node('p', 'Some details were omitted at the profile limit.', 'profileLimit');
   const sort = node('select', '', 'profileSort');
   sort.setAttribute('aria-label','Order lines by highest value');
-  for (const [key,label] of [['work','Most work'],['hits','Most visits'],['growth','Most VM added'],['released','Most VM released']])
+  for (const [key,label] of [['work','Most work'],['elapsedNanos','Most time'],['hits','Most visits'],['growth','Most VM added'],['released','Most VM released']])
     sort.add(new Option(label,key));
   const filter = node('input', '', 'profileFilter');
   filter.type = 'search';
@@ -110,9 +111,30 @@ export function profilePanel(container, reveal) {
     button.title = 'Show line ' + line + ' in the editor';
     return button;
   }
-  const lines = list('profileLines','Source lines',sort,['Line','Hits','Work','VM +','VM −'],
-    item => [jump(item),format(item.hits),format(item.work),format(item.growth),format(item.released)],
+  const lines = list('profileLines','Source lines',sort,['Line','Hits','Work','ms','VM +','VM −'],
+    item => [jump(item),format(item.hits),format(item.work),ms(item.elapsedNanos),format(item.growth),format(item.released)],
     'No instructions yet');
+  function hotspots(id, title, field) {
+    const select = node('select', '', id + 'Sort');
+    select.setAttribute('aria-label','Order ' + field);
+    for (const [key,label] of [['selfWork','Most self work'],['inclusiveWork','Most total work'],
+      ['selfNanos','Most self time'],['inclusiveNanos','Most total time'],['calls','Most calls']])
+      select.add(new Option(label,key));
+    const result = list(id,title,select,['Name','Calls','Self work','Total work','Self ms','Total ms'],item => {
+      const label = node('div');
+      label.append(node('bdi',item.name),node('br'),jump(item));
+      return [label,format(item.calls),format(item.selfWork),format(item.inclusiveWork),
+        ms(item.selfNanos),ms(item.inclusiveNanos)];
+    }, 'No ' + field + ' yet');
+    result.update = reset => {
+      const key = select.value;
+      result.set([...snapshot.report[field]].sort((a,b) => b[key] - a[key] || a.offset - b.offset), reset);
+    };
+    select.onchange = () => snapshot && result.update(true);
+    return result;
+  }
+  const procedures = hotspots('profileProcedures','Procedure bodies','procedures');
+  const operators = hotspots('profileOperators','Operators','operators');
   const resources = list('profileResources','Resources',filter,['First','Resource','Uses'],item => {
     const label = node('span',item.kind + ' · ');
     label.append(node('bdi',item.name));
@@ -125,12 +147,13 @@ export function profilePanel(container, reveal) {
   }, 'No matching resources');
   const tables = node('div');
   tables.className = 'profileTables';
-  tables.append(lines.panel,resources.panel);
+  tables.append(lines.panel,resources.panel,procedures.panel,operators.panel);
   const note = node('p','Work counts interpreter budget units. VM values model memory at instruction boundaries. '
     + 'VM + and VM − sum increases and releases, including restores. Cache sizes are estimates. '
-    + 'These counters do not measure elapsed time or browser heap usage.');
+    + 'Times include replay overhead and can round to zero. Total includes nested procedure calls. '
+    + 'Use Self for the work done directly in each body or operator.');
   const hint = node('p','Choose a line to show it in the editor. Resource counts include requests. '
-    + 'An arrow shows the resolved name. JSON includes resource names and line data.');
+    + 'An arrow shows the resolved name. JSON includes procedure names, resource names and line data.');
   panel.append(header,summary,memory,note,notice,tables,hint);
   container.append(panel);
 
@@ -154,10 +177,13 @@ export function profilePanel(container, reveal) {
     memory.replaceChildren();
     lines.set([]);
     resources.set([]);
+    procedures.set([]);
+    operators.set([]);
   }
   function update({engine,step,complete,viewport,report}) {
     snapshot = {version:1,engine,step,complete,viewport,report};
     summary.textContent = (complete ? 'Complete' : 'Partial replay') + ' · Step ' + format(step) +
+      ' · ' + ms(report.elapsedNanos) + ' ms profiled' +
       ' · ' + format(report.drawings) + (report.drawings === 1 ? ' drawing' : ' drawings') +
       ' · ' + format(report.svgBytes) + ' SVG bytes';
     const peak = metric('Peak VM', report.peakVm);
@@ -177,6 +203,8 @@ export function profilePanel(container, reveal) {
     notice.hidden = !report.truncated;
     order(false);
     search(false);
+    procedures.update(false);
+    operators.update(false);
     panel.hidden = false;
   }
   clear();

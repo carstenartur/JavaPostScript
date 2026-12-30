@@ -11,6 +11,7 @@ final class ProfileOutput {
         var m = profile.memory();
         var out = new StringBuilder("{\"budget\":").append(profile.budget())
                 .append(",\"work\":").append(profile.work())
+                .append(",\"elapsedNanos\":").append(profile.elapsedNanos())
                 .append(",\"drawings\":").append(profile.frame().page().drawings().size())
                 .append(",\"localVm\":").append(m.localVm())
                 .append(",\"globalVm\":").append(m.globalVm())
@@ -34,9 +35,12 @@ final class ProfileOutput {
             comma = true;
             out.append("{\"line\":").append(line.line()).append(",\"offset\":").append(line.offset())
                     .append(",\"hits\":").append(line.hits()).append(",\"work\":").append(line.work())
+                    .append(",\"elapsedNanos\":").append(line.elapsedNanos())
                     .append(",\"growth\":").append(line.growth())
                     .append(",\"released\":").append(line.released()).append('}');
         }
+        hotspots(out.append("],\"procedures\":["), profile.procedures());
+        hotspots(out.append("],\"operators\":["), profile.operators());
         out.append("],\"resources\":[");
         comma = false;
         for (var entry : profile.resources()) {
@@ -48,6 +52,20 @@ final class ProfileOutput {
             out.append(",\"offset\":").append(entry.offset()).append(",\"count\":").append(entry.count()).append('}');
         }
         return out.append("],\"graphics\":").append(profile.graphicsJson()).append("}\n").toString();
+    }
+
+    private static void hotspots(StringBuilder out, java.util.List<ExecutionProfile.Hotspot> entries) {
+        boolean comma = false;
+        for (var entry : entries) {
+            if (comma) out.append(',');
+            comma = true;
+            quote(out.append("{\"name\":"), entry.name());
+            out.append(",\"offset\":").append(entry.offset()).append(",\"calls\":").append(entry.calls())
+                    .append(",\"selfWork\":").append(entry.selfWork())
+                    .append(",\"inclusiveWork\":").append(entry.inclusiveWork())
+                    .append(",\"selfNanos\":").append(entry.selfNanos())
+                    .append(",\"inclusiveNanos\":").append(entry.inclusiveNanos()).append('}');
+        }
     }
 
     private static void quote(StringBuilder out, String text) {

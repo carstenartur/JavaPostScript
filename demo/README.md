@@ -3,7 +3,7 @@
 [Open the live editor](https://carstenartur.github.io/JavaPostScript/).
 Normal rendering uses the pinned npm package `@carstenhammer/java-postscript@0.1.0-alpha.6`. Debugging,
 drawing inspection and profiling use a TeaVM build of the source revision deployed
-to Pages. All modes run in a dedicated worker on your device and support
+to Pages. Editor modes run in a dedicated worker on your device and support
 JavaScript and Wasm GC.
 
 ## Quick start on desktop and phone
@@ -23,6 +23,64 @@ For thin paths or overlapping shapes, use **Browse drawings** and **Next hit**.
 If **Debug** is already on, use **Run to end** in place of **Render**.
 Opening a file or changing the inspection mode can clear the preview.
 Render again to rebuild its drawing map.
+
+## Print jobs
+
+[Open the print job viewer](https://carstenartur.github.io/JavaPostScript/jobs.html)
+or choose **Print jobs** in the playground. This separate viewer uses the
+JavaScript engine built from the deployed source. It runs the built-in
+three-page example when opened. **Scan job** should find one color, one gray
+and one blank side. Filter for **Blank** and select the result to see page 3.
+
+**Open PS** reads local Document Structuring Conventions (DSC) comments
+without executing the file. Choose **Preview** or **Scan job** only for
+trusted files. The browser keeps file data local. **Stop** terminates the
+worker. A failed scan discards its provisional rows. For untrusted jobs,
+follow the [isolation guidance](../SECURITY.md).
+
+- **Paper, fonts & limits** selects a fixed A4, Letter or A3 viewport at
+  72 dpi. Marks outside the viewport do not contribute to the visible
+  coverage. You can map one font name such as Helvetica to a trusted local
+  TTF or OTF of up to 1,000,000 bytes. Substitution can change metrics.
+  Opening a new file clears this mapping and resets the extended budget.
+- **Contents** groups long jobs into ranges of 50. Search for a page
+  number, DSC label or media name. After previewing, choose a row, type
+  a page number and press Enter, or use the arrows. The worker executes
+  intervening code to preserve definitions and can replay earlier pages.
+  The viewer ignores nested document labels and skips declared data
+  blocks. Labels are hints. It hides them when the output count disagrees.
+  Page order always follows actual output, including copies and loops.
+- **DSC structure** lists up to 256 explicit prolog, setup, resource,
+  imported document and trailer markers. Choose one to inspect up to
+  384 source bytes at its zero-based offset. Page links are available
+  after preview for records inside a page. Conflicting output counts
+  suppress those links. No headings are inferred from the page graphics.
+- **Scan job** checks every output side in one execution. Filter by
+  appearance or findings, or search for a reported font or finding code.
+  The preview reports the selected raster. The completed scan supplies
+  the page details, including structured text runs, reported fonts and local
+  timings for interpretation and rasterization. Text already converted to
+  paths in the source can lack those details. Under **Preflight**,
+  click a numbered finding to see the isolated paint on white. It can be
+  white itself or covered in the full page. Use **Full page** to return.
+- **Job coverage** and **Estimated CMYK** derive channel estimates from
+  composited RGB. The browser cannot infer spot separations or physical
+  toner use. A colored pixel makes the side color. All-white output counts
+  as blank. **Estimate cost** multiplies color and gray counts by your
+  respective per-side rates in euros and the number of sets. Rates accept
+  six decimal places. Only the total is rounded to cents. This model
+  charges no fee for blank sides. Check your device and billing rules.
+- **Compare this page** accepts another local PS file. Press **Compare**
+  to execute it through the same page number with the same settings. Pink
+  marks every changed pixel at 72 dpi. The background is faded grayscale.
+  **Full page** restores the original. Other pages need a fresh click on
+  **Compare**. **Remove file** drops the second file.
+
+The viewer accepts up to 10,000,000 input bytes and page numbers 1–10,000.
+A full scan also has a two-billion-pixel ceiling and an eight-million-character
+report limit. The regular operation budget is 120 million. **Extended budget**
+raises it to 600 million and the preview inactivity limit from 15 to 120 seconds.
+Scans stop after 120 seconds without progress.
 
 ## Open a file
 
@@ -142,6 +200,9 @@ Edits stop playback and clear previous results.
 
 ## Profile a program
 
+See [timing, procedure calls and graphical breakpoints](PROFILING.md)
+to follow a slow drawing or pause on a specific output page.
+
 Enable **Profile** and select **Profile lab**. If the example is already open,
 press **Render**. On a phone, scroll past the preview to the report.
 
@@ -152,9 +213,9 @@ press **Render**. On a phone, scroll past the preview to the report.
 2. Select **Most VM released** to find that line. Choose any line number
    to select its first executed token. **Hits** counts instruction visits,
    including operands. **Work** counts budget units between successive
-   instruction boundaries. An operator can spend many units on one visit.
-   A callback has its own instructions. Work between visits goes to the
-   preceding token, so costs do not double count a procedure and its body.
+   instruction and procedure boundaries. An operator can spend many units
+   on one visit. A callback has its own instructions. The calling token
+   resumes accumulating work when its callback returns.
 3. Filter **Resources** for `Garamond`. The interpreter selected `Times-Roman`.
    Follow the line number to the request. The example only selects this font.
    A text operation appears separately when the program actually uses it.
@@ -180,6 +241,9 @@ still apply. **Step**, **Back** and **Run to end** ignore conditions.
 | Binding changes | `side` | After the definition in Stack lab. Enter the name without a slash. |
 | Before operator | `rectstroke` | Before each rectangle in Profile lab, including bound operators. |
 | Drawing count reaches | `2` | After two drawings have accumulated on the current page. |
+| After output page | `2` | After the second explicit page emission, counting copies. |
+| Paint at point | `80,80` | After a new drawing covers the page point. |
+| Paint in sampled area | `20,20,40,40` | After a drawing covers a cell center of the 5 × 5 sample grid. |
 
 Thresholds fire when the value crosses upward. Continuing past a hit waits
 for a new crossing. Binding watches compare the resolved scalar value or
@@ -191,8 +255,8 @@ or array. A condition reached by the final instruction appears at completion.
 - VM totals, peaks and positive and negative changes are samples at interpreter
   instruction boundaries. A transient allocation inside one operator can
   escape observation. Glyph and user-path cache bytes are modeled separately.
-  SVG bytes measure the UTF-8 output. Use a host profiler for actual heap
-  residency, allocations or elapsed time.
+  SVG bytes measure the UTF-8 output. Times include debugger overhead and
+  can round to zero. Use a host profiler for actual heap use and allocations.
 - The resource table groups operations by kind, name and resolution, with
   the first source offset. It includes requests, font selection, text and
   measurement operations, images, forms, patterns, shading and explicit

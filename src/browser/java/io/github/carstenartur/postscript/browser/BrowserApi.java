@@ -255,6 +255,38 @@ public final class BrowserApi {
         if(job!=null)job.releaseCheckpoint();
     }
 
+    /** Returns -1 only on clean end of input. An interpreter failure still propagates. */
+    @JSExport public static int trySelectRasterPage(int number) {
+        return trySelect(number);
+    }
+
+    @org.teavm.jso.JSFunctor
+    public interface AnalysisSink extends org.teavm.jso.JSObject { void accept(String json); }
+
+    /** Stream actual output (including pages generated inside loops) in one execution.
+     * Workers must discard their provisional rows if this method fails. */
+    @JSExport public static int analyzePages(String source, int budget, int columns, int rows,
+                                              double dpi, AnalysisSink callback) throws java.io.IOException {
+        validateDevice(source,budget,columns,rows,dpi,600_000_000);
+        if (callback == null) throw new IllegalArgumentException("Expected a page callback");
+        var scan = new RasterJob(source,budget,columns,rows,dpi);
+        var vm = rasterInterpreter(budget,scan.source.length,(long)columns*rows,scan.device);
+        var input = PostScriptSource.analysis(vm,new java.io.ByteArrayInputStream(scan.source),
+                scan.width,scan.height,false,page -> {});
+        return io.github.carstenartur.document.analysis.JobAnalyzer.scan(input,
+                new DocumentJob.Limits(10000,500_000_000L,8_000_000_000L,4_000_000),
+                columns,rows,side -> callback.accept(
+                        io.github.carstenartur.document.analysis.JobReports.pageJson(side))).pages();
+    }
+
+    /** Inspect a selected page without re-executing the input. */
+    @JSExport public static String selectedAnalysis() throws java.io.IOException {
+        if (cached == null || job == null) throw new IllegalStateException("Select a job page first");
+        var side = io.github.carstenartur.document.analysis.JobAnalyzer.inspect(cached.page(),
+                job.current,job.device.width(),job.device.height(),0);
+        return io.github.carstenartur.document.analysis.JobReports.pageJson(side);
+    }
+
     /** 0 restart, 1 forward continuation, 2 current page, 3 restored checkpoint. */
     @JSExport public static int selectRasterPage(int number){
         int status=trySelect(number);
@@ -320,6 +352,20 @@ public final class BrowserApi {
                 new io.github.carstenartur.postscript.PortableJpegDecoder(rasterMemory),rasterColors,
                 new io.github.carstenartur.postscript.VirtualFileSystem(java.util.Map.of(),java.util.Set.of("%stdout"),1048576),
                 new io.github.carstenartur.postscript.PortablePathResolver(),MaskSampling.HONOR_HINT,device);
+    }
+
+    /** Show one selected paint with its clip on white. Do not disturb the navigation cursor. */
+    @JSExport public static String readOperationBand(int operation,int columns,int rows,int top,int count)
+            throws java.io.IOException {
+        if (cached==null || !(cached.page() instanceof io.github.carstenartur.postscript.render.PostScriptPage page))
+            throw new IllegalStateException("Select a page first");
+        var model=page.model();
+        if (operation<0 || operation>=model.drawings().size())
+            throw new IllegalArgumentException("Invalid paint index");
+        var isolated=new io.github.carstenartur.postscript.GraphicsModel.Page(
+                java.util.List.of(model.drawings().get(operation)),model.pageSize(),model.sides());
+        var view=new io.github.carstenartur.postscript.render.PostScriptPage(isolated,page.width(),page.height());
+        return RasterPage.rgbaBand(view,columns,rows,top,count,null,null);
     }
 
     @JSExport public static String readRasterBand(int columns,int rows,int top,int count)

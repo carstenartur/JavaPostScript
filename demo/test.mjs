@@ -1,3 +1,4 @@
+import {testJobs} from "./jobs.test.mjs";
 import {testLessons} from './lessons.test.mjs';
 import { chromium } from '../browser/node_modules/playwright/index.mjs';
 import assert from 'node:assert/strict';
@@ -233,6 +234,7 @@ try {
   }
   for (const engine of ['js','wasm']) await testProfile(browser,process.argv[2],engine);
   await testLessons(browser,process.argv[2]);
+  await testJobs(page,process.argv[2]);
 } finally {
   await browser.close();
 }

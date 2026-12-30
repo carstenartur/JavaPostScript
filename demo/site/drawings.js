@@ -8,6 +8,65 @@ export function pagePoint(rect, viewport, clientX, clientY) {
   return u >= 0 && u <= width && v >= 0 && v <= height ? [x + u, y + height - v, 1 / scale] : null;
 }
 
+// Capture the original preview scale before enabling the three-column debugger.
+export function paintPicker(image, viewport, start, pause) {
+  const get = id => document.getElementById(id);
+  const buttons = {POINT:get('pickPoint'), REGION:get('pickRegion')};
+  const hint = get('pickHint');
+  let mode, corner;
+  function choose(kind) {
+    mode = kind;
+    corner = undefined;
+    image.classList.toggle('aiming', !!mode);
+    for (const [name,button] of Object.entries(buttons)) button.setAttribute('aria-pressed',String(mode === name));
+    hint.textContent = !mode ? '' : mode === 'POINT' ? 'Pick a point to replay until it is painted.'
+      : 'Pick two opposite corners. The replay checks a 5 × 5 grid of samples.';
+  }
+  for (const [kind,button] of Object.entries(buttons)) {
+    button.onclick = () => {
+      pause();
+      choose(mode === kind ? undefined : kind);
+    };
+  }
+  image.addEventListener('click', event => {
+    if (!mode) return;
+    event.stopImmediatePropagation();
+    const point = pagePoint(image.getBoundingClientRect(), viewport(), event.clientX, event.clientY);
+    if (!point) {
+      hint.textContent = 'Pick a position inside the page.';
+      return;
+    }
+    let coordinates = point;
+    if (mode === 'REGION') {
+      if (!corner) {
+        corner = point;
+        hint.textContent = 'Pick the opposite corner.';
+        return;
+      }
+      const [x,y,pixel] = point;
+      const [x0,y0] = corner;
+      if (x === x0 || y === y0) {
+        hint.textContent = 'Choose a corner with a different x and y.';
+        return;
+      }
+      coordinates = [Math.min(x,x0),Math.min(y,y0),Math.abs(x-x0),Math.abs(y-y0),pixel];
+    }
+    const kind = mode;
+    choose();
+    start(kind, coordinates.map(value => +value.toPrecision(10)).join(','));
+  }, true);
+  return {
+    clear() {
+      choose();
+      get('coordinateTools').hidden = true;
+    },
+    enable(enabled) {
+      for (const button of Object.values(buttons)) button.disabled = !enabled;
+      if (!enabled) choose();
+    }
+  };
+}
+
 export function drawingTools({image,view,source,viewport,request,jump,reveal}) {
   const get = id => document.getElementById(id);
   const info = get('drawingInfo');
@@ -61,8 +120,14 @@ export function drawingTools({image,view,source,viewport,request,jump,reveal}) {
     view.reveal(target, target, !touch);
     get('showSource').hidden = !(target >= 0);
     get('showSource').onclick = () => {
-      view.reveal(target, target, !touch);
-      get('code').scrollIntoView({block:'center'});
+      const show = () => {
+        if (selected !== hit) return;
+        get('code').scrollIntoView({block:'center'});
+        view.reveal(target, target, !touch);
+      };
+      // Some mobile browsers restore the last focused caret as the tap ends.
+      if (touch) requestAnimationFrame(show);
+      else show();
     };
     url = URL.createObjectURL(new Blob([hit.overlay],{type:'image/svg+xml'}));
     overlay.src = url;

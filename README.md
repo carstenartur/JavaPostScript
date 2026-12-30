@@ -39,6 +39,13 @@ PostScript is executable input. [Isolate untrusted jobs](SECURITY.md).
 [VS Code debugger](vscode/README.md) ·
 [Fiji and ImageJ](java-postscript-imageio/README.md#imagej-1x-and-fiji).
 
+[Open Print jobs](https://carstenartur.github.io/JavaPostScript/jobs.html)
+to navigate a large PS file, find color and blank sides, inspect preflight
+findings and estimate costs. The [Java API and CLI](docs/print-analysis.md)
+also compare entire PS and AFP jobs and report native PostScript ink plates.
+See [profiling and graphical breakpoints](demo/PROFILING.md) for tracing
+a drawing back to the program.
+
 [Open the browser playground](https://carstenartur.github.io/JavaPostScript/) to edit
 highlighted PostScript and download the SVG. Open a trusted local PS or EPS
 file (up to 256 KiB of program text, including DOS EPS with a separate

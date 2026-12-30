@@ -16,12 +16,65 @@ public final class DrawingHitTester {
         var work = new Work();
         var drawings = page.drawings();
         for (int i = drawings.size() - 1; i >= 0; i--) {
-            work.run();
             var d = drawings.get(i);
-            if (inside(d.clip(), point, work) && covers(d, point, unitsPerPixel, work))
-                hits.add(i);
+            if (hit(d, point, unitsPerPixel, work)) hits.add(i);
         }
         return List.copyOf(hits);
+    }
+
+    private static boolean hit(Drawing drawing, Point point, double pixel, Work work) {
+        work.run();
+        return inside(drawing.clip(), point, work) && covers(drawing, point, pixel, work);
+    }
+
+    /** A single auxiliary geometry budget, shared by every probe in a replay. */
+    static final class Probe {
+        private final Work work = new Work();
+        private final Point[] points;
+        private final double pixel;
+        private static final int GRID = 5;
+
+        static double[] parse(String argument, boolean region) {
+            String[] fields = argument.split(",", -1);
+            int size = region ? 4 : 2;
+            if (fields.length != size && fields.length != size + 1)
+                throw new IllegalArgumentException(region ? "Use x,y,width,height" : "Use x,y");
+            double[] values = new double[size + 1];
+            values[size] = 1;
+            for (int i = 0; i < fields.length; i++) {
+                double value = Double.parseDouble(fields[i].trim());
+                if (!Double.isFinite(value) || i >= 2 && value <= 0)
+                    throw new IllegalArgumentException("Invalid breakpoint coordinates or size");
+                values[i] = value;
+            }
+            if (region && (!Double.isFinite(values[0]+values[2]) || !Double.isFinite(values[1]+values[3])))
+                throw new IllegalArgumentException("Region exceeds coordinate range");
+            return values;
+        }
+
+        Probe(String argument, boolean region) {
+            var coordinates = parse(argument, region);
+            pixel = coordinates[coordinates.length - 1];
+            if (!region) {
+                points = new Point[] {new Point(coordinates[0], coordinates[1])};
+            } else {
+                points = new Point[GRID * GRID];
+                for (int y = 0; y < GRID; y++) {
+                    for (int x = 0; x < GRID; x++) {
+                        points[y * GRID + x] = new Point(
+                                coordinates[0] + (x + .5) / GRID * coordinates[2],
+                                coordinates[1] + (y + .5) / GRID * coordinates[3]);
+                    }
+                }
+            }
+        }
+
+        boolean matches(GraphicsState graphics, int first) {
+            for (int i = first; i < graphics.drawingCount(); i++)
+                for (Point point : points)
+                    if (hit(graphics.drawing(i), point, pixel, work)) return true;
+            return false;
+        }
     }
 
     private static boolean inside(Clip clip, Point p, Work work) {

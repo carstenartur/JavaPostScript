@@ -183,6 +183,13 @@ public final class RasterPage implements Page.Canvas, Page.Pen, ScanConverter.Se
         public boolean fits(int columns,int lines,int rows){
             return columns==target.width && lines==height && rows<=target.height;
         }
+        /** Borrow this strip synchronously. Do not retain or mutate the pixel array. */
+        public void readArgb(int top, int rows, BandSink sink) throws IOException {
+            checkBand(target.width, height, top, rows);
+            if (rows > target.height) throw new IllegalArgumentException("Strip too large");
+            target.replay(page, height, top, rows);
+            sink.accept(top, rows, target.pixels);
+        }
         public String read(int top,int rows) throws IOException {
             checkBand(target.width,height,top,rows);
             if(rows>target.height)throw new IllegalArgumentException("Strip too large");
@@ -487,6 +494,11 @@ public final class RasterPage implements Page.Canvas, Page.Pen, ScanConverter.Se
         index=count=0;
         for(int i=0;i<n;i++)point(add(i==0?MOVE:LINE),xy[2*i],xy[2*i+1]);
         if(!scan.fill(this,false,0))throw new UnsupportedOperationException("Stroke geometry limit");
+    }
+
+    @Override public void processPixels(Page.ProcessImage image) throws IOException {
+        // Resolve just the visible display samples for this band.
+        samples(image.pixelWidth(),image.pixelHeight(),image::pixel,false);
     }
 
     @Override public void pixels(int w,int h,int[] argb) throws IOException {
