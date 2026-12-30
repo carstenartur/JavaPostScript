@@ -5,6 +5,11 @@ Run from the corpus directory with the path to target/browser as argument.
 files are gs98/600-<source basename>.zst. Optionally supply packed host fonts.
 Requires Python zstandard and Playwright with Chromium. Reference rows are streamed.
 Use separate export processes for measurements without the comparison harness.
+
+For exact pixel comparison add --pixel-hashes on both runs, using identical
+inputs, fonts, resolution and --rows. The sha field hashes the concatenated
+binary SHA-256 digests of the RGBA strips in display order. Hashing is outside
+the render timer. Compare the JSONL files with compare-raster-runs.py.
 """
 import argparse
 import json
@@ -35,6 +40,8 @@ parser.add_argument('--pin-after', type=int, help='pin once after this one-based
 parser.add_argument('--trusted-job', action='store_true', help='allow up to 600M operations for trusted navigation jobs')
 parser.add_argument('--budget', type=int, default=120_000_000)
 parser.add_argument('--rows', type=int, default=192)
+parser.add_argument('--pixel-hashes', action='store_true',
+                    help='record one SHA-256 fingerprint per page for compare-raster-runs.py')
 parser.add_argument('--runtime', choices=['js','wasm'], default='wasm')
 mode = parser.add_mutually_exclusive_group()
 mode.add_argument('--replay', action='store_true', help='restart on each request in the same document tab')
@@ -285,7 +292,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server, sync_playwright()
             active = None
         filename, x, y, width, height = rows[n]
         try:
-            result = page.evaluate(r"""async ([n,x,y,w,h,budget,rows,number,navigate,opened,trusted,pin,last])=>{
+            result = page.evaluate(r"""async ([n,x,y,w,h,budget,rows,number,navigate,opened,trusted,pin,last,hashes])=>{
                 const source=opened?null:((x||y)?(-x)+' '+(-y)+' translate\n':'')+await binary('/s'+n)
                 const start=performance.now()
                 let navigation='standalone'
@@ -300,6 +307,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server, sync_playwright()
                 let ms=performance.now()-start,error=0,ink=0,mass=0,reader,chunk,offset=0
                 const openMs=ms
                 const band=Math.min(rows,Math.floor(4000000/w))
+                const digests=hashes ? new Uint8Array(32*Math.ceil(h/band)) : null
                 const size=4*w*Math.min(h,band)
                 if(!opened || window.rgbaBand?.length!==size)window.rgbaBand=new Uint8Array(size)
                 const buffer=window.rgbaBand
@@ -322,6 +330,10 @@ with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server, sync_playwright()
                     const raw=buffer.subarray(0,written)
                     ms+=performance.now()-before
                     if(raw.length!==4*w*count)throw Error('Incorrect image size')
+                    if(digests){
+                        const digest=await crypto.subtle.digest('SHA-256',raw)
+                        digests.set(new Uint8Array(digest),32*(top/band))
+                    }
                     if(!reader){
                         const ref=await fetch('/r'+n)
                         if(!ref.ok)throw Error('Missing reference')
@@ -350,10 +362,16 @@ with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server, sync_playwright()
                 if(!navigate)mod.clearRasterPage()
                 const mae=error/(w*h*3*255)
                 // Relative error is undefined on blank references. Keep the nonblank gate.
-                if(ink===0)return {navigation,ms,openMs,bandMs:ms-openMs,mae,inkError:null,mass,blankReference:true,pass:false}
-                return {navigation,ms,openMs,bandMs:ms-openMs,mae,inkError:error/ink,mass,pass:mae<=.02 && error<=ink*.2 && mass>0}
+                const result={navigation,ms,openMs,bandMs:ms-openMs,mae,inkError:ink ? error/ink : null,
+                    mass,pass:ink>0 && mae<=.02 && error<=ink*.2 && mass>0}
+                if(ink===0)result.blankReference=true
+                if(digests){
+                    const hash=await crypto.subtle.digest('SHA-256',digests)
+                    result.sha=Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('')
+                }
+                return result
             }""", [ordinal, int(x), int(y), extent(width), extent(height), args.budget, args.rows, number, args.navigate, args.navigate and active==n, args.trusted_job, ordinal+1==args.pin_after,
-                   args.complete and (ordinal+1==len(jobs) or jobs[ordinal+1][0]!=n)])
+                   args.complete and (ordinal+1==len(jobs) or jobs[ordinal+1][0]!=n), args.pixel_hashes])
             active = n
         except Exception as exc:
             result = {'pass': False, 'error': str(exc).splitlines()[0][:160]}

@@ -67,19 +67,37 @@ export function contents(go) {
     else if (rect.bottom > viewport.bottom) list.scrollTop += rect.bottom-viewport.bottom;
   }
   $('tree').ontoggle = revealSelection;
-  function draw() {
+  // Don't detach a focused button or a pressed pointer target mid-click.
+  // Multiple incoming batches share the same rows, so one redraw suffices.
+  let pending = false;
+  function resume() {
+    if (pending) requestAnimationFrame(() => { if (pending) draw(true); });
+  }
+  list.addEventListener('focusout',resume);
+  document.addEventListener('pointerup',resume);
+  document.addEventListener('pointercancel',resume);
+  function draw(refresh = false) {
+    // Background batches append pages. Keep the range the reader opened,
+    // instead of jumping to the selected page on each update.
+    const retain = refresh && list.childElementCount > 0;
+    const expanded = retain && list.querySelector('details[open]');
+    const range = expanded ? Number(expanded.dataset.start) : undefined;
+    const scroll = list.scrollTop;
     const query = search.value.toLowerCase().trim();
     const hints = index.pages.length || index.declared || 0;
-    inconsistent = (confirmed != null && hints && confirmed !== hints) || (hints && maximum > hints);
+    const reached = Math.max(maximum,pages?.length || 0);
+    inconsistent = (confirmed != null && hints && confirmed !== hints) || (hints && reached > hints);
     technicalButtons();
-    const count = confirmed ?? Math.max(maximum, inconsistent ? 0 : hints);
+    const count = confirmed ?? Math.max(reached, inconsistent ? 0 : hints);
     const labels = inconsistent ? [] : index.pages;
     const warning = inconsistent ? 'DSC differs from output. Labels hidden.' : index.warning;
     $('confidence').textContent = warning || (hints ?
       'DSC labels are hints. Navigation uses output numbers.' : 'No DSC labels. Browse or scan for more pages.');
     $('docTitle').textContent = index.title || 'Pages';
     $('pageCount').textContent = confirmed != null ? confirmed + ' output pages' :
-      maximum + ' reached' + (hints && !inconsistent ? ' · ' + hints + ' in DSC' : '');
+      reached + ' reached' + (hints && !inconsistent ? ' · ' + hints + ' in DSC' : '');
+    pending = refresh && list.matches(':focus-within,:active');
+    if (pending) return;
     list.replaceChildren();
     const matches = [];
     for (let n = 1; n <= count; n++) {
@@ -123,21 +141,27 @@ export function contents(go) {
     }
     if (matches.length <= groupSize) {
       list.append(items(0));
-      revealSelection();
+      if (retain) list.scrollTop = scroll;
+      else revealSelection();
       return;
     }
-    const selected = Math.max(0, matches.indexOf(current));
+    const selected = range ?? Math.max(0, matches.indexOf(current));
     for (let start = 0; start < matches.length; start += groupSize) {
       const group = document.createElement('details');
       group.name = 'ranges';
+      group.dataset.start = start;
       const title = document.createElement('summary');
       const end = matches[Math.min(start+groupSize, matches.length)-1];
       title.textContent = 'Pages ' + matches[start] + '–' + end;
       group.append(title);
+      let initial = retain && selected === start;
       group.ontoggle = () => {
+        if (!group.isConnected) return;
         if (group.open) {
           group.replaceChildren(title,items(start));
-          revealSelection();
+          if (initial) list.scrollTop = scroll;
+          else revealSelection();
+          initial = false;
         }
         else group.replaceChildren(title);
       };
@@ -145,7 +169,7 @@ export function contents(go) {
       if (selected >= start && selected < start + groupSize) group.open = true;
     }
   }
-  category.onchange = search.oninput = draw;
+  category.onchange = search.oninput = () => draw();
   return {
     reset() {
       pages = file = undefined;
@@ -162,7 +186,14 @@ export function contents(go) {
       busy = true;
       draw();
     },
-    report(rows) { pages = rows; category.hidden = false; draw(); },
+    report(rows,last = confirmed) {
+      confirmed = last;
+      pages = rows;
+      activated = current > 0 || !!rows?.length;
+      category.hidden = !rows;
+      if (!rows) category.value = '';
+      draw(!!rows);
+    },
     set(tree,input) {
       file = input;
       index = tree;
@@ -174,7 +205,7 @@ export function contents(go) {
         current = number;
         maximum = Math.max(maximum,number);
         confirmed = last;
-        activated = number > 0;
+        activated = number > 0 || !!pages?.length;
         busy = working;
         draw();
       } else {

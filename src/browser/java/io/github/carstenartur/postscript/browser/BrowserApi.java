@@ -255,6 +255,11 @@ public final class BrowserApi {
         if(job!=null)job.releaseCheckpoint();
     }
 
+    /** False after end of input or a page yielded inside a multi-output instruction. */
+    @JSExport public static boolean canAdvanceRasterJob() {
+        return job!=null && job.cursor!=null && job.cursor.canAdvance();
+    }
+
     /** Returns -1 only on clean end of input. An interpreter failure still propagates. */
     @JSExport public static int trySelectRasterPage(int number) {
         return trySelect(number);
@@ -383,6 +388,15 @@ public final class BrowserApi {
     @org.teavm.jso.JSFunctor
     public interface Pixels extends org.teavm.jso.JSObject {
         void put(int offset,int n,int a,int b,int c,int d,int e,int f,int g,int h);
+    }
+
+    /** Emits opaque RGBA words and returns the report from the very same rasterization. */
+    @JSExport public static String previewWithAnalysis(Pixels out) throws java.io.IOException {
+        if (cached==null || job==null) throw new IllegalStateException("Select a job page first");
+        if (out==null) throw new IllegalArgumentException("Expected a pixel sink");
+        var side=io.github.carstenartur.document.analysis.JobAnalyzer.preview(cached.page(),
+                job.current,job.device.width(),job.device.height(),out::put);
+        return io.github.carstenartur.document.analysis.JobReports.pageJson(side);
     }
 
     @JSExport public static void copyRasterBand(int columns,int rows,int top,int count,Pixels out)

@@ -127,3 +127,57 @@ with a configured interpreter for custom fonts and limits. For incremental
 display analysis, pass a source to `JobAnalyzer.scan` and consume each
 immutable side. Discard partial results on failure. `JobComparison.compare`
 accepts two sources for the full comparison.
+
+## Reproduce the performance checks
+
+For interactive latency, serve a built demo locally with the script below.
+It needs Python Playwright, Chromium and a trusted document with at least
+three output pages. Use the same input, paper, browser and interpreter
+budget for both builds. Set `CHROME_BIN` to select an installed Chromium.
+
+```sh
+python3 scripts/check-job-navigation.py demo/site book.ps --paper Letter \
+  --pages 1 2 3 2 1 --max-revisit-ms 200
+python3 scripts/check-job-navigation.py demo/site book.ps --paper Letter \
+  --pages 1 --scan
+```
+
+The first command measures the click through to the completed page status
+and checks that returning to a page reproduces the same canvas pixels.
+The example limit applies to every revisit. Choose pages that fit the
+cache when testing hit latency. A first visit far into a sequential job can
+still take time. The second command measures a complete scan separately.
+For a long trusted job add `--extended` to both commands on both builds.
+The demo tests also check navigation decisions, byte-based eviction,
+invalidation and scan cancellation without relying on wall-clock limits.
+
+To test a renderer change against the private 600 dpi reference set, run
+the **same** scripts on both builds from the corpus directory. It must
+contain `72.tsv`, the source files and the compressed Ghostscript raster
+references described in [the runner](../scripts/check-raster-corpus.py).
+Set `SCRIPTS` to this checkout's absolute scripts directory and `OLD` and
+`NEW` to the respective built browser engine directories.
+
+```sh
+render() {
+  python3 "$SCRIPTS/check-raster-corpus.py" "$1" --runtime wasm \
+    --fonts faces.bin --cmyk cmyk21.bin --rows 192 --pixel-hashes
+}
+render "$OLD" > before.jsonl
+render "$NEW" > after.jsonl
+python3 "$SCRIPTS/compare-raster-runs.py" before.jsonl after.jsonl \
+  --expected-count 1250 --max-slowdown 10
+python3 "$SCRIPTS/test_compare_raster_runs.py"
+```
+
+Each page fingerprint covers every valid RGBA byte, including the final
+partial strip. It is the SHA-256 of the concatenated binary SHA-256 strip
+digests. Keep the strip height and reference settings identical. The
+comparator rejects incomplete pairs, failed Ghostscript checks, altered
+pixels and invalid timings. Hashing and reference I/O are excluded from
+the measured render time. The optional slowdown threshold applies to
+total render time. Only set it on a stable host with a fixed CPU and
+memory budget. Use repeated, alternating runs for performance claims.
+
+In the JVM CLI, `compare` can process the two independent inputs in parallel.
+Use `--serial` for one reader at a time. Both modes retain page order.

@@ -102,6 +102,9 @@ public record PostScriptPage(GraphicsModel.Page model, double width, double heig
                     canvas.clip(shape(clip.path(),Matrix.identity()),clip.evenOdd());
                 }
             }
+            var box=d.glyphBounds();
+            if(box!=null && d.threshold()==null && (d.ink()==null || !d.ink().requiresNativeOutput())
+                    && canvas.outsideBand(box.minX(),box.minY(),box.maxX(),box.maxY()))continue;
             canvas.save();
             var threshold=d.threshold();
             var ink=d.ink();
@@ -153,9 +156,14 @@ public record PostScriptPage(GraphicsModel.Page model, double width, double heig
                                 d.dash(),
                                 d.dashOffset()));
             } else {
-                var outline=shape(d.path(),Matrix.identity());
+                // Traverse shared glyph points directly, without allocating a transformed
+                // path segment for each point and each strip.
+                var glyph=d.glyphOutline();
+                var outline=glyph.isEmpty() ? shape(d.path(),Matrix.identity()) : shape(glyph,d.strokeMatrix());
                 boolean evenOdd=d.paint()==GraphicsModel.Paint.EVEN_ODD_FILL;
-                if(d.textOutline() || ramp(d,drawings,i-1) || ramp(d,drawings,i+1))canvas.path(outline,evenOdd,rgb,null,null);
+                if(box!=null && glyph.size()<=128 && box.maxY()-box.minY()<=72)
+                    canvas.glyph(outline,evenOdd,rgb);
+                else if(d.textOutline() || ramp(d,drawings,i-1) || ramp(d,drawings,i+1))canvas.path(outline,evenOdd,rgb,null,null);
                 else canvas.graphic(outline,evenOdd,rgb,null,null);
             }
             canvas.restore();

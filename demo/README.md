@@ -34,8 +34,9 @@ and one blank side. Filter for **Blank** and select the result to see page 3.
 
 **Open PS** reads local Document Structuring Conventions (DSC) comments
 without executing the file. Choose **Preview** or **Scan job** only for
-trusted files. The browser keeps file data local. **Stop** terminates the
-worker. A failed scan discards its provisional rows. For untrusted jobs,
+trusted files. The browser keeps file data local. **Stop** terminates both
+preview and scan workers. A failed or cancelled scan discards its provisional
+rows. For untrusted jobs,
 follow the [isolation guidance](../SECURITY.md).
 
 - **Paper, fonts & limits** selects a fixed A4, Letter or A3 viewport at
@@ -47,18 +48,37 @@ follow the [isolation guidance](../SECURITY.md).
   number, DSC label or media name. After previewing, choose a row, type
   a page number and press Enter, or use the arrows. The worker executes
   intervening code to preserve definitions and can replay earlier pages.
+  Returning to a recently rendered page restores the original image, even
+  after inspecting a difference or isolated paint. The cache holds at most
+  eight pages and 16 MiB of RGBA pixels. Opening a file or changing paper,
+  font or execution limits clears it.
+  When a cursor can resume, a forward jump of more than eight pages also
+  tries to cache the preceding page. This allows a quick step back even
+  if that page was never shown.
+  When a backward jump requires replay, it can keep one later cursor for
+  forward resumption (up to one million logical VM units). Some loops and
+  copies emit several pages per instruction and require a fresh execution.
   The viewer ignores nested document labels and skips declared data
   blocks. Labels are hints. It hides them when the output count disagrees.
   Page order always follows actual output, including copies and loops.
 - **DSC structure** lists up to 256 explicit prolog, setup, resource,
   imported document and trailer markers. Choose one to inspect up to
   384 source bytes at its zero-based offset. Page links are available
-  after preview for records inside a page. Conflicting output counts
+  after preview or the first scan results for records inside a page. Conflicting output counts
   suppress those links. No headings are inferred from the page graphics.
-- **Scan job** checks every output side in one execution. Filter by
+- **Scan job** checks every output side in one background execution.
+  The scan worker uses WebAssembly GC when available. It can fall back
+  to JavaScript during engine startup, before running the job. A document
+  error stops the scan. You can preview and navigate during the scan. On the first scan,
+  **Contents** shows provisional results as batches arrive. Filter by
   appearance or findings, or search for a reported font or finding code.
-  The preview reports the selected raster. The completed scan supplies
-  the page details, including structured text runs, reported fonts and local
+  Totals and costs appear only after the entire job succeeds. During
+  a rescan the previous complete report stays visible until replaced.
+  A preview with analysis uses the same pixels for display and coverage.
+  Origin-sensitive graphics retain their original sampling grids, 96 rows
+  for previews and 192 for scans. Rounding at edges can therefore differ
+  slightly between a preview and the final scan. Simple outline pages can
+  use taller strips. The scan adds structured text runs, reported fonts and local
   timings for interpretation and rasterization. Text already converted to
   paths in the source can lack those details. Under **Preflight**,
   click a numbered finding to see the isolated paint on white. It can be

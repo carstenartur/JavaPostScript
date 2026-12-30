@@ -49,12 +49,18 @@ public final class GraphicsModel {
         }
     }
     public enum Paint { STROKE,FILL,EVEN_ODD_FILL }
+    /** Control box in page coordinates for a placed, filled glyph. */
+    public record GlyphBounds(double minX,double minY,double maxX,double maxY) {}
     /** Preserve the distinction between text and graphics for scan conversion. */
     static final class TextPath extends java.util.AbstractList<Segment> implements java.util.RandomAccess {
         private final List<Segment> data;
         private final Matrix placement;
-        TextPath(List<Segment> segments){data=immutablePath(segments);placement=null;}
-        TextPath(List<Segment> glyph,Matrix transform){data=List.copyOf(glyph);placement=transform;}
+        private final GlyphBounds bounds;
+        TextPath(List<Segment> segments){data=immutablePath(segments);placement=null;bounds=null;}
+        TextPath(List<Segment> glyph,Matrix transform){this(glyph,transform,null);}
+        TextPath(List<Segment> glyph,Matrix transform,GlyphBounds box){
+            data=List.copyOf(glyph);placement=transform;bounds=box;
+        }
         @Override public int size(){return data.size();}
         private Point place(Point p){return placement.apply(p.x(),p.y());}
         @Override public Segment get(int index){
@@ -128,6 +134,10 @@ public final class GraphicsModel {
         /** Shared immutable glyph path before strokeMatrix placement, if available. */
         public List<Segment> glyphOutline(){
             return path instanceof TextPath text&&text.placement==strokeMatrix?text.data:List.of();
+        }
+        /** Null for strokes, arbitrary paths and glyphs without a placement box. */
+        public GlyphBounds glyphBounds(){
+            return paint==Paint.FILL && path instanceof TextPath text ? text.bounds : null;
         }
         public boolean textOutline(){return path instanceof TextPath;}
         public Drawing { path=immutablePath(path);dash=List.copyOf(dash);if(raster!=null&&!path.isEmpty())throw new IllegalArgumentException("Mixed path and raster drawing"); }

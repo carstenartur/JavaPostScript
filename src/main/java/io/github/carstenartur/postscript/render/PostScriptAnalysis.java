@@ -23,7 +23,7 @@ public final class PostScriptAnalysis {
         var pages=new ArrayList<PrintJob.Side>();
         var current=new PostScriptPage[1];
         var source=PostScriptSource.analysis(vm,input,width,height,true,page->current[0]=page);
-        JobAnalyzer.scan(source,DocumentJob.Limits.DEFAULT,0,0,dpi,PrintRaster::bands,side->{
+        JobAnalyzer.scan(source,DocumentJob.Limits.DEFAULT,0,0,dpi,new PrintRaster.Session(),side->{
             pages.add(nativePlates ? plates(current[0],side,dpi) : side);
             current[0]=null;
         });

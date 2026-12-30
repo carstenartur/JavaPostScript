@@ -1,5 +1,7 @@
 import {summary,describe} from './job-report.js';
 import {contents} from './contents.js';
+import {scanJob} from './job-scan.js';
+import {pageCache} from './page-cache.js';
 const $ = id => document.getElementById(id);
 const sizes = {A4:[595,842],Letter:[612,792],A3:[842,1191]};
 const mobile = matchMedia('(max-width:720px)');
@@ -43,11 +45,15 @@ showpage
 %%EOF
 `], 'Field notes.ps');
 
-let file, worker, timer, original, pages, current = 0, last;
-function controls(busy) {
+let cache, file, worker, timer, original, pages, current = 0, last;
+let cancelScan, provisional, previewBusy, displayedAnalysis;
+const progress = $('scanStatus');
+function controls(busy, updateNumber = true) {
+  previewBusy = busy;
   tree.update(current,last,busy);
-  $('scan').disabled = $('preview').disabled = busy || !file;
-  $('stop').disabled = !busy;
+  $('preview').disabled = busy || !file;
+  $('scan').disabled = busy || !file || !!cancelScan;
+  $('stop').disabled = !busy && !cancelScan;
   for (const button of $('issues').querySelectorAll('button')) button.disabled = busy;
   $('second').disabled = busy;
   $('compare').disabled = busy || !current || !$('second').files.length;
@@ -55,7 +61,7 @@ function controls(busy) {
   $('previous').disabled = busy || current <= 1;
   $('next').disabled = busy || !current || current >= (last ?? 10000);
   $('number').disabled = $('go').disabled = busy || !current;
-  $('number').value = current || 1;
+  if (updateNumber) $('number').value = current || 1;
   $('number').max = last ?? 10000;
   $('total').textContent = last ? '/ ' + last : '';
 }
@@ -69,7 +75,72 @@ function stop(message, error = false) {
   status.textContent = message;
 }
 
+function settings() {
+  return {trusted:$('trusted').checked, paper:sizes[$('format').value],
+    font:$('font').files[0], fontName:$('fontName').value.trim()};
+}
+
+function details() {
+  const result = pages?.[current-1] ?? provisional?.[current-1];
+  describe(result ?? displayedAnalysis, !!result, isolate);
+}
+
+function clearScan() {
+  cancelScan?.();
+  cancelScan = provisional = undefined;
+  progress.hidden = true;
+  progress.textContent = '';
+  progress.classList.remove('error');
+}
+
+function finishScan(result,error) {
+  clearScan();
+  if (result) {
+    pages = result;
+    last = result.length;
+    summary(pages);
+  }
+  tree.report(pages,last);
+  details();
+  // The reader may already be entering a page when the scan finishes.
+  controls(previewBusy,false);
+  const message = error || 'Scan complete · ' + last + ' pages.';
+  const field = previewBusy ? progress : status;
+  field.hidden = false;
+  field.classList.toggle('error',!!error);
+  field.textContent = message;
+  if (result && !current && !previewBusy) show(1);
+}
+
+function startScan() {
+  restore();
+  clearScan();
+  status.classList.remove('error');
+  status.textContent = current ? 'Page ' + current : 'Choose Preview to navigate during the scan.';
+  progress.hidden = false;
+  progress.textContent = 'Scanning job…';
+  let shown = 0;
+  try {
+    cancelScan = scanJob({...settings(),file},(rows,warnings) => {
+      progress.textContent = 'Provisional · ' + rows.length + ' pages processed · ' +
+        warnings + ' pages with warnings or errors';
+      // A completed scan stays authoritative until its replacement succeeds.
+      if (pages) return;
+      provisional = rows;
+      tree.report(rows);
+      if (current > shown && current <= rows.length && !previewBusy) details();
+      shown = rows.length;
+    },finishScan);
+    controls(false);
+  } catch (error) {
+    finishScan(undefined,error.message);
+  }
+}
+
 function open(input, auto = false) {
+  clearScan();
+  displayedAnalysis = undefined;
+  cache = pageCache();
   tree.reset();
   pages = undefined;
   summary();
@@ -93,7 +164,28 @@ function open(input, auto = false) {
   }
 }
 
-function show(number) { request({number}); }
+function display(number, {image,analysis}, cached) {
+  current = number;
+  displayedAnalysis = analysis;
+  details();
+  if (paper.width !== image.width) paper.width = image.width;
+  if (paper.height !== image.height) paper.height = image.height;
+  original = image;
+  paper.getContext('2d').putImageData(image, 0, 0);
+  paper.setAttribute('aria-label','Output page ' + current);
+  $('empty').hidden = true;
+  paper.hidden = false;
+  status.classList.remove('error');
+  status.textContent = 'Page ' + current + ' · ' + image.width + ' × ' + image.height +
+    ' pt · 72 dpi' + (cached ? ' · Cached' : '');
+  controls(false);
+}
+function show(number) {
+  const page = cache.get(number);
+  if (!page) return request({number});
+  $('alternate').hidden = true;
+  display(number,page,true);
+}
 function restore() {
   if (!original || $('alternate').hidden) return;
   $('alternate').hidden = true;
@@ -113,18 +205,18 @@ function alternate(image, label) {
   status.textContent = label;
 }
 
-function request({number, inspect = false, auto = false, scan = false, compare = false, operation}) {
+function request({number, inspect = false, auto = false, compare = false, operation}) {
   if (!file) return;
   restore();
   // Never reuse a cursor across inputs. Scans and comparisons own a fresh VM.
-  if (scan || compare) stop('');
+  if (compare) stop('');
   const fresh = !worker;
   status.classList.remove('error');
-  status.textContent = compare ? 'Comparing page ' + number + '…' : scan ? 'Scanning job…' : inspect ? 'Reading DSC comments…' : 'Rendering page ' + number + '…';
+  status.textContent = compare ? 'Comparing page ' + number + '…' : inspect ? 'Reading DSC comments…' : 'Rendering page ' + number + '…';
   controls(true);
   try {
     const active = worker ??= new Worker('./job-worker.js',{type:'module'});
-    const seconds = scan || $('trusted').checked ? 120 : 15;
+    const seconds = $('trusted').checked ? 120 : 15;
     const deadline = () => {
       clearTimeout(timer);
       timer = setTimeout(() => stop('No progress for ' + seconds + ' seconds.', true), seconds * 1000);
@@ -134,23 +226,13 @@ function request({number, inspect = false, auto = false, scan = false, compare =
     };
     active.onmessage = ({data}) => {
       if (worker !== active) return;
-      if (data.progress) {
+      if (data.prefetch) {
+        cache.put(data.number,new ImageData(data.pixels, data.width, data.height),data.analysis);
         deadline();
-        status.textContent = 'Scanning… ' + data.progress + ' pages processed.';
         return;
       }
       clearTimeout(timer);
       if (data.error) return stop(data.error, true);
-      if (data.report) {
-        pages = data.report;
-        last = pages.length;
-        summary(pages);
-        tree.report(pages);
-        stop('Scan complete · ' + last + ' pages.');
-        if (current && pages[current-1]) describe(pages[current-1],true,isolate);
-        else show(1);
-        return;
-      }
       if (data.outline) {
         tree.set(data.outline,file);
         status.textContent = 'Ready. Choose Preview to run this file.';
@@ -172,23 +254,14 @@ function request({number, inspect = false, auto = false, scan = false, compare =
         controls(false);
         return alternate(image,'Page ' + number + ' · Paint ' + (operation+1) + ' alone');
       }
-      current = data.number;
-      describe(pages?.[current-1] ?? data.analysis, !!pages,isolate);
-      paper.width = data.width;
-      paper.height = data.height;
-      original = image;
-      paper.getContext('2d').putImageData(image, 0, 0);
-      paper.setAttribute('aria-label','Output page ' + current);
-      $('empty').hidden = true;
-      paper.hidden = false;
-      status.textContent = 'Page ' + current + ' · ' + data.width + ' × ' + data.height + ' pt · 72 dpi';
-      controls(false);
+      cache.put(data.number,image,data.analysis);
+      display(data.number,{image,analysis:data.analysis},false);
     };
     deadline();
-    active.postMessage({number, inspect, scan, operation, base:compare ? original.data : undefined,
-      analyze:!pages && !compare && operation == null, trusted:$('trusted').checked,
-      font:$('font').files[0], fontName:$('fontName').value.trim(),
-      file:compare ? $('second').files[0] : fresh ? file : undefined, paper:sizes[$('format').value]});
+    active.postMessage({...settings(), number, inspect, operation, base:compare ? original.data : undefined,
+      lookBehind:!compare && operation == null && number > 1 && !cache.has(number-1),
+      analyze:!pages && !compare && operation == null,
+      file:compare ? $('second').files[0] : fresh ? file : undefined});
   } catch (error) {
     stop(error.message, true);
   }
@@ -214,9 +287,14 @@ $('original').onclick = restore;
 $('compare').onclick = () => request({number:current,compare:true});
 $('second').onchange = () => { restore(); controls(false); };
 $('remove').onclick = () => { $('second').value = ''; restore(); controls(false); };
-$('scan').onclick = () => request({scan:true});
+$('scan').onclick = startScan;
 $('preview').onclick = () => show(current || 1);
-$('stop').onclick = () => stop('Stopped. Choose Preview to try again.');
+$('stop').onclick = () => {
+  clearScan();
+  tree.report(pages);
+  details();
+  stop('Stopped. Choose Preview to try again.');
+};
 $('previous').onclick = () => show(current - 1);
 $('next').onclick = () => show(current + 1);
 $('navigation').onsubmit = event => {
