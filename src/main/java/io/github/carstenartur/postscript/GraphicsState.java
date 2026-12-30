@@ -405,26 +405,35 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
         };
         draw(Drawing.image(image,paintColor(),clip,ink).withThreshold(colors.threshold),false);
     }
-    private static void validateGlyphPoint(Matrix m,Point p){
-        if(!Double.isFinite(m.a()*p.x()+m.c()*p.y()+m.e())||!Double.isFinite(m.b()*p.x()+m.d()*p.y()+m.f()))
-            throw new IllegalArgumentException("undefinedresult");
+    private static final class GlyphBox {
+        private double minX=Double.POSITIVE_INFINITY,minY=Double.POSITIVE_INFINITY;
+        private double maxX=Double.NEGATIVE_INFINITY,maxY=Double.NEGATIVE_INFINITY;
+        void include(Matrix m,Point p) {
+            double x=m.a()*p.x()+m.c()*p.y()+m.e(), y=m.b()*p.x()+m.d()*p.y()+m.f();
+            if(!Double.isFinite(x)||!Double.isFinite(y))throw new IllegalArgumentException("undefinedresult");
+            minX=Math.min(minX,x); minY=Math.min(minY,y);
+            maxX=Math.max(maxX,x); maxY=Math.max(maxY,y);
+        }
+        GlyphBounds bounds(){return minX<=maxX ? new GlyphBounds(minX,minY,maxX,maxY) : null;}
     }
     void paintGlyph(List<Segment> outline,Point origin,Matrix font){
         var m=matrix.concat(new Matrix(1,0,0,1,origin.x(),origin.y())).concat(font);
+        // Compute the control box during validation so strip replay can skip whole glyphs.
+        var box=new GlyphBox();
         // Keep the execution charge and fail eagerly even though placement is lazy.
         for(var segment:outline){
             tick.run();tick.run();
             switch(segment){
-                case Move move -> validateGlyphPoint(m,move.point());
-                case Line line -> validateGlyphPoint(m,line.point());
+                case Move move -> box.include(m,move.point());
+                case Line line -> box.include(m,line.point());
                 case Curve curve -> {
-                    validateGlyphPoint(m,curve.first());validateGlyphPoint(m,curve.second());validateGlyphPoint(m,curve.end());
+                    box.include(m,curve.first());box.include(m,curve.second());box.include(m,curve.end());
                 }
                 case Close ignored -> {}
             }
         }
         if(!nullDevice&&!colors.noInk&&suppressPaint==0&&!outline.isEmpty()){
-            draw(new Drawing(new TextPath(outline,m),Paint.FILL,paintColor(),width,m,miterLimit,
+            draw(new Drawing(new TextPath(outline,m,box.bounds()),Paint.FILL,paintColor(),width,m,miterLimit,
                     lineCap,lineJoin,dash,dashOffset,clip,null,null,paintInk(),colors.threshold),false);
         }
     }

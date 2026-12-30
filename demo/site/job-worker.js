@@ -2,8 +2,11 @@
 // the VM, input and any partially computed raster when the user cancels.
 import * as vm from './engine/debug/postscript.js';
 
+import {load} from './debug-engine.js';
 import {fontPayload} from './engine/debug/eps.js';
 import {outline} from './outline.js';
+import {jobNavigator} from './job-navigation.js';
+import {previewPixels} from './preview-pixels.js';
 
 async function program(file) {
   if (!file.size || file.size > 10_000_000) throw new Error('Expected 1 to 10,000,000 bytes.');
@@ -17,21 +20,20 @@ async function program(file) {
 
 let width, height, source;
 
-function scan(budget) {
-  const report = [];
-  let length = 0, update = 0;
-  // Counts may be provisional until EOF. Publish a report only on success.
-  const count = vm.analyzePages(source, budget, width, height, 72, row => {
+function scan(engine,budget) {
+  let batch = [], length = 0, update = 0;
+  // Stream only the new rows. The final message confirms trailer success.
+  const count = engine.analyzePages(source, budget, width, height, 72, row => {
     length += row.length;
     if (length > 8_000_000) throw new Error('Analysis report exceeds the browser limit.');
-    report.push(JSON.parse(row));
-    if (performance.now() > update) {
-      self.postMessage({progress:report.length});
+    batch.push(JSON.parse(row));
+    if (performance.now() >= update) {
+      self.postMessage({batch});
+      batch = [];
       update = performance.now() + 300;
     }
   });
-  if (count !== report.length || count < 1) throw new Error('No complete output.');
-  self.postMessage({report});
+  self.postMessage({batch,complete:count});
 }
 
 // Compare exact RGBA values. Desaturate unchanged pixels so even a page
@@ -54,21 +56,21 @@ function differences(pixels, base) {
   return count;
 }
 
-function preview({number, analyze, operation, base}) {
-  if (!Number.isInteger(number) || number < 1 || number > 10000) throw new Error('Invalid page number.');
-  if (vm.trySelectRasterPage(number) < 0) return self.postMessage({missing:number});
-  const pixels = new Uint8ClampedArray(width * height * 4);
-  for (let y = 0; y < height; y += 96) {
-    const rows = Math.min(96, height - y);
-    const bytes = operation == null ? vm.readRasterBand(width, height, y, rows) :
-      vm.readOperationBand(operation, width, height, y, rows);
-    if (bytes.length !== width * rows * 4) throw new Error('Incomplete raster band.');
-    const offset = y * width * 4;
-    for (let i = 0; i < bytes.length; i++) pixels[offset + i] = bytes.charCodeAt(i);
-  }
+const navigate = jobNavigator(vm);
+
+function preview({number, analyze, operation, base, lookBehind}) {
+  const preceding = lookBehind ? previous => {
+    // A non-renderable preceding page need not prevent a later preview.
+    try { render({number:previous,analyze,prefetch:true}); } catch { /* Optional cache fill */ }
+  } : null;
+  if (!navigate(number,preceding)) return self.postMessage({missing:number});
+  render({number,analyze,operation,base});
+}
+
+function render({number,analyze,operation,base,prefetch}) {
+  const {pixels,analysis} = previewPixels(vm,width,height,analyze,operation);
   const changed = base ? differences(pixels,base) : undefined;
-  const analysis = analyze ? JSON.parse(vm.selectedAnalysis()) : undefined;
-  self.postMessage({number, width, height, pixels, analysis, changed}, [pixels.buffer]);
+  self.postMessage({number, width, height, pixels, analysis, changed, prefetch}, [pixels.buffer]);
 }
 
 self.onmessage = async ({data}) => {
@@ -79,12 +81,15 @@ self.onmessage = async ({data}) => {
       if (data.inspect) return self.postMessage({outline:outline(source)});
     }
     if (source != null) {
+      // Pick the scan engine once, before applying fonts or executing user code.
+      // An execution error must never cause a second run in another engine.
+      const engine = data.scan ? await load('wasm').catch(() => vm) : vm;
       if (data.font) {
         if (!data.font.size || data.font.size > 1_000_000) throw new Error('Choose a font up to 1 MB.');
         const bytes = new Uint8Array(await data.font.arrayBuffer());
-        vm.setRasterFonts(fontPayload({[data.fontName]:bytes}));
+        engine.setRasterFonts(fontPayload({[data.fontName]:bytes}));
       }
-      if (data.scan) return scan(data.trusted ? 600_000_000 : 120_000_000);
+      if (data.scan) return scan(engine,data.trusted ? 600_000_000 : 120_000_000);
       if (data.trusted) vm.openTrustedRasterJob(source, 600_000_000, width, height, 72);
       else vm.openRasterJob(source, 120_000_000, width, height, 72);
       source = undefined;

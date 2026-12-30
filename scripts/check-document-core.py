@@ -5,8 +5,8 @@ import sys
 
 root = Path(__file__).resolve().parents[1]
 source = "document-core/src/main/java"
-# git rev-parse a850daebdd34c0298fe3244a04d8c4a4a782ca80:document-core/src/main/java
-expected = "8490a1991cf0da20f4f53afc2d926608dfc2f244"
+# git rev-parse e491b8ed6eac5d40ce5b5323afadb15870ff6127:document-core/src/main/java
+expected = "fe9aa0ffb73b2044c48a1fa50d9e4b786abee325"
 tree = subprocess.check_output(["git", "write-tree", "--prefix=" + source + "/"],
                                cwd=root, text=True).strip()
 if tree != expected:

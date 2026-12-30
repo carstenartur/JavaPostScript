@@ -18,6 +18,25 @@ class RasterWindowTest {
                 UNIT,true,true,channels,Matrix.identity(),transform);
     }
 
+    @Test void placedGlyphKeepsControlPointsAcrossStripBoundaries() throws Exception {
+        var state=new GraphicsState(()->{});
+        var path=List.<Segment>of(new Move(new Point(0,0)),
+                new Curve(new Point(3,50),new Point(7,50),new Point(10,0)),new Close());
+        state.paintGlyph(path,new Point(15,10),new Matrix(1,.5,0,1,0,0));
+        var page=state.page();
+        var drawing=page.drawings().getFirst();
+        assertEquals(new GlyphBounds(15,10,25,63.5),drawing.glyphBounds());
+        var placed=new io.github.carstenartur.postscript.render.PostScriptPage(page,50,80);
+        var expected=new int[50*80];
+        var actual=new int[50*80];
+        io.github.carstenartur.document.raster.RasterPage.renderBands(placed,50,80,80,
+                (top,count,pixels)->System.arraycopy(pixels,0,expected,50*top,count*50));
+        io.github.carstenartur.document.raster.RasterPage.renderBands(placed,50,80,8,
+                (top,count,pixels)->System.arraycopy(pixels,0,actual,50*top,count*50));
+        assertTrue(java.util.Arrays.stream(expected,40*50,48*50).anyMatch(p->p!=0xffffffff));
+        assertArrayEquals(expected,actual);
+    }
+
     @Test void boundedSamplingRetainsFullGridAndBudget(){
         var s=gradient(null);
         var full=s.raster(0,0,80,40,80,40,3200);
