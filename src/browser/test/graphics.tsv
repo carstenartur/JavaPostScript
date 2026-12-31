@@ -104,3 +104,7 @@ paintops.shfill.devicen	3	10,10,ff000000 16,10,ff0000ff	<< /ShadingType 3 /Color
 snapshots.setgstate.replace	2,3	12,10,ffff0000 18,10,00000000	0 0 16 20 rectclip gstate 0 0 4 20 rectclip setgstate 1 0 0 setrgbcolor 0 0 20 20 rectfill
 snapshots.cliprestore.draw	3	8,10,ff0000ff 17,10,00000000	0 0 14 20 rectclip clipsave 0 0 4 20 rectclip 0 0 1 setrgbcolor cliprestore 0 0 20 20 rectfill
 snapshots.nulldevice.hidden	2,3	2,10,ff00ff00 12,10,00000000	gsave nulldevice 0 0 20 20 rectfill grestore 0 1 0 setrgbcolor 0 0 5 20 rectfill
+upaths.ufill.solid	2,3	10,10,ffff0000 0,10,00000000	1 0 0 setrgbcolor {0 0 20 20 setbbox 2 2 moveto 18 2 lineto 18 18 lineto 2 18 lineto closepath 2 2 moveto 18 2 lineto 18 18 lineto 2 18 lineto closepath } ufill
+upaths.ueofill.hole	2,3	10,10,00000000	1 0 0 setrgbcolor {0 0 20 20 setbbox 2 2 moveto 18 2 lineto 18 18 lineto 2 18 lineto closepath 2 2 moveto 18 2 lineto 18 18 lineto 2 18 lineto closepath } ueofill
+upaths.ustroke.scaled	2,3	8,7,ff0000ff 8,4,00000000	0 0 1 setrgbcolor 2 setlinewidth {0 0 20 20 setbbox 2 10 moveto 18 10 lineto} [1 0 0 4 0 0] ustroke
+upaths.ustrokepath.outline	2,3	8,7,ff00ff00 8,4,00000000	0 1 0 setrgbcolor 2 setlinewidth {0 0 20 20 setbbox 2 10 moveto 18 10 lineto} [1 0 0 4 0 0] ustrokepath fill

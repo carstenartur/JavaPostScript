@@ -751,6 +751,7 @@ public final class Interpreter {
         final Dictionary errorDictionary=new Dictionary();
         final PatternOperators patterns=new PatternOperators(this,Interpreter.this);
         final ShadingOperators shadings=new ShadingOperators(this,Interpreter.this);
+        final UserPathOperators userPaths=new UserPathOperators(this,Interpreter.this);
         final GraphicsStateOperators snapshots=new GraphicsStateOperators(this,Interpreter.this);
         final HalftoneOperators halftones=new HalftoneOperators(this,Interpreter.this);
         final ColorOperators colors=new ColorOperators(this,Interpreter.this);
@@ -804,7 +805,7 @@ public final class Interpreter {
                 // Capture here, before a pause unwinds a nested graphics scope.
                 if (done || failure != null) boundary(profile, null, failure != null);
                 profile.snapshot(allocatedUnits, globalUnits, hardVm, maxLocalVm, maxGlobalVm,
-                        glyphBudget.bytes, fontCache.size(), userPathBytes, userPathMax, graphics);
+                        glyphBudget.bytes, fontCache.size(), userPaths.userPathBytes, userPaths.userPathMax, graphics);
             }
             var values=new ArrayList<String>();
             for(int i=0;i<Math.min(16,stack.size());i++)values.add(describe(stack.inspect(i)));
@@ -1131,29 +1132,6 @@ public final class Interpreter {
             fontCache.resize(bytes);
             clearNativeFonts();
         }
-        int userPathMax=Math.min(100000,limit),userPathItem=Math.min(10000,limit),userPathBytes;
-        record PathCacheKey(List<?> definition,GraphicsModel.Matrix matrix,double flatness){}
-        record CachedPath(List<GraphicsModel.Segment> segments,int bytes){}
-        final LinkedHashMap<PathCacheKey,CachedPath> userPathCache=new LinkedHashMap<>();
-        void clearPathCache(){userPathCache.clear();userPathBytes=0;}
-        void trimPathCache(int needed){
-            while(!userPathCache.isEmpty()&&(userPathBytes+needed>userPathMax||userPathCache.size()>=256)){
-                var entry=userPathCache.entrySet().iterator().next();userPathBytes-=entry.getValue().bytes();userPathCache.remove(entry.getKey());
-            }
-        }
-        PathCacheKey pathCacheKey(Object value){
-            List<?> list=value instanceof Procedure p?p.body():value instanceof List<?> a?a:null;
-            if(list==null||list.isEmpty())return null;
-            List<?> key;
-            if(list.size()==2&&list.getFirst() instanceof List<?> nums&&(list.getLast() instanceof String||list.getLast() instanceof PsString)){
-                readable(nums);String ops=textOperand(list.getLast());if(8L*nums.size()+2L*ops.length()>userPathItem||ops.isEmpty()||ops.charAt(0)!=11)return null;
-                var copy=new ArrayList<Double>();for(Object n:nums){tick();if(!PsNumbers.numeric(n))return null;copy.add(number(n));}key=List.of(List.copyOf(copy),ops);
-            }else{
-                if(list.getFirst()!=Opcode.UCACHE&&!(list.getFirst() instanceof Command cmd&&cmd.opcode()==Opcode.UCACHE)&&!(list.getFirst() instanceof Name n&&n.text().equals("ucache")))return null;
-                if(32L*list.size()>userPathItem)return null;var copy=new ArrayList<Object>();for(Object item:list){tick();if(PsNumbers.numeric(item)||item instanceof Opcode||item instanceof Name||item instanceof Command)copy.add(item);else return null;}key=List.copyOf(copy);
-            }
-            return new PathCacheKey(key,graphics.matrix(),graphics.flatness());
-        }
         String jobName="";
         boolean ramMounted=true;
         Dictionary userParams(){
@@ -1161,17 +1139,17 @@ public final class Interpreter {
             d.put("MaxFontItem",(double)fontCache.upper());
             d.put("MinFontCompress",(double)fontCache.lower());
             d.put("MaxOpStack",(double)stack.limit());d.put("MaxDictStack",(double)maxDictStack);d.put("MaxExecStack",(double)maxExecStack);
-            d.put("MaxLocalVM",(double)maxLocalVm);d.put("MaxGlobalVM",(double)maxGlobalVm);d.put("VMThreshold",(double)vmThreshold);d.put("VMReclaim",(double)vmReclaim);d.put("JobName",jobName);d.put("MaxUPathItem",(double)userPathItem);d.put("MaxPatternItem",0d);return d;
+            d.put("MaxLocalVM",(double)maxLocalVm);d.put("MaxGlobalVM",(double)maxGlobalVm);d.put("VMThreshold",(double)vmThreshold);d.put("VMReclaim",(double)vmReclaim);d.put("JobName",jobName);d.put("MaxUPathItem",(double)userPaths.userPathItem);d.put("MaxPatternItem",0d);return d;
         }
         Dictionary systemParams(){
-            var d=new Dictionary();d.put("MaxPatternCache",0d);d.put("MaxFontCache",(double)fontCache.size());d.put("CurFontCache",(double)glyphBudget.bytes);d.put("MaxLocalVM",(double)maxLocalVm);d.put("MaxGlobalVM",(double)maxGlobalVm);d.put("LanguageLevel",3.0);d.put("MaxUPathCache",(double)userPathMax);d.put("CurUPathCache",(double)userPathBytes);return d;
+            var d=new Dictionary();d.put("MaxPatternCache",0d);d.put("MaxFontCache",(double)fontCache.size());d.put("CurFontCache",(double)glyphBudget.bytes);d.put("MaxLocalVM",(double)maxLocalVm);d.put("MaxGlobalVM",(double)maxGlobalVm);d.put("LanguageLevel",3.0);d.put("MaxUPathCache",(double)userPaths.userPathMax);d.put("CurUPathCache",(double)userPaths.userPathBytes);return d;
         }
         int parameterInt(Object value,int min,int max){int n=integer(value);if(n<min||n>max)throw error("rangecheck");return n;}
         void setUserParameters(Dictionary d){
             readable(d);
             int low=fontCache.lower(),high=fontCache.upper();
             int op=stack.limit(),dict=maxDictStack,exec=maxExecStack,threshold=vmThreshold,reclaim=vmReclaim;
-            long local=maxLocalVm,shared=maxGlobalVm;String name=jobName;int pathItem=userPathItem;
+            long local=maxLocalVm,shared=maxGlobalVm;String name=jobName;int pathItem=userPaths.userPathItem;
             for(var entry:d.entrySet()){
                 tick();var value=entry.getValue();
                 try{switch(encodedName(entry.getKey())){
@@ -1186,12 +1164,12 @@ public final class Interpreter {
                     case "VMReclaim"->reclaim=parameterInt(value,-2,0);
                     case "JobName"->name=textOperand(value);
                     case "MaxPatternItem"->parameterInt(value,0,0);
-                    case "MaxUPathItem"->pathItem=parameterInt(value,0,limit);
+                    case "MaxUPathItem"->pathItem=userPaths.itemLimit(value);
                     default->throw error("rangecheck: unknown user parameter "+entry.getKey());
                 }}catch(IllegalArgumentException ex){throw new ParameterError(encodedName(entry.getKey()),ex);}
             }
             fontCache.thresholds(this,low,high);
-            stack.limit(op);maxDictStack=dict;maxExecStack=exec;maxLocalVm=local;maxGlobalVm=shared;vmThreshold=threshold;vmReclaim=reclaim;jobName=name;if(pathItem!=userPathItem){userPathItem=pathItem;clearPathCache();}
+            stack.limit(op);maxDictStack=dict;maxExecStack=exec;maxLocalVm=local;maxGlobalVm=shared;vmThreshold=threshold;vmReclaim=reclaim;jobName=name;userPaths.userPathItem=pathItem;
         }
         Dictionary deviceParams(String device){
             var d=new Dictionary();
@@ -1738,7 +1716,7 @@ public final class Interpreter {
                                   int threshold,int reclaim,String job,int pathItem,int lower,int upper) {}
         private UserLimits userLimits(){
             return new UserLimits(stack.limit(),maxDictStack,maxExecStack,maxLocalVm,maxGlobalVm,
-                    vmThreshold,vmReclaim,jobName,userPathItem,fontCache.lower(),fontCache.upper());
+                    vmThreshold,vmReclaim,jobName,userPaths.userPathItem,fontCache.lower(),fontCache.upper());
         }
         private void restoreLimits(UserLimits saved){
             stack.limit(saved.operands());
@@ -1749,7 +1727,7 @@ public final class Interpreter {
             vmThreshold=saved.threshold();
             vmReclaim=saved.reclaim();
             jobName=saved.job();
-            userPathItem=saved.pathItem();
+            userPaths.userPathItem=saved.pathItem();
             fontCache.thresholds(this,saved.lower(),saved.upper());
         }
         private record VmSave(VmUndoLog.Checkpoint token,long epoch,GraphicsState.Checkpoint graphics,FontManager.FontSelection font,List<FontManager.FontSelection> fontStack,long units,boolean packing,boolean global,int format,UserLimits limits) {}
@@ -1786,7 +1764,7 @@ public final class Interpreter {
             undoLog.restore(save.token());
             commands.clear();
             if(!textOperators.buildingGlyph())stencils.clear();
-            clearNativeFonts();clearPathCache();
+            clearNativeFonts();userPaths.clearPathCache();
             graphics.restoreCheckpoint(save.graphics());
             fontManager.restoreSelection(save.font(),save.fontStack());
             lifetime.discardAfter(save.epoch(),this::discardObject);
@@ -2160,113 +2138,6 @@ public final class Interpreter {
                 else graphics.rectPaint(segments,paint);
             }finally{if(pen!=null)graphics.setMatrix(original);}
         }
-        private Opcode pathOpcode(Object value){
-            Opcode op=value instanceof Opcode o?o:value instanceof Name n?Opcode.BY_NAME.get(n.text()):value instanceof Command c?c.opcode():null;
-            if(op==null)throw error("typecheck: user path operator");
-            return switch(op){case SETBBOX,MOVETO,RMOVETO,LINETO,RLINETO,CURVETO,RCURVETO,ARC,ARCN,ARCT,CLOSEPATH,UCACHE->op;default->throw error("typecheck: user path operator");};
-        }
-        private int pathArity(Opcode op){return switch(op){case SETBBOX->4;case MOVETO,RMOVETO,LINETO,RLINETO->2;case CURVETO,RCURVETO->6;case ARC,ARCN,ARCT->5;case CLOSEPATH,UCACHE->0;default->throw error("typecheck");};}
-        private void userPathOperator(Opcode op,List<Double> args){
-            if(args.size()!=pathArity(op))throw error("typecheck: user path operands");
-            switch(op){
-                case SETBBOX->graphics.setBounds(args.get(0),args.get(1),args.get(2),args.get(3));
-                case MOVETO->graphics.move(args.get(0),args.get(1));
-                case RMOVETO->graphics.relativeMove(args.get(0),args.get(1));
-                case LINETO->graphics.line(args.get(0),args.get(1));
-                case RLINETO->graphics.relativeLine(args.get(0),args.get(1));
-                case CURVETO->graphics.curve(args.get(0),args.get(1),args.get(2),args.get(3),args.get(4),args.get(5));
-                case RCURVETO->graphics.relativeCurve(args.get(0),args.get(1),args.get(2),args.get(3),args.get(4),args.get(5));
-                case ARC,ARCN->graphics.arc(args.get(0),args.get(1),args.get(2),args.get(3),args.get(4),op==Opcode.ARCN,remaining);
-                case ARCT->graphics.tangentArc(args.get(0),args.get(1),args.get(2),args.get(3),args.get(4));
-                case CLOSEPATH->graphics.close();
-                case UCACHE->{/* marker: path is eligible for caching, rendering remains identical */}
-                default->throw error("typecheck: user path operator");
-            }
-        }
-        // PLRM §4.6.4: round the translation in device space during construction only.
-        // Both callers restore the caller's CTM on exit.
-        private void userPathMatrix(){
-            var m=toDevice(graphics.matrix());
-            double x=Math.floor(m.e()+.5),y=Math.floor(m.f()+.5);
-            if(PsNumbers.equal(m.e(),x)&&PsNumbers.equal(m.f(),y))return;
-            var rounded=new GraphicsModel.Matrix(m.a(),m.b(),m.c(),m.d(),x,y);
-            graphics.setMatrix(rasterDevice==null?rounded:rasterDevice.transform().inverse().concat(rounded));
-        }
-        private enum PathHeader {
-            START, CACHE, BODY;
-            PathHeader accept(Opcode op){
-                if(this==START&&op==Opcode.UCACHE)return CACHE;
-                if(this!=BODY&&op==Opcode.SETBBOX)return BODY;
-                if(this==BODY&&op!=Opcode.UCACHE&&op!=Opcode.SETBBOX)return BODY;
-                throw error("typecheck: user path header");
-            }
-        }
-        void parseUserPath(Object value){
-            userPathMatrix();
-            PathHeader header=PathHeader.START;
-            readable(value);List<?> list=value instanceof Procedure p?p.body():value instanceof List<?> a?a:null;if(list==null)throw error("typecheck: user path");
-            if(list.size()==2&&list.getFirst() instanceof List<?> nums&&(list.getLast() instanceof String||list.getLast() instanceof PsString)){
-                readable(nums);String codes=textOperand(list.getLast());
-                Opcode[] opcodes={Opcode.SETBBOX,Opcode.MOVETO,Opcode.RMOVETO,Opcode.LINETO,Opcode.RLINETO,Opcode.CURVETO,Opcode.RCURVETO,Opcode.ARC,Opcode.ARCN,Opcode.ARCT,Opcode.CLOSEPATH,Opcode.UCACHE};
-                int numeric=0,repeat=0;
-                for(int at=0;at<codes.length();at++){
-                    tick();int code=codes.charAt(at);if(code>=32){if(repeat!=0||code==32)throw error("typecheck: user path repeat");repeat=code-32;continue;}
-                    if(code>=opcodes.length)throw error("typecheck: user path code");var op=opcodes[code];
-                    if(repeat==0)repeat=1;
-                    for(int i=0;i<repeat;i++){tick();header=header.accept(op);var args=new ArrayList<Double>();for(int j=0;j<pathArity(op);j++){if(numeric>=nums.size())throw error("typecheck: user path numbers");args.add(number(nums.get(numeric++)));}userPathOperator(op,args);}
-                    repeat=0;
-                }
-                if(header!=PathHeader.BODY||numeric!=nums.size()||repeat!=0)throw error("typecheck: user path numbers");return;
-            }
-            var args=new ArrayList<Double>();for(Object item:list){tick();if(PsNumbers.numeric(item)){if(args.size()>=6)throw error("typecheck: user path operands");args.add(number(item));}
-                else {var op=pathOpcode(item);header=header.accept(op);userPathOperator(op,args);args.clear();}}
-            if(header!=PathHeader.BODY||!args.isEmpty())throw error("typecheck: user path operands");
-        }
-        List<GraphicsModel.Segment> userPath(Object value){
-            readable(value);var key=pathCacheKey(value);
-            if(key!=null){var cached=userPathCache.get(key);if(cached!=null)return cached.segments();}
-            var saved=graphics.snapshot();List<GraphicsModel.Segment> path;
-            try{graphics.clear();parseUserPath(value);path=graphics.currentPath();}finally{graphics.apply(saved);}
-            long bytes=64L+64L*path.size();
-            if(key!=null){for(Object item:key.definition()){bytes+=item instanceof List<?> list?32L*list.size():item instanceof String str?2L*str.length():32;}}
-            if(key!=null&&bytes<=userPathItem&&bytes<=userPathMax){trimPathCache((int)bytes);userPathCache.put(key,new CachedPath(List.copyOf(path),(int)bytes));userPathBytes+=(int)bytes;}
-            return path;
-        }
-        private static void exportPoint(List<Object> values,GraphicsModel.Matrix matrix,GraphicsModel.Point point){
-            var q=matrix.apply(point.x(),point.y());
-            values.add(q.x());
-            values.add(q.y());
-        }
-        Object exportUserPath(boolean cache){
-            graphics.checkPathAccess();
-            var path=graphics.normalizedPath();var bounds=graphics.userPathBounds(path);var m=graphics.inverseMatrix();var values=new ArrayList<Object>();
-            if(cache)values.add(Opcode.UCACHE);
-            for(double d:bounds)values.add(d);values.add(Opcode.SETBBOX);
-            for(var segment:path){tick();switch(segment){
-                case GraphicsModel.Move(var p)->{exportPoint(values,m,p);values.add(Opcode.MOVETO);}
-                case GraphicsModel.Line(var p)->{exportPoint(values,m,p);values.add(Opcode.LINETO);}
-                case GraphicsModel.Curve(var a,var b,var p)->{exportPoint(values,m,a);exportPoint(values,m,b);exportPoint(values,m,p);values.add(Opcode.CURVETO);}
-                case GraphicsModel.Close ignored->values.add(Opcode.CLOSEPATH);
-            }}
-            if(values.size()>limit)throw error("limitcheck: user path export");
-            return allocated(new Procedure(values));
-        }
-        List<GraphicsModel.Segment> strokeOutline(List<GraphicsModel.Segment> path){
-            var provider=clipResolver==null?new PortablePathResolver():clipResolver;
-            return provider.strokeBoundary(new GraphicsModel.Drawing(path,GraphicsModel.Paint.STROKE,graphics.color(),graphics.width(),graphics.matrix(),graphics.miterLimit(),graphics.lineCap(),graphics.lineJoin(),graphics.dash(),graphics.dashOffset()),Math.min(limit,4096));
-        }
-        boolean hit(List<GraphicsModel.Segment> path,boolean evenOdd,Object region){
-            if(PsNumbers.numeric(region)){
-                double y=number(region);
-                double x=stack.popNumber();return PathHitTest.contains(path,graphics.matrix().apply(x,y),evenOdd,this::tick);
-            }
-            var other=userPath(region);if(other.isEmpty()||path.isEmpty())return false;
-            var provider=clipResolver==null?new PortablePathResolver():clipResolver;
-            // Both paths retain their page-space geometry. The query region is nonzero winding.
-            var bounds=graphics.pageBounds(path);if(bounds[0]>=bounds[2]||bounds[1]>=bounds[3])return false;
-            var box=List.<GraphicsModel.Segment>of(new GraphicsModel.Move(new GraphicsModel.Point(bounds[0],bounds[1])),new GraphicsModel.Line(new GraphicsModel.Point(bounds[2],bounds[1])),new GraphicsModel.Line(new GraphicsModel.Point(bounds[2],bounds[3])),new GraphicsModel.Line(new GraphicsModel.Point(bounds[0],bounds[3])),new GraphicsModel.Close());
-            return !provider.resolve(new GraphicsModel.Clip(path,evenOdd,new GraphicsModel.Clip(other,false,null)),box,Math.min(limit,4096)).isEmpty();
-        }
         void executeForm(Dictionary form,int depth){
             if(integer(form.get("FormType"))!=1)throw error("rangecheck: form type");
             var box=numberArray(form.get("BBox"),4);if(box[2]<box[0]||box[3]<box[1])throw error("rangecheck");
@@ -2398,7 +2269,7 @@ public final class Interpreter {
                 case SETGLOBAL, SETSHARED, CURRENTGLOBAL, CURRENTSHARED, SCHECK, GCHECK, DEFINEUSEROBJECT,
                         EXECUSEROBJECT, UNDEFINEUSEROBJECT, PRODUCT, VERSION, REVISION, SERIALNUMBER,
                         LANGUAGELEVEL, REALTIME, USERTIME, STARTJOB, ECHO, PROMPT, START, EXECUTIVE, QUIT,
-                        UCACHESTATUS, SETUCACHEPARAMS, CACHESTATUS, CURRENTCACHEPARAMS, SETCACHELIMIT,
+                        CACHESTATUS, CURRENTCACHEPARAMS, SETCACHELIMIT,
                         SETCACHEPARAMS, CURRENTUSERPARAMS, CURRENTSYSTEMPARAMS, GETUSERPARAM,
                         GETSYSTEMPARAM, SETUSERPARAMS, SETSYSTEMPARAMS, SETVMTHRESHOLD, VMRECLAIM,
                         CURRENTDEVPARAMS, SETDEVPARAMS, FINDENCODING, VMSTATUS, CURRENTPACKING,
@@ -2418,6 +2289,7 @@ public final class Interpreter {
                         STORE, LOAD, DICT_OPEN, DICT_CLOSE, ARRAY_CLOSE -> lookupOperator(opcode);
                 case STRING, ARRAY, ALOAD, ASTORE, LENGTH, MAXLENGTH, SEARCH, ANCHORSEARCH, GETINTERVAL,
                         PUTINTERVAL, GET, PUT -> compositeOperator(opcode);
+                case EXECFORM -> {Object value=pop();if(!(value instanceof Dictionary d))throw error("typecheck");executeForm(d,depth);}
                 case SAVE -> saveVm();
                 case RESTORE -> restoreVm(pop(),depth);
                 case GSTATE, CURRENTGSTATE, SETGSTATE, CLIPSAVE, CLIPRESTORE, NULLDEVICE,
@@ -2425,7 +2297,7 @@ public final class Interpreter {
                         GSAVE, GRESTORE, GRESTOREALL, INITCLIP, CLIPPATH, INITGRAPHICS, RECTCLIP,
                         CLIP, EOCLIP -> snapshots.execute(opcode,depth);
                 case SETBBOX, UCACHE, UPATH, UAPPEND, UFILL, UEOFILL, USTROKE, USTROKEPATH,
-                        INFILL, INEOFILL, INSTROKE, INUFILL, INUEOFILL, INUSTROKE, EXECFORM -> userPathOperator(opcode,depth);
+                        INFILL, INEOFILL, INSTROKE, INUFILL, INUEOFILL, INUSTROKE, UCACHESTATUS, SETUCACHEPARAMS -> userPaths.execute(opcode,depth);
                 case NEWPATH, PATHFORALL, FLATTENPATH, REVERSEPATH, SETFLAT, CURRENTFLAT, PATHBBOX,
                         CURRENTPOINT, RMOVETO, RLINETO, RCURVETO, MOVETO, LINETO, CURVETO, ARC, ARCN, ARCT,
                         ARCTO, CLOSEPATH -> pathOperator(opcode,depth);
@@ -2819,8 +2691,6 @@ public final class Interpreter {
                 case START -> {if(depth>=maxExecStack)throw error("execution nesting limit");executeValue(lookup("executive"),depth+1);}
                 case EXECUTIVE -> streams.executive(depth);
                 case QUIT -> throw new QuitSignal();
-                case UCACHESTATUS -> {push(Mark.ARRAY);for(double v:new double[]{userPathBytes,userPathMax,userPathCache.size(),256,userPathItem})push(v);}
-                case SETUCACHEPARAMS -> {int n=stack.countToMark(Mark.ARRAY);if(n>1)throw error("rangecheck");if(n==1){userPathItem=parameterInt(pop(),0,limit);clearPathCache();}pop();}
                 case CACHESTATUS -> glyphBudget.status(stack,nativeFonts.size()+faceCount,cmaps.bitmapCache,stencils);
                 case CURRENTCACHEPARAMS -> fontCache.current(this);
                 case SETCACHELIMIT -> fontCache.setLimit(this);
@@ -2834,7 +2704,7 @@ public final class Interpreter {
                 case SETSYSTEMPARAMS -> {
                     Object value=pop();if(!(value instanceof Dictionary d))throw error("typecheck");
                     readable(d);
-                    int next=fontCache.size(),path=userPathMax;
+                    int next=fontCache.size(),path=userPaths.userPathMax;
                     for(var entry:d.entrySet()){
                         try{
                             if(entry.getKey().equals("MaxFontCache"))next=parameterInt(entry.getValue(),0,limit);
@@ -2843,11 +2713,11 @@ public final class Interpreter {
                         }catch(IllegalArgumentException ex){throw new ParameterError(encodedName(entry.getKey()),ex);}
                     }
                     resizeFontCache(next);
-                    userPathMax=path;trimPathCache(0);
+                    userPaths.userPathMax=path;userPaths.trimPathCache(0);
                 }
                 case SETVMTHRESHOLD -> vmThreshold=parameterInt(pop(),-1,Integer.MAX_VALUE);
                 case VMRECLAIM -> {
-                    int mode=parameterInt(pop(),-2,2);if(mode<=0)vmReclaim=mode;else {clearNativeFonts();clearPathCache();}
+                    int mode=parameterInt(pop(),-2,2);if(mode<=0)vmReclaim=mode;else {clearNativeFonts();userPaths.clearPathCache();}
                 }
                 case CURRENTDEVPARAMS -> push(allocated(deviceParams(textOperand(pop()))));
                 case SETDEVPARAMS -> {
@@ -3223,40 +3093,6 @@ public final class Interpreter {
                 default -> throw new AssertionError(opcode);
             }
         }
-        private void userPathOperator(Opcode opcode,int depth){
-            switch(opcode){
-                case SETBBOX -> {double y1=stack.popNumber(),x1=stack.popNumber(),y0=stack.popNumber(),x0=stack.popNumber();graphics.setBounds(x0,y0,x1,y1);}
-                case UCACHE -> { /* optional caching hint; no cached geometry required */ }
-                case UPATH -> push(exportUserPath(bool(pop())));
-                case UAPPEND -> {
-                    var saved=graphics.snapshot();
-                    try {
-                        graphics.beginAppend();
-                        parseUserPath(pop());
-                        graphics.checkPathLimit(limit);
-                        graphics.endAppend(saved);
-                        graphics.setMatrix(saved.matrix());
-                    } catch(IllegalArgumentException ex) {
-                        graphics.apply(saved);
-                        throw ex;
-                    }
-                }
-                case UFILL,UEOFILL,USTROKE,USTROKEPATH -> {
-                    Object value=pop();GraphicsModel.Matrix optional=null;
-                    if((opcode==Opcode.USTROKE||opcode==Opcode.USTROKEPATH)&&value instanceof List<?> a&&a.size()==6&&a.stream().allMatch(PsNumbers::numeric)){optional=matrix(value);value=pop();}
-                    var path=userPath(value);var saved=graphics.snapshot();
-                    try{graphics.replacePath(path);if(optional!=null)graphics.concat(optional);
-                        if(opcode==Opcode.USTROKEPATH){path=strokeOutline(path);}
-                        else paintCurrent(opcode==Opcode.USTROKE?GraphicsModel.Paint.STROKE:opcode==Opcode.UEOFILL?GraphicsModel.Paint.EVEN_ODD_FILL:GraphicsModel.Paint.FILL,depth);
-                    }finally{graphics.apply(saved);}
-                    if(opcode==Opcode.USTROKEPATH){var all=new ArrayList<>(graphics.currentPath());all.addAll(path);graphics.replacePath(all);}
-                }
-                case INFILL,INEOFILL,INSTROKE -> {Object region=pop();var path=graphics.currentPath();if(opcode==Opcode.INSTROKE)path=strokeOutline(path);push(hit(path,opcode==Opcode.INEOFILL,region));}
-                case INUFILL,INUEOFILL,INUSTROKE -> {Object pathObj=pop();var path=userPath(pathObj);if(opcode==Opcode.INUSTROKE)path=strokeOutline(path);push(hit(path,opcode==Opcode.INUEOFILL,pop()));}
-                case EXECFORM -> {Object value=pop();if(!(value instanceof Dictionary d))throw error("typecheck");executeForm(d,depth);}
-                default -> throw new AssertionError(opcode);
-            }
-        }
         private void pathOperator(Opcode opcode,int depth){
             switch(opcode){
                 case NEWPATH -> graphics.clear();
@@ -3530,7 +3366,7 @@ public final class Interpreter {
                 case CURRENTPAGEDEVICE -> push(currentPageDevice());
                 case SETPAGEDEVICE -> setPageDevice(depth);
                 case STROKE -> paintCurrent(GraphicsModel.Paint.STROKE,depth);
-                case STROKEPATH -> graphics.replacePath(strokeOutline(graphics.currentPath()));
+                case STROKEPATH -> graphics.replacePath(userPaths.strokeOutline(graphics.currentPath()));
                 case FILL -> paintCurrent(GraphicsModel.Paint.FILL,depth);
                 case IMAGE,COLORIMAGE,IMAGEMASK -> images.execute(opcode,depth);
                 case RECTFILL -> paintRectangles(GraphicsModel.Paint.FILL,depth);
@@ -3572,7 +3408,7 @@ public final class Interpreter {
                 default -> throw new AssertionError(opcode);
             }
         }
-        private GraphicsModel.Matrix toDevice(GraphicsModel.Matrix page){
+        GraphicsModel.Matrix toDevice(GraphicsModel.Matrix page){
             return rasterDevice==null||!graphics.hasPageDevice()?page:rasterDevice.transform().concat(page);
         }
         // Device prologs often round currentmatrix translations to whole pixels.
