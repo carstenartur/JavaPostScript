@@ -90,6 +90,7 @@ public final class PostScriptImporter implements PlugIn {
         var meta = reader.getImageMetadata(0);
         result.setProperty("Info", (meta.isEps() ? "EPS" : "PostScript") + " at " + plan.dpi() + " dpi\n"
                 + (plan.page() == 0 ? "All pages (" + stack.getSize() + ")" : "Page " + plan.page())
+                + "\nCMYK " + (reader.profile.colors() == null ? "default" : "sampled 21-point table")
                 + "\nLarge import " + reader.profile.large()
                 + "\nSource bounds in points " + meta.bounds()
                 + "\nPixels " + plan.width() + " x " + plan.height() + "\nVirtual " + virtual
