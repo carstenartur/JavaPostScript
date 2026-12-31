@@ -208,6 +208,8 @@ public final class Interpreter {
         // Analysis metadata for a scaled font, never a PostScript dictionary entry.
         private transient String fontSubstitution;
         private transient boolean registeredFont,cidLeaf;
+        private transient Dictionary originalFont;
+        private transient GraphicsModel.Matrix fontScale;
         private transient boolean definedBitmapFont;
         private transient BitmapFontCache.Glyph bitmapGlyph;
         // Kept with the CharStrings dictionary so scaled and re-encoded copies
@@ -2259,7 +2261,54 @@ public final class Interpreter {
             if(value==null) throw error("invalidfont: "+name);
             return font(value);
         }
+        private Dictionary fontOperand(Object value){
+            if(!(value instanceof Dictionary candidate))throw error("typecheck");
+            if(languageLevel!=LanguageLevel.COMPATIBILITY&&!candidate.registeredFont)
+                throw error("invalidfont");
+            readable(candidate);
+            return font(candidate);
+        }
+        private static GraphicsModel.Matrix fontScaling(double scale){
+            return new GraphicsModel.Matrix(scale,0,0,scale,0,0);
+        }
+        private Dictionary selectionSource(Object key,int depth){
+            // PLRM §8.2: only a resource miss executes the name findfont.
+            Object binding=lookup("findfont");
+            if(binding==Opcode.FINDFONT||languageLevel==LanguageLevel.COMPATIBILITY)return findFont(key);
+            Object id=lookupKey(key);
+            if(globalFonts.containsKey(id)||!globalAllocation&&fonts.containsKey(id))return findFont(key);
+            push(key);
+            command(Command.of("findfont"),depth+1);
+            return fontOperand(pop());
+        }
+        private static Object mappingVector(Dictionary font){
+            // Mapping accumulates the parent matrices itself. Use the original
+            // descendants so a propagated transformation is never applied twice.
+            return (font.originalFont==null?font:font.originalFont).get("FDepVector");
+        }
+        private void recordDerivation(Dictionary source,Dictionary result,GraphicsModel.Matrix transform,
+                                      GraphicsModel.Matrix combined,int depth){
+            result.originalFont=source.originalFont==null?source:source.originalFont;
+            result.fontScale=source.fontScale==null?transform:transform.concat(source.fontScale);
+            result.put("OrigFont",result.originalFont);
+            result.put("ScaleMatrix",fontArray(matrixComponents(result.fontScale)));
+            if(!Double.valueOf(0).equals(source.get("FontType"))||!(mappingVector(source) instanceof List<?> vector))return;
+            readable(vector);
+            Object[] children=new Object[vector.size()];
+            for(int i=0;i<children.length;i++){
+                tick();
+                Object child=vector.get(i);
+                if(child instanceof Dictionary d&&Double.valueOf(0).equals(d.get("FontType")))
+                    child=transformedFont(d,combined,depth+1);
+                children[i]=child;
+            }
+            result.put("FDepVector",fontArray(children));
+        }
         Dictionary transformedFont(Dictionary source,GraphicsModel.Matrix transform) {
+            return transformedFont(source,transform,0);
+        }
+        private Dictionary transformedFont(Dictionary source,GraphicsModel.Matrix transform,int depth){
+            if(depth>=16)throw error("limitcheck: composite font depth");
             // The font acts first, then the requested transform (PLRM §8.2, makefont).
             var m=transform.concat(matrix(source.getOrDefault("FontMatrix",List.of(1d,0d,0d,1d,0d,0d))));
             // Derived font dictionaries always live in the source font's VM.
@@ -2269,7 +2318,9 @@ public final class Interpreter {
                 var result=allocated(new Dictionary());
                 if (graphics.auditing()) result.fontSubstitution = substitution(source);
                 for(var entry:source.entrySet()) {tick();result.put(entry.getKey(),entry.getValue());}
-                result.put("FontMatrix",fontArray(m.a(),m.b(),m.c(),m.d(),m.e(),m.f()));
+                result.put("FontMatrix",fontArray(matrixComponents(m)));
+                result.bitmapGlyph=source.bitmapGlyph;
+                if(languageLevel!=LanguageLevel.COMPATIBILITY)recordDerivation(source,result,transform,m,depth);
                 result.registeredFont=source.registeredFont;
                 result.cidLeaf=source.cidLeaf;
                 result.readOnly=true;
@@ -3672,7 +3723,7 @@ public final class Interpreter {
         }
         private CompositeChar cmapChar(Dictionary parent,String source,int start,int depth){
             if(depth>=16)throw error("limitcheck: nested CMap");
-            if(!(parent.get("__CMapData") instanceof CMapIndex data)||!(parent.get("FDepVector") instanceof List<?> descendants) )throw error("invalidfont");
+            if(!(parent.get("__CMapData") instanceof CMapIndex data)||!(mappingVector(parent) instanceof List<?> descendants) )throw error("invalidfont");
             var code=data.decode(source,start,this::tick);int index=code.cid();if(code.font()>=descendants.size()||!(descendants.get(code.font()) instanceof Dictionary cid))throw error("invalidfont");
             if(!cid.containsKey("CIDFontType"))return baseFontChar(parent,cid,code,depth);
             if(missingCid(cid,index)){
@@ -3926,7 +3977,7 @@ public final class Interpreter {
             var child=parent;var combined=GraphicsModel.Matrix.identity();
             for(int level=0;number(child.get("FontType"))==0;level++){
                 tick();if(level>=16)throw error("limitcheck: composite font depth");
-                if(!(child.get("FDepVector") instanceof List<?> descendants)||!(child.get("Encoding") instanceof List<?> encoding))throw error("invalidfont");
+                if(!(mappingVector(child) instanceof List<?> descendants)||!(child.get("Encoding") instanceof List<?> encoding))throw error("invalidfont");
                 int type=integer(child.get("FMapType")),code=character,selector;
                 if(level==0&&rootSelector>=0&&(type==3||type==8))selector=rootSelector;
                 else if(type==6){
@@ -5637,22 +5688,12 @@ public final class Interpreter {
                     if(globalObject(font))globalFonts.put(name,font);else mutations.put(fonts,name,font);
                     clearNativeFonts();makeReadonly(font);push(font);
                 }
-                case SCALEFONT -> {
-                    double scale=stack.popNumber();
-                    push(transformedFont(font(pop()),new GraphicsModel.Matrix(scale,0,0,scale,0,0)));
+                case SCALEFONT, MAKEFONT -> {
+                    Object parameter=pop(),source=pop();
+                    var transform=opcode==Opcode.SCALEFONT?fontScaling(number(parameter)):matrix(parameter);
+                    push(transformedFont(fontOperand(source),transform));
                 }
-                case MAKEFONT -> {
-                    var transform=matrix(pop());
-                    push(transformedFont(font(pop()),transform));
-                }
-                case SETFONT -> {
-                    Object value=pop();
-                    if(!(value instanceof Dictionary candidate))throw error("typecheck");
-                    readable(candidate);
-                    if(languageLevel!=LanguageLevel.COMPATIBILITY&&!candidate.registeredFont)
-                        throw error("invalidfont");
-                    currentFont=font(candidate);
-                }
+                case SETFONT -> currentFont=fontOperand(pop());
                 case SHOW -> {
                     String text=showOperand(pop());
                     graphics.requireCurrent();
@@ -5687,9 +5728,9 @@ public final class Interpreter {
                 case FINDFONT -> push(findFont(pop()));
                 case SELECTFONT -> {
                     Object transform=pop();
-                    Dictionary source=findFont(pop());
+                    Dictionary source=selectionSource(pop(),depth);
                     GraphicsModel.Matrix m;
-                    if(PsNumbers.numeric(transform)) m=new GraphicsModel.Matrix(number(transform),0,0,number(transform),0,0);
+                    if(PsNumbers.numeric(transform)) m=fontScaling(number(transform));
                     else m=matrix(transform);
                     currentFont=transformedFont(source,m);
                 }
