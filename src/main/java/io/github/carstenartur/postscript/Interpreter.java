@@ -971,12 +971,46 @@ public final class Interpreter {
             if(value instanceof String str)return str.substring(start,start+length);
             throw error("typecheck");
         }
-        int searchString(String text,String pattern,boolean anchor){
-            if(pattern.isEmpty())return 0;if(pattern.length()>text.length())return -1;
-            if(anchor){for(int i=0;i<pattern.length();i++){tick();if(text.charAt(i)!=pattern.charAt(i))return -1;}return 0;}
-            int[] prefix=new int[pattern.length()];
-            for(int i=1,j=0;i<pattern.length();i++){tick();while(j>0&&pattern.charAt(i)!=pattern.charAt(j)){tick();j=prefix[j-1];}if(pattern.charAt(i)==pattern.charAt(j))j++;prefix[i]=j;}
-            for(int i=0,j=0;i<text.length();i++){tick();while(j>0&&text.charAt(i)!=pattern.charAt(j)){tick();j=prefix[j-1];}if(text.charAt(i)==pattern.charAt(j))j++;if(j==pattern.length())return i-j+1;}
+        private int readableStringSize(Object value){
+            int length;
+            if(value instanceof PsString bytes)length=bytes.length();
+            else if(value instanceof String text)length=text.length();
+            else throw error("typecheck");
+            readable(value);
+            return length;
+        }
+        private static int byteAt(Object value,int index){
+            return value instanceof PsString bytes?bytes.get(index):((String)value).charAt(index);
+        }
+        // PLRM §8.2. Search the actual byte intervals. An anchored miss
+        // may only need the first byte even for a very long string.
+        private int searchString(Object text,int length,Object pattern,int count,boolean anchor){
+            if(count==0)return 0;
+            if(count>length)return -1;
+            if(anchor){
+                for(int i=0;i<count;i++){
+                    tick();
+                    if(byteAt(text,i)!=byteAt(pattern,i))return -1;
+                }
+                return 0;
+            }
+            // The prefix table and at least one comparison cost count ticks.
+            if(count>remaining)throw error("execution limit");
+            int[] prefix=new int[count];
+            for(int i=1,j=0;i<count;i++){
+                tick();
+                int value=byteAt(pattern,i);
+                while(j>0&&value!=byteAt(pattern,j)){tick();j=prefix[j-1];}
+                if(value==byteAt(pattern,j))j++;
+                prefix[i]=j;
+            }
+            for(int i=0,j=0;i<length;i++){
+                tick();
+                int value=byteAt(text,i);
+                while(j>0&&value!=byteAt(pattern,j)){tick();j=prefix[j-1];}
+                if(value==byteAt(pattern,j))j++;
+                if(j==count)return i-j+1;
+            }
             return -1;
         }
         void printValue(Object item,boolean literal,int depth){
@@ -4885,17 +4919,26 @@ public final class Interpreter {
                 }
                 case COPY -> {
                     Object target=pop();
-                    if(target instanceof Double){int n=size(target);for(int i=0;i<n;i++)tick();stack.copy(n);}
-                    else{
-                        Object source=pop();readable(source);writable(target);
-                        if(source instanceof Procedure proc)source=proc.body();
-                        if(target instanceof Procedure proc&&source instanceof List<?> from){
-                            if(from.size()>proc.body.size())throw error("rangecheck");
-                            var values=new ArrayList<>(from);
-                            for(int i=0;i<values.size();i++){tick();writeProcedure(proc,i,values.get(i));}
-                            push(values.size()==proc.body.size()?proc:executableView(proc,proc.sharedCells().subList(0,values.size())));
+                    if(target instanceof Double n&&PsNumbers.integerRange(n)){
+                        int count=n.intValue();
+                        if(count<0)throw error("rangecheck");
+                        if(count>stack.size())throw error("stackunderflow");
+                        if(count>stack.limit()-stack.size())throw error("stackoverflow");
+                        for(int i=0;i<count;i++)tick();
+                        stack.copy(count);
+                    }else{
+                        Object source=pop();
+                        if(!composite(target))throw error("typecheck");
+                        readable(source);writable(target);
+                        if(target instanceof Procedure||target instanceof List<?>){
+                            int count=copyArray(source,target,0);
+                            if(target instanceof Procedure proc){
+                                push(count==proc.body.size()?proc:executableView(proc,proc.sharedCells().subList(0,count)));
+                            }else{
+                                var to=(List<?>)target;
+                                push(count==to.size()?to:arrayView(to,0,count));
+                            }
                         }
-                        else if(target instanceof List<?> to&&source instanceof List<?> from){if(from.size()>to.size())throw error("rangecheck");var values=new ArrayList<>(from);for(int i=0;i<values.size();i++){tick();setArray(to,i,values.get(i));}push(values.size()==to.size()?to:arrayView(to,0,values.size()));}
                         else if(target instanceof Dictionary to&&source instanceof Dictionary from){
                             if(languageLevel==LanguageLevel.LEVEL_1){
                                 if(!to.isEmpty())throw error("rangecheck");
@@ -4906,9 +4949,14 @@ public final class Interpreter {
                             push(to);
                         }
                         else if(target instanceof PsString to){
-                            String value=textOperand(source);
-                            writeText(to,0,value);
-                            push(prefix(to,value.length()));
+                            if(source instanceof PsString bytes){
+                                copyString(bytes,to,0);
+                                push(prefix(to,bytes.length()));
+                            }else{
+                                String value=textOperand(source);
+                                writeText(to,0,value);
+                                push(prefix(to,value.length()));
+                            }
                         }
                         else if(target instanceof GState to&&source instanceof GState from){var old=to.saved;var oldFont=to.font;if(undoLog.active())undoLog.record(()->{to.saved=old;to.font=oldFont;});to.saved=from.saved;to.font=from.font;push(to);}
                         else throw error("typecheck");
@@ -4939,7 +4987,10 @@ public final class Interpreter {
             switch(opcode){
                 case CVN -> {
                     Object value=pop();
-                    String name=textOperand(value);
+                    int length=readableStringSize(value);
+                    if(length>remaining)throw error("execution limit");
+                    remaining-=length;
+                    String name=internalText(value);
                     push(executableStrings.contains(value)?Command.of(name):new Name(name));
                 }
                 case CVS -> {
@@ -5336,9 +5387,10 @@ public final class Interpreter {
                 case CURRENTPACKING -> push(packing);
                 case SETPACKING -> packing=bool(pop());
                 case PACKEDARRAY -> {
-                    int n=size(pop());if(stack.size()<n)throw error("stackunderflow");
+                    int n=size(pop());
+                    checkArrayInputs(n,globalAllocation);
                     Object[] values=new Object[n];for(int j=n-1;j>=0;j--){tick();values[j]=pop();}
-                    var array=allocated(new PackedArray(values));for(Object value:values)checkGlobalReference(array,value);makeReadonly(array);push(array);
+                    push(allocated(new PackedArray(values)));
                 }
                 case RAND -> push((double)random.next());
                 case SRAND -> random.seed(integer(pop()));
@@ -5825,9 +5877,10 @@ public final class Interpreter {
                 case ARRAY_CLOSE -> {
                     var items=popMarkedItems();
                     Collections.reverse(items);
-                    var array=allocated(new PsArray(items.toArray()));
-                    for(Object item:items) checkGlobalReference(array,item);
-                    push(array);
+                    if(globalAllocation)for(Object item:items){
+                        if(!canStoreGlobally(item))throw error("invalidaccess");
+                    }
+                    push(allocated(new PsArray(items.toArray())));
                 }
                 default -> throw new AssertionError(opcode);
             }
@@ -5839,35 +5892,78 @@ public final class Interpreter {
             pop();
             return items;
         }
+        private static List<?> arrayItems(Object value){
+            if(value instanceof Procedure proc)return proc.body;
+            if(value instanceof List<?> array)return array;
+            throw error("typecheck");
+        }
+        // PLRM §§3.3, 3.7.2 and 8.2. Validate every global reference
+        // before any store. A failed transfer must leave aliases unchanged.
+        private void checkArrayInputs(int count,boolean globalTarget){
+            if(stack.size()<count)throw error("stackunderflow");
+            if(globalTarget)for(int i=0;i<count;i++){
+                tick();
+                if(!canStoreGlobally(stack.inspect(i)))throw error("invalidaccess");
+            }
+        }
+        // The source and destination can be overlapping views of the same
+        // procedure or literal array, including through cvlit and cvx.
+        private int copyArray(Object source,Object target,int index){
+            List<?> from=arrayItems(source),to=arrayItems(target);
+            readable(source);
+            writable(target);
+            int count=from.size();
+            if(index>to.size()-count)throw error("rangecheck");
+            boolean globalTarget=globalObject(target);
+            for(int i=0;i<count;i++){
+                tick();
+                if(globalTarget)checkGlobalReference(target,from.get(i));
+            }
+            if(!undoLog.active()&&!globalTarget&&source instanceof PsArray src&&target instanceof PsArray dst){
+                clearNativeFonts();
+                dst.copyFrom(index,src);
+            }else{
+                Object[] values=from.toArray();
+                for(int i=0;i<count;i++){
+                    if(target instanceof Procedure proc)writeProcedure(proc,index+i,values[i]);
+                    else setArray(to,index+i,values[i]);
+                }
+            }
+            return count;
+        }
         private void compositeOperator(Opcode opcode){
             switch(opcode){
-                case STRING -> {int n=size(pop());for(int j=0;j<n;j++) tick();push(allocated(new PsString(n)));}
+                case STRING -> {
+                    int length=size(pop());
+                    if(length>remaining)throw error("execution limit");
+                    remaining-=length;
+                    push(allocated(new PsString(length)));
+                }
                 case ARRAY -> {
                     int n=size(pop());
-                    for (int i=0;i<n;i++) tick();
+                    if(n>remaining)throw error("execution limit");
+                    remaining-=n;
                     var data=new Object[n];Arrays.fill(data,NullValue.INSTANCE);push(allocated(new PsArray(data)));
                 }
                 case ALOAD -> {
                     Object target=pop();
+                    List<?> items=arrayItems(target);
                     readable(target);
-                    List<?> items=target instanceof Procedure p?p.body():target instanceof List<?> array?array:null;
-                    if(items==null)throw error("typecheck");
+                    if(items.size()>=stack.limit()-stack.size())throw error("stackoverflow");
                     for(Object item:items){tick();push(item);}
                     push(target);
                 }
                 case ASTORE -> {
                     Object target=pop();
-                    if(target instanceof Procedure p){
-                        writable(p);
-                        if(stack.size()<p.body.size())throw error("stackunderflow");
-                        for(int i=p.body.size()-1;i>=0;i--){tick();writeProcedure(p,i,pop());}
-                        push(p);break;
+                    List<?> items=arrayItems(target);
+                    writable(target);
+                    checkArrayInputs(items.size(),globalObject(target));
+                    for(int i=items.size()-1;i>=0;i--){
+                        tick();
+                        if(target instanceof Procedure proc)writeProcedure(proc,i,pop());
+                        else setArray(items,i,pop());
                     }
-                    if(!(target instanceof List<?> a)) throw error("typecheck");
-                    if(!isWritable(a)) throw error("invalidaccess");
-                    if(stack.size()<a.size()) throw error("stackunderflow");
-                    for(int i=a.size()-1;i>=0;i--) {tick();setArray(a,i,pop());}
-                    push(a);
+                    push(target);
                 }
                 case LENGTH -> {
                     Object o=pop();readable(o);
@@ -5882,12 +5978,19 @@ public final class Interpreter {
                 }
                 case MAXLENGTH -> {Object value=pop();if(!(value instanceof Dictionary d))throw error("typecheck");readable(d);push((double)d.maximumLength());}
                 case SEARCH,ANCHORSEARCH -> {
-                    String pattern=textOperand(pop());Object target=pop();String text=textOperand(target);
-                    int at=searchString(text,pattern,opcode==Opcode.ANCHORSEARCH);if(at<0){push(target);push(false);}
-                    else {push(stringPart(target,at+pattern.length(),text.length()-at-pattern.length()));push(stringPart(target,at,pattern.length()));if(opcode==Opcode.SEARCH)push(stringPart(target,0,at));push(true);}
+                    Object pattern=pop(),target=pop();
+                    int length=readableStringSize(target),count=readableStringSize(pattern);
+                    int at=searchString(target,length,pattern,count,opcode==Opcode.ANCHORSEARCH);
+                    if(at<0){push(target);push(false);break;}
+                    push(stringPart(target,at+count,length-at-count));
+                    push(stringPart(target,at,count));
+                    if(opcode==Opcode.SEARCH)push(stringPart(target,0,at));
+                    push(true);
                 }
                 case GETINTERVAL -> {
-                    int count=size(pop()),index=size(pop());Object target=pop();readable(target);
+                    Object lengthOperand=pop(),startOperand=pop(),target=pop();
+                    int count=size(lengthOperand),index=size(startOperand);
+                    readable(target);
                     if(target instanceof Procedure proc){
                         var cells=proc.sharedCells();
                         if(index>cells.size()||count>cells.size()-index)throw error("rangecheck");
@@ -5902,7 +6005,8 @@ public final class Interpreter {
                     } else throw error("typecheck");
                 }
                 case PUTINTERVAL -> {
-                    Object source=pop();int index=size(pop());Object target=pop();
+                    Object source=pop(),startOperand=pop(),target=pop();
+                    int index=size(startOperand);
                     if(target instanceof PsString str){
                         if(source instanceof PsString bytes){
                             readable(bytes);writable(str);copyString(bytes,str,index);
@@ -5911,24 +6015,7 @@ public final class Interpreter {
                         }
                         break;
                     }
-                    if(source instanceof Procedure proc){readable(proc);source=proc.body();}
-                    if(target instanceof Procedure proc&&source instanceof List<?> values){
-                        readable(values);writable(proc);
-                        if(index>proc.body.size()-values.size())throw error("rangecheck");
-                        var snapshot=new ArrayList<>(values);
-                        for(int i=0;i<snapshot.size();i++){tick();writeProcedure(proc,index+i,snapshot.get(i));}
-                        break;
-                    }
-                    if(!(source instanceof List<?> from)||!(target instanceof List<?> to)) throw error("typecheck");
-                    readable(from);writable(to);
-                    if(index>to.size()||from.size()>to.size()-index) throw error("rangecheck");
-                    for(int i=0;i<from.size();i++) tick();
-                    clearNativeFonts();
-                    if(!undoLog.active() && !globalObject(to) && from instanceof PsArray src && to instanceof PsArray dst) dst.copyFrom(index,src);
-                    else {
-                        var values=new ArrayList<>(from);
-                        for(int i=0;i<values.size();i++) setArray(to,index+i,values.get(i));
-                    }
+                    copyArray(source,target,index);
                 }
                 case GET -> {
                     Object key=pop(), target=pop();
@@ -6720,6 +6807,7 @@ public final class Interpreter {
                 }
                 case FORALL -> {
                     Procedure p=procedure(pop());Object source=pop();readable(source);
+                    if(noAccessObjects.contains(p))throw error("invalidaccess");
                     Object target=source instanceof Procedure proc?proc.body():source;
                     looping(()->{
                         if(target instanceof List<?> a) {
