@@ -21,7 +21,7 @@ and language-level data.
 
 | Registered names | Partial | Unverified | Verified |
 | ---: | ---: | ---: | ---: |
-| 376 | 198 | 0 | 178 |
+| 376 | 195 | 0 | 181 |
 
 Each verified registry entry has a [review](../conformance/reviews.tsv)
 for every applicable profile. These are project assessments within the
@@ -46,8 +46,8 @@ operand forms and changes in behavior require separate tests.
 
 | Base level in §8.1 | Names | Partial | Unverified | Verified | Dictionary entries |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| 1 | 228 | 65 | 0 | 160 | 3 |
-| 2 | 108 | 89 | 0 | 17 | 2 |
+| 1 | 228 | 63 | 0 | 162 | 3 |
+| 2 | 108 | 88 | 0 | 18 | 2 |
 | 3 | 7 | 6 | 0 | 1 | 0 |
 
 `ConformanceInventoryTest` checks lookup of all 343 names in compiled and
@@ -166,6 +166,8 @@ shared differential predicates.
   are partial. Level 1 protects charpath outlines from path enumeration.
   In Levels 2 and 3 the host can flag fonts through
   `FontMetricsProvider.protectedOutlines` (default false).
+- [Font derivation](../conformance/font-derivation.md) tracks the original font,
+  composes scale matrices and resolves selectfont misses via findfont.
 - [Text measurement and positioning](../conformance/text-positioning.md)
   includes numeric arrays and encoded number strings for xshow, yshow
   and xyshow. [Kerning and character mapping](../conformance/text-callbacks.md)

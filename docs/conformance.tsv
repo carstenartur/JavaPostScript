@@ -128,7 +128,7 @@ load	verified
 log	verified
 loop	verified
 lt	verified
-makefont	partial
+makefont	verified
 makepattern	partial
 mark	verified
 matrix	verified
@@ -174,8 +174,8 @@ rrand	verified
 run	partial
 save	partial
 scale	verified
-scalefont	partial
-selectfont	partial
+scalefont	verified
+selectfont	verified
 setcachedevice	partial
 setcachedevice2	partial
 setcharwidth	verified
