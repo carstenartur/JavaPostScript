@@ -34,6 +34,12 @@ public final class RasterImage {
         if(!Double.isFinite(imageToPage.e())||!Double.isFinite(imageToPage.f()))
             throw new IllegalArgumentException("undefinedresult");
     }
+    RasterImage firstRows(int count){
+        if(count==height)return this;
+        if(count<1||count>height)throw new IllegalArgumentException("rangecheck");
+        return takeOwnership(width,count,format,Arrays.copyOf(samples,width*count*format.components()),
+                imageToPage,(long)width*count).withInterpolation(interpolate);
+    }
     RasterImage withInterpolation(boolean enabled){return enabled==interpolate?this:new RasterImage(this,enabled);}
     private final int width,height;
     private final Format format;

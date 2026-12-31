@@ -29,7 +29,7 @@ clip	verified
 clippath	partial
 closefile	partial
 closepath	verified
-colorimage	partial
+colorimage	verified
 concat	verified
 concatmatrix	verified
 copy	verified
@@ -110,8 +110,8 @@ idiv	verified
 idtransform	verified
 if	verified
 ifelse	verified
-image	partial
-imagemask	partial
+image	verified
+imagemask	verified
 index	verified
 initclip	partial
 initgraphics	partial

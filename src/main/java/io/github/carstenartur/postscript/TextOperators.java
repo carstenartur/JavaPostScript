@@ -285,7 +285,7 @@ final class TextOperators {
             var corner=glyph.corner(vertical);
             var placement=state.graphics.matrix().concat(new GraphicsModel.Matrix(1,0,0,1,origin.x(),origin.y()))
                     .concat(transform).concat(new GraphicsModel.Matrix(1,0,0,1,corner.x(),corner.y()));
-            state.paintSamples(RasterImage.Format.MASK8,glyph.width(),glyph.height(),glyph.mask(),placement,depth,false);
+            state.images.paintSamples(RasterImage.Format.MASK8,glyph.width(),glyph.height(),glyph.mask(),placement,depth,false);
         }
         advanceText(origin,transform,glyph.advance(vertical));
     }
