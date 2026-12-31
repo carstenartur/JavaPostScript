@@ -42,3 +42,10 @@ ink.rectclip.union	2,3	4,10,ff000000 10,10,ff000000 16,10,ff000000 0,10,00000000
 ink.rectfill.union	2,3	4,10,ff000000 10,10,ff000000 16,10,ff000000 0,10,00000000	[2 2 12 16 18 2 -12 16] rectfill
 ink.rectstroke.scaled	2,3	3,10,ff000000 10,10,00000000 0,10,00000000	2 setlinewidth 5 5 10 10 [3 0 0 3 0 0] rectstroke
 ink.rectfill.render-bytes	2,3	5,14,ff000000 13,14,00000000	<952000040002000200080008> rectfill
+style.gsave.clip	2,3	4,16,ff000000 11,9,ff000000	gsave 1 1 4 4 rectclip grestore 2 2 12 12 rectfill
+style.grestore.marks	2,3	2,17,ffff0000 12,17,ff000000	gsave 1 0 0 setrgbcolor 1 1 5 5 rectfill grestore 10 1 5 5 rectfill
+style.setgray.white	2,3	4,16,ffffffff	2 setgray 1 1 10 10 rectfill
+style.setrgbcolor.green	2,3	4,16,ff00ff00	0 1 0 setrgbcolor 1 1 10 10 rectfill
+style.setdash.subpaths	1,2,3	2,14,ff000000 7,14,00000000 2,4,ff000000 7,4,00000000	2 setlinewidth [4 4] 0 setdash 1 5 moveto 15 5 lineto 1 15 moveto 15 15 lineto stroke
+style.gsave.clip-stack	3	5,9,ff000000 15,9,00000000 17,17,ffff0000	clipsave 1 1 9 18 rectclip gsave initclip cliprestore 0 0 20 20 rectfill grestore cliprestore 1 0 0 setrgbcolor 15 1 4 4 rectfill
+style.grestore.clip-boundary	3	5,9,ff000000 15,9,00000000	1 1 9 18 rectclip save initclip cliprestore 0 0 20 20 rectfill restore

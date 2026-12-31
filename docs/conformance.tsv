@@ -48,12 +48,12 @@ currentdict	verified
 currentfile	partial
 currentfont	implemented-unverified
 currentglobal	partial
-currentgray	implemented-unverified
+currentgray	verified
 currentmatrix	verified
 currentpacking	verified
 currentpagedevice	partial
 currentpoint	verified
-currentrgbcolor	implemented-unverified
+currentrgbcolor	verified
 curveto	verified
 cvi	verified
 cvlit	verified
@@ -102,9 +102,9 @@ get	verified
 getinterval	verified
 globaldict	verified
 glyphshow	partial
-grestore	implemented-unverified
+grestore	verified
 grestoreall	partial
-gsave	implemented-unverified
+gsave	verified
 gt	verified
 idiv	verified
 idtransform	verified
@@ -182,10 +182,10 @@ setcharwidth	implemented-unverified
 setcmykcolor	partial
 setcolor	partial
 setcolorspace	partial
-setdash	implemented-unverified
+setdash	verified
 setfont	implemented-unverified
 setglobal	partial
-setgray	implemented-unverified
+setgray	verified
 setlinecap	verified
 setlinejoin	verified
 setlinewidth	verified
@@ -194,7 +194,7 @@ setmiterlimit	verified
 setpacking	verified
 setpagedevice	partial
 setpattern	partial
-setrgbcolor	implemented-unverified
+setrgbcolor	verified
 shfill	partial
 show	partial
 showpage	partial
@@ -243,7 +243,7 @@ statusdict	partial
 readhexstring	partial
 eexec	partial
 setfileposition	partial
-setflat	implemented-unverified
+setflat	verified
 currentflat	verified
 =	partial
 ==	partial
