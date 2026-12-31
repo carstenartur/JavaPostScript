@@ -11,6 +11,10 @@ public final class VirtualFileSystem {
     public VirtualFileSystem(Map<String,byte[]> inputs,Set<String> writable,int maximumBytes){
         store=new Store(inputs,writable,maximumBytes);
     }
+    /** Two isolated, initially absent RAM files and a private stdout buffer. */
+    public static VirtualFileSystem scratch(int maximumBytes){
+        return new VirtualFileSystem(Map.of(),Set.of("%ram%0","%ram%1","%stdout"),maximumBytes);
+    }
     public byte[] output(String name){return store.output(name);}
     Store store(){return store;}
 
@@ -37,6 +41,11 @@ public final class VirtualFileSystem {
             var value=outputs.get(name);if(value==null)value=inputs.get(name);
             if(value==null)throw new IllegalArgumentException("undefinedfilename");
             return value.clone();
+        }
+        synchronized int length(String name){
+            byte[] data=outputs.get(name);
+            if(data==null)data=inputs.get(name);
+            return data==null?-1:data.length;
         }
         synchronized boolean exists(String name){return outputs.containsKey(name)||inputs.containsKey(name);}
         boolean writable(String name){return writable.contains(name);}

@@ -327,3 +327,11 @@ handle record layout. Stream permissions and file ownership remain with
 system and virtual device parameters. It applies changes to the existing
 job state after validation. VM save boundaries, font cache accounting and
 file permissions remain with their respective owners.
+
+### File and stream operations
+
+`FileOperators` implements the operand contracts and delegates file ownership,
+cursor sharing, filter construction and execution to `StreamOperators`.
+`VirtualFileSystem.scratch` creates a bounded in-memory capability for a
+single job. The low-level browser export `renderSvgWithScratch` opts into
+that capability. Existing rendering entry points keep their file policy.

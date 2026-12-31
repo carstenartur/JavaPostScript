@@ -20,6 +20,6 @@ and 8.2 in both explicit profiles supporting these operators.
   duplicating the subarray can exhaust it. The probe tests this project's
   sharing guarantee, not a universal byte layout.
 
-The JVM checks printobject against a virtual stdout. It remains partial
-in the matrix because the portable predicate harness has no stdout sink.
+The [file probes](file-operators.md) check printobject with a private stdout buffer.
+The JVM also checks the exact binary output bytes.
 The defineusername extension remains limited to compatibility mode.

@@ -35,24 +35,26 @@ class ConformanceProgramsTest {
             for(String value:fields[1].split(",")){
                 LanguageLevel level=LanguageLevel.of(Integer.parseInt(value));
                 kinds.add(value+fields[2]);
-                tests.add(DynamicTest.dynamicTest(level+" "+id,()->check(level,source)));
+                tests.add(DynamicTest.dynamicTest(level+" "+id,()->check(level,source,id.startsWith("fileops."))));
             }
         }
         assertEquals(6,kinds.size(),"Include positive and negative programs at every level");
         return tests;
     }
 
-    private static void check(LanguageLevel level,String source){
-        var vm=new Interpreter(BUDGET,new PortableTrueType(),1_000_000,BUDGET,BUDGET,
-                new PortableJpegDecoder()).withLanguageLevel(level);
-        assertEquals(List.of(true),vm.executeObjects(source));
-        assertEquals(List.of(true),vm.executeStreaming(source));
-        String mark=render(level,MARK);
-        assertTrue(mark.contains("<path "));
-        assertEquals(mark,render(level,source+CHECK));
+    private static Interpreter interpreter(LanguageLevel level,boolean scratch){
+        return new Interpreter(BUDGET,new PortableTrueType(),1_000_000,BUDGET,BUDGET,
+                new PortableJpegDecoder(),null,scratch?VirtualFileSystem.scratch(1_000_000):null).withLanguageLevel(level);
     }
-    private static String render(LanguageLevel level,String ps){
+    private static void check(LanguageLevel level,String source,boolean scratch){
+        assertEquals(List.of(true),interpreter(level,scratch).executeObjects(source));
+        assertEquals(List.of(true),interpreter(level,scratch).executeStreaming(source));
+        String mark=render(level,MARK,false);
+        assertTrue(mark.contains("<path "));
+        assertEquals(mark,render(level,source+CHECK,scratch));
+    }
+    private static String render(LanguageLevel level,String ps,boolean scratch){
         return PortableSvg.render(ps,BUDGET,0,0,20,20,new PortableTrueType(),null,
-                Interpreter.MaskSampling.HONOR_HINT,level);
+                Interpreter.MaskSampling.HONOR_HINT,level,scratch?VirtualFileSystem.scratch(1_000_000):null);
     }
 }

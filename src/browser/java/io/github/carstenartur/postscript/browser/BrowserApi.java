@@ -655,6 +655,16 @@ public final class BrowserApi {
         return renderSvgAtLevel(source,budget,x,y,width,height,fonts,grid,samples,nearestMask,0);
     }
 
+    /** Opt-in scratch space lasts for one render and never touches host files. */
+    @JSExport
+    public static String renderSvgWithScratch(String source,int budget,double x,double y,double width,double height,int level){
+        if(budget<=0||budget>1_000_000||source.length()>1_000_000||width>20000||height>20000)
+            throw new IllegalArgumentException("browser limits");
+        return PortableSvg.render(source,budget,x,y,width,height,fontMap(""),null,
+                MaskSampling.HONOR_HINT,LanguageLevel.of(level),
+                io.github.carstenartur.postscript.VirtualFileSystem.scratch(1_000_000));
+    }
+
     @JSExport
     public static String renderSvgAtLevel(String source,int budget,double x,double y,double width,double height,
                                           String fonts,int grid,String samples,boolean nearestMask,int level){
