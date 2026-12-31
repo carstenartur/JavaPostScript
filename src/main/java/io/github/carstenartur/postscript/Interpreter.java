@@ -1794,7 +1794,7 @@ public final class Interpreter {
             catch(IllegalArgumentException ex){
                 String message=ex.getMessage();if(message==null)throw ex;
                 String name=message.split("[: ]",2)[0];
-                if(!(ex instanceof PsNumbers.LiteralOverflow||ex instanceof BitmapFontCache.Full)&&!CATCHABLE.contains(name))throw ex;
+                if(!(ex instanceof PsNumbers.LiteralOverflow||ex instanceof BitmapFontCache.Full||ex instanceof GraphicsState.PathLimit)&&!CATCHABLE.contains(name))throw ex;
                 if(stoppedDepth==0&&!errorHandlers.custom(name))throw ex;
                 if(name.equals("stackoverflow")){
                     stackOverflow(before,op,depth);
@@ -2278,6 +2278,7 @@ public final class Interpreter {
             globalObjects.add(solidDash);
             graphics=inspect?new DrawingTrace.Recorder(this::tick,cmykTransform)
                     :new GraphicsState(this::tick,sink,cmykTransform);
+            graphics.profile=languageLevel;
             if(rasterDevice!=null)graphics.rasterDevice(rasterDevice);
             for(var entry:Opcode.BY_NAME.entrySet())if(!entry.getValue().procedureSetOperator())system.put(entry.getKey(),entry.getValue());
             system.put("true",Boolean.TRUE);system.put("false",Boolean.FALSE);system.put("null",NullValue.INSTANCE);
@@ -3295,7 +3296,12 @@ public final class Interpreter {
             }
             return new FontMetricsProvider.Glyph(new GraphicsModel.Point(x,y),path);
         }
-        void pushPoint(GraphicsModel.Matrix transform,GraphicsModel.Point p){var point=transform.apply(p.x(),p.y());push(finite(point.x()));push(finite(point.y()));}
+        private void pushCoordinates(GraphicsModel.Point p){
+            double x=finite(p.x()),y=finite(p.y());
+            if(languageLevel==LanguageLevel.COMPATIBILITY){push(x);push(y);}
+            else{stack.pushReal(x);stack.pushReal(y);}
+        }
+        void pushPoint(GraphicsModel.Matrix transform,GraphicsModel.Point p){pushCoordinates(transform.apply(p.x(),p.y()));}
         // Type 4 CIDFont bitmaps live in the font cache. VM restore discards
         // a font created since save, but leaves edits to older cache entries intact.
         private final BitmapFontCache bitmapCache=new BitmapFontCache();
@@ -4064,7 +4070,12 @@ public final class Interpreter {
                 m=matrix(currentFont.get("FontMatrix"));
                 glyph=selector==null?type1Text(name,text,true):type1NamedGlyph(selector,true);
             }
-            graphics.appendOutline(glyph.path(),new GraphicsModel.Matrix(1,0,0,1,origin.x(),origin.y()).concat(m));
+            boolean restricted=languageLevel==LanguageLevel.LEVEL_1;
+            if(languageLevel==LanguageLevel.LEVEL_2||languageLevel==LanguageLevel.LEVEL_3){
+                String face=type==1?type1Name(type):currentFont.get("FontName") instanceof Name n?n.text():"";
+                restricted=fontMetrics.protectedOutlines(face);
+            }
+            graphics.appendOutline(glyph.path(),new GraphicsModel.Matrix(1,0,0,1,origin.x(),origin.y()).concat(m),restricted);
             advanceText(origin,m,glyph.advance());
         }
         private void advanceText(GraphicsModel.Point origin,GraphicsModel.Matrix m,GraphicsModel.Point advance){
@@ -4205,7 +4216,7 @@ public final class Interpreter {
                 case RLINETO->graphics.relativeLine(args.get(0),args.get(1));
                 case CURVETO->graphics.curve(args.get(0),args.get(1),args.get(2),args.get(3),args.get(4),args.get(5));
                 case RCURVETO->graphics.relativeCurve(args.get(0),args.get(1),args.get(2),args.get(3),args.get(4),args.get(5));
-                case ARC,ARCN->graphics.arc(args.get(0),args.get(1),args.get(2),args.get(3),args.get(4),op==Opcode.ARCN);
+                case ARC,ARCN->graphics.arc(args.get(0),args.get(1),args.get(2),args.get(3),args.get(4),op==Opcode.ARCN,remaining);
                 case ARCT->graphics.tangentArc(args.get(0),args.get(1),args.get(2),args.get(3),args.get(4));
                 case CLOSEPATH->graphics.close();
                 case UCACHE->{/* marker: path is eligible for caching, rendering remains identical */}
@@ -4267,6 +4278,7 @@ public final class Interpreter {
             values.add(q.y());
         }
         Object exportUserPath(boolean cache){
+            graphics.checkPathAccess();
             var path=graphics.normalizedPath();var bounds=graphics.userPathBounds(path);var m=graphics.inverseMatrix();var values=new ArrayList<Object>();
             if(cache)values.add(Opcode.UCACHE);
             for(double d:bounds)values.add(d);values.add(Opcode.SETBBOX);
@@ -6386,7 +6398,12 @@ public final class Interpreter {
                 case NEWPATH -> graphics.clear();
                 case PATHFORALL -> {
                     var close=procedure(pop());var curve=procedure(pop());var line=procedure(pop());var move=procedure(pop());
-                    var path=graphics.normalizedPath();var inverse=graphics.inverseMatrix();
+                    if(noAccessObjects.contains(move)||noAccessObjects.contains(line)
+                            ||noAccessObjects.contains(curve)||noAccessObjects.contains(close))throw error("invalidaccess");
+                    graphics.checkPathAccess();
+                    var path=graphics.normalizedPath();
+                    if(path.isEmpty())return;
+                    var inverse=graphics.inverseMatrix();
                     looping(()->{for(var segment:path){
                         tick();
                         switch(segment){
@@ -6402,7 +6419,7 @@ public final class Interpreter {
                 case SETFLAT -> graphics.flatness(stack.popNumber());
                 case CURRENTFLAT -> stack.pushReal(graphics.flatness());
                 case PATHBBOX -> {for(double coordinate:graphics.pathBounds()) stack.pushReal(coordinate);}
-                case CURRENTPOINT -> {var p=graphics.currentPoint();push(p.x());push(p.y());}
+                case CURRENTPOINT -> pushCoordinates(graphics.currentPoint());
                 case RMOVETO -> {double y=stack.popNumber(),x=stack.popNumber();graphics.relativeMove(x,y);}
                 case RLINETO -> {double y=stack.popNumber(),x=stack.popNumber();graphics.relativeLine(x,y);}
                 case MOVETO -> { double y=stack.popNumber(),x=stack.popNumber(); graphics.move(x,y); }
@@ -6414,11 +6431,15 @@ public final class Interpreter {
                 }
                 case ARC,ARCN -> {
                     double to=stack.popNumber(),from=stack.popNumber(),radius=stack.popNumber(),y=stack.popNumber(),x=stack.popNumber();
-                    graphics.arc(x,y,radius,from,to,opcode==Opcode.ARCN);
+                    graphics.arc(x,y,radius,from,to,opcode==Opcode.ARCN,remaining);
                 }
                 case ARCT, ARCTO -> {
                     double radius=stack.popNumber(),y2=stack.popNumber(),x2=stack.popNumber(),y1=stack.popNumber(),x1=stack.popNumber();
-                    var tangents=graphics.tangentArc(x1,y1,x2,y2,radius);if(opcode==Opcode.ARCTO)for(double value:tangents)push(value);
+                    var tangents=graphics.tangentArc(x1,y1,x2,y2,radius);
+                    if(opcode==Opcode.ARCTO)for(double value:tangents){
+                        if(languageLevel==LanguageLevel.COMPATIBILITY)push(value);
+                        else stack.pushReal(value);
+                    }
                 }
                 case CLOSEPATH -> graphics.close();
                 default -> throw new AssertionError(opcode);

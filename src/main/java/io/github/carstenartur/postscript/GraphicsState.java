@@ -4,8 +4,17 @@ import java.util.*;
 import static io.github.carstenartur.postscript.GraphicsModel.*;
 
 sealed class GraphicsState permits DrawingTrace.Recorder {
-    record Saved(Matrix matrix,Color color,Space space,double cyan,double magenta,double yellow,double black,double width,double flatness,double miterLimit,int lineCap,int lineJoin,List<Double> dash,Object dashSource,double dashOffset,Clip clip,PageDevice device,Interpreter.PatternPaint pattern,boolean patternSpace,Space patternBase,List<Segment> path,Point current,Point start,List<ClipSlot> clipSaves,PathBox declaredBounds,PathBox constraint,boolean nullDevice,boolean strokeAdjust,double smoothness,ColorSetup colors) {}
-    private record ClipSlot(Clip value){}
+    LanguageLevel profile=LanguageLevel.COMPATIBILITY;
+    static final class PathLimit extends IllegalArgumentException {
+        private static final long serialVersionUID=1L;
+        PathLimit(){super("limitcheck");}
+    }
+    record Saved(Matrix matrix,Color color,Space space,double cyan,double magenta,double yellow,double black,double width,double flatness,double miterLimit,int lineCap,int lineJoin,List<Double> dash,Object dashSource,double dashOffset,Clip clip,PageDevice device,Interpreter.PatternPaint pattern,boolean patternSpace,Space patternBase,List<Segment> path,Point current,Point start,List<ClipSlot> clipSaves,PathBox declaredBounds,PathBox constraint,boolean nullDevice,boolean strokeAdjust,double smoothness,ColorSetup colors,boolean protectedPath,boolean protectedClip) {}
+    private record ClipSlot(Clip value,boolean protectedClip){}
+    // PLRM §8.2, charpath. Keep the restriction across path transformations,
+    // including use of the current path to create a clipping path.
+    private boolean protectedPath,protectedClip;
+    void checkPathAccess(){if(protectedPath)throw new IllegalArgumentException("invalidaccess");}
     private final Deque<Saved> saved=new ArrayDeque<>();
     private final List<Drawing> drawings=new ArrayList<>();
     private List<Segment> path=new ArrayList<>();
@@ -124,6 +133,7 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
         }else if(clip.parent()==null&&!clip.evenOdd())result=clip.path();
         else throw new IllegalArgumentException("unsupported: clip intersection requires a geometry provider");
         replacePath(result);
+        protectedPath=protectedClip;
     }
     double[] clipBounds(){
         var size=device.physicalPageSize();
@@ -218,7 +228,7 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
     void erasePage(){
         if (pageSink instanceof Interpreter.AnalysisSink sink) sink.erased();
         drawings.clear();runs.clear();runStarts.clear();units=0;unmapped=false;atPageBoundary=false;}
-    void initClip(){clip=device.media()==null?null:new Clip(devicePath(),false,null);}
+    void initClip(){protectedClip=false;clip=device.media()==null?null:new Clip(devicePath(),false,null);}
     void initGraphics(){
         // PLRM §8.2 preserves the clipping stack and device-dependent state.
         clear();matrix=defaultMatrix();gray(0);width=1;miterLimit=10;
@@ -233,7 +243,7 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
     List<Segment> savedPath(){return pathSnapshot();}
     Saved snapshot() {
         for(int i=0;i<pathSize();i++) tick.run();
-        return new Saved(matrix,color,space,cyan,magenta,yellow,black,width,flatness,miterLimit,lineCap,lineJoin,dash,dashSource,dashOffset,clip,device,pattern,patternSpace,patternBase,savedPath(),current,start,List.copyOf(clipSaves),declaredBounds,constraint,nullDevice,strokeAdjust,smoothness,colors.copy());
+        return new Saved(matrix,color,space,cyan,magenta,yellow,black,width,flatness,miterLimit,lineCap,lineJoin,dash,dashSource,dashOffset,clip,device,pattern,patternSpace,patternBase,savedPath(),current,start,List.copyOf(clipSaves),declaredBounds,constraint,nullDevice,strokeAdjust,smoothness,colors.copy(),protectedPath,protectedClip);
     }
     Checkpoint checkpoint() {
         for(int n=saved.size();n>0;n--) tick.run();
@@ -257,6 +267,7 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
     }
     void apply(Saved s) {
         matrix=s.matrix();color=s.color();space=s.space();cyan=s.cyan();magenta=s.magenta();yellow=s.yellow();black=s.black();width=s.width();flatness=s.flatness();miterLimit=s.miterLimit();lineCap=s.lineCap();lineJoin=s.lineJoin();dash=s.dash();dashSource=s.dashSource();dashOffset=s.dashOffset();clip=s.clip();device=s.device();pattern=s.pattern();patternSpace=s.patternSpace();patternBase=s.patternBase();clipSaves.clear();clipSaves.addAll(s.clipSaves());declaredBounds=s.declaredBounds();constraint=s.constraint();nullDevice=s.nullDevice();strokeAdjust=s.strokeAdjust();smoothness=s.smoothness();colors=s.colors().copy();
+        protectedPath=s.protectedPath();protectedClip=s.protectedClip();
         if(packed==null)path=new ArrayList<>(s.path());else {packed.clear();GraphicsModel.traverse(s.path(),packed);}current=s.current();start=s.start();
     }
     Matrix matrix() {return matrix;}
@@ -270,7 +281,7 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
     }
     Matrix inverseMatrix(){return matrix.inverse();}
     List<Segment> normalizedPath(){return PathOperations.normalize(pathSnapshot(),tick);}
-    void appendOutline(List<Segment> outline,Matrix transform){
+    void appendOutline(List<Segment> outline,Matrix transform,boolean restricted){
         for(var segment:outline){
             tick.run();
             switch(segment){
@@ -279,6 +290,7 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
                 case Curve c->{var a=transform.apply(c.first().x(),c.first().y());var b=transform.apply(c.second().x(),c.second().y());var p=transform.apply(c.end().x(),c.end().y());curve(a.x(),a.y(),b.x(),b.y(),p.x(),p.y());}
                 case Close ignored->close();
             }
+            if(restricted&&!(segment instanceof Move))protectedPath=true;
         }
     }
     void replacePath(List<Segment> replacement){
@@ -300,48 +312,89 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
     void flattenPath(){transformPath(PathOperations.flatten(pathSnapshot(),flatness,tick));}
     void flatness(double value){flatness=Math.clamp(value,0.2,100);}
     double flatness(){return flatness;}
-    /** Tangent points in user space; path retains its existing device coordinates. */
+    /** PLRM §8.2, arct and arcto. Compute both tangencies in user space. */
     double[] tangentArc(double x1,double y1,double x2,double y2,double radius){
-        if(radius<0)throw new IllegalArgumentException("rangecheck");var origin=currentPoint();
+        boolean legacy=profile==LanguageLevel.COMPATIBILITY;
+        if(legacy&&radius<0)throw new IllegalArgumentException("rangecheck");
+        var origin=currentPoint();
         double ax=x1-origin.x(),ay=y1-origin.y(),bx=x2-x1,by=y2-y1;
         double al=Math.hypot(ax,ay),bl=Math.hypot(bx,by);
         if(!Double.isFinite(al)||!Double.isFinite(bl))throw new IllegalArgumentException("undefinedresult");
-        if(al==0||bl==0){line(x1,y1);return new double[]{x1,y1,x1,y1};}
-        ax/=al;ay/=al;bx/=bl;by/=bl;double cross=ax*by-ay*bx,dot=Math.clamp(ax*bx+ay*by,-1,1);
-        if(Math.abs(cross)<1e-14||radius==0){line(x1,y1);return new double[]{x1,y1,x1,y1};}
-        double turn=Math.atan2(cross,dot),distance=radius*Math.tan(Math.abs(turn)/2);
+        if(al==0||bl==0){
+            if(!legacy)throw new IllegalArgumentException("undefinedresult");
+            line(x1,y1);return new double[]{x1,y1,x1,y1};
+        }
+        // Check proportional input vectors before rounding each direction to unit length.
+        boolean collinear=Double.compare(ax*by,ay*bx)==0&&Double.isFinite(ax*by)&&ax*by!=0;
+        ax/=al;ay/=al;bx/=bl;by/=bl;
+        double cross=ax*by-ay*bx,dot=Math.clamp(ax*bx+ay*by,-1,1);
+        if(legacy?Math.abs(cross)<1e-14||radius==0:collinear||cross==0){
+            line(x1,y1);return new double[]{x1,y1,x1,y1};
+        }
+        double turn=Math.atan2(cross,dot);
+        // Use the half-angle identity with the larger sum. Near a reversal,
+        // evaluating tan(turn/2) would lose the small difference from pi.
+        double distance=legacy?radius*Math.tan(Math.abs(turn)/2):
+                (dot>=0?radius*(Math.abs(cross)/(1+dot)):radius/Math.abs(cross)*(1-dot));
         double tx=x1-ax*distance,ty=y1-ay*distance,ux=x1+bx*distance,uy=y1+by*distance;
         double sign=Math.signum(cross),cx=tx-ay*radius*sign,cy=ty+ax*radius*sign;
-        double angle=Math.toDegrees(Math.atan2(ty-cy,tx-cx));
-        arc(cx,cy,radius,angle,angle+Math.toDegrees(turn),cross<0);
+        if(legacy){
+            double angle=Math.toDegrees(Math.atan2(ty-cy,tx-cx));
+            arc(cx,cy,radius,angle,angle+Math.toDegrees(turn),cross<0,Integer.MAX_VALUE);
+        }else{
+            // The signed radius scales the unit normals, including at zero.
+            double from=Math.toDegrees(Math.atan2(-sign*ax,sign*ay));
+            double to=Math.toDegrees(Math.atan2(-sign*bx,sign*by));
+            appendArc(cx,cy,radius,from,to,Math.toDegrees(turn),new Point(tx,ty),new Point(ux,uy),Integer.MAX_VALUE);
+        }
         return new double[]{tx,ty,ux,uy};
     }
     private Point point(double x,double y) {
-        var p=matrix.apply(x,y);
+        return finitePoint(matrix.apply(x,y));
+    }
+    private static Point finitePoint(Point p) {
         if(!Double.isFinite(p.x())||!Double.isFinite(p.y())) throw new IllegalArgumentException("undefinedresult");
         return p;
     }
     private Point pathPoint(double x,double y) {
-        var p=point(x,y);
+        return checked(point(x,y));
+    }
+    private Point checked(Point p) {
         if(constraint!=null)constraint.check(p);
         return p;
     }
-    void move(double x,double y) {
-        current=pathPoint(x,y);start=current;
+    void move(double x,double y) {moveTo(pathPoint(x,y));}
+    private void moveTo(Point end) {
+        current=end;start=current;
         // A moveto supersedes an empty subpath, including a previous text advance.
         if(packed!=null)packed.moveTo(current.x(),current.y());
         else if(!path.isEmpty()&&path.getLast() instanceof Move)path.set(path.size()-1,new Move(current));
         else path.add(new Move(current));
     }
-    void line(double x,double y) { requireCurrent();current=pathPoint(x,y);if(packed==null)path.add(new Line(current));else packed.line(current.x(),current.y()); }
+    private boolean endsInClose(){
+        return packed==null?!path.isEmpty()&&path.getLast() instanceof Close:packed.endsInClose();
+    }
+    // A segment following closepath starts a fresh subpath at the old origin.
+    // Append its implicit moveto only after validating the entire new segment.
+    private void startSegment(){
+        if(profile!=LanguageLevel.COMPATIBILITY&&endsInClose())moveTo(current);
+    }
+    void line(double x,double y) {requireCurrent();lineTo(pathPoint(x,y));}
+    private void lineTo(Point end) {
+        startSegment();current=end;
+        if(packed==null)path.add(new Line(current));else packed.line(current.x(),current.y());
+    }
     void curve(double x1,double y1,double x2,double y2,double x3,double y3) {
-        requireCurrent();var a=pathPoint(x1,y1);var b=pathPoint(x2,y2);current=pathPoint(x3,y3);
+        requireCurrent();curveTo(pathPoint(x1,y1),pathPoint(x2,y2),pathPoint(x3,y3));
+    }
+    private void curveTo(Point a,Point b,Point end) {
+        startSegment();current=end;
         if(packed==null)path.add(new Curve(a,b,current));else packed.curve(a.x(),a.y(),b.x(),b.y(),current.x(),current.y());
     }
     /** PLRM §8.2, pathbbox. The final empty subpath is omitted at LanguageLevel 2 and later. */
     double[] pathBounds() {
         var segments=packed==null?path:packed.snapshot();
-        if(segments.size()>1&&segments.getLast() instanceof Move)
+        if(profile!=LanguageLevel.LEVEL_1&&segments.size()>1&&segments.getLast() instanceof Move)
             segments=segments.subList(0,segments.size()-1);
         return userBounds(segments,true);
     }
@@ -382,19 +435,47 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
         if(!Double.isFinite(u)||!Double.isFinite(v)) throw new IllegalArgumentException("undefinedresult");
         return new Point(u,v);
     }
-    void relativeMove(double x,double y) {var p=currentPoint();move(p.x()+x,p.y()+y);}
-    void relativeLine(double x,double y) {var p=currentPoint();line(p.x()+x,p.y()+y);}
-    void relativeCurve(double x1,double y1,double x2,double y2,double x3,double y3) {
-        var p=currentPoint();curve(p.x()+x1,p.y()+y1,p.x()+x2,p.y()+y2,p.x()+x3,p.y()+y3);
+    // Transform distances without the translation or an inverse. This also
+    // works when the CTM is singular. Compatibility retains its old rounding.
+    private Point offset(double dx,double dy){
+        double x=matrix.a()*dx+matrix.c()*dy,y=matrix.b()*dx+matrix.d()*dy;
+        return checked(finitePoint(new Point(current.x()+x,current.y()+y)));
     }
-    void arc(double x,double y,double radius,double from,double to,boolean clockwise) {
-        if(radius<0) throw new IllegalArgumentException("rangecheck");
+    void relativeMove(double x,double y) {
+        if(profile==LanguageLevel.COMPATIBILITY){var p=currentPoint();move(p.x()+x,p.y()+y);return;}
+        requireCurrent();moveTo(offset(x,y));
+    }
+    void relativeLine(double x,double y) {
+        if(profile==LanguageLevel.COMPATIBILITY){var p=currentPoint();line(p.x()+x,p.y()+y);return;}
+        requireCurrent();lineTo(offset(x,y));
+    }
+    void relativeCurve(double x1,double y1,double x2,double y2,double x3,double y3) {
+        if(profile==LanguageLevel.COMPATIBILITY){
+            var p=currentPoint();curve(p.x()+x1,p.y()+y1,p.x()+x2,p.y()+y2,p.x()+x3,p.y()+y3);
+            return;
+        }
+        requireCurrent();curveTo(offset(x1,y1),offset(x2,y2),offset(x3,y3));
+    }
+    void arc(double x,double y,double radius,double from,double to,boolean clockwise,int remaining) {
+        boolean legacy=profile==LanguageLevel.COMPATIBILITY;
+        if(legacy&&radius<0)throw new IllegalArgumentException("rangecheck");
         double sweep=to-from;
-        if(!Double.isFinite(sweep)) throw new IllegalArgumentException("undefinedresult");
+        // Reduce endpoints separately only when wrapping in the other direction.
+        if(!legacy&&(clockwise?to>from:to<from))sweep=to%360-from%360;
+        if(!Double.isFinite(sweep)){
+            if(!legacy)throw new PathLimit();
+            throw new IllegalArgumentException("undefinedresult");
+        }
         if(clockwise&&sweep>0) sweep=sweep%360==0?0:sweep%360-360;
         if(!clockwise&&sweep<0) sweep=sweep%360==0?0:sweep%360+360;
+        if(!legacy){
+            appendArc(x,y,radius,from%360,to%360,sweep,null,null,remaining);
+            return;
+        }
+        // Compatibility preserves the previous cubic control points and joins.
         double count=Math.ceil(Math.abs(sweep)/90);
         if(count>Integer.MAX_VALUE) throw new IllegalArgumentException("limitcheck");
+        if(count>remaining)throw new IllegalArgumentException("execution limit");
         int segments=(int)count;
         double a=Math.toRadians(from%360);
         double px=x+radius*Math.cos(a),py=y+radius*Math.sin(a);
@@ -410,8 +491,50 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
             a=b;
         }
     }
-    void close() { if(current!=null) {if(packed==null)path.add(new Close());else packed.close();current=start;} }
-    void clear() {clearPath();current=null;start=null;declaredBounds=null;constraint=null;}
+    private static Point radial(double degrees){
+        double radians=Math.toRadians(degrees);
+        return new Point(Math.abs(degrees%180)==90?0:Math.cos(radians),degrees%180==0?0:Math.sin(radians));
+    }
+    // PLRM §8.2. Preserve complete revolutions. A zero sweep still contributes
+    // a cubic. Tangent arcs supply both exact endpoints to avoid round trips.
+    private void appendArc(double x,double y,double radius,double from,double to,double sweep,Point first,Point last,int remaining){
+        int size=pathSize();
+        double count=Math.max(1,Math.ceil(Math.abs(sweep)/90));
+        // Reserve both a possible moveto after closepath and a connector.
+        if(count>Integer.MAX_VALUE-size-2)throw new PathLimit();
+        if(count>remaining)throw new IllegalArgumentException("execution limit");
+        int n=(int)count;
+        double step=sweep/n,handle=radius*(4.0/3*Math.tan(Math.toRadians(step)/4));
+        Point direction=radial(from);
+        boolean tangent=first!=null;
+        if(!tangent)first=new Point(x+radius*direction.x(),y+radius*direction.y());
+        Point oldCurrent=current,oldStart=start;
+        try{
+            if(current==null)move(first.x(),first.y());
+            else if(!tangent||!current.equals(point(first.x(),first.y())))line(first.x(),first.y());
+            for(int i=1;i<=n;i++){
+                tick.run();
+                Point next=radial(i==n?to:from+i*step);
+                Point end=i==n&&tangent?last:new Point(x+radius*next.x(),y+radius*next.y());
+                curve(first.x()-handle*direction.y(),first.y()+handle*direction.x(),
+                        end.x()+handle*next.y(),end.y()-handle*next.x(),end.x(),end.y());
+                first=end;
+                direction=next;
+            }
+        }catch(IllegalArgumentException ex){
+            // A later control point can exceed setbbox or overflow the CTM.
+            if(packed!=null)packed.truncate(size);
+            else path.subList(size,path.size()).clear();
+            current=oldCurrent;start=oldStart;
+            throw ex;
+        }
+    }
+    void close() {
+        if(current==null||profile!=LanguageLevel.COMPATIBILITY&&endsInClose())return;
+        if(packed==null)path.add(new Close());else packed.close();
+        current=start;
+    }
+    void clear() {clearPath();protectedPath=false;current=null;start=null;declaredBounds=null;constraint=null;}
     List<Segment> rectangles(double[] values) {
         var result=new ArrayList<Segment>();
         for(int i=0;i<values.length;i+=4) {
@@ -431,8 +554,12 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
         var segments=rectangles(values);
         if(!nullDevice&&!colors.noInk&&suppressPaint==0&&!segments.isEmpty()){draw(new Drawing(segments,paint,paintColor(),width,matrix,miterLimit,lineCap,lineJoin,dash,dashOffset,clip,null,null,paintInk(),colors.threshold),false);}
     }
-    void clipSave(){if(clipSaves.size()>=128)throw new IllegalArgumentException("limitcheck: clip stack");clipSaves.add(new ClipSlot(clip));}
-    void clipRestore(){if(!clipSaves.isEmpty())clip=clipSaves.removeLast().value();}
+    void clipSave(){if(clipSaves.size()>=128)throw new IllegalArgumentException("limitcheck: clip stack");clipSaves.add(new ClipSlot(clip,protectedClip));}
+    void clipRestore(){
+        if(clipSaves.isEmpty())return;
+        var savedClip=clipSaves.removeLast();
+        clip=savedClip.value();protectedClip=savedClip.protectedClip();
+    }
     void nullDevice(){nullDevice=true;clear();initGraphics();}
     boolean strokeAdjust(){return strokeAdjust;}
     void strokeAdjust(boolean value){strokeAdjust=value;}
@@ -449,7 +576,10 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
         constraint=bounds.union(constraint);
         declaredBounds=bounds.union(declaredBounds);
     }
-    void clip(boolean evenOdd) {clipPath(packed==null?path:packed.snapshot(),evenOdd);}
+    void clip(boolean evenOdd) {
+        clipPath(packed==null?path:packed.snapshot(),evenOdd);
+        protectedClip|=protectedPath;
+    }
     void clipPath(List<Segment> segments,boolean evenOdd) {clipPath(segments,evenOdd,false);}
     private void clipPath(List<Segment> segments,boolean evenOdd,boolean stencil) {
         int depth=0;

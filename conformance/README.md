@@ -40,9 +40,10 @@ execution continue to apply in every mode.
 | [Coordinate systems and matrices](transformations.md) | 16 | 48 |
 | [Types, conversions and random numbers](conversions.md) | 11 | 33 |
 | [Control flow and execution](control-flow.md) | 9 | 27 |
-| Total | 132 | 386 |
+| [Path construction and inspection](path-construction.md) | 15 | 44 |
+| Total | 147 | 430 |
 
-The reviews cover 386 of 1,104 matrix rows within the documented host
+The reviews cover 430 of 1,104 matrix rows within the documented host
 limits. A feature group can remain open even after review of individual
 operators. Row counts do not measure the fraction of the language implemented.
 
@@ -68,9 +69,9 @@ Use a hex string for arbitrary bytes. No external fonts or files are needed.
 
 | LanguageLevel | Positive | Expected error | Graphics | Total runs per engine |
 | --- | ---: | ---: | ---: | ---: |
-| 1 | 518 | 535 | 10 | 1,063 |
-| 2 | 675 | 620 | 17 | 1,312 |
-| 3 | 693 | 627 | 21 | 1,341 |
+| 1 | 590 | 597 | 17 | 1,204 |
+| 2 | 765 | 702 | 25 | 1,492 |
+| 3 | 783 | 709 | 29 | 1,521 |
 
 A predicate must leave exactly one
 Boolean true. A negative case uses stopped and checks the expected error name.
@@ -78,7 +79,7 @@ An unrelated exception fails the test. Graphics cases specify interior pixels
 as x,y,AARRGGBB on a transparent 20 × 20 page, counting from the upper left.
 They cover winding rules, transforms, clipping, color, masks, image decoding,
 form bounds, tile repetition, axial shading, page procedures and
-nested color palettes. They do not measure edge
+nested color palettes, subpaths and arc direction. They do not measure edge
 coverage or overall document accuracy.
 
 ### Run locally and in CI
@@ -114,7 +115,7 @@ local Ghostscript process with no display. It prints a TSV report and keeps
 differences visible. Use a trusted checkout. The command needs an installed
 `gs` and is independent of the product and its dependencies.
 
-Ghostscript 10.05.1 matched 1,286 of 1,320 Level 3 predicates. The 34
+Ghostscript 10.05.1 matched 1,458 of 1,492 Level 3 predicates. The 34
 differences fall into these groups.
 
 | Cases | What differs |

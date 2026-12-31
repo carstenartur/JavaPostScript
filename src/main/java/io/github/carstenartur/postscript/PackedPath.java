@@ -41,6 +41,10 @@ final class PackedPath extends AbstractList<Segment> implements RandomAccess {
         }
         public void close(){append((byte)3,0);}
         int size(){return size;}
+        void truncate(int length){
+            if(length<size){used=offsets[length];size=length;}
+        }
+        boolean endsInClose(){return size>0&&kinds[size-1]==3;}
         void clear(){
             if(kinds.length>4096){kinds=new byte[16];offsets=new int[16];}
             if(coordinates.length>24576)coordinates=new double[32];
