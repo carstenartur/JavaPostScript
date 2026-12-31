@@ -29,3 +29,10 @@
   #profileMemory>div,.profileTables{padding-inline:9px}
   #profileReport td button{padding-inline:4px}
 }
+#profileCharts{margin:12px 16px;min-width:0}
+#profileCharts summary{cursor:pointer;background:#eef5f1;color:#075d51;font-weight:600;padding:12px}
+#profileCharts select{max-width:100%;min-width:0}
+#profileChartTarget{flex:1 1 190px}
+#profileCharts>div:not(.tools){overflow:auto;max-height:55vh}
+#profileChart{cursor:pointer;width:100%;min-width:460px;max-width:960px;height:auto}
+#profileCharts p{margin:8px 0}

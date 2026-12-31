@@ -61,3 +61,19 @@ support explicit opt-in markers on same-repository pull requests.
 The [desktop checks](integration/desktop/README.md) run on opening a
 marked pull request. Ordinary CI and quality checks have separate triggers.
 A skipped workflow provides no validation evidence.
+
+## SpotBugs and print profiles
+
+The quality profile runs SpotBugs at maximum effort and low threshold.
+`scripts/spotbugs-print.xml` scopes two false positives to the exact method
+signatures in the shared document core. `ProductionProfileTest` exercises
+both contracts.
+
+- `Preflight.accept` tests parity only on positive one-based side numbers.
+  `PrintJob.Side` rejects zero and negative values before the test.
+- `SheetPlan.Builder.place` pairs sides only when their declared stock sizes
+  match exactly. It rejects nonpositive and nonfinite sizes first. Even a
+  one-ULP difference in either axis starts a new sheet.
+
+Recheck these entries when updating the shared core and remove an entry
+if its corresponding expression changes or SpotBugs stops reporting it.

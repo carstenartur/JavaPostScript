@@ -40,8 +40,10 @@ PostScript is executable input. [Isolate untrusted jobs](SECURITY.md).
 [Fiji and ImageJ](java-postscript-imageio/README.md#imagej-1x-and-fiji).
 
 [Open Print jobs](https://carstenartur.github.io/JavaPostScript/jobs.html)
-to navigate a large PS file, find color and blank sides, inspect preflight
-findings and estimate costs. The [Java API and CLI](docs/print-analysis.md)
+to search printed text, compare complete jobs, review duplex sheets,
+locate traces of color and estimate ink and costs. The
+[batch review guide](docs/print-analysis.md#review-a-batch-in-the-viewer)
+covers layout variations, resources and timings. The [Java API and CLI](docs/print-analysis.md)
 also compare entire PS and AFP jobs and report native PostScript ink plates.
 See [profiling and graphical breakpoints](demo/PROFILING.md) for tracing
 a drawing back to the program.

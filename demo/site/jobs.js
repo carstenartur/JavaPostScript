@@ -1,6 +1,13 @@
+import {checks} from './profile-check.js';
 import {summary,describe} from './job-report.js';
+import {sheetView} from './sheet-view.js';
+import {textTools} from './text-tools.js';
+import {timingView} from './timing-view.js';
+import {formView} from './form-view.js';
+import {pressView} from './press-view.js';
 import {contents} from './contents.js';
 import {scanJob} from './job-scan.js';
+import {comparisonPanel, isManifest} from './compare-job.js';
 import {pageCache} from './page-cache.js';
 const $ = id => document.getElementById(id);
 const sizes = {A4:[595,842],Letter:[612,792],A3:[842,1191]};
@@ -11,6 +18,12 @@ const tree = contents(number => {
   show(number);
 });
 const paper = $('paper');
+const sheets = sheetView($('sheetView'),show);
+const textSearch = textTools($('textTools'),show,paper);
+const timings = timingView($('timingView'),show);
+const forms = formView($('formView'),show,paper);
+const preflight = checks($('profileCheck'),show);
+const press = pressView(show,alternate,isolate,()=>({original,current,file}));
 const status = $('jobStatus');
 const example = new File([`%!PS-Adobe-3.0
 %%Title: Field notes
@@ -51,12 +64,19 @@ const progress = $('scanStatus');
 function controls(busy, updateNumber = true) {
   previewBusy = busy;
   tree.update(current,last,busy);
+  sheets.select(current,busy);
+  textSearch.busy(busy);
+  press.select(current,busy);
+  preflight.busy(busy);
+  forms.select(current,busy);
+  timings.select(current,busy);
   $('preview').disabled = busy || !file;
   $('scan').disabled = busy || !file || !!cancelScan;
   $('stop').disabled = !busy && !cancelScan;
   for (const button of $('issues').querySelectorAll('button')) button.disabled = busy;
   $('second').disabled = busy;
-  $('compare').disabled = busy || !current || !$('second').files.length;
+  $('compare').disabled = busy || !current || !$('second').files.length || isManifest($('second').files[0]);
+  comparison.controls(busy || !current);
   $('remove').disabled = busy || !$('second').files.length;
   $('previous').disabled = busy || current <= 1;
   $('next').disabled = busy || !current || current >= (last ?? 10000);
@@ -99,6 +119,12 @@ function finishScan(result,error) {
     pages = result;
     last = result.length;
     summary(pages);
+    sheets.load(pages);
+    textSearch.load(pages);
+    press.load(pages);
+    preflight.load(pages);
+    forms.load(pages);
+    timings.load(pages);
   }
   tree.report(pages,last);
   details();
@@ -143,6 +169,12 @@ function open(input, auto = false) {
   cache = pageCache();
   runtime = undefined;
   tree.reset();
+  sheets.load();
+  textSearch.reset();
+  press.load();
+  preflight.load();
+  forms.load();
+  timings.load();
   pages = undefined;
   summary();
   describe();
@@ -150,6 +182,9 @@ function open(input, auto = false) {
   current = 0;
   last = undefined;
   original = undefined;
+  comparison.reset();
+  $('pairTolerance').value='0';
+  $('ignoreBoxes').value='';
   $('second').value = '';
   $('alternate').hidden = true;
   paper.hidden = true;
@@ -172,6 +207,7 @@ function display(number, {image,analysis}, cached) {
   if (paper.width !== image.width) paper.width = image.width;
   if (paper.height !== image.height) paper.height = image.height;
   original = image;
+  sheets.remember(number,image);
   paper.getContext('2d').putImageData(image, 0, 0);
   paper.setAttribute('aria-label','Output page ' + current);
   $('empty').hidden = true;
@@ -180,6 +216,7 @@ function display(number, {image,analysis}, cached) {
   status.textContent = 'Page ' + current + ' · ' + image.width + ' × ' + image.height +
     ' pt · 72 dpi' + (cached ? ' · Cached' : '');
   controls(false);
+  textSearch.display(number);
 }
 function show(number) {
   const page = cache.get(number);
@@ -193,12 +230,16 @@ function restore() {
   paper.getContext('2d').putImageData(original,0,0);
   paper.setAttribute('aria-label','Output page ' + current);
   status.textContent = 'Page ' + current;
+  textSearch.display(current);
+  forms.select(current,previewBusy);
 }
 function isolate(operation) {
   if (operation < 0) return restore();
   request({number:current,operation});
 }
 function alternate(image, label) {
+  textSearch.hide();
+  forms.hide();
   $('alternate').hidden = false;
   $('mode').textContent = label;
   paper.getContext('2d').putImageData(image,0,0);
@@ -286,9 +327,10 @@ $('clearFont').onclick = () => {
   if (file) open(file);
 };
 $('original').onclick = restore;
+const comparison = comparisonPanel(() => ({...settings(),file,runtime}));
 $('compare').onclick = () => request({number:current,compare:true});
-$('second').onchange = () => { restore(); controls(false); };
-$('remove').onclick = () => { $('second').value = ''; restore(); controls(false); };
+$('second').onchange = () => { comparison.reset(); restore(); controls(false); };
+$('remove').onclick = () => { comparison.reset(); $('second').value = ''; restore(); controls(false); };
 $('scan').onclick = startScan;
 $('preview').onclick = () => show(current || 1);
 $('stop').onclick = () => {

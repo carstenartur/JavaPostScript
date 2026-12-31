@@ -3,7 +3,7 @@ const appearance = {COLOR:'Color', GRAY:'Gray', BLANK:'Blank'};
 const ratio = value => value > 0 && value < .0001 ? '<0.01%' : (100*value).toFixed(2) + '%';
 // Integer microeuros keep fractional cent rates exact over all sets.
 // Round only the final invoice total, with a half cent rounding up.
-function money(micros) {
+export function money(micros) {
   const cents = (micros + 5000n) / 10000n;
   return '€' + (cents / 100n).toLocaleString('en-IE') + '.' + String(cents % 100n).padStart(2,'0');
 }

@@ -1,0 +1,9 @@
+#sheetView>div{padding:0 12px 12px;font-size:14px;overflow-wrap:anywhere}
+#sheetView .sheet-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#sheetView .sheet-pair button{display:grid;align-content:center;justify-items:center;gap:6px;min-height:84px;padding:6px;font-size:14px}
+#sheetView button[aria-current]{background:#e5f5ec;box-shadow:inset 0 0 0 2px #006957}
+#sheetView canvas{max-width:100%;height:auto;max-height:120px;object-fit:contain}
+#sheetView .sheet-tumble canvas{transform:rotate(180deg)}
+#sheetView .sheet-turn{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0}
+#sheetView .sheet-turn button{padding:4px 8px;flex:auto;font-size:14px}
+#sheetView input{display:block;width:100%;margin-top:5px}

@@ -43,21 +43,27 @@ public final class PostScriptAnalysis {
                 coverage,side.interpretationNanos(),side.rasterNanos(),issues);
     }
 
-    private static PrintJob.Side plates(PostScriptPage page, PrintJob.Side side, int dpi) {
+    static java.util.Set<String> plateNames(PostScriptPage page) {
         var names=new LinkedHashSet<>(List.of("Cyan","Magenta","Yellow","Black"));
         for (var mark:page.model().drawings()) {
             var ink=mark.ink();
-            if (ink==null || mark.shading()!=null) return fallback(side);
+            if (ink==null || mark.shading()!=null) return java.util.Set.of();
             if (ink.spot()!=null) {
                 for (String name:ink.spot().names()) {
-                    if (name.isEmpty()) return fallback(side);
+                    if (name.isEmpty()) return java.util.Set.of();
                     if (!name.equals("All") && !name.equals("None")) names.add(name);
-                    if (names.size()>32 || name.length()>128) return fallback(side);
+                    if (names.size()>32 || name.length()>128) return java.util.Set.of();
                 }
             }
             if (mark.raster()!=null && mark.raster().format()!=RasterImage.Format.MASK8
-                    && mark.raster().format()!=RasterImage.Format.CMYK8) return fallback(side);
+                    && mark.raster().format()!=RasterImage.Format.CMYK8) return java.util.Set.of();
         }
+        return java.util.Collections.unmodifiableSet(names);
+    }
+
+    private static PrintJob.Side plates(PostScriptPage page, PrintJob.Side side, int dpi) {
+        var names=plateNames(page);
+        if (names.isEmpty()) return fallback(side);
         var values=new LinkedHashMap<String,Double>();
         var viewport=new Viewport(0,0,page.width(),page.height());
         double scale=dpi/72.0;

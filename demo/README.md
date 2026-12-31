@@ -224,6 +224,27 @@ Use trusted examples only. Each request has a 5-second worker timeout and
 a 100,000-unit interpreter budget. Programs can still exhaust browser memory.
 Edits stop playback and clear previous results.
 
+### Compare debugger frames
+
+1. Enable **Debug** and open **Frame history**. Step through **Stack lab**
+   or run to a breakpoint, then choose two recorded pauses. The slider
+   selects the second frame. Select a first frame to keep that baseline
+   while you step. Differences show the top 16 operands, procedure calls,
+   dictionary entries by stack position, line width, RGB and CTM.
+2. **Track pixel** lets you click a point in the preview. Each swatch
+   samples the white-backed SVG at that point in a recorded frame. Choose
+   a swatch to compare its frame. Skipped instructions between pauses have
+   no sample. The displayed RGB reflects browser rasterization.
+3. **Show next instruction** selects the target frame's next token.
+   **Replay selected step** runs the source again at that step. Timing or
+   other non-deterministic inputs can change the result. With **Inspect
+   drawings** enabled before recording, **Inspect current paint** looks up
+   the tracked point's drawing and source chain in the live render.
+4. **Clear history**, editing, restarting and changing modes discard the
+   local snapshots. Up to 48 pauses are retained, fewer for large previews.
+   The comparison uses the debugger's displayed values, which can be
+   shortened or restricted. Large comparisons show up to 200 rows.
+
 ## Profile a program
 
 See [timing, procedure calls and graphical breakpoints](PROFILING.md)

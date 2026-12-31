@@ -1,3 +1,9 @@
+import {testPress} from './press-view.test.mjs';
+import {testForms} from './form-view.test.mjs';
+import {testJobComparison} from './compare-job.test.mjs';
+import {testTextTools} from './text-tools.test.mjs';
+import {testSheetView} from './sheet-view.test.mjs';
+import {testFrameHistory} from './frame-history.test.mjs';
 import {testJobs} from "./jobs.test.mjs";
 import {testLessons} from './lessons.test.mjs';
 import { chromium } from '../browser/node_modules/playwright/index.mjs';
@@ -80,6 +86,7 @@ try {
     assert.deepEqual(await page.locator('#stack li').allTextContents(), ['72.0']);
     assert.match(await page.locator('#bindings').innerText(), /side = 144/);
     await page.locator('img').evaluate(img => img.decode());
+    await testFrameHistory(page,waitFor);
     console.log('Debug replay passed', engine);
   }
   // CRLF and non-UTF-8 input must keep source offsets aligned with the editor.
@@ -247,6 +254,11 @@ try {
   for (const engine of ['js','wasm']) await testProfile(browser,process.argv[2],engine);
   await testLessons(browser,process.argv[2]);
   await testJobs(page,process.argv[2]);
+  await testJobComparison(page);
+  await testForms(page);
+  await testPress(page);
+  await testSheetView(page);
+  await testTextTools(page,process.argv[2]);
 } finally {
   await browser.close();
 }

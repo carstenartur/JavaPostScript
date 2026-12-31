@@ -155,5 +155,5 @@ export function drawingTools({image,view,source,viewport,request,jump,reveal}) {
   get('beforeDrawing').onclick = () => jump(selected.step);
   get('afterDrawing').onclick = () => jump(selected.afterStep);
   get('clearDrawing').onclick = () => clear();
-  return {reset};
+  return {reset, atPoint:point => query({point})};
 }

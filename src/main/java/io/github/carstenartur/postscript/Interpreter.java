@@ -362,6 +362,10 @@ public final class Interpreter {
 
     /** Optional mapped text in paint order. Unknown encodings invalidate extraction for the page. */
     public interface AnalysisSink extends StructuredSink {
+        default boolean locateText() { return false; }
+        default void runStart(int drawing) {}
+        default void font(String name,boolean substitute,int mapped,int missing) {}
+        default void paintOrigin(int drawing,int offset) {}
         void resource(String type,String label);
         void erased();
     }
@@ -570,6 +574,7 @@ public final class Interpreter {
             cursor.consumeTokenSeparator();
             if(debug!=null)state.before(item,debug.source==cursor?token.offset():-1);
             try {
+                if (depth==0 && state.graphics.auditing()) state.graphics.sourceOffset=token.offset();
                 state.runSingle(item,depth);
                 if(job!=null && job.selected!=null)return;
             }
@@ -1315,6 +1320,11 @@ public final class Interpreter {
             if(graphics.collectText())graphics.unknownText();
             if(currentFont==null)throw error("invalidfont");
             auditTextFont();
+            var sink=graphics.fontSink();
+            if (sink!=null) {
+                int missing=HostGlyphs.text(name.text())==null ? 1 : 0;
+                inspectFont(sink,1-missing,missing);
+            }
             if(number(currentFont.get("FontType"))==42){
                 paintSingleGlyph(trueTypeGlyph(name,true),depth);return;
             }
@@ -1436,10 +1446,51 @@ public final class Interpreter {
             Request request = substitutions.get(face.text());
             return request != null && request.font() == source ? request.label() : null;
         }
+        // A mapping gap means no reliable Unicode label, even when a glyph paints.
+        private void inspectFont(AnalysisSink sink,int mapped,int missing) {
+            if (noAccessObjects.contains(currentFont) || executeOnlyObjects.contains(currentFont)) return;
+            String name=currentFont.get("FontName") instanceof Name face ? face.text() : "(unnamed)";
+            String label=substitution(currentFont);
+            sink.font(label==null ? name : label,label!=null,mapped,missing);
+        }
+        private void displayedText(int type,String text) {
+            boolean collect=graphics.collectText();
+            var sink=graphics.fontSink();
+            if (!collect && sink==null) return;
+            int missing=0;
+            if ((type==1 || type==42) && !currentFont.containsKey("__CIDGlyph")
+                    && currentFont.get("Encoding") instanceof List<?> codes) {
+                var mapped=new StringBuilder();
+                for (int i=0;i<text.length();i++) {
+                    int code=text.charAt(i);
+                    String value=code<codes.size() && codes.get(code) instanceof Name key
+                            ? HostGlyphs.text(key.text()) : null;
+                    if (value==null) {
+                        if (collect) graphics.unknownText();
+                        if (sink==null) return;
+                        missing++;
+                        collect=false;
+                    } else if (collect) mapped.append(value);
+                }
+                if (collect) graphics.textRun(mapped.toString());
+            } else {
+                if (collect) graphics.unknownText();
+                missing=text.length();
+            }
+            if (sink!=null && !text.isEmpty()) inspectFont(sink,text.length()-missing,missing);
+        }
+
         private void auditTextFont() {
             if (!graphics.auditing() || noAccessObjects.contains(currentFont)
                     || executeOnlyObjects.contains(currentFont)) return;
             if (currentFont.get("FontName") instanceof Name face) graphics.resource("font",face.text());
+            if (currentFont.get("FontType") instanceof Number kind && kind.intValue()==1
+                    && currentFont.get("FontMatrix") instanceof List<?> values && values.size()==6
+                    && values.get(2) instanceof Number x && values.get(3) instanceof Number y) {
+                var m=graphics.matrix();
+                graphics.resource("font-size-pt",Double.toString(1000*Math.hypot(
+                        m.a()*x.doubleValue()+m.c()*y.doubleValue(),m.b()*x.doubleValue()+m.d()*y.doubleValue())));
+            }
             String label = substitution(currentFont);
             if (label != null) graphics.resource("substitution",label);
         }
@@ -2605,20 +2656,7 @@ public final class Interpreter {
                         }}finally{rootFont=previousRoot;}return;
                     }
                     if (!text.isEmpty()) auditTextFont();
-                    if(graphics.collectText()) {
-                        if((type==1 || type==42) && !currentFont.containsKey("__CIDGlyph")
-                                && currentFont.get("Encoding") instanceof List<?> codes) {
-                            var mapped=new StringBuilder();
-                            for(int i=0;i<text.length();i++){
-                                int code=text.charAt(i);
-                                String value=code<codes.size() && codes.get(code) instanceof Name key
-                                        ?HostGlyphs.text(key.text()):null;
-                                if(value==null){graphics.unknownText();break;}
-                                mapped.append(value);
-                            }
-                            if(graphics.collectText())graphics.textRun(mapped.toString());
-                        }else graphics.unknownText();
-                    }
+                    displayedText(type,text);
                     if(type==1&&fontMetrics.individualGlyphs()&&!graphics.patternSpace()){
                         String family=type1Name(type);
                         var program=nativeFont();

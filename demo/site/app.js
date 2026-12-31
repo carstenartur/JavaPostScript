@@ -3,6 +3,7 @@ import {documentSource, readProgram} from './source.js';
 import { editor } from "./highlight.js";
 import {editorTools} from './editor-tools.js';
 import {drawingTools,paintPicker} from './drawings.js';
+import {frameHistory} from './frame-history.js';
 const examples = [
 `% Orbit — rotate a Bézier curve
 240 240 translate
@@ -147,6 +148,12 @@ const drawings = drawingTools({image,view,reveal,source:() => program,viewport,r
     seek(step);
   }
 });
+const historyPanel = frameHistory({
+  image, viewport, pause,
+  replay:step => { pause(); seek(step); },
+  inspect:point => drawings.atPoint(point),
+  reveal:offset => view.reveal(offset,undefined,!matchMedia('(pointer: coarse)').matches)
+});
 function queryDrawing(query,receive) {
   if (busy || !trace.checked || !worker) return;
   pause();
@@ -219,6 +226,7 @@ function inspectStacks(data) {
 function buttons() {
   const end = frame && (!frame.next || frame.failure);
   picker.enable(!busy);
+  historyPanel.enable(!busy,trace.checked);
   for (const id of ['step', 'until', 'continue']) byId(id).disabled = busy || playing || !!end;
   byId('back').disabled = busy || playing || !frame?.step;
   play.disabled = !playing && (busy || !!end);
@@ -245,6 +253,7 @@ function removePreview() {
   save.removeAttribute('href');
 }
 function clear() {
+  historyPanel.clear();
   stop();
   removePreview();
   reports?.clear();
@@ -276,6 +285,7 @@ function numbers(text) {
 function inspect(data) {
   data.offset = program.toEditor(data.offset);
   frame = data;
+  historyPanel.capture(data,program);
   view.focus(data.offset);
   if (data.offset >= 0) reveal(program.raw,program.toSource(data.offset));
   const line = data.offset < 0 ? '' : ' · Line ' + program.line(data.offset);
@@ -439,7 +449,7 @@ run.onclick = () => {
 };
 function debugControls() {
   document.body.classList.toggle('debugging', debug.checked);
-  for (const id of ['controls','inspector','guide']) byId(id).hidden = !debug.checked;
+  for (const id of ['controls','inspector','guide','timeline']) byId(id).hidden = !debug.checked;
   showStops();
   run.textContent = debug.checked ? 'Run to end' : '▶ Render';
   byId('drawingTools').hidden = !trace.checked;

@@ -3,6 +3,8 @@
 Open [the playground](https://carstenartur.github.io/JavaPostScript/), enable
 **Profile**, choose **Profile lab** and scroll to **Execution profile**.
 
+[Flame graph, memory timeline, object heatmap and scan comparison](PERFORMANCE.md)
+
 ## Follow a cost to the source
 
 Sort **Source lines** by **Most time** or **Most work** and select a line.

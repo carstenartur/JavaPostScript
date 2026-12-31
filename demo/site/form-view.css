@@ -1,0 +1,13 @@
+#formView{border-top:1px solid #dee4df;overflow-wrap:anywhere}
+#formView :is(label,p,div){display:block;font-size:14px;margin:10px 14px}
+#formView label[hidden]{display:none}
+#formView select{display:block;width:100%;margin:4px 0}
+#formView div{display:flex;flex-wrap:wrap;gap:6px}
+#formView button{flex:1;padding:6px;font-size:14px}
+#formView span{display:inline-block;margin:2px 6px 2px 0;border-radius:4px;padding:2px 5px}
+#formView span:nth-child(1){background:#00756e40}
+#formView span:nth-child(2){background:#d384003f}
+#formView span:nth-child(3){background:#ce155948;outline:1px solid #a60040}
+#desk #paper,#formHighlight{grid-area:1/1}
+#formHighlight{pointer-events:none;max-height:max(42vh,calc(100dvh - 26rem));max-width:100%;width:auto;height:auto;min-width:0}
+@media(max-width:720px){#formHighlight{max-height:55vh}}

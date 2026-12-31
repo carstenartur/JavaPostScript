@@ -28,7 +28,23 @@ final class ProfileOutput {
                 .append(",\"truncated\":").append(profile.truncated())
                 .append(",\"reason\":");
         quote(out, profile.reason());
-        out.append(",\"lines\":[");
+        out.append(",\"pathsTruncated\":").append(profile.pathsTruncated()).append(",\"paths\":[");
+        for (int i=0; i<profile.paths().size(); i++) {
+            var path=profile.paths().get(i);
+            if (i>0) out.append(',');
+            out.append('[').append(path.parent()).append(',').append(path.procedure()).append(',')
+                    .append(path.selfWork()).append(',').append(path.selfNanos()).append(']');
+        }
+        out.append("],\"timeline\":[");
+        for (int i=0; i<profile.timeline().size(); i++) {
+            var point=profile.timeline().get(i);
+            if (i>0) out.append(',');
+            out.append('[').append(point.work()).append(',').append(point.vm()).append(',')
+                    .append(point.offset()).append(']');
+        }
+        out.append("],\"objects\":[");
+        ProfileBoxes.append(out, profile);
+        out.append("],\"lines\":[");
         boolean comma = false;
         for (var line : profile.lines()) {
             if (comma) out.append(',');

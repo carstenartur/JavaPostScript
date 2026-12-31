@@ -112,7 +112,7 @@ def inventory(path):
         raise ValueError(path)
     core = component("io.github.carstenartur", "document-core", "0.1.0-alpha.2-SNAPSHOT", "MIT")
     core["externalReferences"] = [{"type": "vcs", "url":
-        "https://github.com/carstenartur/afp/tree/e491b8ed6eac5d40ce5b5323afadb15870ff6127/document-core"}]
+        "https://github.com/carstenartur/afp/tree/84e8609c53a73300676b662baf589a6a6865a600/document-core"}]
     components.append(core)
     owner = interpreter if path.suffix == ".jar" else product
     edges[owner["purl"]].append(core["bom-ref"])

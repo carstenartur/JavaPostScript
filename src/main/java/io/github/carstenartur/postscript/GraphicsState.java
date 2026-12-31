@@ -111,14 +111,16 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
     private final CmykColorTransform cmykTransform;
     private final java.util.function.Consumer<Page> pageSink;
     private final List<String> runs=new ArrayList<>();
+    private final List<Integer> runStarts=new ArrayList<>();
     private boolean unmapped;
     private int units;
     boolean collectText(){return pageSink instanceof Interpreter.StructuredSink && !unmapped &&
             !nullDevice && !colors.noInk && suppressPaint==0;}
-    void unknownText(){unmapped=true;runs.clear();}
+    void unknownText(){unmapped=true;runs.clear();runStarts.clear();}
     void textRun(String value) {
         if(value.isEmpty())return;
         if(runs.size()>=65536 || value.length()>1_000_000-units){unknownText();return;}
+        if (pageSink instanceof Interpreter.AnalysisSink sink && sink.locateText()) runStarts.add(drawings.size());
         runs.add(value);
         units+=value.length();
     }
@@ -148,6 +150,8 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
     void emitPage(){
         for(int n=drawings.size();n>0;n--)tick.run();
         var page=new Page(drawings,device.media()==null?null:device.physicalPageSize(),device.sides());
+        if(pageSink instanceof Interpreter.AnalysisSink sink)
+            for(int start:runStarts)sink.runStart(start);
         if(pageSink instanceof Interpreter.StructuredSink structured)structured.page(page,List.copyOf(runs));
         else if(pageSink==null)pages.add(page);
         else pageSink.accept(page);
@@ -158,12 +162,16 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
     void showPage(int count){if(!nullDevice)emitCopies(count);erasePage();initGraphics();}
     void copyPage(int count){if(nullDevice)return;emitCopies(count);copiedUnchanged=true;}
     boolean auditing() { return pageSink instanceof Interpreter.AnalysisSink; }
+    Interpreter.AnalysisSink fontSink() {
+        return pageSink instanceof Interpreter.AnalysisSink sink && sink.locateText()
+                && !nullDevice && !colors.noInk && suppressPaint==0 ? sink : null;
+    }
     void resource(String type,String label) {
         if (pageSink instanceof Interpreter.AnalysisSink sink) sink.resource(type,label);
     }
     void erasePage(){
         if (pageSink instanceof Interpreter.AnalysisSink sink) sink.erased();
-        drawings.clear();runs.clear();units=0;unmapped=false;copiedUnchanged=false;}
+        drawings.clear();runs.clear();runStarts.clear();units=0;unmapped=false;copiedUnchanged=false;}
     void initClip(){clip=device.media()==null?null:new Clip(devicePath(),false,null);}
     void initGraphics(){
         clear();matrix=defaultMatrix();gray(0);width=1;flatness=1;miterLimit=10;
@@ -378,9 +386,11 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
     void shade(Shading shade){if(!nullDevice&&suppressPaint==0){draw(Drawing.shade(colors.transfer.isIdentity()?shade:new TransferredShading(shade,colors.transfer),clip).withThreshold(colors.threshold),false);}}
     /** Keep all actual emissions in one place. Non-painting operations never reach this hook. */
     void draw(Drawing drawing,boolean usesCurrentPath){
+        if (pageSink instanceof Interpreter.AnalysisSink sink) sink.paintOrigin(drawings.size(),sourceOffset);
         drawings.add(drawing);
         copiedUnchanged=false;
     }
+    int sourceOffset=-1;
     int drawingCount(){return drawings.size();}
     Drawing drawing(int index){return drawings.get(index);}
     int emittedPages(){return emitted;}

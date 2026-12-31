@@ -192,3 +192,124 @@ memory budget. Use repeated, alternating runs for performance claims.
 
 In the JVM CLI, `compare` can process the two independent inputs in parallel.
 Use `--serial` for one reader at a time. Both modes retain page order.
+
+## Review a batch in the viewer
+
+After **Scan job**, open **Color review & ink**. Enter the rates under
+**Estimate cost**. Use the candidate list to visit pages with a small
+colored fraction. Highlight visible marks or preview grayscale. Inspect
+a potential source paint and its byte offset in the outer program.
+A procedure call can generate several marks. The first 16 possible
+sources include rasters, gradients and covered paints. Changing views
+leaves the input and the original preview unchanged.
+
+Select a plate or the heatmap for a local estimate. The chart below it
+shows average estimated ink in output order. Select a bar to jump to
+that page. The current page appears in pink.
+
+- [Search mapped text and group recurring headings](text-search.md)
+- [Review physical sheets and recipient starts](sheet-view.md)
+- [Compare jobs, mask areas and exchange manifests](../demo/COMPARE-JOBS.md)
+- [Inspect repeated forms and variable regions](../demo/RECURRING-FORMS.md)
+- [Inspect resources](resource-audit.md)
+- [Reduce a reproducible interpreter failure](failure-reducer.md)
+
+Edit **Preflight profile** and choose **Save .properties** to reuse the
+rules on the JVM. The browser checks the fixed paper preview. In JVM
+reports the source can request a different paper size. The trace color
+threshold is an advisory rule in both places.
+
+For a standalone build use `CP=target/classes` in the examples below.
+## Production review and CI
+
+Use the same UTF-8 properties file for the AFP and PS providers. The values
+below are examples for A4 at 72 dpi. Omit a rule to disable it. The check
+counts the output sides already present in the input.
+
+```properties
+widthPt=595
+heightPt=842
+minFontPt=6
+minImagePpi=150
+minStrokePt=0.25
+maxInkPercent=175
+maxMarkedPercent=75
+traceColorPercent=0.5
+blank=even-only
+rejectSubstitution=true
+allowedSpots=Varnish,Blue
+addressPixels=58,125,235,82
+gramsPerSquareMetre=4
+```
+
+Save this as `press.properties`. With the providers on the classpath, the
+following commands produce machine-readable JSON.
+
+```sh
+tool=io.github.carstenartur.document.analysis.PrintTool
+java -cp "$CP" "$tool" review afp job.afp --profile press.properties --dpi 72 > review.json
+java -cp "$CP" "$tool" review ps job.ps --profile press.properties --width 595 --height 842 > ps.json
+java -cp "$CP" "$tool" inspect afp job.afp > resources.json
+java -cp "$CP" "$tool" manifest afp job.afp --width 595 --height 842 > comparison.afp.json
+```
+
+In a standalone build, run just the commands for the installed provider.
+Use `review` in a CI shell step after Maven verification or invoke it with
+the Maven Exec plugin's `exec` goal. Exit code 1 means the profile failed.
+Invalid options, input or incomplete execution give a nonzero error code
+and no completed report. Misspelled profile keys are rejected.
+
+- Paper tolerances are half a point on each axis. The blank rule accepts
+  `allow`, `reject` or `even-only`. Even page numbers assume a job that
+  starts on a front and runs duplex without sheet breaks.
+- The minimum measurements apply to reported text sizes, transformed
+  strokes and image placement. A null value means no measurement.
+  Outlines can lose the original font and point size. Type 1 text uses
+  the transformed vertical extent of 1,000 font units.
+- An empty `allowedSpots` value rejects named inks. Omitting the key permits
+  them. Use exact names separated by commas. Truncated spot inventories
+  fail an active palette rule.
+- The address rectangle is x, y, width, height in pixels measured from
+  the top left. It must fit the page and contain a visible mark. Change
+  it with the resolution. A printed border can satisfy this check.
+  Verify recipient values separately with barcode readback.
+- `review` uses the RGB preview. It measures the largest combined ink
+  estimate at a single pixel after assigning the neutral component to
+  black. The maximum possible estimate is 200%. For a mass estimate enter
+  the measured grams for one square metre of a solid plate on the target
+  device. All four estimated plates share that factor. Uncalibrated mass
+  stays null. Actual separations, overprint, device screening and cleaning
+  losses can change consumption. Use native separations where available.
+- Visible color candidates have a positive colored fraction up to the
+  configured percentage. Bounds and masks use top-left pixels. Manifests
+  contain ordered SHA-256 fingerprints of opaque RGBA pages in a fixed
+  72 dpi viewport. Add `--ignore 10,20,80,40` for a white exclusion box.
+  Use the same dimensions and ordered exclusions in the browser. Different
+  rendering engines may produce different pixels.
+
+## Proof process and named plates on the JVM
+
+For explicit ink jobs such as `benchmarks/plate-overprint.ps`, use
+`PlateProof.render` from the render package with the current
+`PostScriptPage`. The output callback receives one grayscale image for
+each ink. Keep generated filenames independent of untrusted ink names.
+Here the caller supplies `directory`, a new, empty output directory.
+
+```java
+var sequence = new java.util.concurrent.atomic.AtomicInteger();
+var heat = new java.util.concurrent.atomic.AtomicReference<java.awt.image.BufferedImage>();
+var proof = PlateProof.render(page, 144, 280, Map.of("Cyan", 4.5, "Varnish", 3.2),
+    (name, image) -> javax.imageio.ImageIO.write(image, "PNG",
+        directory.resolve("plate-" + sequence.incrementAndGet() + ".png").toFile()), heat::set);
+javax.imageio.ImageIO.write(heat.get(), "PNG", directory.resolve("total.png").toFile());
+System.out.println(proof.peakPercent());
+System.out.println(proof.grams());
+```
+
+The gray map represents combined coverage from white at zero to black at
+400%. Pink marks pixels above the selected limit including spot inks.
+The summary reports the unclamped peak and number of excess pixels.
+Only colorants with a supplied rate in grams per square metre receive
+a mass estimate. Use device measurements for production. The same
+native restrictions as `--plates` apply. If the method fails, discard
+partial outputs. It never substitutes a screen estimate.

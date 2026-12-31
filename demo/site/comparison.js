@@ -37,13 +37,14 @@ export function summarize({engine,step,viewport,report}) {
     total += count;
   }
   const metrics = {
-    Steps:step, 'Work units':report.work, 'Drawings':report.drawings,
+    Steps:step, 'Replay time (ns)':report.elapsedNanos, 'Work units':report.work, 'Drawings':report.drawings,
     'Local VM units':report.localVm, 'Global VM units':report.globalVm,
     'Peak VM units':report.peakVm, 'Peak stack':report.peakStack,
     'Glyph cache (B)':report.glyphBytes, 'Path cache (B)':report.pathBytes,
     'SVG (B)':report.svgBytes, 'Distinct resources':uses.size, 'Resource operations':total
   };
-  return {engine,viewport:{...viewport},metrics,uses,truncated:report.truncated};
+  const costs=new Map((report.lines ?? []).map(row=>[row.line,row.work]));
+  return {engine,viewport:{...viewport},metrics,uses,costs,truncated:report.truncated};
 }
 
 function node(tag,text,id) {
@@ -124,6 +125,27 @@ function totals(a,b) {
   return table;
 }
 
+export function lineChanges(a,b) {
+  return [...new Set([...a.keys(),...b.keys()])].filter(Boolean).map(number=>({
+    number,delta:(b.get(number) ?? 0)-(a.get(number) ?? 0)
+  })).filter(item=>item.delta).sort((a,b)=>Math.abs(b.delta)-Math.abs(a.delta) || a.number-b.number);
+}
+
+function changes(a,b) {
+  const details=node('details');
+  if (a.truncated || b.truncated) {
+    details.hidden=true;
+    return details;
+  }
+  const lines=lineChanges(a.costs,b.costs);
+  const list=node('ul');
+  for (const {number,delta} of lines.slice(0,20))
+    list.append(node('li','Line '+number+' · '+(delta>0 ? '+' : '')+delta+' work units'));
+  details.append(node('summary','Changed line costs ('+lines.length+')'),
+    node('p','Largest 20 changes by line number. Check for inserted or moved lines. Timing includes profiling overhead.'),list);
+  return details;
+}
+
 function resources(a,b) {
   if (a.truncated || b.truncated) {
     return node('p','Partial profile. Resource counts and changes are unavailable.');
@@ -193,7 +215,7 @@ export function comparison(container) {
       status.textContent = 'Baseline pinned in this tab. Edit your program and complete a new profile.';
     } else {
       status.textContent = baseline.engine === current.engine ? '' : 'The two runs used different engines.';
-      values.append(totals(baseline,current),resources(baseline,current));
+      values.append(totals(baseline,current),changes(baseline,current),resources(baseline,current));
       count.textContent = 'Comparing previews…';
       paint(baseline,current);
     }
