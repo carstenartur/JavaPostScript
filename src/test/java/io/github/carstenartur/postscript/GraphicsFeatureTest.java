@@ -224,7 +224,11 @@ class GraphicsFeatureTest {
             assertEquals(start.x(),curve.second().x());
             var stretched=vm.render("2 1 scale "+path).drawings().getFirst();
             assertEquals(.9,stretched.lineWidth());
-            assertEquals(new GraphicsModel.Point(4.2,3.1),((GraphicsModel.Move)stretched.path().getFirst()).point());
+            assertEquals(GraphicsModel.Paint.FILL,stretched.paint());
+            assertTrue(stretched.path().size()>12);
+            var unadjusted=vm.render("2 1 scale "+path.replace("true","false")).drawings().getFirst();
+            assertEquals(GraphicsModel.Paint.STROKE,unadjusted.paint());
+            assertEquals(new GraphicsModel.Point(4.2,3.1),((GraphicsModel.Move)unadjusted.path().getFirst()).point());
         }
     }
 }

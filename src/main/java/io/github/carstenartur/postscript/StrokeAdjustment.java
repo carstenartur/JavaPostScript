@@ -15,10 +15,20 @@ record StrokeAdjustment(List<Segment> path,double width) {
         return origin+(Math.floor(u-phase+.5)+phase)/scale;
     }
 
+    private static boolean circular(Matrix pen,double sx,double sy){
+        return PsNumbers.equal(sx,sy)&&PsNumbers.equal(pen.a()*pen.c()+pen.b()*pen.d(),0);
+    }
+    static boolean compoundPen(List<Segment> path,Matrix pen){
+        if(path.size()==2&&path.getFirst() instanceof Move&&path.getLast() instanceof Line)return false;
+        double determinant=pen.a()*pen.d()-pen.b()*pen.c();
+        return Math.abs(determinant)>0&&Double.isFinite(determinant)
+                &&!circular(pen,Math.hypot(pen.a(),pen.b()),Math.hypot(pen.c(),pen.d()));
+    }
+
     static StrokeAdjustment fit(List<Segment> path,double width,Matrix pen,Interpreter.RasterDevice raster,Runnable tick){
         double scale=raster.pixelsPerPoint();
         double sx=Math.hypot(pen.a(),pen.b()),sy=Math.hypot(pen.c(),pen.d());
-        if(!PsNumbers.equal(sx,sy)||!PsNumbers.equal(pen.a()*pen.c()+pen.b()*pen.d(),0)){
+        if(!circular(pen,sx,sy)){
             // For a straight centerline the support of an elliptical pen
             // along the device normal n is proportional to |transpose(M)n|.
             // Adjusting width alone leaves the dash metric and CTM intact.

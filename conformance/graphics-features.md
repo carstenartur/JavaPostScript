@@ -26,7 +26,7 @@ physical raster coordinates and ink plates in `GraphicsFeatureTest`.
   one-pixel diagonal from the unadjusted third-pixel width. For single
   straight segments, the width of a nonuniform pen is projected onto
   the device normal. See [raster clip coverage](raster-clip.md) for
-  limitations on compound paths. Vector output retains continuous geometry.
+  mixed widths and dashes on compound paths. Vector output retains continuous geometry.
 - Ordinary and encoded user paths share the same hit tests. Reusing an
   encoded path before, during and after a reflected transform checks that
   caching cannot bind it to an earlier matrix. Truncated encodings and

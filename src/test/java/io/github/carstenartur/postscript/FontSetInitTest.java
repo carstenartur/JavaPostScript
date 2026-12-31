@@ -107,6 +107,49 @@ class FontSetInitTest {
                 vm.executeStreaming("0 setcachelimit "+program));
     }
 
+    private static String predefined(int charset,int count){
+        var bytes=new StringBuilder(fixture().substring(0,69));
+        for(int at:new int[]{22,31}){
+            bytes.setCharAt(at,(char)(139+charset));
+            bytes.setCharAt(at+2,(char)140);
+        }
+        bytes.append((char)0).append((char)count).append((char)1);
+        for(int i=1;i<=count+1;i++)bytes.append((char)i);
+        return bytes.append(String.valueOf((char)14).repeat(count)).toString();
+    }
+
+    @Test void predefinedCharsetPrefixesStopAtTheirExactSizes(){
+        for(int id=0;id<3;id++){
+            int length=new int[]{229,166,87}[id];
+            String last=new String[]{"zcaron","Ydieresissmall","commainferior"}[id];
+            assertEquals(List.of((double)(length-1)),vm.executeStreaming(load(predefined(id,length))
+                    +"/Tri findfont /CharStrings get /"+last+" get"));
+            fails("invalidfont",load(predefined(id,length+1)));
+        }
+    }
+
+    @Test void expertSelectorsPreserveGapsAndReusedLatinIdentifiers(){
+        var expert=CffStandardStrings.charset(1);
+        var subset=CffStandardStrings.charset(2);
+        assertEquals(166,new java.util.HashSet<>(expert).size());
+        assertEquals(87,new java.util.HashSet<>(subset).size());
+        assertTrue(expert.containsAll(subset));
+        var codes=CffStandardStrings.expertEncoding();
+        int slot=1;
+        for(var value:codes){
+            String name=((Interpreter.Name)value).text();
+            if(!name.equals(".notdef"))assertEquals(expert.get(slot++),name);
+        }
+        assertEquals(expert.size(),slot);
+        assertEquals("Asmall",CffStandardStrings.name(274));
+        assertEquals("commainferior",CffStandardStrings.name(346));
+        assertEquals("Ydieresissmall",CffStandardStrings.name(378));
+        assertEquals("Semibold",CffStandardStrings.name(390));
+        assertEquals(List.of(true,true,true,true),vm.executeStreaming(load(predefined(2,3))
+                +"/Tri findfont /Encoding get dup 35 get /.notdef eq exch dup 36 get /dollaroldstyle eq "
+                +"exch dup 87 get /fi eq exch 255 get /Ydieresissmall eq"));
+    }
+
     @Test void rejectsBadDataAndUnsupportedFormats(){
         String data=fixture();
         fails("invalidfont",load("\2"+data.substring(1)));
