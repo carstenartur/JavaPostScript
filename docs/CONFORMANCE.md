@@ -21,7 +21,7 @@ and language-level data.
 
 | Registered names | Partial | Unverified | Verified |
 | ---: | ---: | ---: | ---: |
-| 376 | 66 | 0 | 310 |
+| 376 | 42 | 0 | 334 |
 
 Each verified registry entry has a [review](../conformance/reviews.tsv)
 for every applicable profile. These are project assessments within the
@@ -46,8 +46,8 @@ operand forms and changes in behavior require separate tests.
 
 | Base level in §8.1 | Names | Partial | Unverified | Verified | Dictionary entries |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| 1 | 228 | 41 | 0 | 184 | 3 |
-| 2 | 108 | 16 | 0 | 90 | 2 |
+| 1 | 228 | 23 | 0 | 202 | 3 |
+| 2 | 108 | 10 | 0 | 96 | 2 |
 | 3 | 7 | 0 | 0 | 7 | 0 |
 
 `ConformanceInventoryTest` checks lookup of all 343 names in compiled and
@@ -224,7 +224,7 @@ shared differential predicates.
   and memory limits, VM thresholds, reclamation mode, JobName, the user
   path item limit and glyph cache thresholds. Packed arrays preserve shared read-only storage and type
   under cvx, cvlit and getinterval.
-- Virtual named files support reading, writing, appending and updating
+- [Virtual named files](../conformance/file-operators.md) support reading, writing, appending and updating
   within the [host policy](USER_GUIDE.md#virtual-files). File attributes
   belong to each reference. Aliases share position, close state and VM
   lifetime. Executable filters and named files can supply `currentfile`.

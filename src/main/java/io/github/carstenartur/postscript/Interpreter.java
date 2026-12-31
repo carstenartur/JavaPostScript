@@ -761,6 +761,7 @@ public final class Interpreter {
         final ColorOperators colors=new ColorOperators(this,Interpreter.this);
         final ImageOperators images=new ImageOperators(this,Interpreter.this);
         final StreamOperators streams=new StreamOperators(this,Interpreter.this);
+        final FileOperators files=new FileOperators(this,Interpreter.this);
         final ResourceManager resourceManager=new ResourceManager(this,limit,languageLevel,dctDecoder);
         final CMapOperators cmaps=new CMapOperators(this,limit,Math.min(maxSourceChars,limit),Math.min(maxImagePixels,maxImageSamples),languageLevel);
         final FontManager fontManager=new FontManager(this,languageLevel);
@@ -2116,11 +2117,12 @@ public final class Interpreter {
                 // Its language-visible result is the implicit newpath.
                 case SETTRAPZONE -> graphics.clear();
                 case DEFINERESOURCE, FINDRESOURCE, RESOURCESTATUS, UNDEFINERESOURCE, RESOURCEFORALL -> resourceManager.execute(opcode,depth);
-                case EEXEC, FILTER, CLOSEFILE, CURRENTFILE, READ, READSTRING, READHEXSTRING, FILE, RUN,
+                case EEXEC, FILTER -> streams.execute(opcode,depth);
+                case CLOSEFILE, CURRENTFILE, READ, READSTRING, READHEXSTRING, FILE, RUN,
                         BYTESAVAILABLE, STATUS, FILEPOSITION, SETFILEPOSITION, RESETFILE, TOKEN, READLINE,
                         WRITE, WRITESTRING, PRINT,
                         WRITEHEXSTRING, STACK, PSTACK, PRINT_VALUE, PRINT_LITERAL, DELETEFILE,
-                        RENAMEFILE, FILENAMEFORALL, FLUSHFILE, FLUSH -> streams.execute(opcode,depth);
+                        RENAMEFILE, FILENAMEFORALL, FLUSHFILE, FLUSH -> files.execute(opcode,depth);
                 case SYSTEMDICT, STATUSDICT, ISOLATIN1ENCODING, GLOBALDICT, USERDICT, KNOWN, WHERE, UNDEF,
                         STORE, LOAD, DICT_OPEN, DICT_CLOSE, ARRAY_CLOSE -> lookupOperator(opcode);
                 case STRING, ARRAY, ALOAD, ASTORE, LENGTH, MAXLENGTH, SEARCH, ANCHORSEARCH, GETINTERVAL,

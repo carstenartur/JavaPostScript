@@ -2701,3 +2701,105 @@ settings.setuserparams.length	2,3	positive	/n 110 string def 0 1 109 { n exch 65
 settings.setuserparams.dict-key	2,3	negative	{ << 1 true >> setuserparams } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
 settings.setsystemparams.dict-key	2,3	negative	{ << 1 true >> setsystemparams } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
 settings.setdevparams.dict-key	2,3	negative	{ (%ram%) << 1 true >> setdevparams } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+fileops.file.create	1,2,3	positive	/f (%ram%0) (w) file def f type /filetype eq f closefile
+fileops.file.append	1,2,3	positive	/f (%ram%0) (w) file def f (A) writestring f closefile (%ram%0) (a) file dup 66 write closefile (%ram%0) (r) file 2 string readstring exch (AB) eq and
+fileops.file.missing	1,2,3	negative	{ (%ram%1) (r) file } stopped { clear $error /errorname get /undefinedfilename eq } { false } ifelse
+fileops.file.bad-mode	1,2,3	negative	{ (%ram%0) (q) file } stopped { clear $error /errorname get /invalidfileaccess eq } { false } ifelse
+fileops.file.access	1,2,3	negative	{ (%ram%0) noaccess (r) file } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+fileops.closefile.alias	1,2,3	positive	/f (%ram%0) (w) file def f dup closefile status not
+fileops.closefile.twice	1,2,3	positive	/f (%ram%0) (w) file def f closefile f closefile f status not
+fileops.closefile.type	1,2,3	negative	{ 42 closefile } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+fileops.currentfile.type	1,2,3	positive	currentfile type /filetype eq
+fileops.currentfile.stable	1,2,3	positive	currentfile currentfile eq currentfile xcheck not and
+fileops.currentfile.nested	1,2,3	positive	/f (%ram%0) (w) file def f (currentfile status ) writestring f closefile (%ram%0) run
+fileops.status.open	1,2,3	positive	/f (%ram%0) (w) file def f status f closefile f status not and
+fileops.status.length	2,3	positive	/f (%ram%0) (w) file def f (ABC) writestring f closefile (%ram%0) status { pop pop 3 eq exch pop } { false } ifelse
+fileops.status.missing	2,3	positive	(%ram%1) status not
+fileops.status.mounted	2,3	positive	/f (%ram%0) (w) file def f (A) writestring f closefile (%ram%) << /Mounted false >> setdevparams (%ram%0) status not
+fileops.status.type	1,2,3	negative	{ 1 status } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+fileops.run.code	1,2,3	positive	/f (%ram%0) (w) file def f (12 5 add) writestring f closefile (%ram%0) run 17 eq
+fileops.run.resume	1,2,3	positive	/p currentfile def /f (%ram%0) (w) file def f (currentfile p ne) writestring f closefile (%ram%0) run p currentfile eq and
+fileops.run.missing	1,2,3	negative	{ (%ram%0) run } stopped { clear $error /errorname get /undefinedfilename eq } { false } ifelse
+fileops.read.byte	1,2,3	positive	/f (%ram%0) (w) file def f (ABC) writestring f closefile /f (%ram%0) (r) file def f read exch 65 eq and
+fileops.read.eof	1,2,3	positive	/f (%ram%0) (w) file def f () writestring f closefile /f (%ram%0) (r) file def f read not
+fileops.read.restricted	1,2,3	negative	{ /f (%ram%0) (w) file def f (ABC) writestring f closefile /f (%ram%0) (r) file def f noaccess read } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+fileops.read.filter	2,3	positive	(4142>) /ASCIIHexDecode filter read exch 65 eq and
+fileops.readstring.short	1,2,3	positive	/f (%ram%0) (w) file def f (ABC) writestring f closefile /f (%ram%0) (r) file def f 4 string readstring not exch (ABC) eq and
+fileops.readstring.filled	1,2,3	positive	/f (%ram%0) (w) file def f (ABC) writestring f closefile /f (%ram%0) (r) file def f 3 string readstring exch (ABC) eq and
+fileops.readstring.alias	1,2,3	positive	/f (%ram%0) (w) file def f (ABC) writestring f closefile /f (%ram%0) (r) file def /s (xxx) def f s readstring pop 1 97 put s (AaC) eq
+fileops.readstring.zero	1,2,3	negative	{ /f (%ram%0) (w) file def f (ABC) writestring f closefile /f (%ram%0) (r) file def f 0 string readstring } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
+fileops.readstring.readonly	1,2,3	negative	{ /f (%ram%0) (w) file def f (ABC) writestring f closefile /f (%ram%0) (r) file def f 1 string readonly readstring } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+fileops.readhexstring.ignore	1,2,3	positive	/f (%ram%0) (w) file def f (4?1 6a) writestring f closefile /f (%ram%0) (r) file def f 2 string readhexstring exch (Aj) eq and
+fileops.readhexstring.short	1,2,3	positive	/f (%ram%0) (w) file def f (42) writestring f closefile /f (%ram%0) (r) file def f 2 string readhexstring not exch (B) eq and
+fileops.readhexstring.access	1,2,3	negative	{ /f (%ram%0) (w) file def f (ABC) writestring f closefile /f (%ram%0) (r) file def f 1 string noaccess readhexstring } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+fileops.readline.cr	1,2,3	positive	/f (%ram%0) (w) file def f (A\rZ) writestring f closefile /f (%ram%0) (r) file def f 1 string readline exch (A) eq and f read pop 90 eq and
+fileops.readline.lf	1,2,3	positive	/f (%ram%0) (w) file def f (A\nZ) writestring f closefile /f (%ram%0) (r) file def f 1 string readline exch (A) eq and f read pop 90 eq and
+fileops.readline.crlf	1,2,3	positive	/f (%ram%0) (w) file def f (A\r\nZ) writestring f closefile /f (%ram%0) (r) file def f 1 string readline exch (A) eq and f read pop 90 eq and
+fileops.readline.partial	1,2,3	positive	/f (%ram%0) (w) file def f (ABC) writestring f closefile /f (%ram%0) (r) file def f 4 string readline not exch (ABC) eq and
+fileops.readline.short	1,2,3	negative	{ /f (%ram%0) (w) file def f (ABC) writestring f closefile /f (%ram%0) (r) file def f 2 string readline } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
+fileops.bytesavailable.count	1,2,3	positive	/f (%ram%0) (w) file def f (ABC) writestring f closefile /f (%ram%0) (r) file def f read pop pop f bytesavailable 2 eq
+fileops.bytesavailable.eof	1,2,3	positive	/f (%ram%0) (w) file def f (ABC) writestring f closefile /f (%ram%0) (r) file def f 4 string readstring pop pop f bytesavailable -1 eq
+fileops.bytesavailable.access	1,2,3	negative	{ /f (%ram%0) (w) file def f (ABC) writestring f closefile /f (%ram%0) (r) file def f noaccess bytesavailable } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+fileops.fileposition.read	2,3	positive	/f (%ram%0) (w) file def f (ABC) writestring f closefile /f (%ram%0) (r) file def f read pop pop f fileposition 1 eq
+fileops.fileposition.write	2,3	positive	/f (%ram%0) (w) file def f (abc) writestring f fileposition 3 eq f closefile
+fileops.fileposition.closed	2,3	negative	{ /f (%ram%0) (w) file def f closefile f fileposition } stopped { clear $error /errorname get /ioerror eq } { false } ifelse
+fileops.setfileposition.seek	2,3	positive	/f (%ram%0) (w) file def f (ABC) writestring f closefile /f (%ram%0) (r) file def f 2 setfileposition f read pop 67 eq
+fileops.setfileposition.update	2,3	positive	/f (%ram%0) (w) file def f (abc) writestring f 1 setfileposition f 88 write f closefile (%ram%0) (r) file 3 string readstring pop (aXc) eq
+fileops.setfileposition.negative	2,3	negative	{ /f (%ram%0) (w) file def f (ABC) writestring f closefile /f (%ram%0) (r) file def f -1 setfileposition } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
+fileops.token.string	1,2,3	positive	(12 abc) token { 12 eq exch (abc) eq and } { false } ifelse
+fileops.token.empty	1,2,3	positive	(  ) token not
+fileops.token.file	1,2,3	positive	/f (%ram%0) (w) file def f (12 4) writestring f closefile /f (%ram%0) (r) file def f token pop 12 eq f token pop 4 eq and f token not and
+fileops.token.access	1,2,3	negative	{ (3) noaccess token } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+fileops.token.filter	2,3	positive	(12 4) 0 () /SubFileDecode filter dup token pop 12 eq exch token pop 4 eq and
+fileops.resetfile.open	1,2,3	positive	/f (%ram%0) (w) file def f (ABC) writestring f closefile /f (%ram%0) (r) file def f resetfile f status
+fileops.resetfile.type	1,2,3	negative	{ 9 resetfile } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+fileops.resetfile.reuse	3	positive	(ABC) /ReusableStreamDecode filter dup read pop pop dup resetfile read pop 65 eq
+fileops.flushfile.input	1,2,3	positive	/f (%ram%0) (w) file def f (ABC) writestring f closefile /f (%ram%0) (r) file def f flushfile f read not
+fileops.flushfile.output	1,2,3	positive	/f (%ram%0) (w) file def f 65 write f flushfile (%ram%0) (r) file read pop 65 eq f closefile
+fileops.flushfile.filter	2,3	positive	(41>) /ASCIIHexDecode filter dup flushfile status not
+fileops.flushfile.type	1,2,3	negative	{ 1 flushfile } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+fileops.flush.stack	1,2,3	positive	7 flush 7 eq
+fileops.flush.output	1,2,3	positive	() print flush count 0 eq
+fileops.print.empty	1,2,3	positive	() print count 0 eq
+fileops.print.access	1,2,3	negative	{ (x) noaccess print } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+fileops.print.type	1,2,3	negative	{ 1 print } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+fileops.write.positive	1,2,3	positive	/f (%ram%0) (w) file def f 321 write f closefile (%ram%0) (r) file read pop 65 eq
+fileops.write.negative	1,2,3	positive	/f (%ram%0) (w) file def f -191 write f closefile (%ram%0) (r) file read pop 65 eq
+fileops.write.byte	1,2,3	positive	/f (%ram%0) (w) file def f 65 write f closefile (%ram%0) (r) file read pop 65 eq
+fileops.write.type	1,2,3	negative	{ /f (%ram%0) (w) file def f true write } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+fileops.writestring.bytes	1,2,3	positive	/f (%ram%0) (w) file def f (AB) writestring f closefile (%ram%0) (r) file 4 string readstring pop (AB) eq
+fileops.writestring.access	1,2,3	negative	{ /f (%ram%0) (w) file def f (x) noaccess writestring } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+fileops.writehexstring.hex	1,2,3	positive	/f (%ram%0) (w) file def f (AB) writehexstring f closefile (%ram%0) (r) file 4 string readstring pop (4142) eq
+fileops.writehexstring.access	1,2,3	negative	{ /f (%ram%0) (w) file def f (x) noaccess writehexstring } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+fileops.deletefile.remove	2,3	positive	/f (%ram%0) (w) file def f (a) writestring f closefile (%ram%0) deletefile (%ram%0) status not
+fileops.deletefile.missing	2,3	negative	{ (%ram%1) deletefile } stopped { clear $error /errorname get /undefinedfilename eq } { false } ifelse
+fileops.renamefile.move	2,3	positive	/f (%ram%0) (w) file def f (a) writestring f closefile (%ram%0) (%ram%1) renamefile (%ram%0) status not (%ram%1) (r) file read pop 97 eq and
+fileops.renamefile.missing	2,3	negative	{ (%ram%0) (%ram%1) renamefile } stopped { clear $error /errorname get /undefinedfilename eq } { false } ifelse
+fileops.filenameforall.match	2,3	positive	/f (%ram%0) (w) file def f (a) writestring f closefile 0 (%ram%?) { pop 1 add } 16 string filenameforall 1 eq
+fileops.filenameforall.short	2,3	negative	{ /f (%ram%0) (w) file def f (a) writestring f closefile (%ram%?) {pop} 1 string filenameforall } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
+fileops.printobject.output	2,3	positive	1 setobjectformat 10 17 printobject flush count 0 eq
+fileops.printobject.disabled	2,3	negative	{ 0 setobjectformat 1 0 printobject } stopped { clear $error /errorname get /undefined eq } { false } ifelse
+fileops.printobject.tag	2,3	negative	{ 42 256 printobject } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
+fileops.printobject.cycle	2,3	negative	{ 1 array dup 0 2 index put 0 printobject } stopped { clear $error /errorname get /limitcheck eq } { false } ifelse
+fileops.file.underflow	1,2,3	negative	{ file } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+fileops.closefile.underflow	1,2,3	negative	{ closefile } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+fileops.read.underflow	1,2,3	negative	{ read } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+fileops.readline.underflow	1,2,3	negative	{ readline } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+fileops.readstring.underflow	1,2,3	negative	{ readstring } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+fileops.readhexstring.underflow	1,2,3	negative	{ readhexstring } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+fileops.bytesavailable.underflow	1,2,3	negative	{ bytesavailable } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+fileops.fileposition.underflow	2,3	negative	{ fileposition } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+fileops.setfileposition.underflow	2,3	negative	{ setfileposition } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+fileops.status.underflow	1,2,3	negative	{ status } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+fileops.token.underflow	1,2,3	negative	{ token } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+fileops.write.underflow	1,2,3	negative	{ write } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+fileops.writestring.underflow	1,2,3	negative	{ writestring } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+fileops.writehexstring.underflow	1,2,3	negative	{ writehexstring } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+fileops.print.underflow	1,2,3	negative	{ print } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+fileops.run.underflow	1,2,3	negative	{ run } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+fileops.resetfile.underflow	1,2,3	negative	{ resetfile } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+fileops.flushfile.underflow	1,2,3	negative	{ flushfile } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+fileops.deletefile.underflow	2,3	negative	{ deletefile } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+fileops.renamefile.underflow	2,3	negative	{ renamefile } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+fileops.filenameforall.underflow	2,3	negative	{ filenameforall } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+fileops.printobject.underflow	2,3	negative	{ printobject } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse

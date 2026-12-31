@@ -15,7 +15,10 @@ self.onmessage=async ({data:{jobs,graphics}})=>{
       if(!expected.includes('<path ') || render('false'+check,1)===expected) throw Error(name+' marker control');
       for(const {id,level,source} of jobs) {
         try {
-          if(render(source+check,level)!==expected) throw Error('unexpected stack or output');
+          const actual=id.startsWith('fileops.')
+            ? engine.renderSvgWithScratch(source+check,200000,0,0,20,20,level)
+            : render(source+check,level);
+          if(actual!==expected) throw Error('unexpected stack or output');
         } catch(error) {
           throw Error(name+' Level '+level+' '+id+' failed: '+error);
         }
