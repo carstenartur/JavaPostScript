@@ -94,7 +94,11 @@ public final class GraphicsModel {
         public boolean requiresNativeOutput(){return overprint||spot!=null;}
         public Ink(double cyan,double magenta,double yellow,double black,boolean mode){this(cyan,magenta,yellow,black,mode,true,null);}
     }
-    public record Threshold(int width,int height,String values) {}
+    public record Threshold(int width,int height,String values,java.util.Map<String,Threshold> plates) {
+        public Threshold {plates=java.util.Map.copyOf(plates);}
+        public Threshold(int width,int height,String values){this(width,height,values,java.util.Map.of());}
+        public Threshold forPlate(String name){return plates.getOrDefault(name,this);}
+    }
     public record Drawing(List<Segment> path,Paint paint,Color color,double lineWidth,Matrix strokeMatrix,double miterLimit,int lineCap,int lineJoin,List<Double> dash,double dashOffset,Clip clip,RasterImage raster,Shading shading,Ink ink,Threshold threshold) {
         public Drawing(List<Segment> path,Paint paint,Color color,double lineWidth,Matrix strokeMatrix,double miterLimit,int lineCap,int lineJoin,List<Double> dash,double dashOffset,Clip clip,RasterImage raster,Shading shading,Ink ink){
             this(path,paint,color,lineWidth,strokeMatrix,miterLimit,lineCap,lineJoin,dash,dashOffset,clip,raster,shading,ink,null);

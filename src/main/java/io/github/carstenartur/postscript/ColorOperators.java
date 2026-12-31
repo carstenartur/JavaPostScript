@@ -58,51 +58,6 @@ final class ColorOperators {
         }
         return new ToneMapping(proc,samples);
     }
-    GraphicsState.ColorSetup.Screen screen(Object freq,Object angle,Object spot){
-        double f=number(freq),a=number(angle);if(f<=0||!Double.isFinite(a))throw error("rangecheck: screen");
-        var p=procedure(spot);state.readable(p);return new GraphicsState.ColorSetup.Screen(f,a,p);
-    }
-    private void sampleSpot(GraphicsState.ColorSetup.Screen screen,int depth){
-        // Resolve cell boundary ties inside the half-open spot domain. Continuous
-        // tone output retains the original spot procedure for currentscreen.
-        int side=Math.clamp(Math.round(72*(outer.rasterDevice==null?1:outer.rasterDevice.pixelsPerPoint())/screen.frequency()),1,64);
-        for(int y=0;y<side;y++)for(int x=0;x<side;x++){
-            state.tick();int before=state.stack.size();
-            state.push(2d*x/side-1+0.0005);state.push(1-2d*y/side-0.001);
-            state.runProcedure(screen.spot(),depth+1);
-            if(state.stack.size()!=before+1)throw error("rangecheck: spot function");
-            state.stack.popNumber();
-        }
-    }
-    List<GraphicsState.ColorSetup.Screen> screens(){
-        var values=state.graphics.colors().screens;if(!values.isEmpty())return values;
-        var spot=new Procedure(List.of(Command.of("pop"),Command.of("pop"),0d));
-        var screen=new GraphicsState.ColorSetup.Screen(60,0,spot);return List.of(screen,screen,screen,screen);
-    }
-    Dictionary halftone(){
-        Object value=state.graphics.colors().halftone;if(value instanceof Dictionary d)return d;
-        var s=screens().getLast();var d=new Dictionary();d.put("HalftoneType",1d);d.put("Frequency",s.frequency());d.put("Angle",s.angle());d.put("SpotFunction",s.spot());return d;
-    }
-    void setHalftone(Dictionary d){
-        state.readable(d);int type=integer(d.get("HalftoneType"));
-        if(type==1){var s=screen(d.get("Frequency"),d.get("Angle"),d.get("SpotFunction"));state.graphics.colors().screens=List.of(s,s,s,s);}
-        else if(type==3){
-            int width=state.parameterInt(d.get("Width"),1,65535),height=state.parameterInt(d.get("Height"),1,65535);
-            String thresholds=state.textOperand(d.get("Thresholds"));
-            if((long)width*height!=thresholds.length()||thresholds.length()>outer.limit)throw error("rangecheck: threshold dimensions");
-            state.graphics.colors().threshold=new GraphicsModel.Threshold(width,height,thresholds);
-            state.graphics.colors().screens=List.of();
-        }
-        else if(type==5){
-            List<GraphicsState.ColorSetup.Screen> list=new ArrayList<>();Object fallback=d.get("Default");
-            for(String name:List.of("Red","Green","Blue","Gray")){
-                Object value=d.getOrDefault(name,fallback);if(!(value instanceof Dictionary channel))throw error("typecheck");
-                state.readable(channel);if(integer(channel.get("HalftoneType"))!=1)throw error("rangecheck: halftone component");
-                list.add(screen(channel.get("Frequency"),channel.get("Angle"),channel.get("SpotFunction")));
-            }state.graphics.colors().screens=List.copyOf(list);
-        }else throw error("rangecheck: unsupported halftone type");
-        if(type!=3)state.graphics.colors().threshold=null;state.graphics.colors().halftone=d;
-    }
     record Tint(List<String> inks,CalculatorFunction function,Procedure callback){}
     record ColorDefinition(List<?> source,String type,String alternate,int inputs,int high,double[] lookup,
                            Tint tint,Dictionary cie,ColorDefinition base){
@@ -568,8 +523,7 @@ final class ColorOperators {
 
     void execute(Opcode opcode,int depth){
         switch(opcode){
-            case SETTRANSFER, SETCOLORTRANSFER, SETBLACKGENERATION, SETUNDERCOLORREMOVAL,
-                    SETCOLORSCREEN, SETSCREEN, SETHALFTONE -> checkColorChange();
+            case SETTRANSFER, SETCOLORTRANSFER, SETBLACKGENERATION, SETUNDERCOLORREMOVAL -> checkColorChange();
             default -> { }
         }
         switch(opcode){
@@ -593,20 +547,6 @@ final class ColorOperators {
             case CURRENTBLACKGENERATION -> state.push(state.graphics.colors().black.procedure);
             case SETUNDERCOLORREMOVAL -> state.graphics.colors().under=tone(procedure(state.pop()),true);
             case CURRENTUNDERCOLORREMOVAL -> state.push(state.graphics.colors().under.procedure);
-            case SETOVERPRINT -> state.graphics.colors().overprint=bool(state.pop());
-            case CURRENTOVERPRINT -> state.push(state.graphics.colors().overprint);
-            case SETOVERPRINTMODE -> state.graphics.colors().overprintMode=bool(state.pop());
-            case CURRENTOVERPRINTMODE -> state.push(state.graphics.colors().overprintMode);
-            case SETSCREEN -> {Object spot=state.pop(),angle=state.pop(),freq=state.pop();var screen=screen(freq,angle,spot);sampleSpot(screen,state.executionFrames.size());state.graphics.colors().screens=List.of(screen,screen,screen,screen);state.graphics.colors().halftone=null;state.graphics.colors().threshold=null;}
-            case CURRENTSCREEN -> {var screen=screens().getLast();state.stack.pushReal(screen.frequency());state.stack.pushReal(screen.angle());state.push(screen.spot());}
-            case SETCOLORSCREEN -> {
-                var result=new ArrayList<GraphicsState.ColorSetup.Screen>();
-                for(int i=0;i<4;i++){Object spot=state.pop(),angle=state.pop(),freq=state.pop();result.add(screen(freq,angle,spot));}
-                Collections.reverse(result);state.graphics.colors().screens=List.copyOf(result);state.graphics.colors().halftone=null;state.graphics.colors().threshold=null;
-            }
-            case CURRENTCOLORSCREEN -> {for(var screen:screens()){state.stack.pushReal(screen.frequency());state.stack.pushReal(screen.angle());state.push(screen.spot());}}
-            case SETHALFTONE -> {Object value=state.pop();if(!(value instanceof Dictionary d))throw error("typecheck");setHalftone(d);}
-            case CURRENTHALFTONE -> state.push(halftone());
             case FINDCOLORRENDERING -> findColorRendering(depth);
             case SETCOLORRENDERING -> installColorRendering(state.pop());
             case CURRENTCOLORRENDERING -> {

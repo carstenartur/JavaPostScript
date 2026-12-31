@@ -750,6 +750,7 @@ public final class Interpreter {
         final Dictionary errorDictionary=new Dictionary();
         final PatternOperators patterns=new PatternOperators(this,Interpreter.this);
         final ShadingOperators shadings=new ShadingOperators(this,Interpreter.this);
+        final HalftoneOperators halftones=new HalftoneOperators(this,Interpreter.this);
         final ColorOperators colors=new ColorOperators(this,Interpreter.this);
         final ImageOperators images=new ImageOperators(this,Interpreter.this);
         final StreamOperators streams=new StreamOperators(this,Interpreter.this);
@@ -2442,12 +2443,13 @@ public final class Interpreter {
                         RECTFILL, RECTSTROKE, CLIP, EOCLIP, EOFILL -> pageOperator(opcode,depth);
                 case CURRENTLINEWIDTH, CURRENTMITERLIMIT, CURRENTLINECAP, CURRENTLINEJOIN,
                         SETLINECAP, SETDASH, CURRENTDASH, SETLINEJOIN, SETMITERLIMIT, SETLINEWIDTH -> lineOperator(opcode);
+                case SETOVERPRINT, CURRENTOVERPRINT, SETOVERPRINTMODE, CURRENTOVERPRINTMODE,
+                        SETSCREEN, CURRENTSCREEN, SETCOLORSCREEN, CURRENTCOLORSCREEN,
+                        SETHALFTONE, CURRENTHALFTONE -> halftones.execute(opcode);
                 case SETPATTERN, SHFILL, MAKEPATTERN -> patterns.execute(opcode);
                 case CURRENTGRAY, CURRENTCMYKCOLOR, CURRENTCOLORSPACE, SETTRANSFER, CURRENTTRANSFER,
                         SETCOLORTRANSFER, CURRENTCOLORTRANSFER, SETBLACKGENERATION, CURRENTBLACKGENERATION,
-                        SETUNDERCOLORREMOVAL, CURRENTUNDERCOLORREMOVAL, SETOVERPRINT, CURRENTOVERPRINT,
-                        SETOVERPRINTMODE, CURRENTOVERPRINTMODE, SETSCREEN, CURRENTSCREEN, SETCOLORSCREEN,
-                        CURRENTCOLORSCREEN, SETHALFTONE, CURRENTHALFTONE, FINDCOLORRENDERING,
+                        SETUNDERCOLORREMOVAL, CURRENTUNDERCOLORREMOVAL, FINDCOLORRENDERING,
                         SETCOLORRENDERING, CURRENTCOLORRENDERING, SETCOLORSPACE, CURRENTCOLOR, SETCOLOR,
                         SETCMYKCOLOR, CURRENTRGBCOLOR, SETGRAY, SETHSBCOLOR, CURRENTHSBCOLOR, SETRGBCOLOR
                         -> colors.execute(opcode,depth);

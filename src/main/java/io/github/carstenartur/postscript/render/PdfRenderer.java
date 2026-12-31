@@ -175,6 +175,19 @@ public final class PdfRenderer implements PageRenderer<byte[]> {
             return stream("/Type /XObject /Subtype /Image "+(raster.interpolate()?"/Interpolate true ":"")+"/Width "+raster.width()+" /Height "+raster.height()+" /BitsPerComponent 8 /ColorSpace "+(gray?"/DeviceGray":cmyk?"/DeviceCMYK":"/DeviceRGB")+" /Filter /FlateDecode"+mask,bytes.toByteArray());
         }
         private int color(Color color){return ((int)Math.round(color.red()*255)<<16)|((int)Math.round(color.green()*255)<<8)|(int)Math.round(color.blue()*255);}
+        private int thresholdStream(Threshold t)throws IOException{
+            return stream("/Type /Halftone /HalftoneType 6 /Width "+t.width()+" /Height "+t.height(),
+                    t.values().getBytes(java.nio.charset.StandardCharsets.ISO_8859_1));
+        }
+        private int halftone(Threshold t)throws IOException{
+            int base=thresholdStream(t);
+            if(t.plates().isEmpty())return base;
+            var dict=new StringBuilder("<< /Type /Halftone /HalftoneType 5 /Default ").append(base).append(" 0 R ");
+            for(String key:new java.util.TreeSet<>(t.plates().keySet())){
+                dict.append(pdfName(key)).append(' ').append(thresholdStream(t.plates().get(key))).append(" 0 R ");
+            }
+            int result=reserve();object(result,dict.append(">>").toString());return result;
+        }
         private String pdfName(String name){
             var out=new StringBuilder("/");String hex="0123456789ABCDEF";
             for(int i=0;i<name.length();i++){int b=name.charAt(i)&255;if(b>=33&&b<=126&&"()<>[]{}/%#".indexOf(b)<0)out.append((char)b);else out.append('#').append(hex.charAt(b>>>4)).append(hex.charAt(b&15));}
@@ -220,7 +233,7 @@ public final class PdfRenderer implements PageRenderer<byte[]> {
                 if(drawing.threshold()!=null){
                     var t=drawing.threshold();String resource=thresholds.get(t);
                     if(resource==null){
-                        int ht=stream("/Type /Halftone /HalftoneType 6 /Width "+t.width()+" /Height "+t.height(),t.values().getBytes(java.nio.charset.StandardCharsets.ISO_8859_1));
+                        int ht=halftone(t);
                         int gs=reserve();object(gs,"<< /Type /ExtGState /HT "+ht+" 0 R >>");
                         resource="GS"+(++stateIndex);thresholds.put(t,resource);
                         states.append('/').append(resource).append(' ').append(gs).append(" 0 R ");

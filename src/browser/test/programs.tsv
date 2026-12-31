@@ -2364,3 +2364,49 @@ paintops.shfill.radius	3	negative	{ << /ShadingType 3 /ColorSpace /DeviceRGB /Co
 paintops.shfill.access	3	negative	{ << /ShadingType 2 /ColorSpace /DeviceRGB /Coords [6 0 14 0] /Function << /FunctionType 2 /Domain [0 1] /C0 [0 0 1] /C1 [1 0 0] /N 1 >> /BBox [2 0 18 20] /Background [0 1 0] >> noaccess shfill } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
 paintops.shfill.source	3	negative	{ << /ShadingType 4 /ColorSpace /DeviceGray >> shfill } stopped { clear $error /errorname get /undefined eq } { false } ifelse
 paintops.shfill.unknown-function	3	negative	{ << /ShadingType 2 /ColorSpace /DeviceRGB /Coords [6 0 14 0] /Function << /FunctionType 5 /Domain [0 1] /C0 [0 0 1] /C1 [1 0 0] /N 1 >> /BBox [2 0 18 20] /Background [0 1 0] >> shfill } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
+halftones.setscreen.roundtrip	1,2,3	positive	72 16 {pop} setscreen currentscreen pop 16 eq exch 72 eq and
+halftones.setscreen.callback	1,2,3	positive	/called false def 60 0 { /called true store pop } setscreen called
+halftones.setscreen.execute	1,2,3	positive	60 17 {pop} executeonly setscreen currentscreen exch pop exch pop xcheck
+halftones.setscreen.range	1,2,3	negative	{ 60 0 { pop pop 2 } setscreen } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
+halftones.setscreen.spot	1,2,3	negative	{ 60 0 { pop pop true } setscreen } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+halftones.setscreen.access	1,2,3	negative	{ 60 0 {pop} noaccess setscreen } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+halftones.setscreen.frequency	1,2,3	negative	{ 0 0 {pop} setscreen } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
+halftones.setscreen.type	1,2,3	negative	{ 60 false {pop} setscreen } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+halftones.currentscreen.types	1,2,3	positive	currentscreen xcheck exch type /realtype eq and exch 0 gt and
+halftones.currentscreen.restored	1,2,3	positive	60 11 { pop } setscreen gsave 50 21 {pop} setscreen grestore currentscreen pop 11 eq exch 60 eq and
+halftones.currentscreen.one	2,3	positive	<< /HalftoneType 1 /Frequency 60 /Angle 22 /SpotFunction {pop} >> sethalftone currentscreen type /dicttype eq exch 22 eq and exch 60 eq and
+halftones.currentscreen.three	2,3	positive	<< /HalftoneType 3 /Width 2 /Height 1 /Thresholds <4070> >> sethalftone currentscreen /HalftoneType get 3 eq exch 0 eq and exch 60 eq and
+halftones.setscreen.writable	2,3	positive	/h << /HalftoneType 1 /Frequency 60 /Angle 22 /SpotFunction {pop} >> def 72 17 h setscreen h /Angle get 17 eq h /Frequency get 72 eq and
+halftones.setscreen.readonly	2,3	positive	/h << /HalftoneType 1 /Frequency 60 /Angle 22 /SpotFunction {pop} >> readonly def 72 17 h setscreen h /Angle get 22 eq currenthalftone /Angle get 17 eq and
+halftones.setcolorscreen.gray	2,3	positive	61 11 {pop} 62 12 {pop} 63 13 {pop} 64 14 {pop} setcolorscreen currentscreen pop 14 eq exch 64 eq and
+halftones.setcolorscreen.four	2,3	positive	/n 0 def 4 { 72 0 { pop /n n 1 add store } } repeat setcolorscreen n 4 ge
+halftones.setcolorscreen.dictionary	2,3	positive	4 {72 14 << /HalftoneType 1 /Frequency 60 /Angle 22 /SpotFunction {pop} >>} repeat setcolorscreen currenthalftone /Angle get 14 eq
+halftones.setcolorscreen.range	2,3	negative	{ 3 {72 0 {pop}} repeat 72 0 {pop pop -2} setcolorscreen } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
+halftones.setcolorscreen.angle	2,3	negative	{ 3 {72 0 {pop}} repeat 72 false {pop} setcolorscreen } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+halftones.setcolorscreen.short	2,3	negative	{ 72 0 {pop} setcolorscreen } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+halftones.currentcolorscreen.order	2,3	positive	61 11 {pop} 62 12 {pop} 63 13 {pop} 64 14 {pop} setcolorscreen [currentcolorscreen] dup 0 get 61 eq exch dup 4 get 12 eq exch dup 6 get 63 eq exch 10 get 14 eq and and and
+halftones.currentcolorscreen.single	2,3	positive	72 19 {pop} setscreen [currentcolorscreen] dup length 12 eq exch 10 get 19 eq and
+halftones.currentcolorscreen.installed	2,3	positive	<< /HalftoneType 1 /Frequency 60 /Angle 22 /SpotFunction {pop} >> sethalftone [currentcolorscreen] dup 1 get 0 eq exch 11 get /Angle get 22 eq and
+halftones.sethalftone.one	2,3	positive	<< /HalftoneType 1 /Frequency 60 /Angle 22 /SpotFunction {pop} >> sethalftone currenthalftone /Angle get 22 eq
+halftones.sethalftone.two	2,3	positive	61 11 {pop} 62 12 {pop} 63 13 {pop} 64 14 {pop} setcolorscreen currenthalftone sethalftone currenthalftone /RedAngle get 11 eq
+halftones.sethalftone.three	2,3	positive	<< /HalftoneType 3 /Width 2 /Height 1 /Thresholds <4070> >> sethalftone currenthalftone /Thresholds get <4070> eq
+halftones.sethalftone.four	2,3	positive	<< /HalftoneType 4 /RedWidth 1 /RedHeight 1 /RedThresholds <80> /GreenWidth 1 /GreenHeight 1 /GreenThresholds <80> /BlueWidth 1 /BlueHeight 1 /BlueThresholds <80> /GrayWidth 1 /GrayHeight 1 /GrayThresholds <80> >> sethalftone currenthalftone /GrayWidth get 1 eq
+halftones.sethalftone.five	2,3	positive	<< /HalftoneType 5 /Cyan << /HalftoneType 3 /Width 2 /Height 1 /Thresholds <4070> >> /Default << /HalftoneType 3 /Width 2 /Height 1 /Thresholds <4070> >> >> sethalftone currenthalftone /Cyan known
+halftones.sethalftone.mixed	2,3	positive	<< /HalftoneType 5 /Cyan << /HalftoneType 1 /Frequency 60 /Angle 22 /SpotFunction {pop} >> /Default << /HalftoneType 3 /Width 2 /Height 1 /Thresholds <4070> >> >> sethalftone currenthalftone /Cyan get /Angle get 22 eq
+halftones.sethalftone.missing	2,3	negative	{ << >> sethalftone } stopped { clear $error /errorname get /undefined eq } { false } ifelse
+halftones.sethalftone.default	2,3	negative	{ << /HalftoneType 5 >> sethalftone } stopped { clear $error /errorname get /undefined eq } { false } ifelse
+halftones.sethalftone.spot	2,3	negative	{ << /HalftoneType 1 /Frequency 60 /Angle 22 /SpotFunction {pop pop 3} >> sethalftone } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
+halftones.sethalftone.width	2,3	negative	{ << /HalftoneType 3 /Width 0 /Height 1 /Thresholds <4070> >> sethalftone } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
+halftones.sethalftone.length	2,3	negative	{ << /HalftoneType 3 /Width 2 /Height 1 /Thresholds <40> >> sethalftone } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
+halftones.sethalftone.access	2,3	negative	{ << /HalftoneType 3 /Width 2 /Height 1 /Thresholds <4070> >> noaccess sethalftone } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+halftones.sethalftone.type	2,3	negative	{ false sethalftone } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+halftones.sethalftone.threshold-access	2,3	negative	{ << /HalftoneType 3 /Width 2 /Height 1 /Thresholds <4070> noaccess >> sethalftone } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+halftones.sethalftone.channel	2,3	negative	{ << /HalftoneType 4 /RedWidth 1 /RedHeight 1 /RedThresholds <80> /GreenWidth 1 /GreenHeight 1 /GreenThresholds <80> /BlueWidth 1 /BlueHeight false /BlueThresholds <80> /GrayWidth 1 /GrayHeight 1 /GrayThresholds <80> >> sethalftone } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+halftones.currenthalftone.single	2,3	positive	60 21 { pop } setscreen currenthalftone dup /HalftoneType get 1 eq exch /Angle get 21 eq and
+halftones.currenthalftone.four	2,3	positive	61 11 {pop} 62 12 {pop} 63 13 {pop} 64 14 {pop} setcolorscreen currenthalftone dup /HalftoneType get 2 eq exch /GrayFrequency get 64 eq and
+halftones.currenthalftone.restore	2,3	positive	<< /HalftoneType 3 /Width 2 /Height 1 /Thresholds <4070> >> sethalftone gsave 60 0 {pop} setscreen grestore currenthalftone /Width get 2 eq
+halftones.setoverprint.on	2,3	positive	true setoverprint currentoverprint
+halftones.setoverprint.type	2,3	negative	{ 1 setoverprint } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+halftones.setoverprint.empty	2,3	negative	{ setoverprint } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+halftones.currentoverprint.initial	2,3	positive	currentoverprint not
+halftones.currentoverprint.save	2,3	positive	true setoverprint gsave false setoverprint grestore currentoverprint

@@ -145,6 +145,8 @@ language.currentcolor	2	verified	color-transformations.md	gparam.currentcolor.re
 language.currentcolor	3	verified	color-transformations.md	gparam.currentcolor.real,gparam.currentcolor.index,chroma.currentcolor.clip,chroma.currentcolor.cie,chroma.currentcolor.none
 language.currentcolorrendering	2	verified	color-transformations.md	chroma.currentcolorrendering.stable,chroma.currentcolorrendering.restore,chroma.currentcolorrendering.reuse
 language.currentcolorrendering	3	verified	color-transformations.md	chroma.currentcolorrendering.stable,chroma.currentcolorrendering.restore,chroma.currentcolorrendering.reuse
+language.currentcolorscreen	2	verified	halftones.md	halftones.currentcolorscreen.order,halftones.currentcolorscreen.single,halftones.currentcolorscreen.installed
+language.currentcolorscreen	3	verified	halftones.md	halftones.currentcolorscreen.order,halftones.currentcolorscreen.single,halftones.currentcolorscreen.installed
 language.currentcolorspace	2	verified	color-transformations.md	chroma.currentcolorspace.device,chroma.currentcolorspace.restore,chroma.currentcolorspace.indexed
 language.currentcolorspace	3	verified	color-transformations.md	chroma.currentcolorspace.device,chroma.currentcolorspace.restore,chroma.currentcolorspace.indexed
 language.currentcolortransfer	2	verified	color-transformations.md	chroma.currentcolortransfer.order,chroma.currentcolortransfer.single
@@ -164,6 +166,8 @@ language.currentfont	3	verified	font-directory.md	face.currentfont.same,face.cur
 language.currentgray	1	verified	graphics-state.md	gparam.currentgray.real,style.currentgray.low,style.currentgray.high,style.currentgray.real,style.currentgray.rgb,style.currentgray.reset,style.currentgray.path
 language.currentgray	2	verified	graphics-state.md	gparam.currentgray.real,style.currentgray.low,style.currentgray.high,style.currentgray.real,style.currentgray.rgb,style.currentgray.reset,style.currentgray.path,style.currentgray.space,style.currentgray.cmyk
 language.currentgray	3	verified	graphics-state.md	gparam.currentgray.real,style.currentgray.low,style.currentgray.high,style.currentgray.real,style.currentgray.rgb,style.currentgray.reset,style.currentgray.path,style.currentgray.space,style.currentgray.cmyk
+language.currenthalftone	2	verified	halftones.md	halftones.currenthalftone.single,halftones.currenthalftone.four,halftones.currenthalftone.restore
+language.currenthalftone	3	verified	halftones.md	halftones.currenthalftone.single,halftones.currenthalftone.four,halftones.currenthalftone.restore
 language.currenthsbcolor	1	verified	color-transformations.md	chroma.currenthsbcolor.cyan,chroma.currenthsbcolor.gray,chroma.currenthsbcolor.real
 language.currenthsbcolor	2	verified	color-transformations.md	chroma.currenthsbcolor.cyan,chroma.currenthsbcolor.gray,chroma.currenthsbcolor.real
 language.currenthsbcolor	3	verified	color-transformations.md	chroma.currenthsbcolor.cyan,chroma.currenthsbcolor.gray,chroma.currenthsbcolor.real
@@ -182,6 +186,8 @@ language.currentmatrix	3	verified	transformations.md	affine.currentmatrix.snapsh
 language.currentmiterlimit	1	verified	numbers-graphics.md	gparam.setmiterlimit.values,gparam.currentlinewidth.defaults
 language.currentmiterlimit	2	verified	numbers-graphics.md	gparam.setmiterlimit.values,gparam.currentlinewidth.defaults
 language.currentmiterlimit	3	verified	numbers-graphics.md	gparam.setmiterlimit.values,gparam.currentlinewidth.defaults
+language.currentoverprint	2	verified	halftones.md	halftones.currentoverprint.initial,halftones.currentoverprint.save
+language.currentoverprint	3	verified	halftones.md	halftones.currentoverprint.initial,halftones.currentoverprint.save
 language.currentpacking	2	verified	arrays-strings.md	seq.setpacking.switch,seq.setpacking.nested,seq.setpacking.restore,seq.currentpacking.initial
 language.currentpacking	3	verified	arrays-strings.md	seq.setpacking.switch,seq.setpacking.nested,seq.setpacking.restore,seq.currentpacking.initial
 language.currentpoint	1	verified	path-construction.md	pathop.newpath.restore,pathop.newpath.current,pathop.lineto.absolute,pathop.curve.controls,pathop.absolute.ctm,pathop.closepath.missing,pathop.closepath.start,pathop.currentpoint.reals,pathop.currentpoint.inverse,pathop.currentpoint.singular
@@ -190,6 +196,9 @@ language.currentpoint	3	verified	path-construction.md	pathop.newpath.restore,pat
 language.currentrgbcolor	1	verified	graphics-state.md	style.currentrgbcolor.range,style.currentrgbcolor.gray,style.currentrgbcolor.types,style.currentrgbcolor.saved,style.currentrgbcolor.order
 language.currentrgbcolor	2	verified	graphics-state.md	style.currentrgbcolor.range,style.currentrgbcolor.gray,style.currentrgbcolor.types,style.currentrgbcolor.saved,style.currentrgbcolor.order,style.currentrgbcolor.space,style.currentrgbcolor.cmyk
 language.currentrgbcolor	3	verified	graphics-state.md	style.currentrgbcolor.range,style.currentrgbcolor.gray,style.currentrgbcolor.types,style.currentrgbcolor.saved,style.currentrgbcolor.order,style.currentrgbcolor.space,style.currentrgbcolor.cmyk
+language.currentscreen	1	verified	halftones.md	halftones.currentscreen.types,halftones.currentscreen.restored
+language.currentscreen	2	verified	halftones.md	halftones.currentscreen.types,halftones.currentscreen.restored,halftones.currentscreen.one,halftones.currentscreen.three
+language.currentscreen	3	verified	halftones.md	halftones.currentscreen.types,halftones.currentscreen.restored,halftones.currentscreen.one,halftones.currentscreen.three
 language.currentsmoothness	3	verified	numbers-graphics.md	gparam.setsmoothness.values,gparam.currentsmoothness.keep
 language.currentstrokeadjust	2	verified	numbers-graphics.md	gparam.setstrokeadjust.values,gparam.currentstrokeadjust.keep,gparam.currentstrokeadjust.builder
 language.currentstrokeadjust	3	verified	numbers-graphics.md	gparam.setstrokeadjust.values,gparam.currentstrokeadjust.keep,gparam.currentstrokeadjust.builder
@@ -517,6 +526,8 @@ language.setcolor	2	verified	color-transformations.md	chroma.setcolor.tint,chrom
 language.setcolor	3	verified	color-transformations.md	chroma.setcolor.tint,chroma.setcolor.index,chroma.setcolor.proc,chroma.setcolor.invalid,chroma.setcolor.short,chroma.setcolor.tintpaint
 language.setcolorrendering	2	verified	color-transformations.md	chroma.setcolorrendering.select,chroma.setcolorrendering.bad,chroma.setcolorrendering.denied,chroma.setcolorrendering.required,chroma.setcolorrendering.encode
 language.setcolorrendering	3	verified	color-transformations.md	chroma.setcolorrendering.select,chroma.setcolorrendering.bad,chroma.setcolorrendering.denied,chroma.setcolorrendering.required,chroma.setcolorrendering.encode
+language.setcolorscreen	2	verified	halftones.md	halftones.setcolorscreen.gray,halftones.setcolorscreen.four,halftones.setcolorscreen.dictionary,halftones.setcolorscreen.range,halftones.setcolorscreen.angle,halftones.setcolorscreen.short
+language.setcolorscreen	3	verified	halftones.md	halftones.setcolorscreen.gray,halftones.setcolorscreen.four,halftones.setcolorscreen.dictionary,halftones.setcolorscreen.range,halftones.setcolorscreen.angle,halftones.setcolorscreen.short
 language.setcolorspace	2	verified	color-transformations.md	chroma.setcolorspace.reset,chroma.setcolorspace.cmyk,chroma.setcolorspace.palette,chroma.setcolorspace.table,chroma.setcolorspace.access,chroma.setcolorspace.white,chroma.setcolorspace.decode
 language.setcolorspace	3	verified	color-transformations.md	chroma.setcolorspace.reset,chroma.setcolorspace.cmyk,chroma.setcolorspace.palette,chroma.setcolorspace.tints,chroma.setcolorspace.table,chroma.setcolorspace.access,chroma.setcolorspace.white,chroma.setcolorspace.decode
 language.setcolortransfer	2	verified	color-transformations.md	chroma.setcolortransfer.gray,chroma.setcolortransfer.type,chroma.setcolortransfer.short,chroma.setcolortransfer.paint
@@ -533,6 +544,8 @@ language.setfont	3	verified	font-directory.md	face.setfont.same,face.setfont.sca
 language.setgray	1	verified	graphics-state.md	style.setgray.low,style.setgray.high,style.setgray.real,style.setgray.rgb,style.setgray.reset,style.setgray.path,style.setgray.missing0,style.setgray.type0
 language.setgray	2	verified	graphics-state.md	style.setgray.low,style.setgray.high,style.setgray.real,style.setgray.rgb,style.setgray.reset,style.setgray.path,style.setgray.space,style.setgray.cmyk,style.setgray.missing0,style.setgray.type0,style.setgray.white
 language.setgray	3	verified	graphics-state.md	style.setgray.low,style.setgray.high,style.setgray.real,style.setgray.rgb,style.setgray.reset,style.setgray.path,style.setgray.space,style.setgray.cmyk,style.setgray.missing0,style.setgray.type0,style.setgray.white
+language.sethalftone	2	verified	halftones.md	halftones.sethalftone.one,halftones.sethalftone.two,halftones.sethalftone.three,halftones.sethalftone.four,halftones.sethalftone.five,halftones.sethalftone.mixed,halftones.sethalftone.missing,halftones.sethalftone.default,halftones.sethalftone.spot,halftones.sethalftone.width,halftones.sethalftone.length,halftones.sethalftone.access,halftones.sethalftone.type,halftones.sethalftone.threshold-access,halftones.sethalftone.channel
+language.sethalftone	3	verified	halftones.md	halftones.sethalftone.one,halftones.sethalftone.two,halftones.sethalftone.three,halftones.sethalftone.four,halftones.sethalftone.five,halftones.sethalftone.mixed,halftones.sethalftone.missing,halftones.sethalftone.default,halftones.sethalftone.spot,halftones.sethalftone.width,halftones.sethalftone.length,halftones.sethalftone.access,halftones.sethalftone.type,halftones.sethalftone.threshold-access,halftones.sethalftone.channel
 language.sethsbcolor	1	verified	color-transformations.md	chroma.sethsbcolor.wrap,chroma.sethsbcolor.clip,chroma.sethsbcolor.number
 language.sethsbcolor	2	verified	color-transformations.md	chroma.sethsbcolor.wrap,chroma.sethsbcolor.clip,chroma.sethsbcolor.number
 language.sethsbcolor	3	verified	color-transformations.md	chroma.sethsbcolor.wrap,chroma.sethsbcolor.clip,chroma.sethsbcolor.number
@@ -551,6 +564,8 @@ language.setmatrix	3	verified	transformations.md	affine.setmatrix.snapshot,affin
 language.setmiterlimit	1	verified	numbers-graphics.md	gparam.setmiterlimit.values,gparam.setmiterlimit.type,gparam.setmiterlimit.missing,gparam.setmiterlimit.low,gparam.currentlinewidth.defaults
 language.setmiterlimit	2	verified	numbers-graphics.md	gparam.setmiterlimit.values,gparam.setmiterlimit.type,gparam.setmiterlimit.missing,gparam.setmiterlimit.low,gparam.currentlinewidth.defaults
 language.setmiterlimit	3	verified	numbers-graphics.md	gparam.setmiterlimit.values,gparam.setmiterlimit.type,gparam.setmiterlimit.missing,gparam.setmiterlimit.low,gparam.currentlinewidth.defaults
+language.setoverprint	2	verified	halftones.md	halftones.setoverprint.on,halftones.setoverprint.type,halftones.setoverprint.empty
+language.setoverprint	3	verified	halftones.md	halftones.setoverprint.on,halftones.setoverprint.type,halftones.setoverprint.empty
 language.setpacking	2	verified	arrays-strings.md	seq.setpacking.switch,seq.setpacking.token,seq.setpacking.nested,seq.setpacking.restore,seq.setpacking.type,seq.setpacking.short
 language.setpacking	3	verified	arrays-strings.md	seq.setpacking.switch,seq.setpacking.token,seq.setpacking.nested,seq.setpacking.restore,seq.setpacking.type,seq.setpacking.short
 language.setpattern	2	verified	patterns-shading.md	paintops.setpattern.empty,paintops.setpattern.color,paintops.setpattern.base,paintops.setpattern.retain,paintops.setpattern.gray,paintops.setpattern.rgb,paintops.setpattern.type,paintops.setpattern.forged,paintops.setpattern.access,paintops.setpattern.nobase,paintops.setpattern.stencil,paintops.setpattern.blank,paintops.setpattern.nested
@@ -558,6 +573,9 @@ language.setpattern	3	verified	patterns-shading.md	paintops.setpattern.empty,pai
 language.setrgbcolor	1	verified	graphics-state.md	style.setrgbcolor.range,style.setrgbcolor.gray,style.setrgbcolor.types,style.setrgbcolor.saved,style.setrgbcolor.order,style.setrgbcolor.missing0,style.setrgbcolor.type0,style.setrgbcolor.missing1,style.setrgbcolor.type1,style.setrgbcolor.missing2,style.setrgbcolor.type2
 language.setrgbcolor	2	verified	graphics-state.md	style.setrgbcolor.range,style.setrgbcolor.gray,style.setrgbcolor.types,style.setrgbcolor.saved,style.setrgbcolor.order,style.setrgbcolor.space,style.setrgbcolor.cmyk,style.setrgbcolor.missing0,style.setrgbcolor.type0,style.setrgbcolor.missing1,style.setrgbcolor.type1,style.setrgbcolor.missing2,style.setrgbcolor.type2,style.setrgbcolor.green
 language.setrgbcolor	3	verified	graphics-state.md	style.setrgbcolor.range,style.setrgbcolor.gray,style.setrgbcolor.types,style.setrgbcolor.saved,style.setrgbcolor.order,style.setrgbcolor.space,style.setrgbcolor.cmyk,style.setrgbcolor.missing0,style.setrgbcolor.type0,style.setrgbcolor.missing1,style.setrgbcolor.type1,style.setrgbcolor.missing2,style.setrgbcolor.type2,style.setrgbcolor.green
+language.setscreen	1	verified	halftones.md	halftones.setscreen.roundtrip,halftones.setscreen.callback,halftones.setscreen.execute,halftones.setscreen.range,halftones.setscreen.spot,halftones.setscreen.access,halftones.setscreen.frequency,halftones.setscreen.type
+language.setscreen	2	verified	halftones.md	halftones.setscreen.roundtrip,halftones.setscreen.callback,halftones.setscreen.execute,halftones.setscreen.range,halftones.setscreen.spot,halftones.setscreen.access,halftones.setscreen.frequency,halftones.setscreen.type,halftones.setscreen.writable,halftones.setscreen.readonly
+language.setscreen	3	verified	halftones.md	halftones.setscreen.roundtrip,halftones.setscreen.callback,halftones.setscreen.execute,halftones.setscreen.range,halftones.setscreen.spot,halftones.setscreen.access,halftones.setscreen.frequency,halftones.setscreen.type,halftones.setscreen.writable,halftones.setscreen.readonly
 language.settransfer	1	verified	color-transformations.md	chroma.settransfer.named,chroma.settransfer.restricted,chroma.settransfer.type,chroma.settransfer.denied,chroma.settransfer.paint
 language.settransfer	2	verified	color-transformations.md	chroma.settransfer.named,chroma.settransfer.restricted,chroma.settransfer.type,chroma.settransfer.denied,chroma.settransfer.paint
 language.settransfer	3	verified	color-transformations.md	chroma.settransfer.named,chroma.settransfer.restricted,chroma.settransfer.type,chroma.settransfer.denied,chroma.settransfer.paint

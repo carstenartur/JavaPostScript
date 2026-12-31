@@ -58,9 +58,10 @@ execution continue to apply in every mode.
 | [Image, mask and color planes](image-operators.md) | 3 | 8 |
 | [Color spaces, component conversions and transfer](color-transformations.md) | 19 | 41 |
 | [Patterns and smooth shading](patterns-shading.md) | 3 | 5 |
-| Total | 251 | 646 |
+| [Screens, halftones and overprint](halftones.md) | 8 | 18 |
+| Total | 259 | 664 |
 
-The reviews cover 646 of 1,104 matrix rows within the documented host
+The reviews cover 664 of 1,104 matrix rows within the documented host
 limits. A feature group can remain open even after review of individual
 operators. Row counts do not measure the fraction of the language implemented.
 
@@ -86,9 +87,9 @@ Use a hex string for arbitrary bytes. No external fonts or files are needed.
 
 | LanguageLevel | Positive | Expected error | Graphics | Total runs per engine |
 | --- | ---: | ---: | ---: | ---: |
-| 1 | 793 | 725 | 41 | 1,559 |
-| 2 | 1,226 | 988 | 80 | 2,294 |
-| 3 | 1,284 | 1,045 | 102 | 2,431 |
+| 1 | 798 | 730 | 41 | 1,569 |
+| 2 | 1,253 | 1,007 | 80 | 2,340 |
+| 3 | 1,311 | 1,064 | 102 | 2,477 |
 
 A predicate must leave exactly one
 Boolean true. A negative case uses stopped and checks the expected error name.
@@ -132,7 +133,7 @@ local Ghostscript process with no display. It prints a TSV report and keeps
 differences visible. Use a trusted checkout. The command needs an installed
 `gs` and is independent of the product and its dependencies.
 
-Ghostscript 10.05.1 matched 2,239 of 2,329 Level 3 predicates. The 90
+Ghostscript 10.05.1 matched 2,282 of 2,375 Level 3 predicates. The 93
 differences fall into these groups.
 
 | Cases | What differs |
@@ -141,6 +142,7 @@ differences fall into these groups.
 | 3 | Source lifetime in reusable streams (see [filter construction](stream-filters.md)) |
 | 3 | Image source access, nonstandard component depth and unequal procedure buffers (see [image operators](image-operators.md)) |
 | 6 | Device color queries, color space access and tint, black generation and undercolor removal (see [color transformations](color-transformations.md)) |
+| 3 | Screen query after dictionary installation and invalid type 4 or 5 entries (see [screens](halftones.md)) |
 | 8 | Pattern selection, access checks and missing shading entries (see [case groups](patterns-shading.md)) |
 | 31 | CMap and CID programs including malformed construction, rearrangements and external font registration (see [case groups](cmap-cid.md)) |
 | 2 | Missing FontBBox and read-only input for definefont (see [font registration](font-registration.md)) |

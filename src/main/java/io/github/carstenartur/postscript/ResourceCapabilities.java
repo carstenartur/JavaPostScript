@@ -14,7 +14,7 @@ final class ResourceCapabilities {
             "FontType",List.of(0,1,2,3,32,42),
             "FormType",List.of(1),
             "FunctionType",List.of(0,2,3,4),
-            "HalftoneType",List.of(1,3,5),
+            "HalftoneType",List.of(1,2,3,4,5),
             "ImageType",List.of(1,3,4),
             "PatternType",List.of(1,2),
             "ShadingType",List.of(1,2,3,4,5,6,7),
