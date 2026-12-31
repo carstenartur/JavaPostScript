@@ -751,6 +751,7 @@ public final class Interpreter {
         final Dictionary errorDictionary=new Dictionary();
         final PatternOperators patterns=new PatternOperators(this,Interpreter.this);
         final ShadingOperators shadings=new ShadingOperators(this,Interpreter.this);
+        final VmOperators vmOperators=new VmOperators(this,Interpreter.this);
         final UserPathOperators userPaths=new UserPathOperators(this,Interpreter.this);
         final GraphicsStateOperators snapshots=new GraphicsStateOperators(this,Interpreter.this);
         final HalftoneOperators halftones=new HalftoneOperators(this,Interpreter.this);
@@ -1086,6 +1087,7 @@ public final class Interpreter {
         Dictionary dictionaryAt(int index){return (Dictionary)ExecutionOverride.data(dictionaries.get(index));}
         Dictionary currentDictionary(){return dictionaryAt(dictionaries.size()-1);}
         private final CommandCache commands=new CommandCache();
+        void clearCachedCommands(){commands.clear();}
         void enter(Object ref){
             if(!(ExecutionOverride.data(ref) instanceof Dictionary dictionary))throw error("typecheck");
             if(dictionaries.size()>=maxDictStack)throw error("dictstackoverflow");
@@ -1123,7 +1125,7 @@ public final class Interpreter {
         long allocatedUnits,globalUnits;
         final long hardVm=Math.max(4096,64L*limit);
         long maxLocalVm=hardVm,maxGlobalVm=hardVm;
-        int maxDictStack=128,maxExecStack=128,vmThreshold=8000000,vmReclaim;
+        int maxDictStack=128,maxExecStack=128,vmThreshold=VmOperators.DEFAULT_THRESHOLD,vmReclaim;
         final FontCacheParameters fontCache=new FontCacheParameters(limit);
         void resizeFontCache(int bytes){
             if(bytes<cmaps.bitmapCache.bytes())throw new BitmapFontCache.Full();
@@ -1160,7 +1162,7 @@ public final class Interpreter {
                     case "MaxExecStack"->exec=parameterInt(value,Math.max(1,executionFrames.size()+1),128);
                     case "MaxLocalVM"->{local=integer(value);if(local<allocatedUnits||local>hardVm||local<0)throw error("rangecheck");}
                     case "MaxGlobalVM"->{shared=integer(value);if(shared<globalUnits||shared>hardVm||shared<0)throw error("rangecheck");}
-                    case "VMThreshold"->threshold=parameterInt(value,-1,Integer.MAX_VALUE);
+                    case "VMThreshold"->threshold=vmOperators.threshold(value);
                     case "VMReclaim"->reclaim=parameterInt(value,-2,0);
                     case "JobName"->name=textOperand(value);
                     case "MaxPatternItem"->parameterInt(value,0,0);
@@ -1548,6 +1550,7 @@ public final class Interpreter {
                 return;
             }
             executionFrames.add(p);
+            vmOperators.enterProcedure(executionFrames.size()-1);
             if(debug!=null){
                 debug.calls.add(new DebugCall(describe(debug.instruction),debug.offset,0,p.body.size()));
                 if (debug.profile != null) debug.profile.enter(remaining, debug.positions.get(p));
@@ -1580,6 +1583,7 @@ public final class Interpreter {
             if (depth >= maxExecStack) throw error("execution nesting limit");
             long revision=owner==null?0:owner.compiledRevision;
             for(int i=0;i<body.kinds.length;i++) {
+                if(owner!=null&&i==body.kinds.length-1)vmOperators.tailPosition(executionFrames.size()-1);
                 if(debug!=null){
                     var call=debug.calls.getLast();
                     debug.calls.set(debug.calls.size()-1,new DebugCall(call.name(),call.offset(),i+1,call.length()));
@@ -1712,13 +1716,13 @@ public final class Interpreter {
         }
         private final PsArray solidDash=new PsArray(new Object[0]);
         // The reference carries access attributes. Equality and mutations use the shared value.
-        private record UserLimits(int operands,int dictionaries,int execution,long local,long global,
+        record UserLimits(int operands,int dictionaries,int execution,long local,long global,
                                   int threshold,int reclaim,String job,int pathItem,int lower,int upper) {}
-        private UserLimits userLimits(){
+        UserLimits userLimits(){
             return new UserLimits(stack.limit(),maxDictStack,maxExecStack,maxLocalVm,maxGlobalVm,
                     vmThreshold,vmReclaim,jobName,userPaths.userPathItem,fontCache.lower(),fontCache.upper());
         }
-        private void restoreLimits(UserLimits saved){
+        void restoreLimits(UserLimits saved){
             stack.limit(saved.operands());
             maxDictStack=saved.dictionaries();
             maxExecStack=saved.execution();
@@ -1730,57 +1734,12 @@ public final class Interpreter {
             userPaths.userPathItem=saved.pathItem();
             fontCache.thresholds(this,saved.lower(),saved.upper());
         }
-        private record VmSave(VmUndoLog.Checkpoint token,long epoch,GraphicsState.Checkpoint graphics,FontManager.FontSelection font,List<FontManager.FontSelection> fontStack,long units,boolean packing,boolean global,int format,UserLimits limits) {}
-        private final ArrayList<VmSave> vmSaves=new ArrayList<>();
-        private void saveVm() {
-            var checkpoint=graphics.checkpoint();
-            var token=undoLog.save();
-            cmaps.saveCmapState();
-            var save=new VmSave(token,lifetime.checkpoint(),checkpoint,fontManager.selection(),new ArrayList<>(fontManager.savedFonts),allocatedUnits,packing,globalAllocation,objectFormat,userLimits());
-            vmSaves.add(save);
-            graphics.enterSavedState();
-            push(save);
-        }
-        private int validateRestore(VmSave save) {
-            int index=vmSaves.indexOf(save);
-            if(index<0) throw error("invalidrestore");
-            if(stack.size()>save.limits().operands()||dictionaries.size()>save.limits().dictionaries())
-                throw error("invalidrestore");
-            stack.validateLifetime(lifetime,save.epoch(),this::tick);
-            lifetime.validate(save.epoch(),dictionaries,this::tick);
-            // A callback can invoke restore after read/write has popped its file.
-            // Treat in-flight stages as roots before consuming the undo checkpoint.
-            streams.validateRestore(save.epoch());
-            return index;
-        }
-        private void restoreVm(Object value,int depth) {
-            if(!(value instanceof VmSave save))throw error("typecheck");
-            int index=validateRestore(save);
-            boolean switching=deactivateFor(save.graphics().state(),depth);
-            // EndPage can alter the operand and dictionary stacks. Validate
-            // all live roots again before discarding any local VM objects.
-            if(switching)index=validateRestore(save);
-            restoreLimits(save.limits());
-            undoLog.restore(save.token());
-            commands.clear();
-            if(!textOperators.buildingGlyph())stencils.clear();
-            clearNativeFonts();userPaths.clearPathCache();
-            graphics.restoreCheckpoint(save.graphics());
-            fontManager.restoreSelection(save.font(),save.fontStack());
-            lifetime.discardAfter(save.epoch(),this::discardObject);
-            glyphBudget.retain(cmaps.bitmapCache,stencils);
-            allocatedUnits=save.units();
-            packing=save.packing();
-            allocationMode(save.global());
-            objectFormat=save.format();
-            vmSaves.subList(index,vmSaves.size()).clear();
-            if(switching)reactivatePage(depth);
-        }
         final VmObjectLifetime lifetime=new VmObjectLifetime();
         private void reserveVm(long units,boolean shared){
             if(units>hardVm-allocatedUnits-globalUnits||units>(shared?maxGlobalVm-globalUnits:maxLocalVm-allocatedUnits))
                 throw error("limitcheck: logical VM budget");
             if(shared)globalUnits+=units;else allocatedUnits+=units;
+            vmOperators.allocated(units,shared);
         }
         <T> T allocated(T value) {return allocated(value,globalAllocation);}
         <T> T allocatedLocal(T value) {return allocated(value,false);}
@@ -2206,32 +2165,6 @@ public final class Interpreter {
         }
         double[] numberArray(Object value,int length){if(!(value instanceof List<?> list)||list.size()!=length)throw error("typecheck");readable(list);double[] result=new double[length];for(int j=0;j<length;j++)result[j]=number(list.get(j));return result;}
         void operator(Opcode opcode,int depth) {protectedOperator(opcode,depth);}
-        private VmSave graphicsBoundary(boolean all){
-            // PLRM §8.2. A save is a persistent graphics boundary. Only
-            // gsave frames created inside it may be popped by grestore.
-            VmSave save=vmSaves.isEmpty()?null:vmSaves.getLast();
-            if(!all&&save!=null&&fontManager.savedFonts.size()>save.fontStack().size())return null;
-            return save;
-        }
-        GraphicsState.Saved savedClipBoundary(){
-            var boundary=graphicsBoundary(false);
-            return boundary==null?null:boundary.graphics().state();
-        }
-        void restoreGraphics(boolean all,int depth){
-            VmSave save=graphicsBoundary(all);
-            if(save==null&&fontManager.savedFonts.isEmpty()&&(all||languageLevel!=LanguageLevel.COMPATIBILITY))return;
-            var target=save==null?graphics.restoreTarget(all):save.graphics().state();
-            boolean switching=deactivateFor(target,depth);
-            if(save!=null){
-                if(vmSaves.isEmpty()||vmSaves.getLast()!=save)throw error("invalidrestore");
-                graphics.restoreCheckpoint(save.graphics());fontManager.restoreSelection(save.font(),save.fontStack());
-            }else{
-                if(graphics.restoreTarget(all)!=target)throw error("invalidrestore");
-                do{tick();graphics.restore();fontManager.restoreSelection(fontManager.savedFonts.removeLast());}
-                while(all&&!fontManager.savedFonts.isEmpty());
-            }
-            if(switching)reactivatePage(depth);
-        }
         void operatorBody(Opcode opcode,int depth) {
             if(operatorPairs!=null){
                 int current=opcode.ordinal();
@@ -2266,13 +2199,13 @@ public final class Interpreter {
                 case SHOW, ASHOW, WIDTHSHOW,
                         AWIDTHSHOW, XSHOW, YSHOW, XYSHOW, KSHOW, CSHOW, CHARPATH, STRINGWIDTH, GLYPHSHOW,
                         SETCHARWIDTH, SETCACHEDEVICE, SETCACHEDEVICE2 -> textOperators.execute(opcode,depth);
-                case SETGLOBAL, SETSHARED, CURRENTGLOBAL, CURRENTSHARED, SCHECK, GCHECK, DEFINEUSEROBJECT,
+                case DEFINEUSEROBJECT,
                         EXECUSEROBJECT, UNDEFINEUSEROBJECT, PRODUCT, VERSION, REVISION, SERIALNUMBER,
                         LANGUAGELEVEL, REALTIME, USERTIME, STARTJOB, ECHO, PROMPT, START, EXECUTIVE, QUIT,
                         CACHESTATUS, CURRENTCACHEPARAMS, SETCACHELIMIT,
                         SETCACHEPARAMS, CURRENTUSERPARAMS, CURRENTSYSTEMPARAMS, GETUSERPARAM,
-                        GETSYSTEMPARAM, SETUSERPARAMS, SETSYSTEMPARAMS, SETVMTHRESHOLD, VMRECLAIM,
-                        CURRENTDEVPARAMS, SETDEVPARAMS, FINDENCODING, VMSTATUS, CURRENTPACKING,
+                        GETSYSTEMPARAM, SETUSERPARAMS, SETSYSTEMPARAMS,
+                        CURRENTDEVPARAMS, SETDEVPARAMS, FINDENCODING, CURRENTPACKING,
                         SETPACKING, PACKEDARRAY, RAND, SRAND, RRAND -> parameterOperator(opcode,depth);
                 case CURRENTTRAPPARAMS -> push(currentTrapParameters());
                 case SETTRAPPARAMS -> setTrapParameters();
@@ -2290,8 +2223,8 @@ public final class Interpreter {
                 case STRING, ARRAY, ALOAD, ASTORE, LENGTH, MAXLENGTH, SEARCH, ANCHORSEARCH, GETINTERVAL,
                         PUTINTERVAL, GET, PUT -> compositeOperator(opcode);
                 case EXECFORM -> {Object value=pop();if(!(value instanceof Dictionary d))throw error("typecheck");executeForm(d,depth);}
-                case SAVE -> saveVm();
-                case RESTORE -> restoreVm(pop(),depth);
+                case SAVE, RESTORE, SETGLOBAL, SETSHARED, CURRENTGLOBAL, CURRENTSHARED,
+                        SCHECK, GCHECK, SETVMTHRESHOLD, VMRECLAIM, VMSTATUS -> vmOperators.execute(opcode,depth);
                 case GSTATE, CURRENTGSTATE, SETGSTATE, CLIPSAVE, CLIPRESTORE, NULLDEVICE,
                         CURRENTSTROKEADJUST, SETSTROKEADJUST, CURRENTSMOOTHNESS, SETSMOOTHNESS,
                         GSAVE, GRESTORE, GRESTOREALL, INITCLIP, CLIPPATH, INITGRAPHICS, RECTCLIP,
@@ -2497,7 +2430,7 @@ public final class Interpreter {
                 case Opcode ignored -> "operatortype";
                 case Mark ignored -> "marktype";
                 case NullValue ignored -> "nulltype";
-                case VmSave ignored -> "savetype";
+                case VmOperators.VmSave ignored -> "savetype";
                 case GState ignored -> "gstatetype";
                 case FontId ignored -> "fonttype";
                 case Lexer.Cursor ignored -> "filetype";
@@ -2664,9 +2597,6 @@ public final class Interpreter {
         }
         private void parameterOperator(Opcode opcode,int depth){
             switch(opcode){
-                case SETGLOBAL,SETSHARED -> allocationMode(bool(pop()));
-                case CURRENTGLOBAL,CURRENTSHARED -> push(globalAllocation);
-                case SCHECK,GCHECK -> push(canStoreGlobally(pop()));
                 case DEFINEUSEROBJECT -> {
                     Object value=popReference();int index=integer(pop());if(index<0||index>=limit)throw error("rangecheck");
                     var array=userObjects();if(index>=array.size()){
@@ -2715,10 +2645,6 @@ public final class Interpreter {
                     resizeFontCache(next);
                     userPaths.userPathMax=path;userPaths.trimPathCache(0);
                 }
-                case SETVMTHRESHOLD -> vmThreshold=parameterInt(pop(),-1,Integer.MAX_VALUE);
-                case VMRECLAIM -> {
-                    int mode=parameterInt(pop(),-2,2);if(mode<=0)vmReclaim=mode;else {clearNativeFonts();userPaths.clearPathCache();}
-                }
                 case CURRENTDEVPARAMS -> push(allocated(deviceParams(textOperand(pop()))));
                 case SETDEVPARAMS -> {
                     Object value=pop();String dev=textOperand(pop());if(!(value instanceof Dictionary d))throw error("typecheck");readable(d);deviceParams(dev);
@@ -2732,7 +2658,6 @@ public final class Interpreter {
                     ramMounted=mounted;
                 }
                 case FINDENCODING -> resourceManager.findEncoding(depth);
-                case VMSTATUS -> {push((double)vmSaves.size());push((double)(allocatedUnits+globalUnits));push((double)Math.max(4096,64L*limit));}
                 case CURRENTPACKING -> push(packing);
                 case SETPACKING -> packing=bool(pop());
                 case PACKEDARRAY -> {

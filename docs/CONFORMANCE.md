@@ -21,7 +21,7 @@ and language-level data.
 
 | Registered names | Partial | Unverified | Verified |
 | ---: | ---: | ---: | ---: |
-| 376 | 89 | 0 | 287 |
+| 376 | 78 | 0 | 298 |
 
 Each verified registry entry has a [review](../conformance/reviews.tsv)
 for every applicable profile. These are project assessments within the
@@ -46,8 +46,8 @@ operand forms and changes in behavior require separate tests.
 
 | Base level in §8.1 | Names | Partial | Unverified | Verified | Dictionary entries |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| 1 | 228 | 44 | 0 | 181 | 3 |
-| 2 | 108 | 33 | 0 | 73 | 2 |
+| 1 | 228 | 41 | 0 | 184 | 3 |
+| 2 | 108 | 28 | 0 | 78 | 2 |
 | 3 | 7 | 0 | 0 | 7 | 0 |
 
 `ConformanceInventoryTest` checks lookup of all 343 names in compiled and
@@ -216,7 +216,8 @@ shared differential predicates.
   models active procedures. Complete continuations and printer-specific
   errors remain open. Explicit `handleerror` can report text or binary to
   host-authorized virtual stdout. The host controls job termination.
-- VM status reports bounded logical allocations, not JVM heap usage or full
+- [VM status](../conformance/vm-management.md) reports bounded logical allocations
+  for the selected local or global space. It does not report JVM heap usage or full
   PostScript GC accounting. The job-local Park–Miller generator retains
   its state across restore. The packing, global allocation and binary format
   modes revert to their saved values. Restore also reinstates user stack
