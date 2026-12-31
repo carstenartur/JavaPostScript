@@ -18,7 +18,7 @@ Fixes target `main`. Older alpha versions have no separate maintenance branch.
 
 ## Fiji
 
-PostScript is executable. The two Trusted commands execute in Fiji. Use them
+PostScript is executable. The three trusted commands (including large import) execute in Fiji. Use them
 only for programs whose origin and contents you trust. The Fiji update site
 omits automatic ImageIO discovery. The separate ImageIO distribution enables it.
 

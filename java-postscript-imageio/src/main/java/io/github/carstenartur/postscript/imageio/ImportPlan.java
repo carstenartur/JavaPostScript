@@ -18,11 +18,11 @@ public record ImportPlan(int dpi, int page, int width, int height, int documentP
         param.setDpi(dpi);
         int count = reader.getNumImages(false);
         if (count == 0) throw new IIOException("No pages declared");
-        int last = count < 0 ? PostScriptReader.MAX_PAGES : count;
+        int last = count < 0 ? reader.profile.pages() : count;
         if (page < 0 || page > last) throw new IllegalArgumentException("Expected 0 or a page from 1 to " + last);
         var size = reader.pageSize(param);
         var plan = new ImportPlan(dpi, page, size.width, size.height, count);
-        if (!virtual && plan.stackBytes() > PostScriptReader.PIXELS * Integer.BYTES) {
+        if (!virtual && plan.stackBytes() > reader.profile.pixels() * Integer.BYTES) {
             throw new IIOException("Stack too large. Select one page or lower the resolution.");
         }
         return plan;
