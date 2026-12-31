@@ -194,6 +194,27 @@ public final class PostScriptReader extends DocumentImageReader {
         return image;
     }
 
+    // A virtual stack owns this immutable snapshot after the original stream closes.
+    byte[] programSnapshot() throws IOException {
+        inspect();
+        return data.clone();
+    }
+
+    io.github.carstenartur.postscript.RasterImage raster(int page, int placement) throws IOException {
+        check(page - 1);
+        if (placement < 1) throw new IIOException("Image numbers start at one");
+        try {
+            var model = engine().renderPageStreaming(new ByteArrayInputStream(data), page);
+            int found = 0;
+            for (var drawing : model.drawings()) {
+                if (drawing.raster() != null && ++found == placement) return drawing.raster();
+            }
+            throw new IIOException("Raster placements on page " + page + ": " + found);
+        } catch (RuntimeException e) {
+            throw new IIOException("Cannot extract page " + page, e);
+        }
+    }
+
     // Single-pass path for ImageJ. Do not retain the interpreter's page models.
     void visitPages(int dpi, java.util.function.Consumer<BufferedImage> sink) throws IOException {
         inspect();
