@@ -139,7 +139,7 @@ final class StreamOperators {
         return state.lifetime.view(new FileView(source,access,executable),source);
     }
     void executeFile(FileView reference,int depth){
-        if(depth>=state.maxExecStack)throw error("execution nesting limit");
+        if(depth>=ExecutionStack.HARD_DEPTH)throw error("execution nesting limit");
         Object source=reference.source();
         if(reference.access()==FileView.Access.NONE)throw error("invalidaccess");
         Lexer.Cursor cursor;
@@ -152,6 +152,7 @@ final class StreamOperators {
         else throw error("invalidaccess");
         var previous=state.input;
         if(previous==cursor||runInputs.contains(cursor))throw error("invalidaccess");
+        if(!state.executionFrames.enter(reference,depth))return;
         runInputs.add(cursor);
         fileOwners.put(cursor,fileView(reference,reference.access(),false));
         state.input=cursor;
@@ -159,6 +160,7 @@ final class StreamOperators {
             state.runSource(cursor,depth+1);
             if(source instanceof VirtualFile v&&cursor.peekByte()<0)v.endOfInput();
         }finally{
+            state.executionFrames.leave();
             fileOwners.remove(cursor);
             runInputs.remove(cursor);
             cursor.fileClosed=false;
@@ -451,29 +453,16 @@ final class StreamOperators {
         state.remaining-=band;
         return output->new DctEncoder(output,state::tick,width,height,transform,h,v,quant,codes);
     }
-    private void checkPredictor(int predictor,int bits){
-        if(outer.languageLevel==LanguageLevel.LEVEL_2&&predictor>=10)
-            throw error("rangecheck: PNG prediction requires Level 3");
-        if(outer.languageLevel!=LanguageLevel.COMPATIBILITY&&predictor>1&&bits>8)
-            throw error("rangecheck: predictor component size");
-    }
     private EncodeFilter.Factory compressionEncoder(String name,Dictionary parameters){
         Dictionary params=parameters==null?new Dictionary():parameters;
         boolean lzw=name.equals("LZWEncode");
-        if(lzw&&(integer(params.getOrDefault("UnitLength",8d))!=8||bool(params.getOrDefault("LowBitFirst",false))))
-            throw error("rangecheck: LZWEncode requires eight-bit units and high bits first");
-        int early=lzw?state.parameterInt(params.getOrDefault("EarlyChange",1d),0,1):1;
+        var options=CompressionParameters.read(outer.languageLevel,params,lzw,true);
         int effort=lzw?-1:state.parameterInt(params.getOrDefault("Effort",-1d),-1,9);
-        int predictor=integer(params.getOrDefault("Predictor",1d));
-        int colors=integer(params.getOrDefault("Colors",1d));
-        int bits=state.parameterInt(params.getOrDefault("BitsPerComponent",8d),1,8);
-        int columns=integer(params.getOrDefault("Columns",1d));
-        checkPredictor(predictor,bits);
-        var options=new DecodeFilter.Options(early,predictor,colors,bits,columns,-1);
-        if(predictor!=1){
-            long samples=(long)colors*columns;
+        if(options.predictor()!=1){
+            long samples=(long)options.colors()*options.columns();
+            int bits=options.bits();
             if(samples>outer.maxImageSamples||samples*bits>Integer.MAX_VALUE)throw error("limitcheck: predictor row");
-            long storage=((samples*bits+7)/8)*(predictor==2?1:2);
+            long storage=((samples*bits+7)/8)*(options.predictor()==2?1:2);
             if(storage>state.remaining)throw error("limitcheck: predictor buffers");
             state.remaining-=(int)storage;
         }
@@ -618,39 +607,28 @@ final class StreamOperators {
             reusableStream(source,closeSource);
             return;
         }
-        int earlyChange=1,predictor=1,colors=1,bits=8,columns=1,transform=-1,unitLength=8;
-        boolean lowBitFirst=false;
-        Object retained=null;
-        if(source instanceof Dictionary params){
-            if(name.text().equals("DCTDecode"))retained=params;
-            state.readable(params);boolean compression=name.text().equals("LZWDecode")||name.text().equals("FlateDecode");
-            for(var entry:params.entrySet()){
-                state.tick();String key=encodedName(entry.getKey());
-                if(key.equals("CloseSource"))continue;
-                if(name.text().equals("LZWDecode")){
-                    if(key.equals("UnitLength")){unitLength=integer(entry.getValue());continue;}
-                    if(key.equals("LowBitFirst")){lowBitFirst=bool(entry.getValue());continue;}
-                }
-                int value=integer(entry.getValue());
-                switch(key){
-                    case "EarlyChange" -> {if(!name.text().equals("LZWDecode"))throw error("unsupported filter parameter: "+key);earlyChange=value;}
-                    case "Predictor" -> {if(!compression)throw error("unsupported filter parameter: "+key);predictor=value;}
-                    case "Colors" -> {if(!compression)throw error("unsupported filter parameter: "+key);colors=value;}
-                    case "BitsPerComponent" -> {if(!compression)throw error("unsupported filter parameter: "+key);bits=value;}
-                    case "Columns" -> {if(!compression)throw error("unsupported filter parameter: "+key);columns=value;}
-                    case "ColorTransform" -> {if(!name.text().equals("DCTDecode"))throw error("unsupported filter parameter: "+key);transform=value;if(value<0)throw error("rangecheck");}
-                    default -> throw error("unsupported filter parameter: "+key);
-                }
-            }
-            source=state.pop();
-        }
+        Dictionary params=source instanceof Dictionary dict?dict:null;
+        if(params!=null)source=state.pop();
         if(openFilters(1)>=128)throw error("limitcheck");
-        checkPredictor(predictor,bits);
-        if(outer.languageLevel==LanguageLevel.LEVEL_2&&(unitLength!=8||lowBitFirst))
-            throw error("rangecheck: Level 2 LZW packing");
-        var options=new DecodeFilter.Options(earlyChange,predictor,colors,bits,columns,transform,unitLength,lowBitFirst);
+        Object retained=name.text().equals("DCTDecode")?params:null;
+        var options=decoderOptions(name.text(),params);
         var filter=new DecodeFilter(name.text(),filterSource(source),state::tick,options,outer.dctDecoder,outer.maxSourceChars,outer.maxImageSamples,outer.maxImagePixels);
         registerFilter(filter,source,closeSource,retained);
+    }
+    private DecodeFilter.Options decoderOptions(String name,Dictionary params){
+        if(params==null)return new DecodeFilter.Options(1,1,1,8,1,-1);
+        if(name.equals("LZWDecode")||name.equals("FlateDecode"))
+            return CompressionParameters.read(outer.languageLevel,params,name.equals("LZWDecode"),false);
+        int transform=-1;
+        for(var entry:params.entrySet()){
+            state.tick();
+            String key=encodedName(entry.getKey());
+            if(key.equals("CloseSource"))continue;
+            if(name.equals("DCTDecode")&&key.equals("ColorTransform"))
+                transform=state.parameterInt(entry.getValue(),0,1);
+            else throw error("unsupported filter parameter: "+key);
+        }
+        return new DecodeFilter.Options(1,1,1,8,1,transform);
     }
     int readDecoded(DecodeFilter filter,byte[] target,int start,int length){
         int i=0;

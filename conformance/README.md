@@ -74,17 +74,33 @@ execution continue to apply in every mode.
 | [Trapping procedure set and plate coverage](separations.md) | 3 | 3 |
 | [Built-in encoding vectors](encoding-vectors.md) | 2 | 5 |
 | [Type 1 program input](font-programs.md) | 1 | 3 |
-| Total | 372 | 935 |
+| [Error and resource dictionaries](runtime-boundaries.md) | 6 | 14 |
+| [FontSetInit procedure](font-interactions.md) | 1 | 1 |
+| [ColorRendering procedures](output-pipeline.md) | 3 | 3 |
+| Total | 382 | 953 |
 
-The reviews cover 935 of 1,104 matrix rows within the documented host
-limits. A feature group can remain open even after review of individual
-operators. Row counts do not measure the fraction of the language implemented.
+## Behavior across bindings
+
+Of 1,104 matrix rows, 1,086 are verified within the documented host
+limits. Three device rows are unavailable. [Fifteen remain open](remaining.md).
+Compared with the 169 open rows after the encoding and eexec review,
+151 now have positive verification and three have a device assessment.
+These counts measure review decisions, not a fraction of the language
+implemented.
+
+| Cross-operator review | Verified rows |
+| --- | ---: |
+| [Execution, VM, binary input, files and parameters](runtime-boundaries.md) | 53 |
+| [Paths, graphics, images, functions and shading](graphics-features.md) | 34 |
+| [Font interactions](font-interactions.md), [builders](font-builders.md) and [encodings](font-repertoire.md) | 29 |
+| [Devices, color pipeline](output-pipeline.md) and [screens](halftones.md) | 17 |
+| Total | 133 |
 
 The last column of the matrix and [reviews.tsv](reviews.tsv) links each
 verified binding to a comma-separated list of shared test IDs. The audit
 checks that the tests exist and apply to the stated profile. At least one
-positive program or graphics case is required for each verified registry
-binding. Include negative and boundary cases for every applicable error
+positive program or graphics case is required for every verified
+row, including features, dictionary entries and ProcSet procedures. Include negative and boundary cases for every applicable error
 and variant in the review. The audit checks references. Reviewers assess
 the expectations and completeness of the tests.
 
@@ -102,9 +118,9 @@ Use a hex string for arbitrary bytes. No external fonts or files are needed.
 
 | LanguageLevel | Positive | Expected error | Graphics | Total runs per engine |
 | --- | ---: | ---: | ---: | ---: |
-| 1 | 949 | 790 | 50 | 1,789 |
-| 2 | 1,605 | 1,215 | 99 | 2,919 |
-| 3 | 1,682 | 1,276 | 123 | 3,081 |
+| 1 | 1,019 | 822 | 68 | 1,909 |
+| 2 | 1,768 | 1,309 | 132 | 3,209 |
+| 3 | 1,883 | 1,416 | 191 | 3,490 |
 
 A predicate must leave exactly one
 Boolean true. A negative case uses stopped and checks the expected error name.
@@ -148,11 +164,19 @@ local Ghostscript process with no display. It prints a TSV report and keeps
 differences visible. Use a trusted checkout. The command needs an installed
 `gs` and is independent of the product and its dependencies.
 
-Ghostscript 10.05.1 matched 2,795 of 2,958 Level 3 predicates. The 163
-differences fall into these groups.
+Ghostscript 10.05.1 matched 3,033 of 3,299 Level 3 predicates.
+The earlier 2,958 predicates retained their results, including 163
+differences. Of 341 new predicates, 238 matched. The remaining 103
+differences appear in the first five rows below. Two earlier readline
+cases needed separate local comparisons after a timeout. Both matched.
 
 | Cases | What differs |
 | ---: | --- |
+| 29 | Execution, input, resource, file and parameter cases in audit and fileops.audit |
+| 21 | Additional font dictionaries, programs and glyph builders |
+| 17 | Cross-operator graphics and global page callback access |
+| 32 | Rendering intent, virtual device inventory and transfer curves |
+| 4 | Spot function sampling on the host lattice |
 | 1 | Access after a custom DefineResource callback (see [named resources](resource-management.md)) |
 | 3 | Source lifetime in reusable streams (see [filter construction](stream-filters.md)) |
 | 3 | Image source access, nonstandard component depth and unequal procedure buffers (see [image operators](image-operators.md)) |
@@ -206,7 +230,7 @@ on one reference configuration. They do not measure overall conformance.
   all three targets and any independent comparison. Mark a binding
   verified in the registry only after reviewing its complete semantics
   in every applicable level. Enter shared test IDs in the last column.
-  Use `-` for a device or feature review with only external evidence.
+  Use `-` only for an unavailable capability with external evidence.
 - Every device or optional row needs either verification or a reviewed
   explanation of why the capability is unavailable. A missing mandatory
   behavior cannot be waived. The reference inventory itself needs human
@@ -225,9 +249,8 @@ independently authored inputs and external comparison processes.
 Each key combines the requirement and level. The baseline contained 151
 feature rows, 22 language entries and four ProcSet entries. Of these,
 164 were required, twelve device-specific and one optional. Five encoding
-rows and three eexec rows gained direct evidence. That leaves 36, 58 and
-75 open at Levels 1, 2 and 3 respectively. All four ProcSet entries and
-all feature rows remain open.
+rows and three eexec rows gained direct evidence. At that point 36, 58 and 75 rows remained open at Levels 1, 2 and 3
+respectively. This historical snapshot predates the reviews above.
 
 A related probe identifies a starting point at the same level. For open
 rows the assessment specifies what still needs independent verification.

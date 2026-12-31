@@ -76,6 +76,7 @@ final class ParameterOperators {
         var d=new Dictionary();
         d.put("MaxFontItem",(double)state.fontCache.upper());
         d.put("MinFontCompress",(double)state.fontCache.lower());
+        if(outer.languageLevel==LanguageLevel.LEVEL_3)d.put("IdiomRecognition",state.idiomRecognition);
         d.put("MaxOpStack",(double)state.stack.limit());
         d.put("MaxDictStack",(double)state.maxDictStack);
         d.put("MaxExecStack",(double)state.maxExecStack);
@@ -102,6 +103,7 @@ final class ParameterOperators {
     }
     private void setUserParameters(Dictionary d){
         int low=state.fontCache.lower(),high=state.fontCache.upper();
+        boolean idioms=state.idiomRecognition;
         int op=state.stack.limit(),dict=state.maxDictStack,exec=state.maxExecStack,threshold=state.vmThreshold,reclaim=state.vmReclaim;
         long local=state.maxLocalVm,shared=state.maxGlobalVm;String name=state.jobName;int pathItem=state.userPaths.userPathItem;
         for(var entry:d.entrySet()){
@@ -110,9 +112,10 @@ final class ParameterOperators {
             try{switch(key){
                 case "MaxFontItem"->high=bounded(value,0,outer.limit);
                 case "MinFontCompress"->low=bounded(value,0,outer.limit);
+                case "IdiomRecognition"->{if(outer.languageLevel==LanguageLevel.LEVEL_3)idioms=bool(value);}
                 case "MaxOpStack"->op=bounded(value,Math.max(1,state.stack.size()),outer.limit);
                 case "MaxDictStack"->dict=bounded(value,state.dictionaries.size(),128);
-                case "MaxExecStack"->exec=bounded(value,Math.max(1,state.executionFrames.size()+1),128);
+                case "MaxExecStack"->exec=bounded(value,Math.max(1,state.executionFrames.size()+1),ExecutionStack.HARD_DEPTH);
                 case "MaxLocalVM"->local=memoryLimit(value,state.allocatedUnits);
                 case "MaxGlobalVM"->shared=memoryLimit(value,state.globalUnits);
                 case "VMThreshold"->threshold=state.vmOperators.threshold(value);
@@ -124,6 +127,7 @@ final class ParameterOperators {
             }}catch(IllegalArgumentException ex){throw new ParameterError(key,ex);}
         }
         state.fontCache.thresholds(state,low,high);
+        state.idiomRecognition=idioms;
         state.stack.limit(op);
         state.maxDictStack=dict;
         state.maxExecStack=exec;

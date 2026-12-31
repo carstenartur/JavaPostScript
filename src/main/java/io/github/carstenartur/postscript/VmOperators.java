@@ -41,11 +41,7 @@ final class VmOperators {
         // save object on the operand stack prevents this restore.
         state.stack.validateLifetime(state.lifetime,save.epoch(),save,state::tick);
         state.lifetime.validate(save.epoch(),state.dictionaries,state::tick);
-        for(int i=0;i<state.executionFrames.size();i++){
-            state.tick();
-            if(pending.get(i)&&state.lifetime.newerThan(save.epoch(),state.executionFrames.get(i)))
-                throw error("invalidrestore");
-        }
+        state.executionFrames.validateRestore(save.epoch(),save.limits().execution());
         // A callback can invoke restore after read/write has popped its file.
         // Treat in-flight stages as roots before consuming the undo checkpoint.
         state.streams.validateRestore(save.epoch());
@@ -100,12 +96,6 @@ final class VmOperators {
         }
         if(switching)state.pages.reactivatePage(depth);
     }
-
-    // Keep debugger frames intact while ignoring procedures whose last cell
-    // is already executing. The latter have no remaining execution-stack root.
-    private final BitSet pending=new BitSet();
-    void enterProcedure(int index){pending.set(index);}
-    void tailPosition(int index){pending.clear(index);}
 
     int threshold(Object value){
         int requested=state.parameterInt(value,-1,Integer.MAX_VALUE);

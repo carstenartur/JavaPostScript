@@ -164,7 +164,8 @@ public final class GraphicsModel {
         public Drawing { path=immutablePath(path);dash=List.copyOf(dash);if(raster!=null&&!path.isEmpty())throw new IllegalArgumentException("Mixed path and raster drawing"); }
     }
     public record PageSize(double width,double height) {
-        public PageSize {if(!Double.isFinite(width)||!Double.isFinite(height)||width<=0||height<=0||width>20000||height>20000)throw new IllegalArgumentException("rangecheck: page size");}
+        static final double MAX_POINTS=20000;
+        public PageSize {if(!Double.isFinite(width)||!Double.isFinite(height)||width<=0||height<=0||width>MAX_POINTS||height>MAX_POINTS)throw new IllegalArgumentException("rangecheck: page size");}
     }
     public enum Sides { UNSPECIFIED, SIMPLEX, LONG_EDGE, SHORT_EDGE }
     /** Immutable process-plate settings resolved when a zone is submitted. */

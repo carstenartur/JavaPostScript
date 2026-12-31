@@ -3,9 +3,9 @@
 The original `execution.` probes exercise PLRM third edition §§3.12 and
 8.2 in each applicable profile.
 
-- The host exposes active procedure frames, oldest first, including the
-  caller of execstack. Both stack operators use this same model through
-  nested execution and stop. Internal continuations and input scanner
+- The host exposes active procedures, executable strings and executable
+  files, oldest first, including the caller of execstack. Both stack operators use this same model through
+  nested execution and stop. Internal continuations and outer scanner
   frames are omitted. Snapshots preserve access rights and return a
   shared prefix of the supplied array, including executable arrays.
 - Bind resolves executable names only when the current definition is

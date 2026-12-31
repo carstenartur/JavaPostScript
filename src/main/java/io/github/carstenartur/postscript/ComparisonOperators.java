@@ -39,19 +39,24 @@ final class ComparisonOperators {
         return n-m;
     }
 
+    boolean equal(Object a,Object b){
+        boolean equal;
+        var left=arrayCells(a);var right=arrayCells(b);
+        if(state.streams.isFile(a)||state.streams.isFile(b))equal=FileView.stream(a)==FileView.stream(b);
+        else if(left!=null&&right!=null)equal=left.sameInterval(right);
+        else if(a instanceof Dictionary||a instanceof List<?>||a instanceof Procedure||
+           b instanceof Dictionary||b instanceof List<?>||b instanceof Procedure) equal=a==b;
+        else if(PsNumbers.numeric(a)&&PsNumbers.numeric(b)) equal=PsNumbers.equal(number(a),number(b));
+        else if(state.textual(a)&&state.textual(b))equal=compareBytes(a,b)==0;
+        else equal=a.equals(b);
+        return equal;
+    }
+
     void execute(Opcode opcode){
         switch(opcode){
             case EQ, NE -> {
                 Object b=state.pop(),a=state.pop();
-                boolean equal;
-                var left=arrayCells(a);var right=arrayCells(b);
-                if(state.streams.isFile(a)||state.streams.isFile(b))equal=FileView.stream(a)==FileView.stream(b);
-                else if(left!=null&&right!=null)equal=left.sameInterval(right);
-                else if(a instanceof Dictionary||a instanceof List<?>||a instanceof Procedure||
-                   b instanceof Dictionary||b instanceof List<?>||b instanceof Procedure) equal=a==b;
-                else if(PsNumbers.numeric(a)&&PsNumbers.numeric(b)) equal=PsNumbers.equal(number(a),number(b));
-                else if(state.textual(a)&&state.textual(b))equal=compareBytes(a,b)==0;
-                else equal=a.equals(b);
+                boolean equal=equal(a,b);
                 state.push(opcode==Opcode.EQ?equal:!equal);
             }
             case LE, GE, LT, GT -> {

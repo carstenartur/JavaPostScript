@@ -192,7 +192,7 @@ final class UserPathOperators {
     }
     List<GraphicsModel.Segment> strokeOutline(List<GraphicsModel.Segment> path){
         var provider=outer.clipResolver==null?new PortablePathResolver():outer.clipResolver;
-        return provider.strokeBoundary(new GraphicsModel.Drawing(path,GraphicsModel.Paint.STROKE,state.graphics.color(),state.graphics.width(),state.graphics.matrix(),state.graphics.miterLimit(),state.graphics.lineCap(),state.graphics.lineJoin(),state.graphics.dash(),state.graphics.dashOffset()),Math.min(outer.limit,4096));
+        return provider.strokeBoundary(state.graphics.pathDrawing(path,GraphicsModel.Paint.STROKE),Math.min(outer.limit,4096));
     }
     private static List<GraphicsModel.Segment> box(double x0,double y0,double x1,double y1){
         return List.of(new GraphicsModel.Move(new GraphicsModel.Point(x0,y0)),

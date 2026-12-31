@@ -8,6 +8,9 @@ under PLRM third edition §§3.7, 4.2, 4.4 and 8.2.
   Local updates participate in save and restore. Global objects reject local
   dash arrays, fonts, procedures, rendering and halftone dictionaries, patterns
   and custom color space references before changing the destination.
+  The device check covers Install, BeginPage, EndPage and PolicyReport
+  so a global snapshot cannot reactivate local callbacks after restore.
+  Failed currentgstate and copy leave the original state usable.
 - setgstate replaces the clip and current path. It leaves the gsave stack
   intact. grestoreall stops at the latest VM save or the first graphics frame.
   Empty stack cases describe the unencapsulated job in this host.

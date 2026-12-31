@@ -123,6 +123,15 @@ final class FontManager {
             case 1,2,42 -> {
                 if(type!=1&&level<3||!(font.get("CharStrings") instanceof Dictionary chars))
                     throw error("invalidfont");
+                if(type==1){
+                    int paint=fontInteger(font.getOrDefault("PaintType",0d));
+                    if(paint!=0&&paint!=2)throw error("invalidfont");
+                    Object width=font.getOrDefault("StrokeWidth",0d);
+                    if(paint==2&&(!PsNumbers.numeric(width)||number(width)<0))throw error("invalidfont");
+                }
+                // Type 2 dictionaries can be reencoded from a loaded CFF face.
+                // A plain dictionary of glyph indices has no backing program.
+                if(type==2&&chars.cffProgram==null)throw error("invalidfont");
                 if(type==42&&!(font.get("sfnts") instanceof List<?>))throw error("invalidfont");
                 if(type==1&&!hostFamilies.containsKey(chars)&&!(font.get("Private") instanceof Dictionary))
                     throw error("invalidfont");
@@ -139,6 +148,10 @@ final class FontManager {
             state.tick();
             if(!(item instanceof Dictionary child)||!child.registeredFont&&!child.definedBitmapFont)
                 throw error("invalidfont");
+            if(Double.valueOf(0).equals(child.get("FontType"))){
+                int nested=fontInteger(child.get("FMapType"));
+                if(nested==7||nested==8||nested==3&&map!=3&&map!=7)throw error("invalidfont");
+            }
         }
         for(Object item:encoding){
             state.tick();
@@ -147,7 +160,7 @@ final class FontManager {
         }
         switch(map){
             case 2,4,5 -> { /* fixed-width mapping */ }
-            case 3 -> fontDefault(font,"EscChar",255);
+            case 3,7 -> fontDefault(font,"EscChar",255);
             case 6 -> {if(!(font.get("SubsVector") instanceof PsString))throw error("invalidfont");}
             case 8 -> {
                 int in=fontByte(font,"ShiftIn",15),out=fontByte(font,"ShiftOut",14);
@@ -249,6 +262,7 @@ final class FontManager {
         result.put("Encoding",encoding);
         var hostCharacters=hostSets.computeIfAbsent(name,family->{
             var glyphs=new Dictionary();
+            if(languageLevel!=LanguageLevel.COMPATIBILITY)glyphs.put(".notdef",NullValue.INSTANCE);
             for(String glyph:HostGlyphs.names())glyphs.put(glyph,NullValue.INSTANCE);
             glyphs.readOnly=true;
             hostFamilies.put(glyphs,family);

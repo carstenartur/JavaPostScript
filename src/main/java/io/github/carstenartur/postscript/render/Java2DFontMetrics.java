@@ -30,6 +30,7 @@ public final class Java2DFontMetrics implements FontMetricsProvider {
             case "Symbol" -> "Standard Symbols PS";
             case "ZapfDingbats" -> "D050000L";
             case "ZapfChancery" -> "Z003 Medium Italic";
+            case "AvantGarde" -> "URW Gothic "+(base.contains("Demi")?"Demi":"Book")+(base.contains("Oblique")?" Oblique":"");
             case "Bookman" -> "URW Bookman "+(base.contains("Demi")?"Demi":"Light")+(base.contains("Italic")?" Italic":"");
             case "NewCenturySchlbk" -> "C059"+(style.isEmpty()?" Roman":style);
             case "Palatino" -> "P052"+(style.isEmpty()?" Roman":style);
@@ -43,7 +44,7 @@ public final class Java2DFontMetrics implements FontMetricsProvider {
         return logicalFont(name);
     }
     private static Font logicalFont(String name) {
-        String family=name.startsWith("Courier")?Font.MONOSPACED:name.startsWith("Helvetica")?Font.SANS_SERIF:
+        String family=name.startsWith("Courier")?Font.MONOSPACED:(name.startsWith("Helvetica")||name.startsWith("AvantGarde"))?Font.SANS_SERIF:
             name.startsWith("Times")||name.startsWith("Palatino")||name.startsWith("Bookman")||name.startsWith("NewCentury")?Font.SERIF:null;
         if(family==null) throw new IllegalArgumentException("unsupported font metrics: "+name);
         int style=(name.contains("Bold")||name.contains("Demi")?Font.BOLD:0)|(name.contains("Italic")||name.contains("Oblique")?Font.ITALIC:0);
@@ -52,6 +53,29 @@ public final class Java2DFontMetrics implements FontMetricsProvider {
         if(cached!=null)return cached;
         FONTS.compareAndSet(slot,null,new Font(family,style,1000));
         return FONTS.get(slot);
+    }
+    // Some Symbol faces expose the assembly pieces and the two styles
+    // of legal marks only at Adobe's private-use positions. Preserve
+    // semantic Unicode for extraction and for faces without those slots.
+    @Override public String glyphText(String name,String glyph,String unicode){
+        if(!"Symbol".equals(name))return unicode;
+        int code=switch(glyph){
+            case "copyrightserif" -> 0xf6d9;
+            case "registerserif" -> 0xf6da;
+            case "trademarkserif" -> 0xf6db;
+            case "registersans" -> 0xf8e8;
+            case "copyrightsans" -> 0xf8e9;
+            case "trademarksans" -> 0xf8ea;
+            default -> {
+                int index="⎛⎜⎝⎡⎢⎣⎧⎨⎩⎪⎮⎞⎟⎠⎤⎥⎦⎫⎬⎭".indexOf(unicode);
+                yield index<0?-1:0xf8eb+index;
+            }
+        };
+        return code>=0&&canDisplay(name,code)?Character.toString((char)code):unicode;
+    }
+    /** Check the resolved face before accepting a possible missing-glyph outline. */
+    public boolean canDisplay(String name,int codePoint){
+        return font(name).canDisplay(codePoint);
     }
     @Override public Point advance(String name,String text) {
         return new Point(font(name).getStringBounds(text,CONTEXT).getWidth(),0);

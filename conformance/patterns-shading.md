@@ -11,7 +11,7 @@ pixel probes shared by the JVM, JavaScript and Wasm GC builds.
   entry. The prototype remains distinct. Construction checks required entries,
   access, paint and tiling modes, bounding coordinates and nonzero steps.
 - Tiling retains creation-time graphics attributes and font selection while
-  using the destination clip. Uncolored tiles use the selected device ink.
+  using the destination clip. Uncolored tiles use the selected base ink.
   Nested colored tiles are supported with identity cycle detection, at most
   16 active tiling patterns and at most 4,096 tiles per invocation.
 - A Pattern space starts with an empty pattern in explicit profiles. The
@@ -25,11 +25,15 @@ pixel probes shared by the JVM, JavaScript and Wasm GC builds.
 
 ## Scope
 
-Device spaces support shading types 1–7. Axial and radial gradients in
-supported CIE and tint spaces use 513 samples of 16 bits per alternate
-component. This approximates discontinuities and does not preserve native
-spot plates. Other shading types still require device spaces. Pattern bases
-are limited to device spaces. Tile placement does not emulate printer-specific
+Device, CIE and tint spaces support shading types 1–7. Alternate colors
+are computed while the VM is live. A Type 1 surface uses a 33 × 33 grid.
+Axial and radial shadings, scalar tints and functions on meshes and patches
+use 513 samples. Each alternate component has 16 bits of precision.
+Direct multicomponent meshes and patches convert the vertex colors before
+interpolation. Nonlinear color transforms and sharp transitions are thus
+approximate. Shadings use the alternate ink on the host plate renderer.
+Uncolored tiles also accept
+Indexed, CIE and tint bases. Tile placement does not emulate printer-specific
 pixel adjustment, caching or antialiasing. A file-backed pattern mesh needs a
 seekable virtual stream. Calculator and sampled functions retain the limits
 in [the implementation profile](../docs/CONFORMANCE.md).

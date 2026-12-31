@@ -31,8 +31,12 @@ final class GraphicsStateOperators {
     private void tone(ToneMapping mapping){
         if(!mapping.builtin)requireGlobal(mapping.procedure);
     }
+    private void checkTransfer(ToneMapping.Transfer transfer){
+        tone(transfer.red);tone(transfer.green);tone(transfer.blue);tone(transfer.gray);
+    }
     private void checkGlobal(Snapshot snapshot){
         var graphics=snapshot.graphics();
+        if(!state.pages.canStoreGlobally(graphics.device()))throw error("invalidaccess");
         requireGlobal(graphics.dashSource());
         requireGlobal(snapshot.fonts().current());
         requireGlobal(snapshot.fonts().root());
@@ -43,8 +47,8 @@ final class GraphicsStateOperators {
         requireGlobal(colors.rendering);
         requireGlobal(colors.halftone);
         for(var screen:colors.screens)requireGlobal(screen.spot());
-        var transfer=colors.transfer;
-        tone(transfer.red);tone(transfer.green);tone(transfer.blue);tone(transfer.gray);
+        checkTransfer(colors.requested);
+        if(colors.transfer!=colors.requested)checkTransfer(colors.transfer);
         tone(colors.black);tone(colors.under);
     }
     private void replace(GState target,Snapshot next){

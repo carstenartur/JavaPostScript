@@ -13,6 +13,14 @@ final class ToneMapping {
     static ToneMapping identity(){return new ToneMapping(new Interpreter.Procedure(List.of()),new double[]{0,1},true);}
     static ToneMapping zero(){return new ToneMapping(Interpreter.zeroToneProcedure(),new double[]{0,0},true);}
     double value(double input){double scaled=Math.clamp(input,0,1)*(table.length-1);int i=(int)scaled;double f=scaled-i;return table[i]*(1-f)+table[Math.min(i+1,table.length-1)]*f;}
+    /** Null entries inherit the current settransfer/setcolortransfer procedure. */
+    record ScreenTransfer(ToneMapping red,ToneMapping green,ToneMapping blue,ToneMapping gray){
+        Transfer apply(Transfer base){
+            return new Transfer(red==null?base.red:red,green==null?base.green:green,
+                    blue==null?base.blue:blue,gray==null?base.gray:gray);
+        }
+    }
+
     static final class Transfer {
         final ToneMapping red,green,blue,gray;
         private final boolean identity;

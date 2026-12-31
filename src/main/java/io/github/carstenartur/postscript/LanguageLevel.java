@@ -81,7 +81,7 @@ public enum LanguageLevel {
             switch(category){
                 case "ImageType","PatternType" -> {return List.of(1);}
                 case "FontType" -> {return List.of(0,1,3);}
-                case "FMapType" -> {return List.of(2,3,4,5,6,8);}
+                case "FMapType" -> {return List.of(2,3,4,5,6,7,8);}
                 default -> { /* Same supported instances as the current implementation. */ }
             }
         }

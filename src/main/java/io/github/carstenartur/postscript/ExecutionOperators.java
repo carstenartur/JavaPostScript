@@ -65,7 +65,7 @@ final class ExecutionOperators {
     void execute(Opcode opcode,int depth){
         switch(opcode){
             case COUNTEXECSTACK -> state.push((double)state.executionFrames.size());
-            case EXECSTACK -> copyStack(state.pop(),state.executionFrames);
+            case EXECSTACK -> copyStack(state.pop(),state.executionFrames.snapshot());
             case BIND -> {
                 Object item=state.pop();
                 if(item instanceof List<?> list){
@@ -73,7 +73,10 @@ final class ExecutionOperators {
                     if(cells!=null)bind(state.executableView(list,cells),depth+1,null);
                     state.push(item);
                 }
-                else state.push(bind(procedure(item),depth+1,null));
+                else{
+                    var bound=bind(procedure(item),depth+1,null);
+                    state.push(state.idiomRecognition?state.resourceManager.substitute(bound):bound);
+                }
             }
             default -> throw new AssertionError(opcode);
         }

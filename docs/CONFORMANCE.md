@@ -61,7 +61,7 @@ different procedures, in particular StartData.
 
 | Procedure set | Available names | Known gaps |
 | --- | ---: | --- |
-| CIDInit | 23 of 23 | Nested stateful escape and shift mappings remain unsupported |
+| CIDInit | 23 of 23 | Modal escape and shift fonts cannot be CMap targets |
 | ColorRendering | 3 of 3 | Device-specific selection and color conversion remain limited |
 | BitmapFontInit | 3 of 3 | One-bit masks with integer extents and bounded job-local cache |
 | FontSetInit | 1 of 1 | Binary CFF1 font sets with named Type 2 glyphs |
@@ -115,6 +115,7 @@ different procedures, in particular StartData.
   The LZW decoder accepts 3–8 bit units and either code bit order at Level 3.
   The encoder uses 8-bit units and high bits first. Level 2 excludes PNG
   prediction and Flate. Complete predictor rows are required on close.
+  Explicit levels ignore row parameters when prediction is disabled.
 - **[Paths](../conformance/path-construction.md)** (§§4.4, 4.6, 8.2).
   Pathbbox projects the device rectangle back into user space and returns
   four reals. When a path already contains a drawn segment, Level 1 includes
@@ -178,8 +179,9 @@ shared differential predicates.
   and xyshow. [Kerning and character mapping](../conformance/text-callbacks.md)
   cover kshow and cshow for supported font mappings.
   [Glyph selection and outlines](../conformance/glyph-paths.md) covers rootfont, glyphshow and Type 3 charpath. Charpath also supports filled Type 1 / host
-  outlines including supported nested composite mappings. Stroked native fonts and
-  full cache semantics remain open. Named Type 1 seac components use
+  outlines including supported nested composite mappings.
+  The [font program review](../conformance/font-builders.md) covers stroked Type 1
+  outlines and up to eight nested Type 3 builders. Named Type 1 seac components use
   StandardEncoding and share the charstring execution budget. [Type 3 cache devices](../conformance/glyph-cache.md) restrict color changes and images while allowing masks. Setcachedevice2 supports WMode 1
   advance and vertical origin displacement.
 - PDF 1.4 is an output adapter, not a PostScript operator or PDF interpreter.
@@ -206,6 +208,8 @@ shared differential predicates.
   An `exit` across `run` or `stopped` raises invalidexit. In an explicit
   level, an uncaught `stop` or top-level `exit` ends only the current job.
   The compatibility profile retains its invalidexit exception.
+  Level 3 bind can substitute a visible IdiomSet procedure when the
+  IdiomRecognition user parameter is enabled.
 - `stopped` catches explicit `stop` and supported language errors. A custom
   handler can recover a nested error or delegate to the saved default.
   The default handler records local stack snapshots. Levels 2 and 3 allow
@@ -215,7 +219,8 @@ shared differential predicates.
   an array. Dictionary stack overflow saves the prior dictionary stack
   and returns to the permanent dictionaries before invoking the handler.
   Hard interpreter limits remain in force. The execution stack
-  models active procedures. Complete continuations and printer-specific
+  [tracks](../conformance/runtime-boundaries.md) active procedures, executable
+  files and executable strings. Complete continuations and printer-specific
   errors remain open. Explicit `handleerror` can report text or binary to
   host-authorized virtual stdout. The host controls job termination.
 - [VM status](../conformance/vm-management.md) reports bounded logical allocations
@@ -243,9 +248,11 @@ shared differential predicates.
   Install, BeginPage, EndPage, suppressed pages, reactivation and the
   different copypage behavior at Levels 2 and 3. A null device suspends
   callbacks. The currentpagedevice dictionary is read-only. Policies can
-  reject, ignore and report unsupported requests. Physical stock matching,
-  tray selection, an operator panel and automatic job-end deactivation
-  remain open. The host chooses raster resolution and printable viewport.
+  reject, ignore and report unsupported requests. The Level 3 OutputDevice
+  resource lists the virtual page-size range and the host resolution.
+  [Complete print jobs](USER_GUIDE.md#bounded-file-input-and-image-decoding)
+  deactivate the page device at normal EOF. Preview APIs preserve unfinished
+  marks. The host has no physical stock, trays or operator panel.
 - [Forms and path conversion](../conformance/path-forms.md) share the same Java implementation across targets. Type 1 forms run without a cache.
 - Clippath uses an
   optional Java2D intersection provider and a portable bounded polygon
@@ -263,12 +270,13 @@ shared differential predicates.
   pattern strokes with desktop or portable stroke providers.
   [Pattern and shading reviews](../conformance/patterns-shading.md) cover creation-time state,
   clipping of shading backgrounds and bounded alternate-color sampling for
-  axial and radial gradients in supported CIE, Separation and DeviceN spaces.
+  gradients, surfaces, meshes and patches in supported CIE, Separation and
+  DeviceN spaces.
   Gray/RGB/CMYK Type 1 function-based, Type 2 axial, Type 3 radial, Type 4/5
   triangle meshes and Type 6/7 Coons/tensor patches use native PDF shadings.
   Java2D/SVG use bounded analytic function/triangle rasterization and bounded
   patch tessellation with shared edge steps. Type 5 becomes native Type 4.
-  FunctionTypes 0 (one- and two-dimensional linear sampling), 2, 3 and
+  FunctionTypes 0 (one- and two-dimensional linear or cubic sampling), 2, 3 and
   bounded 4 calculators (restricted arithmetic/stack/conditional operators)
   and arrays of scalar functions are implemented. Mesh sources can be arrays,
   byte strings or bounded file streams with packed fields.
@@ -278,15 +286,17 @@ shared differential predicates.
   and exact stroke-adjustment and hairline outline semantics remain open.
 - Composite Type 0 FMapTypes 2, 4, 5 and 6 including nesting. SubsVector
   accepts one to four bytes per code with a byte-sized residual for the descendant.
-  Also supported are root FMapTypes 3/8
-  (escape/shift state within each string), Type 42 embedded glyf-based TrueType
+  Root FMapTypes 3, 7 and 8 select descendants by escape, double escape
+  and shift codes. A Type 3 mapping can nest under mapping 3 or 7.
+  [Font interactions](../conformance/font-interactions.md) covers writing
+  modes and selector changes. Other features include Type 42 embedded glyf-based TrueType
   (portable unhinted outlines and desktop host provider),
   filled charpath, and vertical Type 3 cache-device metrics. An explicit
   implementation extension selects a bounded TTC face with /FontIndex and
   accepts OpenType CFF1 outlines (unhinted Type 2, local/global subroutines,
   CID-keyed CFF FDSelect 0/3 parsing). Full PostScript CID resource/CMap
   composition (beyond the bounded CID implementations described
-  below), nested stateful mappings, other FMapTypes, CFF2 hint variation and CFF1 composite endchar,
+  below), mixed modal and CMap traversal, CFF2 hint variation and CFF1 composite endchar,
   nonstandard CFF FontMatrix, stroked glyph paths, advanced variation metrics, sfnt
   padding variants, and full font-cache/device semantics remain open.
 - Radix notation supports bases 2–36. Values share the double numeric model

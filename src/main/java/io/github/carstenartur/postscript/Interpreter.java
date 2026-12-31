@@ -30,11 +30,11 @@ public final class Interpreter {
         }
         List<Object> binaryBody(){return body;}
         boolean isPacked(){return packed;}
-        private final String standardHandler;
+        final String standardHandler;
         public Procedure(List<Object> body) {
             this(body,null);
         }
-        private Procedure(List<Object> body,String standardHandler) {
+        Procedure(List<Object> body,String standardHandler) {
             this.standardHandler=standardHandler;
             this.body=List.copyOf(body);
             // Build instructions on first execution, after materialization or binding.
@@ -500,15 +500,38 @@ public final class Interpreter {
     public void renderPagesStreaming(String source,java.util.function.Consumer<GraphicsModel.Page> sink){
         evaluateStreaming(new Lexer.Cursor(source,limit,maxSourceChars),Objects.requireNonNull(sink)).graphics.finishPages();
     }
+    /**
+     * Execute a complete print job, emitting only pages released by the device.
+     * At normal end of input the active device gets one EndPage call with
+     * reason 2. Its default response discards any untransmitted page.
+     * The preview APIs instead retain an unfinished page for inspection.
+     * Explicit quit and exceptional exits do not execute further user code.
+     *
+     * @param source caller-owned input stream
+     * @param sink synchronous receiver for each copy of each transmitted page
+     */
+    public void renderJobStreaming(InputStream source,java.util.function.Consumer<GraphicsModel.Page> sink){
+        evaluateStreaming(streamCursor(source),Objects.requireNonNull(sink),true);
+    }
     private Lexer.Cursor streamCursor(InputStream source){
         return Lexer.Cursor.fromStream(source,limit,maxSourceChars);
     }
     private State evaluateStreaming(String source) {return evaluateStreaming(new Lexer.Cursor(source,limit,maxSourceChars));}
     private State evaluateStreaming(Lexer.Cursor cursor) {return evaluateStreaming(cursor,null);}
     private State evaluateStreaming(Lexer.Cursor cursor,java.util.function.Consumer<GraphicsModel.Page> sink) {
+        return evaluateStreaming(cursor,sink,false);
+    }
+    private State evaluateStreaming(Lexer.Cursor cursor,java.util.function.Consumer<GraphicsModel.Page> sink,
+                                    boolean completeJob){
         var state=new State(sink);
         state.input=cursor;
-        try {try{executeCursor(state,cursor,0);}catch(QuitSignal ignored){/* isolated job ended */}state.streams.finishIo();}finally{state.streams.closeFilters();}
+        try{
+            try{
+                executeCursor(state,cursor,0);
+                if(completeJob)state.pages.finishJob();
+            }catch(QuitSignal ignored){/* isolated job ended */}
+            state.streams.finishIo();
+        }finally{state.streams.closeFilters();}
         if(state.operatorPairs!=null){
             var ops=Opcode.values();
             for(int a=0;a<ops.length;a++)for(int b=0;b<ops.length;b++){
@@ -735,7 +758,7 @@ public final class Interpreter {
         LoopExit() {super(null,null,false,false);}
     }
     static final class QuitSignal extends RuntimeException {private static final long serialVersionUID=1L;QuitSignal(){super(null,null,false,false);}}
-    private static final class StopSignal extends RuntimeException {
+    static final class StopSignal extends RuntimeException {
         private static final long serialVersionUID=1L;
         StopSignal(){super(null,null,false,false);}
     }
@@ -749,7 +772,7 @@ public final class Interpreter {
         }
     }
     final class State {
-        final Dictionary errorDictionary=new Dictionary();
+        final ErrorHandling errors=new ErrorHandling(this,Interpreter.this);
         final PatternOperators patterns=new PatternOperators(this,Interpreter.this);
         final ShadingOperators shadings=new ShadingOperators(this,Interpreter.this);
         final ObjectOperators objects=new ObjectOperators(this,Interpreter.this);
@@ -773,6 +796,7 @@ public final class Interpreter {
         final ResourceManager resourceManager=new ResourceManager(this,limit,languageLevel,dctDecoder);
         final CMapOperators cmaps=new CMapOperators(this,limit,Math.min(maxSourceChars,limit),Math.min(maxImagePixels,maxImageSamples),languageLevel);
         final EncodingVectors encodings=new EncodingVectors();
+        final FontSetLoader fontSets=new FontSetLoader(this,Math.min(maxSourceChars,limit));
         final FontManager fontManager=new FontManager(this,languageLevel);
         final TextOperators textOperators=new TextOperators(this,fontMetrics,languageLevel);
         DebugTarget debug;
@@ -892,24 +916,25 @@ public final class Interpreter {
                 if(ex instanceof PsNumbers.LiteralOverflow)name="limitcheck";
                 else if(ex.getMessage()!=null&&ex.getMessage().startsWith("syntaxerror"))name="syntaxerror";
                 else throw ex;
-                if(stoppedDepth==0&&!errorHandlers.custom(name))throw ex;
+                if(stoppedDepth==0&&!errors.custom(name))throw ex;
                 // Do not leak data from execute-only strings or files.
-                languageError(name,name,depth,null);
+                errors.dispatch(name,name,depth,null);
             }
         }
         void runString(PsString source,int depth){
-            if(depth>=maxExecStack)throw error("limitcheck: executable string");
+            if(depth>=ExecutionStack.HARD_DEPTH)throw error("limitcheck: executable string");
             if(noAccessObjects.contains(source))throw error("invalidaccess");
             if(source.length()>remaining)throw error("execution limit");
             remaining-=source.length();
             var previous=input;
             Object enclosing=streams.currentFile();
             var cursor=new Lexer.Cursor(source.toString(),limit,maxSourceChars);
+            if(!executionFrames.enter(source,depth))return;
             streams.fileOwners.put(cursor,enclosing);
             input=cursor;
             if(languageLevel==LanguageLevel.LEVEL_1)input.literalsFrom(source);
             try{runSource(cursor,depth+1);}
-            finally{streams.fileOwners.remove(cursor);streams.resumeInput(previous);}
+            finally{executionFrames.leave();streams.fileOwners.remove(cursor);streams.resumeInput(previous);}
         }
         int objectFormat=languageLevel==LanguageLevel.LEVEL_1?0:2;
         // A restore reverts references but does not restore bytes in surviving strings.
@@ -1047,18 +1072,16 @@ public final class Interpreter {
             if(value!=null&&name.length()<=64)commands.remember(index,name,value);
             return value;
         }
-        final ArrayList<Procedure> executionFrames=new ArrayList<>(16);
+        final ExecutionStack executionFrames=new ExecutionStack(this);
         final Dictionary system=new Dictionary(Opcode.BY_NAME.size()+8),global=new Dictionary(),user=new Dictionary();
-        final HandlerDictionary errorHandlers=new HandlerDictionary();
-        private record ParameterDetail(String key,Object value){}
-        private ParameterDetail pendingParameter;
         int stoppedDepth;
         boolean packing;
+        boolean idiomRecognition=languageLevel==LanguageLevel.LEVEL_3;
         final PostScriptRandom random=new PostScriptRandom();
         long allocatedUnits,globalUnits;
         final long hardVm=Math.max(4096,64L*limit);
         long maxLocalVm=hardVm,maxGlobalVm=hardVm;
-        int maxDictStack=128,maxExecStack=128,vmThreshold=VmOperators.DEFAULT_THRESHOLD,vmReclaim;
+        int maxDictStack=128,maxExecStack=ExecutionStack.HARD_DEPTH,vmThreshold=VmOperators.DEFAULT_THRESHOLD,vmReclaim;
         final FontCacheParameters fontCache=new FontCacheParameters(limit);
         void resizeFontCache(int bytes){
             if(bytes<cmaps.bitmapCache.bytes())throw new BitmapFontCache.Full();
@@ -1071,161 +1094,8 @@ public final class Interpreter {
         boolean ramMounted=true;
         int parameterInt(Object value,int min,int max){int n=integer(value);if(n<min||n>max)throw error("rangecheck");return n;}
 
-        private static final Set<String> CATCHABLE=Set.of("configurationerror","dictfull","typecheck","rangecheck","stackunderflow","stackoverflow","undefined","undefinedresult","invalidaccess","invalidrestore","invalidfont","invalidexit","nocurrentpoint","unmatchedmark","syntaxerror","ioerror","undefinedfilename","invalidfileaccess","undefinedresource","dictstackunderflow","dictstackoverflow");
-        // A handler can be obtained from errordict, saved and invoked by a replacement.
-        // Keep its identity separate from the revision of the dictionary holding it.
-        private static final class HandlerDictionary extends Dictionary {
-            private static final long serialVersionUID=1L;
-            private boolean dirty=true,defaults;
-            @Override public Object put(Object key,Object value){dirty=true;return super.put(key,value);}
-            @Override public Object remove(Object key){dirty=true;return super.remove(key);}
-            boolean custom(String key) {
-                Object value=get(key);
-                return value!=null&&(!(value instanceof Procedure p)||!key.equals(p.standardHandler));
-            }
-            boolean usesDefaults(){
-                if(dirty){
-                    defaults=true;
-                    for(Object item:keySet()){
-                        if(item instanceof String key&&!"handleerror".equals(key)&&custom(key)){defaults=false;break;}
-                    }
-                    dirty=false;
-                }
-                return defaults;
-            }
-        }
-        private void installErrors(){
-            // PLRM §8.1. Reserved errors also have entries. Installation does
-            // not make job limits, timeouts, or VM failures recoverable.
-            var names=new HashSet<>(CATCHABLE);
-            names.addAll(List.of("configurationerror","dictfull","execstackoverflow","handleerror",
-                    "interrupt","limitcheck","timeout","unregistered","VMerror"));
-            for(String name:names){
-                var handler=new Procedure(List.of(),name);
-                executeOnlyObjects.add(handler);
-                errorHandlers.put(name,handler);
-            }
-            errorDictionary.put("newerror",false);
-            if(languageLevel!=LanguageLevel.LEVEL_1){
-                errorDictionary.put("recordstacks",true);
-                errorDictionary.put("binary",false);
-                errorDictionary.put("errorinfo",NullValue.INSTANCE);
-            }
-            system.put("$error",errorDictionary);
-            system.put("errordict",errorHandlers);
-        }
-        void protectedOperator(Opcode op,int depth){
-            if(stoppedDepth==0&&errorHandlers.usesDefaults()){operatorBody(op,depth);return;}
-            for(int j=0;j<stack.size();j++)tick();
-            var before=stack.snapshot();
-            try{operatorBody(op,depth);}
-            catch(IllegalArgumentException ex){
-                String message=ex.getMessage();if(message==null)throw ex;
-                String name=message.split("[: ]",2)[0];
-                if(!(ex instanceof PsNumbers.LiteralOverflow||ex instanceof BitmapFontCache.Full||ex instanceof GraphicsState.PathLimit||ex instanceof GraphicsState.SaveLimit||ex instanceof BinaryObjectWriter.GraphLimit)&&!CATCHABLE.contains(name))throw ex;
-                if(stoppedDepth==0&&!errorHandlers.custom(name))throw ex;
-                if(name.equals("stackoverflow")){
-                    stackOverflow(before,op,depth);
-                    return;
-                }
-                stack.clear();for(Object value:before)push(value);
-                if(name.equals("dictstackoverflow")){
-                    // PLRM §8.2, dictstackoverflow. The handler runs in the base environment.
-                    boolean wasGlobal=globalAllocation;
-                    allocationMode(false);
-                    try{
-                        var snapshot=allocated(new PsArray(dictionaries.toArray()));
-                        clearDictionaryStack();
-                        if(stack.size()>=stack.limit()){
-                            stackOverflow(before,op,depth);
-                            return;
-                        }
-                        push(snapshot);
-                    }finally{allocationMode(wasGlobal);}
-                }
-                ParameterDetail detail=null;
-                if(ex instanceof ParameterError fault&&!before.isEmpty()&&before.getLast() instanceof Dictionary params)
-                    detail=new ParameterDetail(fault.key,params.getOrDefault(fault.key,NullValue.INSTANCE));
-                languageError(name,op,depth,detail);
-            }
-        }
-        // PLRM §8.2, stackoverflow. Only the job-selected operand limit is recoverable.
-        private void stackOverflow(List<Object> before,Object command,int depth){
-            if(stack.limit()==limit||stack.limit()<2)throw error("stackoverflow");
-            boolean wasGlobal=globalAllocation;
-            allocationMode(false);
-            try{
-                var saved=allocated(new PsArray(before.toArray()));
-                stack.clear();
-                push(saved);
-            }finally{allocationMode(wasGlobal);}
-            languageError("stackoverflow",command,depth,null);
-        }
-        private void literalOverflow(Object item,int depth){
-            if(stoppedDepth==0&&!errorHandlers.custom("stackoverflow"))throw error("stackoverflow");
-            for(int i=0;i<stack.size();i++)tick();
-            stackOverflow(stack.snapshot(),item,depth);
-        }
-        void languageError(String name,Object command,int depth,ParameterDetail parameter){
-            if (debug != null && debug.profile != null)
-                debug.profile.resources.settle(stack, fontManager.currentFont, true);
-            // Handlers are ordinary procedures. A nested stopped context can
-            // recover a second error before delegating the original one.
-            if(depth>=maxExecStack)throw error("execution nesting limit");
-            var previous=pendingParameter;
-            pendingParameter=parameter;
-            try{
-                if(errorHandlers.custom(name)){
-                    push(command);
-                    executeValue(errorHandlers.get(name),depth+1);
-                }else recordError(name,command);
-            }finally{pendingParameter=previous;}
-        }
-        private void recordError(String name,Object command){
-            if(stoppedDepth==0)throw error(name);
-            allocationMode(false);
-            mutations.put(errorDictionary,"newerror",true);
-            mutations.put(errorDictionary,"errorname",new Name(name));
-            mutations.put(errorDictionary,"command",command);
-            if(languageLevel!=LanguageLevel.LEVEL_1){
-                var detail=pendingParameter;
-                Object info=detail==null?NullValue.INSTANCE:
-                        allocated(new PsArray(new Object[]{keyObject(detail.key),detail.value}));
-                mutations.put(errorDictionary,"errorinfo",info);
-            }
-            if(languageLevel==LanguageLevel.LEVEL_1||Boolean.TRUE.equals(errorDictionary.get("recordstacks"))){
-                mutations.put(errorDictionary,"ostack",allocated(new PsArray(stack.snapshot().toArray())));
-                mutations.put(errorDictionary,"dstack",allocated(new PsArray(dictionaries.toArray())));
-                mutations.put(errorDictionary,"estack",allocated(new PsArray(executionFrames.toArray())));
-            }
-            throw new StopSignal();
-        }
-        // PLRM §§3.11.2, 3.14.6. A host may authorize an in-memory stdout.
-        // Never serialize the contents of a composite object supplied by the job.
-        private void handleError(){
-            if(Boolean.TRUE.equals(errorDictionary.get("newerror"))&&fileSystem!=null&&fileSystem.writable("%stdout")){
-                Object name=errorDictionary.get("errorname");
-                if(!(name instanceof Name))name=new Name("unknownerror");
-                Object command=switch(errorDictionary.get("command")){
-                    case Opcode op->new Name(op.text);
-                    case Command cmd->new Name(cmd.text());
-                    case Name n->n;
-                    case Double d->d;
-                    case Boolean b->b;
-                    case null,default->new Name("unknown");
-                };
-                if(objectFormat!=0&&Boolean.TRUE.equals(errorDictionary.get("binary")))
-                    objects.outputObject(streams.stdout(),List.of(new Name("Error"),name,command,false),250);
-                else{
-                    diagnostics.text("Error /");
-                    diagnostics.text(valueText(name));
-                    diagnostics.text(" in ");
-                    diagnostics.text(valueText(command));
-                    diagnostics.text("\n");
-                }
-            }
-            mutations.put(errorDictionary,"newerror",false);
-            if(languageLevel!=LanguageLevel.LEVEL_1)mutations.put(errorDictionary,"errorinfo",NullValue.INSTANCE);
+        void settleErrorProfile(){
+            if(debug!=null&&debug.profile!=null)debug.profile.resources.settle(stack,fontManager.currentFont,true);
         }
         private boolean inaccessibleSource(Object value){
             return FileView.accessOf(value)==FileView.Access.NONE
@@ -1235,7 +1105,7 @@ public final class Interpreter {
         void executeValue(Object value,int depth){
             if(ExecutionOverride.isExecutableNull(value))return;
             if(value instanceof Opcode||value instanceof Command){
-                if(depth>=maxExecStack)throw error("execution nesting limit");
+                if(depth>=ExecutionStack.HARD_DEPTH)throw error("execution nesting limit");
                 if(value instanceof Opcode op)operator(op,depth+1);
                 else command((Command)value,depth+1);
             }
@@ -1279,7 +1149,7 @@ public final class Interpreter {
             diagnostics.install(system);
             fontManager.visibleFonts.readOnly=true;
             system.put("FontDirectory",fontManager.visibleFonts);fontManager.globalFonts.readOnly=true;globalObjects.add(fontManager.globalFonts);system.put("GlobalFontDirectory",fontManager.globalFonts);system.put("SharedFontDirectory",fontManager.globalFonts);
-            installErrors();
+            errors.install();
             encodings.install(this);
             for(String paper:List.of("a4","letter")){
                 var size=paper.equals("a4")?List.of(595d,842d):List.of(612d,792d);
@@ -1397,32 +1267,39 @@ public final class Interpreter {
         }
         /** Execute one parsed top-level object without allocating instruction arrays. */
         void runSingle(Object item,int depth) {
-            if(depth>=maxExecStack)throw error("execution nesting limit");
+            if(depth>=ExecutionStack.HARD_DEPTH)throw error("execution nesting limit");
             tick();
             if(item instanceof Double value){
-                if(stack.size()==stack.limit())literalOverflow(value,depth);else push(value.doubleValue());
+                if(stack.size()==stack.limit())errors.literalOverflow(value,depth);else push(value.doubleValue());
             }
             else if(item instanceof BinaryLiteral binary)objects.runBinary(binary,depth);
             else if(FileView.executable(item))executeValue(item,depth);
             else if(item instanceof Command cmd) {
                 try {command(cmd,depth);} catch(IllegalArgumentException e){if(input==null)throw e;throw new IllegalArgumentException(e.getMessage()+" [operator "+cmd.text()+"]",e);}
-            } else literal(materializeObject(item,depth+1),depth);
+            } else materializeLiteral(item,depth);
         }
-        private void literal(Object value,int depth){
+        private void materializeLiteral(Object item,int depth){
+            Object value;
+            try{value=materializeObject(item,depth+1);}
+            catch(SystemNames.Unassigned missing){
+                errors.unassigned(missing,depth);
+                return;
+            }
+            literal(value,depth);
+        }
+        void literal(Object value,int depth){
             if(ExecutionOverride.isExecutableNull(value))return;
-            if(stack.size()==stack.limit())literalOverflow(value,depth);
+            if(stack.size()==stack.limit())errors.literalOverflow(value,depth);
             else push(value);
         }
         void runProcedure(Procedure p,int depth){
             if(noAccessObjects.contains(p))throw error("invalidaccess");
             if(p.standardHandler!=null){
                 tick();
-                if("handleerror".equals(p.standardHandler))handleError();
-                else recordError(p.standardHandler,pop());
+                errors.standard(p.standardHandler);
                 return;
             }
-            executionFrames.add(p);
-            vmOperators.enterProcedure(executionFrames.size()-1);
+            if(!executionFrames.enter(p,depth))return;
             if(debug!=null){
                 debug.calls.add(new DebugCall(describe(debug.instruction),debug.offset,0,p.body.size()));
                 if (debug.profile != null) debug.profile.enter(remaining, debug.positions.get(p));
@@ -1439,7 +1316,7 @@ public final class Interpreter {
                 }
                 throw ex;
             }finally{
-                executionFrames.removeLast();
+                executionFrames.leave();
                 if(debug!=null){
                     // Callers such as stopped can push a result before the next instruction.
                     if (debug.profile != null) {
@@ -1452,10 +1329,10 @@ public final class Interpreter {
             }
         }
         void run(Instructions body,int depth,Procedure owner) {
-            if (depth >= maxExecStack) throw error("execution nesting limit");
+            if (depth >= ExecutionStack.HARD_DEPTH) throw error("execution nesting limit");
             long revision=owner==null?0:owner.compiledRevision;
             for(int i=0;i<body.kinds.length;i++) {
-                if(owner!=null&&i==body.kinds.length-1)vmOperators.tailPosition(executionFrames.size()-1);
+                if(owner!=null&&i==body.kinds.length-1)executionFrames.tailPosition();
                 if(debug!=null){
                     var call=debug.calls.getLast();
                     debug.calls.set(debug.calls.size()-1,new DebugCall(call.name(),call.offset(),i+1,call.length()));
@@ -1475,14 +1352,14 @@ public final class Interpreter {
                 tick();
                 switch(body.kinds[i]) {
                     case Instructions.NUMBER -> {
-                        if(stack.size()==stack.limit())literalOverflow(body.numbers[i],depth);else push(body.numbers[i]);
+                        if(stack.size()==stack.limit())errors.literalOverflow(body.numbers[i],depth);else push(body.numbers[i]);
                     }
                     case Instructions.OBJECT -> {
                         Object item=body.operands[i];
                         if(item instanceof BinaryLiteral binary)objects.runBinary(binary,depth);
                         else if(FileView.executable(item))executeValue(item,depth);
                         else if(item instanceof PsString str&&executableStrings.contains(str))runString(str,depth);
-                        else literal(materializeObject(item,depth+1),depth);
+                        else materializeLiteral(item,depth);
                     }
                     case Instructions.COMMAND -> {
                         Command cmd=(Command)body.operands[i];
@@ -1598,10 +1475,10 @@ public final class Interpreter {
         private final PsArray solidDash=new PsArray(new Object[0]);
         // The reference carries access attributes. Equality and mutations use the shared value.
         record UserLimits(int operands,int dictionaries,int execution,long local,long global,
-                                  int threshold,int reclaim,String job,int pathItem,int lower,int upper) {}
+                                  int threshold,int reclaim,String job,int pathItem,int lower,int upper,boolean idioms) {}
         UserLimits userLimits(){
             return new UserLimits(stack.limit(),maxDictStack,maxExecStack,maxLocalVm,maxGlobalVm,
-                    vmThreshold,vmReclaim,jobName,userPaths.userPathItem,fontCache.lower(),fontCache.upper());
+                    vmThreshold,vmReclaim,jobName,userPaths.userPathItem,fontCache.lower(),fontCache.upper(),idiomRecognition);
         }
         void restoreLimits(UserLimits saved){
             stack.limit(saved.operands());
@@ -1612,6 +1489,7 @@ public final class Interpreter {
             vmThreshold=saved.threshold();
             vmReclaim=saved.reclaim();
             jobName=saved.job();
+            idiomRecognition=saved.idioms();
             userPaths.userPathItem=saved.pathItem();
             fontCache.thresholds(this,saved.lower(),saved.upper());
         }
@@ -1644,7 +1522,7 @@ public final class Interpreter {
             if (value != null) {
                 if((value instanceof Procedure||FileView.executable(value)||executableStrings.contains(value))
                         &&inaccessibleSource(value)){
-                    languageError("invalidaccess",command,depth,null);
+                    errors.dispatch("invalidaccess",command,depth,null);
                     return;
                 }
                 if (value instanceof Procedure p) runProcedure(p,depth+1);
@@ -1656,7 +1534,7 @@ public final class Interpreter {
                 return;
             }
             if(command.opcode()==Opcode.UNKNOWN||command.opcode().procedureSetOperator()||!languageLevel.exposes(name)){
-                if(stoppedDepth>0||errorHandlers.custom("undefined")){languageError("undefined",command,depth,null);return;}
+                if(stoppedDepth>0||errors.custom("undefined")){errors.dispatch("undefined",command,depth,null);return;}
                 throw error("undefined: "+name);
             }
             operator(command.opcode(),depth);
@@ -1913,7 +1791,7 @@ public final class Interpreter {
             return new CalculatorFunction.Block(instructions);
         }
         double[] numberArray(Object value,int length){if(!(value instanceof List<?> list)||list.size()!=length)throw error("typecheck");readable(list);double[] result=new double[length];for(int j=0;j<length;j++)result[j]=number(list.get(j));return result;}
-        void operator(Opcode opcode,int depth) {protectedOperator(opcode,depth);}
+        void operator(Opcode opcode,int depth) {errors.invoke(opcode,depth);}
         void operatorBody(Opcode opcode,int depth) {
             if(operatorPairs!=null){
                 int current=opcode.ordinal();
@@ -1933,7 +1811,7 @@ public final class Interpreter {
                 case EQ, NE, LE, GE, LT, GT, AND, OR, XOR, NOT, BITSHIFT -> comparisons.execute(opcode);
                 case DEF, DICT, BEGIN, END, COUNTDICTSTACK, DICTSTACK,
                         CLEARDICTSTACK, CURRENTDICT -> dictionaryOperator(opcode);
-                case FONTSET_STARTDATA -> cmaps.startFontSetData();
+                case FONTSET_STARTDATA -> fontSets.startData();
                 case ROOTFONT, FONTDIRECTORY, DEFINEFONT, SCALEFONT, MAKEFONT, SETFONT, CURRENTFONT,
                         FINDFONT, SELECTFONT, UNDEFINEFONT -> fontManager.execute(opcode,depth);
                 case COMPOSEFONT, STARTDATA, BEGINCMAP, ENDCMAP, USEFONT,
@@ -2228,7 +2106,7 @@ public final class Interpreter {
             }
         }
         private int baseDictionaryCount(){return languageLevel==LanguageLevel.LEVEL_1?2:3;}
-        private void clearDictionaryStack(){
+        void clearDictionaryStack(){
             while(dictionaries.size()>baseDictionaryCount()){tick();leave();}
         }
         private void dictionaryOperator(Opcode opcode){
@@ -2793,7 +2671,7 @@ public final class Interpreter {
                             if(stack.size()==stack.limit()){
                                 // Save the current stack, including effects of prior
                                 // iterations, before invoking the overflow handler.
-                                literalOverflow(Opcode.FOR,depth);
+                                errors.literalOverflow(Opcode.FOR,depth);
                                 return;
                             }
                             if(real)stack.pushReal(n);else push(n);

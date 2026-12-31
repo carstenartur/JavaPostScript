@@ -69,7 +69,22 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
     private boolean nullDevice,strokeAdjust=true;
     private double smoothness=.02;
     static final class ColorSetup {
-        ToneMapping.Transfer transfer=ToneMapping.Transfer.identity();
+        // The query operators return the user's functions, even when the
+        // installed halftone supplies overrides at paint time (PLRM §7.3).
+        ToneMapping.Transfer requested=ToneMapping.Transfer.identity();
+        ToneMapping.Transfer transfer=requested;
+        private ToneMapping.ScreenTransfer screenTransfer;
+
+        void transfer(ToneMapping.Transfer value){
+            requested=value;
+            transfer=screenTransfer==null?value:screenTransfer.apply(value);
+        }
+
+        void screenTransfer(ToneMapping.ScreenTransfer value){
+            screenTransfer=value;
+            transfer(requested);
+        }
+
         ToneMapping black=ToneMapping.zero(),under=ToneMapping.zero();
         boolean overprint,overprintMode;
         record Screen(double frequency,double angle,Interpreter.Procedure spot){}
@@ -77,7 +92,7 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
         Object halftone,rendering,customSpace;
         List<Double> customComponents=List.of();
         Spot spot;Threshold threshold;boolean noInk;
-        ColorSetup copy(){var c=new ColorSetup();c.transfer=transfer;c.black=black;c.under=under;c.overprint=overprint;c.overprintMode=overprintMode;c.screens=screens;c.halftone=halftone;c.rendering=rendering;c.customSpace=customSpace;c.customComponents=customComponents;c.spot=spot;c.threshold=threshold;c.noInk=noInk;return c;}
+        ColorSetup copy(){var c=new ColorSetup();c.requested=requested;c.transfer=transfer;c.screenTransfer=screenTransfer;c.black=black;c.under=under;c.overprint=overprint;c.overprintMode=overprintMode;c.screens=screens;c.halftone=halftone;c.rendering=rendering;c.customSpace=customSpace;c.customComponents=customComponents;c.spot=spot;c.threshold=threshold;c.noInk=noInk;return c;}
     }
     private ColorSetup colors=new ColorSetup();
     ColorSetup colors(){return colors;}
@@ -125,8 +140,9 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
     boolean patternSpace(){return patternSpace;}
     Space patternBase(){return patternBase;}
     Interpreter.PatternPaint pattern(){return pattern;}
-    void setPatternSpace(Space base){clearCustomSpace();patternSpace=true;patternBase=base;pattern=null;}
-    void setPattern(Interpreter.PatternPaint value){patternSpace=true;pattern=value;}
+    void setPatternSpace(Space base){clearCustomSpace();wrapPattern(base,null);}
+    // PLRM §4.9.2. Preserve the underlying space, logical components and native ink.
+    void wrapPattern(Space base,Interpreter.PatternPaint value){patternSpace=true;patternBase=base;pattern=value;}
     void clearPattern(){pattern=null;patternSpace=false;patternBase=null;}
     Clip clip(){return clip;}
     List<Segment> devicePath(){
@@ -602,8 +618,23 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
         clear();
     }
     void rectClip(double[] values) {clipPath(rectangles(values),false);clear();}
+    // Painting, clipping a pattern to a stroke, and hit tests must agree
+    // on the same outline without changing currentlinewidth or currentpath.
+    Drawing pathDrawing(List<Segment> segments,Paint paint){
+        double penWidth=width;
+        if(paint==Paint.STROKE&&strokeAdjust&&raster!=null&&!nullDevice&&
+                (profile==LanguageLevel.LEVEL_2||profile==LanguageLevel.LEVEL_3)&&!(segments instanceof TextPath)){
+            var fitted=StrokeAdjustment.fit(segments,width,matrix,raster,tick);
+            if(fitted!=null){
+                segments=fitted.path();
+                penWidth=fitted.width();
+            }
+        }
+        return new Drawing(segments,paint,paintColor(),penWidth,matrix,miterLimit,lineCap,lineJoin,dash,dashOffset,
+                clip,null,null,paintInk(),colors.threshold);
+    }
     void rectPaint(List<Segment> segments,Paint paint) {
-        if(!nullDevice&&!colors.noInk&&suppressPaint==0&&!segments.isEmpty()){draw(new Drawing(segments,paint,paintColor(),width,matrix,miterLimit,lineCap,lineJoin,dash,dashOffset,clip,null,null,paintInk(),colors.threshold),false);}
+        if(!nullDevice&&!colors.noInk&&suppressPaint==0&&!segments.isEmpty()){draw(pathDrawing(segments,paint),false);}
     }
     void clipSave(){if(clipSaves.size()>=128)throw new IllegalArgumentException("limitcheck: clip stack");clipSaves.add(new ClipSlot(clip,protectedClip));}
     void clipRestore(Saved boundary){
@@ -711,7 +742,7 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
     void paint(Paint paint){paint(paint,false);}
     void paint(Paint paint,boolean text) {
         for(int i=0;i<pathSize();i++) tick.run();
-        if(!nullDevice&&!colors.noInk&&suppressPaint==0&&pathSize()!=0){var segments=packed==null?path:packed.snapshot();draw(new Drawing(text?new TextPath(segments):segments,paint,paintColor(),width,matrix,miterLimit,lineCap,lineJoin,dash,dashOffset,clip,null,null,paintInk(),colors.threshold),true);}
+        if(!nullDevice&&!colors.noInk&&suppressPaint==0&&pathSize()!=0){var segments=packed==null?path:packed.snapshot();draw(pathDrawing(text?new TextPath(segments):segments,paint),true);}
         clear();
     }
     private static int lineStyle(double value) {

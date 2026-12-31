@@ -58,9 +58,15 @@ final class ObjectOperators {
         }).decode();
     }
     void runBinary(BinaryLiteral literal,int depth){
-        Object value=binaryValue(literal.bytes());
+        Object value;
+        try{
+            value=binaryValue(literal.bytes());
+        }catch(SystemNames.Unassigned missing){
+            state.errors.unassigned(missing,depth);
+            return;
+        }
         if(literal.execute()&&(value instanceof Procedure||value instanceof Command))state.executeValue(value,depth);
-        else state.push(value);
+        else state.literal(value,depth);
     }
     void outputObject(OutputFile file,Object value,int tag){
         byte[] bytes=BinaryObjectWriter.encode(value,tag,state.objectFormat,outer.maxSourceChars,

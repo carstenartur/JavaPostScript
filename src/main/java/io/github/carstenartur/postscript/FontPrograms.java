@@ -19,7 +19,7 @@ final class FontPrograms {
 
     void execute(int depth){
         Object file=FileView.forReading(state.pop());
-        if(encryptedInput!=null||depth>=state.maxExecStack-1)throw error("limitcheck");
+        if(encryptedInput!=null||depth>=ExecutionStack.HARD_DEPTH-1)throw error("limitcheck");
         if(state.dictionaries.size()>=state.maxDictStack)throw error("dictstackoverflow");
         Lexer.Cursor source;
         if(file instanceof Lexer.Cursor cursor){

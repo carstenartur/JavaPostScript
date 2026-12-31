@@ -10,10 +10,12 @@ import io.github.carstenartur.postscript.Interpreter.Dictionary;
 final class ColorOperators {
     private final State state;
     private final Interpreter outer;
+    final RenderingIntent intent;
 
     ColorOperators(State state,Interpreter outer){
         this.state=state;
         this.outer=outer;
+        this.intent=new RenderingIntent(state);
     }
 
     void popDeviceColor(GraphicsState.Space space){
@@ -40,7 +42,7 @@ final class ColorOperators {
         return state.stack.popNumber();
     }
 
-    private ToneMapping tone(Procedure proc,boolean signed){
+    ToneMapping tone(Procedure proc,boolean signed){
         double low=signed?-1:0;
         var samples=new double[257];
         if(explicit()){
@@ -302,6 +304,7 @@ final class ColorOperators {
         if(d.containsKey("WhitePoint"))whitePoint(d);
         if(d.containsKey("BlackPoint"))blackPoint(d);
         if(explicit()&&(!d.containsKey("WhitePoint")||!d.containsKey("TransformPQR")))throw error("undefined");
+        if(explicit())RenderingDictionary.validatePipeline(state,d);
         if(d.containsKey("TransformPQR")){
             if(!(d.get("TransformPQR") instanceof List<?> list)||list.size()!=3)
                 throw error("rangecheck: TransformPQR");
@@ -316,7 +319,10 @@ final class ColorOperators {
         if(setup.customSpace instanceof ColorDefinition space&&space.usesCie()){
             boolean installed=false;
             try{
+                boolean patterned=state.graphics.patternSpace();
+                var pattern=state.graphics.pattern();
                 setCustomColor(space,state.numberArray(setup.customComponents,space.inputs()));
+                if(patterned)state.graphics.wrapPattern(state.graphics.space(),pattern);
                 installed=true;
             }finally{
                 if(!installed)setup.rendering=old;
@@ -455,50 +461,6 @@ final class ColorOperators {
         state.graphics.colors().customSpace=d;
         state.graphics.colors().customComponents=state.boxed(inputs);
     }
-    // PLRM §7.1.3. These procedures belong to a ProcSet, outside systemdict.
-    private Dictionary colorRenderingSet;
-    private Procedure deviceNameProcedure(Opcode query,String key){
-        var name=new Name(key);
-        return state.builtInProcedure(query,Opcode.DUP,name,Opcode.KNOWN,
-                state.builtInProcedure(name,Opcode.GET),state.builtInProcedure(Opcode.POP,new Name("none")),Opcode.IFELSE);
-    }
-    Dictionary colorRenderingProcedures(){
-        if(colorRenderingSet==null){
-            var d=new Dictionary();
-            d.put("GetPageDeviceName",deviceNameProcedure(Opcode.CURRENTPAGEDEVICE,"PageDeviceName"));
-            d.put("GetHalftoneName",deviceNameProcedure(Opcode.CURRENTHALFTONE,"HalftoneName"));
-            d.put("GetSubstituteCRD",state.builtInProcedure(Opcode.DUP,Opcode.TYPE,new Name("nametype"),Opcode.EQ,
-                    state.builtInProcedure(Opcode.POP),state.builtInProcedure(Opcode.CVN,Opcode.POP),Opcode.IFELSE,
-                    new Name("DefaultColorRendering")));
-            d.readOnly=true;
-            state.globalObjects.add(d);
-            colorRenderingSet=d;
-        }
-        return colorRenderingSet;
-    }
-    private Name renderingName(Dictionary set,String key,int depth){
-        if(!set.containsKey(key))throw error("undefined");
-        state.executeValue(procedure(set.get(key)),depth);
-        if(!(state.pop() instanceof Name name))throw error("typecheck");
-        return name;
-    }
-    private void findColorRendering(int depth){
-        Object intent=state.pop();
-        String prefix=state.resourceManager.resourceName(intent);
-        var category=state.resourceManager.resourceCategory("ProcSet","ColorRendering");
-        Object value=category==null?colorRenderingProcedures():category.get("ColorRendering");
-        if(!(value instanceof Dictionary set))throw error("typecheck");
-        state.readable(set);
-        Name device=renderingName(set,"GetPageDeviceName",depth);
-        Name screen=renderingName(set,"GetHalftoneName",depth);
-        String key=prefix+"."+device.text()+"."+screen.text();
-        if(state.resourceManager.resourceCategory("ColorRendering",key)!=null){
-            state.push(new Name(key));state.push(true);
-        }else{
-            state.push(intent);
-            state.push(renderingName(set,"GetSubstituteCRD",depth));state.push(false);
-        }
-    }
     // PLRM §§7.2 and 8.2. Device queries operate on logical components.
     // Keep the historical preview-based queries in compatibility mode.
     private boolean canQueryDeviceColor(){
@@ -521,6 +483,34 @@ final class ColorOperators {
         return GraphicsModel.Color.fromCmyk(v[0],v[1],v[2],v[3]);
     }
 
+    private void defaultColor(ColorDefinition definition){
+        double[] defaults=new double[definition.inputs()];
+        if(definition.tint()!=null)Arrays.fill(defaults,1);
+        setCustomColor(definition,defaults);
+    }
+
+    void popColor(GraphicsState.Space base){
+        if(state.graphics.colors().customSpace instanceof ColorDefinition definition){
+            var values=new double[definition.inputs()];
+            for(int j=values.length-1;j>=0;j--)values[j]=state.stack.popNumber();
+            setCustomColor(definition,values);
+        }else popDeviceColor(base);
+    }
+
+    private void currentComponents(){
+        if(state.graphics.colors().customSpace instanceof ColorDefinition definition){
+            for(double value:state.graphics.colors().customComponents){
+                if(definition.lookup()!=null)state.push(value);else state.stack.pushReal(value);
+            }
+            return;
+        }
+        switch(state.graphics.space()){
+            case DeviceGray -> state.stack.pushReal(state.graphics.gray());
+            case DeviceRGB -> {var c=state.graphics.color();state.stack.pushReal(c.red());state.stack.pushReal(c.green());state.stack.pushReal(c.blue());}
+            case DeviceCMYK -> {for(double component:state.graphics.cmyk())state.stack.pushReal(component);}
+        }
+    }
+
     void execute(Opcode opcode,int depth){
         switch(opcode){
             case SETTRANSFER, SETCOLORTRANSFER, SETBLACKGENERATION, SETUNDERCOLORREMOVAL -> checkColorChange();
@@ -530,24 +520,30 @@ final class ColorOperators {
             case CURRENTGRAY -> state.stack.pushReal(currentGray());
             case CURRENTCMYKCOLOR -> {for(double component:canQueryDeviceColor()?state.graphics.cmyk():new double[4])state.stack.pushReal(component);}
             case CURRENTCOLORSPACE -> {
-                if(state.graphics.colors().customSpace instanceof ColorDefinition d){state.push(state.allocated(new PsArray(d.source().toArray())));break;}
-                var values=new ArrayList<Object>();values.add(new Name(state.graphics.patternSpace()?"Pattern":state.graphics.space().name()));
-                if(state.graphics.patternSpace()&&state.graphics.patternBase()!=null)values.add(new Name(state.graphics.patternBase().name()));
+                boolean patterned=state.graphics.patternSpace();
+                var values=new ArrayList<Object>();
+                if(patterned)values.add(new Name("Pattern"));
+                if(state.graphics.colors().customSpace instanceof ColorDefinition d){
+                    var base=state.allocated(new PsArray(d.source().toArray()));
+                    if(!patterned){state.push(base);break;}
+                    values.add(base);
+                }else if(!patterned)values.add(new Name(state.graphics.space().name()));
+                else if(state.graphics.patternBase()!=null)values.add(new Name(state.graphics.patternBase().name()));
                 state.push(state.allocated(values));
             }
-            case SETTRANSFER -> {var t=tone(procedure(state.pop()),false);state.graphics.colors().transfer=new ToneMapping.Transfer(t,t,t,t);}
-            case CURRENTTRANSFER -> state.push(state.graphics.colors().transfer.gray.procedure);
+            case SETTRANSFER -> {var t=tone(procedure(state.pop()),false);state.graphics.colors().transfer(new ToneMapping.Transfer(t,t,t,t));}
+            case CURRENTTRANSFER -> state.push(state.graphics.colors().requested.gray.procedure);
             case SETCOLORTRANSFER -> {
                 var g=procedure(state.pop());var b=procedure(state.pop());var green=procedure(state.pop());var r=procedure(state.pop());
                 var tr=tone(r,false);var tg=tone(green,false);var tb=tone(b,false);var tgray=tone(g,false);
-                state.graphics.colors().transfer=new ToneMapping.Transfer(tr,tg,tb,tgray);
+                state.graphics.colors().transfer(new ToneMapping.Transfer(tr,tg,tb,tgray));
             }
-            case CURRENTCOLORTRANSFER -> {var t=state.graphics.colors().transfer;state.push(t.red.procedure);state.push(t.green.procedure);state.push(t.blue.procedure);state.push(t.gray.procedure);}
+            case CURRENTCOLORTRANSFER -> {var t=state.graphics.colors().requested;state.push(t.red.procedure);state.push(t.green.procedure);state.push(t.blue.procedure);state.push(t.gray.procedure);}
             case SETBLACKGENERATION -> state.graphics.colors().black=tone(procedure(state.pop()),false);
             case CURRENTBLACKGENERATION -> state.push(state.graphics.colors().black.procedure);
             case SETUNDERCOLORREMOVAL -> state.graphics.colors().under=tone(procedure(state.pop()),true);
             case CURRENTUNDERCOLORREMOVAL -> state.push(state.graphics.colors().under.procedure);
-            case FINDCOLORRENDERING -> findColorRendering(depth);
+            case FINDCOLORRENDERING -> intent.select(depth);
             case SETCOLORRENDERING -> installColorRendering(state.pop());
             case CURRENTCOLORRENDERING -> {
                 Object value=state.graphics.colors().rendering;
@@ -558,13 +554,22 @@ final class ColorOperators {
                     state.readable(array);
                     if(array.size()==2&&array.getFirst() instanceof Name n&&n.text().equals("Pattern")){
                         Object base=array.get(1);
-                        if(base instanceof List<?> nested&&nested.size()==1){state.readable(nested);base=nested.getFirst();}
+                        if(base instanceof List<?> nested){
+                            state.readable(nested);
+                            if(nested.isEmpty())throw error("rangecheck: pattern base");
+                            if(nested.size()>1){
+                                defaultColor(customColor(nested));
+                                state.graphics.wrapPattern(state.graphics.space(),null);
+                                break;
+                            }
+                            base=nested.getFirst();
+                        }
                         if(!(base instanceof Name device))throw error("rangecheck: pattern base");
                         try{state.graphics.setPatternSpace(GraphicsState.Space.valueOf(device.text()));}
                         catch(IllegalArgumentException ex){throw error("rangecheck: pattern base");}
                         break;
                     }
-                    if(array.size()>1){var definition=customColor(array);double[] defaults=new double[definition.inputs()];if(definition.tint()!=null)Arrays.fill(defaults,1);setCustomColor(definition,defaults);break;}
+                    if(array.size()>1){defaultColor(customColor(array));break;}
                     if(array.size()!=1)throw error("rangecheck");value=array.getFirst();
                 }
                 if(!(value instanceof Name name))throw error("typecheck");
@@ -572,25 +577,19 @@ final class ColorOperators {
                 try{state.graphics.space(GraphicsState.Space.valueOf(name.text()));}catch(IllegalArgumentException ex){throw error("rangecheck: unsupported color space");}
             }
             case CURRENTCOLOR -> {
-                if(state.graphics.colors().customSpace instanceof ColorDefinition d){
-                    for(double v:state.graphics.colors().customComponents){
-                        if(d.lookup()!=null)state.push(v);else state.stack.pushReal(v);
-                    }
+                var pattern=state.graphics.pattern();
+                if(state.graphics.patternSpace()&&pattern==null){
+                    if(!explicit())throw error("undefinedresult");
+                    state.push(NullValue.INSTANCE);
                     break;
                 }
-                boolean pattern=state.graphics.patternSpace();
-                if(pattern&&state.graphics.pattern()==null){if(!explicit())throw error("undefinedresult");state.push(NullValue.INSTANCE);break;}
-                if(!pattern||state.graphics.pattern().uncolored())switch(state.graphics.space()){
-                    case DeviceGray -> state.stack.pushReal(state.graphics.gray());
-                    case DeviceRGB -> {var c=state.graphics.color();state.stack.pushReal(c.red());state.stack.pushReal(c.green());state.stack.pushReal(c.blue());}
-                    case DeviceCMYK -> {for(double component:state.graphics.cmyk())state.stack.pushReal(component);}
-                }
-                if(pattern)state.push(state.graphics.pattern().definition());
+                if(pattern==null||pattern.uncolored())currentComponents();
+                if(pattern!=null)state.push(pattern.definition());
             }
             case SETCOLOR -> {
-                checkColorChange();if(state.graphics.colors().customSpace instanceof ColorDefinition d){var values=new double[d.inputs()];for(int j=values.length-1;j>=0;j--)values[j]=state.stack.popNumber();setCustomColor(d,values);break;}
-                if(state.graphics.patternSpace()){state.patterns.selectPattern(state.pop());break;}
-                popDeviceColor(state.graphics.space());
+                checkColorChange();
+                if(state.graphics.patternSpace())state.patterns.selectPattern(state.pop());
+                else popColor(state.graphics.space());
             }
             case SETCMYKCOLOR -> {checkColorChange();double k=state.stack.popNumber(),y=state.stack.popNumber(),m=state.stack.popNumber(),c=state.stack.popNumber();state.graphics.cmyk(c,m,y,k);}
             case CURRENTRGBCOLOR -> {var color=currentRgb();state.stack.pushReal(color.red());state.stack.pushReal(color.green());state.stack.pushReal(color.blue());}
