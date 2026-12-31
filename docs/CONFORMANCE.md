@@ -21,7 +21,7 @@ and language-level data.
 
 | Registered names | Partial | Unverified | Verified |
 | ---: | ---: | ---: | ---: |
-| 376 | 72 | 0 | 304 |
+| 376 | 66 | 0 | 310 |
 
 Each verified registry entry has a [review](../conformance/reviews.tsv)
 for every applicable profile. These are project assessments within the
@@ -47,7 +47,7 @@ operand forms and changes in behavior require separate tests.
 | Base level in §8.1 | Names | Partial | Unverified | Verified | Dictionary entries |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | 1 | 228 | 41 | 0 | 184 | 3 |
-| 2 | 108 | 22 | 0 | 84 | 2 |
+| 2 | 108 | 16 | 0 | 90 | 2 |
 | 3 | 7 | 0 | 0 | 7 | 0 |
 
 `ConformanceInventoryTest` checks lookup of all 343 names in compiled and
@@ -315,10 +315,12 @@ shared differential predicates.
   bounding geometry inherit approximation limits; bounded user-path caching retains normalized paths; form caching
   is not implemented. Smoothness and stroke-adjust flags are recorded, not full
   device rasterization algorithms. Null device suppresses marking.
-- Cache, VM, user, system and device parameter operators expose bounded logical
-  subsets, not real PostScript VM/GC, job control, printer devices or cache eviction
-  policy. Languagelevel reports the intended Level 3 dialect, not certification;
-  elapsed user/realtime are job-relative approximations.
+- [Interpreter parameters](../conformance/interpreter-parameters.md) expose
+  job-local user settings, cache controls and virtual device properties.
+  Languagelevel reports the selected dialect. User and real time are
+  job-relative approximations. The host controls VM, file access and job
+  isolation. Printer administration and physical device settings are outside
+  this profile.
 - Transfer/black generation/undercolor removal procedures are sampled on a bounded
   grid. Explicit profiles use the job interpreter for callbacks. The compatibility
   profile retains the calculator evaluator. Transfer affects contone path,

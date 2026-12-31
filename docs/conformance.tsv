@@ -257,7 +257,7 @@ currentcacheparams	verified
 currentcolorrendering	verified
 currentcolorscreen	verified
 currentcolortransfer	verified
-currentdevparams	partial
+currentdevparams	verified
 currentgstate	verified
 currenthalftone	verified
 currentobjectformat	verified
@@ -266,10 +266,10 @@ currentoverprintmode	partial
 currentscreen	verified
 currentsmoothness	verified
 currentstrokeadjust	verified
-currentsystemparams	partial
+currentsystemparams	verified
 currenttransfer	verified
 currentundercolorremoval	verified
-currentuserparams	partial
+currentuserparams	verified
 defineuserobject	verified
 deletefile	partial
 execform	partial
@@ -305,7 +305,7 @@ setcacheparams	verified
 setcolorrendering	verified
 setcolorscreen	verified
 setcolortransfer	verified
-setdevparams	partial
+setdevparams	verified
 setgstate	verified
 sethalftone	verified
 setobjectformat	verified
@@ -314,10 +314,10 @@ setoverprintmode	partial
 setscreen	verified
 setsmoothness	verified
 setstrokeadjust	verified
-setsystemparams	partial
+setsystemparams	verified
 settransfer	verified
 setundercolorremoval	verified
-setuserparams	partial
+setuserparams	verified
 setvmthreshold	verified
 startjob	partial
 uappend	verified

@@ -320,3 +320,10 @@ for undoing mutations and tracking allocation epochs.
 decoding and structured output. `BinaryObjectReader` and `BinaryObjectWriter`
 handle record layout. Stream permissions and file ownership remain with
 `StreamOperators`. The interpreter dispatches the same Java code for all targets.
+
+### Interpreter parameters
+
+`ParameterOperators` builds snapshots and validates updates for user,
+system and virtual device parameters. It applies changes to the existing
+job state after validation. VM save boundaries, font cache accounting and
+file permissions remain with their respective owners.

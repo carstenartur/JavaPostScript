@@ -2641,3 +2641,63 @@ objseq.writeobject.tag	2,3	negative	{ 1 setobjectformat /b 15 string def /f b /N
 objseq.writeobject.tag-low	2,3	negative	{ 1 setobjectformat /b 15 string def /f b /NullEncode filter def f 3 -1 writeobject } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
 objseq.writeobject.disabled	2,3	negative	{ 1 setobjectformat /b 15 string def /f b /NullEncode filter def f 0 setobjectformat 3 2 writeobject } stopped { clear $error /errorname get /undefined eq } { false } ifelse
 objseq.writeobject.empty	2,3	negative	{ writeobject } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+settings.currentuserparams.fresh	2,3	positive	currentuserparams currentuserparams ne
+settings.currentuserparams.writable	2,3	positive	currentuserparams wcheck
+settings.currentuserparams.type	2,3	positive	currentuserparams type /dicttype eq
+settings.currentuserparams.local	2,3	positive	false setglobal currentuserparams gcheck not
+settings.currentuserparams.global	2,3	positive	true setglobal currentuserparams gcheck false setglobal
+settings.currentsystemparams.fresh	2,3	positive	currentsystemparams currentsystemparams ne
+settings.currentsystemparams.writable	2,3	positive	currentsystemparams wcheck
+settings.currentsystemparams.type	2,3	positive	currentsystemparams type /dicttype eq
+settings.currentsystemparams.local	2,3	positive	false setglobal currentsystemparams gcheck not
+settings.currentsystemparams.global	2,3	positive	true setglobal currentsystemparams gcheck false setglobal
+settings.setuserparams.unknown	2,3	positive	<< /JpsProbeValue (x) >> setuserparams currentuserparams /JpsProbeValue known not
+settings.setuserparams.readonly	2,3	positive	0 dict readonly setuserparams true
+settings.setuserparams.noaccess	2,3	negative	{ 0 dict noaccess setuserparams } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+settings.setuserparams.empty	2,3	negative	{ setuserparams } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+settings.setuserparams.type	2,3	negative	{ false setuserparams } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+settings.setsystemparams.unknown	2,3	positive	<< /JpsProbeValue (x) >> setsystemparams currentsystemparams /JpsProbeValue known not
+settings.setsystemparams.readonly	2,3	positive	0 dict readonly setsystemparams true
+settings.setsystemparams.noaccess	2,3	negative	{ 0 dict noaccess setsystemparams } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+settings.setsystemparams.empty	2,3	negative	{ setsystemparams } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+settings.setsystemparams.type	2,3	negative	{ false setsystemparams } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+settings.currentuserparams.mutable-copy	2,3	positive	<< /JobName (test) >> setuserparams currentuserparams /JobName get 0 65 put currentuserparams /JobName get (test) eq
+settings.currentuserparams.job-global	2,3	positive	true setglobal currentuserparams /JobName get gcheck false setglobal
+settings.currentuserparams.stack	2,3	positive	currentuserparams /MaxOpStack get count gt
+settings.setuserparams.truncate	2,3	positive	<< /JobName <41420043> >> setuserparams currentuserparams /JobName get (AB) eq
+settings.setuserparams.copy	2,3	positive	/v (test) def << /JobName v >> setuserparams v 1 98 put currentuserparams /JobName get (test) eq
+settings.setuserparams.restore	2,3	positive	<< /JobName (alpha) >> setuserparams save << /JobName (beta) >> setuserparams restore currentuserparams /JobName get (alpha) eq
+settings.setuserparams.keep	2,3	positive	<< /JobName (alpha) >> setuserparams << /VMReclaim -1 >> setuserparams currentuserparams /JobName get (alpha) eq
+settings.setuserparams.atomic	2,3	positive	<< /JobName (ok) >> setuserparams { << /JobName (bad) /VMThreshold -7 >> setuserparams } stopped { clear currentuserparams /JobName get (ok) eq } { false } ifelse
+settings.setuserparams.threshold	2,3	negative	{ << /VMThreshold -9 >> setuserparams } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
+settings.setuserparams.reclaim	2,3	negative	{ << /VMReclaim 1 >> setuserparams } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
+settings.setuserparams.bad-name	2,3	negative	{ << /JobName 9 >> setuserparams } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+settings.setuserparams.name-access	2,3	negative	{ << /JobName (x) noaccess >> setuserparams } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+settings.setuserparams.clamp	2,3	positive	<< /MaxExecStack 2147483647 >> setuserparams currentuserparams /MaxExecStack get 2147483647 lt
+settings.currentsystemparams.level	2,3	positive	currentsystemparams /LanguageLevel get languagelevel eq
+settings.currentsystemparams.cache	2,3	positive	currentsystemparams /MaxFontCache get 0 ge
+settings.currentsystemparams.copy	2,3	positive	currentsystemparams /MaxFontCache -1 put currentsystemparams /MaxFontCache get 0 ge
+settings.setsystemparams.font	2,3	positive	currentsystemparams /MaxFontCache get dup 1 dict dup /MaxFontCache 4 -1 roll put setsystemparams currentsystemparams /MaxFontCache get eq
+settings.setsystemparams.invalid	2,3	negative	{ << /MaxUPathCache -1 >> setsystemparams } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
+settings.setsystemparams.bad-type	2,3	negative	{ << /MaxFontCache false >> setsystemparams } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+settings.setsystemparams.protected	2,3	negative	{ << /CurFontCache 0 >> setsystemparams } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+settings.currentdevparams.fresh	2,3	positive	(%ram%) currentdevparams (%ram%) currentdevparams ne
+settings.currentdevparams.copy	2,3	positive	(%ram%) currentdevparams /Mounted false put (%ram%) currentdevparams /Mounted get
+settings.currentdevparams.input	2,3	positive	(%stdin) currentdevparams /Writeable get not
+settings.currentdevparams.unknown	2,3	negative	{ (%JpsUnknown%) currentdevparams } stopped { clear $error /errorname get /undefined eq } { false } ifelse
+settings.currentdevparams.access	2,3	negative	{ (%ram%) noaccess currentdevparams } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+settings.currentdevparams.type	2,3	negative	{ 1 currentdevparams } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+settings.currentdevparams.empty	2,3	negative	{ currentdevparams } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+settings.setdevparams.mount	2,3	positive	(%ram%) << /Mounted false >> setdevparams (%ram%) currentdevparams /Mounted get not (%ram%) << /Mounted true >> setdevparams (%ram%) currentdevparams /Mounted get and
+settings.setdevparams.atomic	2,3	positive	{ (%ram%) << /Mounted false /HasNames false >> setdevparams } stopped { clear (%ram%) currentdevparams /Mounted get } { false } ifelse
+settings.setdevparams.unknown	2,3	negative	{ (%JpsUnknown%) 0 dict setdevparams } stopped { clear $error /errorname get /undefined eq } { false } ifelse
+settings.setdevparams.unsupported	2,3	negative	{ (%ram%) << /JpsUnknown 2 >> setdevparams } stopped { clear $error /errorname get /undefined eq } { false } ifelse
+settings.setdevparams.protected	2,3	negative	{ (%ram%) << /Writeable true >> setdevparams } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+settings.setdevparams.mount-type	2,3	negative	{ (%ram%) << /Mounted 2 >> setdevparams } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+settings.setdevparams.access	2,3	negative	{ (%ram%) 0 dict noaccess setdevparams } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+settings.setdevparams.type	2,3	negative	{ (%ram%) false setdevparams } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+settings.setdevparams.empty	2,3	negative	{ setdevparams } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+settings.setuserparams.length	2,3	positive	/n 110 string def 0 1 109 { n exch 65 put } for << /JobName n >> setuserparams currentuserparams /JobName get length 100 eq
+settings.setuserparams.dict-key	2,3	negative	{ << 1 true >> setuserparams } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+settings.setsystemparams.dict-key	2,3	negative	{ << 1 true >> setsystemparams } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+settings.setdevparams.dict-key	2,3	negative	{ (%ram%) << 1 true >> setdevparams } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
