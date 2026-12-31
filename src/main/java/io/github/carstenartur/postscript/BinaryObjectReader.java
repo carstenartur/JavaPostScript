@@ -97,7 +97,11 @@ final class BinaryObjectReader {
         Object result=switch(type){
             case 0 -> {if(length!=0||value!=0)throw BinaryTokens.syntax();yield NullValue.INSTANCE;}
             case 1 -> {if(length!=0)throw BinaryTokens.syntax();yield (double)value;}
-            case 2 -> {if(length>31)throw BinaryTokens.syntax();yield finite(length==0?Float.intBitsToFloat(value):Math.scalb((double)value,-length));}
+            case 2 -> {
+                if(length>31)throw BinaryTokens.syntax();
+                double n=finite(length==0?Float.intBitsToFloat(value):Math.scalb((double)value,-length));
+                yield PsNumbers.integerRange(n)?new PsNumbers.WholeReal(n):n;
+            }
             case 3,6 -> {
                 String name=length==65535?BinaryTokens.name(value):length==0?vm.userBinaryName(value):length<32768?text(value,length):null;
                 if(name==null)throw BinaryTokens.syntax();
@@ -143,6 +147,7 @@ final class BinaryObjectReader {
             case 10 -> {if(length!=0||value!=0)throw BinaryTokens.syntax();yield Mark.ARRAY;}
             default -> throw BinaryTokens.syntax();
         };
+        if(executable&&(type==0||type==1||type==2||type==4||type==10))result=new ExecutionOverride(result);
         visiting.remove(offset);decoded.put(offset,result);return result;
     }
 }

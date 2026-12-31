@@ -42,7 +42,7 @@ final class VmObjectLifetime {
         }
     }
     boolean newerThan(long checkpoint,Object value){
-        var birth=births.get(value);
+        var birth=births.get(Interpreter.ExecutionOverride.data(value));
         return birth!=null&&birth.epoch>checkpoint;
     }
     void discardAfter(long checkpoint){

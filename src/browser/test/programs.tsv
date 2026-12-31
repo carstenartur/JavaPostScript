@@ -1015,3 +1015,164 @@ affine.idtransform.unreadable	1,2,3	negative	{ 1 2 matrix noaccess idtransform }
 affine.idtransform.executeonly	1,2,3	negative	{ 1 2 {2 1 -1 3 4 5} executeonly idtransform } stopped { clear $error /errorname get /invalidaccess eq $error /command get /idtransform load eq and } { clear false } ifelse
 affine.idtransform.singular	1,2,3	negative	{ 2 3 [1 2 3 6 7 8] idtransform } stopped { clear $error /errorname get /undefinedresult eq $error /command get /idtransform load eq and } { clear false } ifelse
 affine.idtransform.zero	1,2,3	negative	{ matrix setmatrix 1 0 scale 2 3 idtransform } stopped { clear $error /errorname get /undefinedresult eq $error /command get /idtransform load eq and } { clear false } ifelse
+flag.type.integer	1,2,3	positive	-21 type dup xcheck exch /integertype eq and
+flag.change.integer	1,2,3	positive	-21 dup cvx dup xcheck exch dup cvx xcheck exch cvlit xcheck not and and exch xcheck not and
+flag.type.real	1,2,3	positive	2.0 type dup xcheck exch /realtype eq and
+flag.change.real	1,2,3	positive	2.0 dup cvx dup xcheck exch dup cvx xcheck exch cvlit xcheck not and and exch xcheck not and
+flag.type.boolean	1,2,3	positive	true type dup xcheck exch /booleantype eq and
+flag.change.boolean	1,2,3	positive	true dup cvx dup xcheck exch dup cvx xcheck exch cvlit xcheck not and and exch xcheck not and
+flag.type.null	1,2,3	positive	null type dup xcheck exch /nulltype eq and
+flag.change.null	1,2,3	positive	null dup cvx dup xcheck exch dup cvx xcheck exch cvlit xcheck not and and exch xcheck not and
+flag.type.mark	1,2,3	positive	mark type dup xcheck exch /marktype eq and
+flag.change.mark	1,2,3	positive	mark dup cvx dup xcheck exch dup cvx xcheck exch cvlit xcheck not and and exch xcheck not and
+flag.type.dict	1,2,3	positive	2 dict type dup xcheck exch /dicttype eq and
+flag.change.dict	1,2,3	positive	2 dict dup cvx dup xcheck exch dup cvx xcheck exch cvlit xcheck not and and exch xcheck not and
+flag.type.gstate	2,3	positive	gstate type dup xcheck exch /gstatetype eq and
+flag.change.gstate	2,3	positive	gstate dup cvx dup xcheck exch dup cvx xcheck exch cvlit xcheck not and and exch xcheck not and
+flag.type.save	1,2,3	positive	save dup type dup xcheck exch /savetype eq and exch restore
+flag.change.save	1,2,3	positive	save dup dup cvx dup xcheck exch dup cvx xcheck exch cvlit xcheck not and and exch xcheck not and exch restore
+flag.type.file	1,2,3	positive	currentfile type dup xcheck exch /filetype eq and
+flag.change.file	1,2,3	positive	currentfile dup cvx dup xcheck exch dup cvx xcheck exch cvlit xcheck not and and exch xcheck not and
+flag.type.name	1,2,3	positive	/x type dup xcheck exch /nametype eq and
+flag.change.name	1,2,3	positive	/x dup cvx dup xcheck exch dup cvx xcheck exch cvlit xcheck not and and exch xcheck not and
+flag.type.array	1,2,3	positive	[1] type dup xcheck exch /arraytype eq and
+flag.change.array	1,2,3	positive	[1] dup cvx dup xcheck exch dup cvx xcheck exch cvlit xcheck not and and exch xcheck not and
+flag.type.string	1,2,3	positive	(31) type dup xcheck exch /stringtype eq and
+flag.change.string	1,2,3	positive	(31) dup cvx dup xcheck exch dup cvx xcheck exch cvlit xcheck not and and exch xcheck not and
+flag.type.packedarray	2,3	positive	2 1 packedarray type dup xcheck exch /packedarraytype eq and
+flag.change.packedarray	2,3	positive	2 1 packedarray dup cvx dup xcheck exch dup cvx xcheck exch cvlit xcheck not and and exch xcheck not and
+flag.type.operator	1,2,3	positive	/add load dup xcheck exch type dup xcheck exch /operatortype eq and and
+flag.type.procedure	1,2,3	positive	{ 1 } noaccess type /arraytype eq
+flag.type.dispatch	1,2,3	positive	/booleantype { 73 } def false type exec 73 eq
+flag.type.precision	1,2,3	positive	3.0 cvx type /realtype eq 3 cvx type /integertype eq and
+flag.change.operator	1,2,3	positive	/mul load cvlit dup xcheck not exch dup type /operatortype eq exch /mul load eq and and
+flag.change.exec	1,2,3	positive	6 7 /mul load cvlit exec dup xcheck not 4 1 roll cvx exec 42 eq and
+flag.change.literal	1,2,3	positive	/lit /add load cvlit def /p {lit} bind def 1 4 p cvx exec 5 eq
+flag.change.nop	1,2,3	positive	1 null cvx exec 1 eq
+flag.change.name-nop	1,2,3	positive	/nothing null cvx def 7 nothing 7 eq /nothing load xcheck and
+flag.change.array-nop	1,2,3	positive	[1 null cvx 2 /add cvx] cvx exec 3 eq
+flag.change.live	1,2,3	positive	/p { /p load 6 null cvx put 13 } def p count 0 eq
+flag.change.rights	1,2,3	positive	(8) noaccess cvx dup xcheck exch cvlit rcheck not and {7} executeonly cvlit dup rcheck not exch cvx exec 7 eq and and
+flag.change.string-alias	1,2,3	positive	(1) dup cvx exch 0 56 put exec 8 eq
+flag.change.array-alias	1,2,3	positive	[2 3 /mul cvx] dup cvx exch 0 6 put exec 18 eq
+flag.change.packed	2,3	positive	1 2 /add cvx 3 packedarray cvx dup wcheck not exch exec 3 eq and
+flag.change.indirect	1,2,3	positive	/v 41 cvx def v dup xcheck exch 1 add 42 eq and
+flag.change.bool	1,2,3	positive	true cvx exec dup xcheck exch false or and
+flag.change.arithmetic	1,2,3	positive	9.0 cvx 2 sub dup type /realtype eq exch 7 eq and
+flag.change.markers	1,2,3	positive	8 mark cvx 9 counttomark 1 eq /ok exch def cleartomark 8 eq ok and
+flag.change.stack	1,2,3	positive	1 cvx 2 cvx 2 array astore aload pop xcheck exch xcheck and
+flag.change.put	1,2,3	positive	1 array dup 0 true cvx put 0 get xcheck
+flag.change.packed-scalar	2,3	positive	3 cvx 1 packedarray 0 get xcheck
+flag.change.store	1,2,3	positive	/v /sub load cvlit store 5 2 v cvx exec 3 eq
+flag.change.dictliteral	2,3	positive	<< /a 9 cvx >> /a get xcheck
+flag.change.dictstack	1,2,3	positive	2 dict cvx begin currentdict xcheck countdictstack array dictstack dup length 1 sub get xcheck and end
+flag.change.access	1,2,3	positive	1 dict cvx readonly dup xcheck exch wcheck not and
+flag.change.numeric-key	1,2,3	positive	1 dict dup 6 cvx 18 put 6.0 get 18 eq
+flag.change.operator-key	1,2,3	positive	1 dict dup /add load cvlit 16 put /add load get 16 eq
+flag.change.context	2,3	positive	0 42 cvx defineuserobject 0 execuserobject xcheck
+flag.change.restore	1,2,3	positive	1 dict save exch cvx exch restore xcheck
+flag.change.global	2,3	positive	true setglobal 1 dict cvx false setglobal dup gcheck exch xcheck and
+flag.change.invalidrestore	1,2,3	negative	{ save 1 dict cvx exch restore } stopped { clear $error /errorname get /invalidrestore eq } { clear false } ifelse
+flag.change.invalidglobal	2,3	negative	{ globaldict /item 1 dict cvx put } stopped { clear $error /errorname get /invalidaccess eq } { clear false } ifelse
+flag.cvx.missing	1,2,3	negative	{ cvx } stopped { clear $error /errorname get /stackunderflow eq $error /command get /cvx load eq and } { clear false } ifelse
+flag.cvlit.missing	1,2,3	negative	{ cvlit } stopped { clear $error /errorname get /stackunderflow eq $error /command get /cvlit load eq and } { clear false } ifelse
+flag.xcheck.missing	1,2,3	negative	{ xcheck } stopped { clear $error /errorname get /stackunderflow eq $error /command get /xcheck load eq and } { clear false } ifelse
+flag.type.missing	1,2,3	negative	{ type } stopped { clear $error /errorname get /stackunderflow eq $error /command get /type load eq and } { clear false } ifelse
+flag.type.font-lookup	1,2,3	positive	/Courier findfont dup /FID get type /fonttype eq exch 11 scalefont /FID get type /fonttype eq and currentfont /FID get type /fonttype eq and
+flag.type.font-defined	1,2,3	positive	/Probe 6 dict dup begin /FontType 3 def /FontMatrix [1 0 0 1 0 0] def /Encoding StandardEncoding def /FontBBox [0 0 1 1] def /BuildChar { pop pop 1 0 setcharwidth } def end definefont /FID get dup type /fonttype eq exch /Probe findfont /FID get eq and
+flag.type.font-reencoded	2,3	positive	/Courier findfont dup length dict copy dup /FID 17 put dup /Encoding ISOLatin1Encoding put /Variant exch definefont /FID get dup type /fonttype eq exch /Alias /Variant findfont definefont /FID get eq and
+random.range	1,2,3	positive	true 256 { rand dup type /integertype eq exch dup 0 ge exch 2147483647 le and and and } repeat
+random.read	1,2,3	positive	rrand dup type /integertype eq exch rrand eq and rand pop rrand dup type /integertype eq exch rrand eq and and
+random.resume	1,2,3	positive	347 srand rand pop /point rrand def rand rand point srand rand 3 -1 roll eq exch rand eq and
+random.edges	1,2,3	positive	true [-2147483648 -2147483647 -2147483646 -1 0 1 2147483646 2147483647] { /seed exch def seed srand /point rrand def rand seed srand point rrand eq exch rand eq and and } forall
+random.repeat	1,2,3	positive	-41 srand /first rand def /second rand def 91 srand rand pop -41 srand rand first eq rand second eq and first second ne and
+random.consume	1,2,3	positive	/keep -800 srand /keep eq
+random.restore	1,2,3	positive	189 srand save rand pop /point rrand def point exch restore rrand eq
+random.seed.boolean	1,2,3	negative	139 srand /point rrand def { true srand } stopped { true eq $error /errorname get /typecheck eq $error /command get /srand load eq and point rrand eq and and } { false } ifelse
+random.seed.real	1,2,3	negative	139 srand /point rrand def { 5.0 srand } stopped { 5.0 eq $error /errorname get /typecheck eq $error /command get /srand load eq and point rrand eq and and } { false } ifelse
+random.seed.fraction	1,2,3	negative	139 srand /point rrand def { -1.25 srand } stopped { -1.25 eq $error /errorname get /typecheck eq $error /command get /srand load eq and point rrand eq and and } { false } ifelse
+random.seed.stack	1,2,3	negative	139 srand /point rrand def { srand } stopped { count 0 eq $error /errorname get /stackunderflow eq $error /command get /srand load eq and point rrand eq and and } { false } ifelse
+convert.cvi.int	1,2,3	positive	-19 cvi dup -19 eq exch type /integertype eq and
+convert.cvi.real	1,2,3	positive	-4.9 cvi -4 eq 7.999 cvi 7 eq and -.3 cvi 0 eq and
+convert.cvi.whole	1,2,3	positive	18.0 cvi dup 18 eq exch type /integertype eq and
+convert.cvi.token	1,2,3	positive	(  % header\n-.123E2/next) readonly cvi -12 eq
+convert.cvi.radix	1,2,3	positive	(36#bA 1) cvx cvi 406 eq
+convert.cvi.boundary	1,2,3	positive	1 31 bitshift 0 lt { (16#7fffffff) cvi 2147483647 eq } { (16#7fffffffffffffff) cvi 9223372036854775807 eq } ifelse
+convert.cvi.binary	2,3	positive	1 setobjectformat <86FFFE> cvi -2 eq
+convert.cvi.immediate	2,3	positive	/factor -5.75 def (//factor) cvi -5 eq
+convert.cvi.positive-limit	1,2,3	negative	{ 1e24 cvi } stopped { clear $error /errorname get /rangecheck eq $error /command get /cvi load eq and } { clear false } ifelse
+convert.cvi.negative-limit	1,2,3	negative	{ (-1e24) cvi } stopped { clear $error /errorname get /rangecheck eq $error /command get /cvi load eq and } { clear false } ifelse
+convert.cvr.int	1,2,3	positive	-9 cvr dup -9 eq exch type /realtype eq and
+convert.cvr.real	1,2,3	positive	1.25 cvr dup 1.25 eq exch type /realtype eq and
+convert.cvr.whole	1,2,3	positive	(2.5e+1) cvr dup 25 eq exch type /realtype eq and
+convert.cvr.token	1,2,3	positive	(  +17% ignored) cvx cvr dup type /realtype eq exch 17 eq and
+convert.cvr.radix	1,2,3	positive	(2#110 2#101) readonly cvr dup 6 eq exch type /realtype eq and
+convert.cvr.binary	2,3	positive	1 setobjectformat <8A3FC00000> cvr 1.5 eq
+convert.cvr.immediate	2,3	positive	/factor 15 def (//factor) cvr dup 15 eq exch type /realtype eq and
+convert.cvi.empty	1,2,3	negative	{ () cvi } stopped { clear $error /errorname get /syntaxerror eq $error /command get /cvi load eq and } { clear false } ifelse
+convert.cvi.comment	1,2,3	negative	{ ( % blank) cvi } stopped { clear $error /errorname get /syntaxerror eq $error /command get /cvi load eq and } { clear false } ifelse
+convert.cvi.incomplete	1,2,3	negative	{ ({ 1) cvi } stopped { clear $error /errorname get /syntaxerror eq $error /command get /cvi load eq and } { clear false } ifelse
+convert.cvi.malformed	1,2,3	negative	{ <28> cvi } stopped { clear $error /errorname get /syntaxerror eq $error /command get /cvi load eq and } { clear false } ifelse
+convert.cvi.binary-short	2,3	negative	{ 2 setobjectformat <84ff> cvi } stopped { clear $error /errorname get /syntaxerror eq $error /command get /cvi load eq and } { clear false } ifelse
+convert.cvi.binary-off	2,3	negative	{ 0 setobjectformat <8810> cvi } stopped { clear $error /errorname get /typecheck eq $error /command get /cvi load eq and } { clear false } ifelse
+convert.cvi.word	1,2,3	negative	{ (2#112) cvi } stopped { clear $error /errorname get /typecheck eq $error /command get /cvi load eq and } { clear false } ifelse
+convert.cvi.nonnumber	1,2,3	negative	{ ({ 7 }) cvi } stopped { clear $error /errorname get /typecheck eq $error /command get /cvi load eq and } { clear false } ifelse
+convert.cvi.name	1,2,3	negative	{ /seven cvi } stopped { clear $error /errorname get /typecheck eq $error /command get /cvi load eq and } { clear false } ifelse
+convert.cvi.noaccess	1,2,3	negative	{ (5) noaccess cvi } stopped { clear $error /errorname get /invalidaccess eq $error /command get /cvi load eq and } { clear false } ifelse
+convert.cvi.executeonly	1,2,3	negative	{ (5) executeonly cvi } stopped { clear $error /errorname get /invalidaccess eq $error /command get /cvi load eq and } { clear false } ifelse
+convert.cvi.stack	1,2,3	negative	{ cvi } stopped { clear $error /errorname get /stackunderflow eq $error /command get /cvi load eq and } { clear false } ifelse
+convert.cvr.empty	1,2,3	negative	{ () cvr } stopped { clear $error /errorname get /syntaxerror eq $error /command get /cvr load eq and } { clear false } ifelse
+convert.cvr.comment	1,2,3	negative	{ ( % blank) cvr } stopped { clear $error /errorname get /syntaxerror eq $error /command get /cvr load eq and } { clear false } ifelse
+convert.cvr.incomplete	1,2,3	negative	{ ({ 1) cvr } stopped { clear $error /errorname get /syntaxerror eq $error /command get /cvr load eq and } { clear false } ifelse
+convert.cvr.malformed	1,2,3	negative	{ <28> cvr } stopped { clear $error /errorname get /syntaxerror eq $error /command get /cvr load eq and } { clear false } ifelse
+convert.cvr.binary-short	2,3	negative	{ 2 setobjectformat <84ff> cvr } stopped { clear $error /errorname get /syntaxerror eq $error /command get /cvr load eq and } { clear false } ifelse
+convert.cvr.binary-off	2,3	negative	{ 0 setobjectformat <8810> cvr } stopped { clear $error /errorname get /typecheck eq $error /command get /cvr load eq and } { clear false } ifelse
+convert.cvr.word	1,2,3	negative	{ (2#112) cvr } stopped { clear $error /errorname get /typecheck eq $error /command get /cvr load eq and } { clear false } ifelse
+convert.cvr.nonnumber	1,2,3	negative	{ ({ 7 }) cvr } stopped { clear $error /errorname get /typecheck eq $error /command get /cvr load eq and } { clear false } ifelse
+convert.cvr.name	1,2,3	negative	{ /seven cvr } stopped { clear $error /errorname get /typecheck eq $error /command get /cvr load eq and } { clear false } ifelse
+convert.cvr.noaccess	1,2,3	negative	{ (5) noaccess cvr } stopped { clear $error /errorname get /invalidaccess eq $error /command get /cvr load eq and } { clear false } ifelse
+convert.cvr.executeonly	1,2,3	negative	{ (5) executeonly cvr } stopped { clear $error /errorname get /invalidaccess eq $error /command get /cvr load eq and } { clear false } ifelse
+convert.cvr.stack	1,2,3	negative	{ cvr } stopped { clear $error /errorname get /stackunderflow eq $error /command get /cvr load eq and } { clear false } ifelse
+convert.cvrs.low	1,2,3	positive	21 2 5 string cvrs (10101) eq
+convert.cvrs.high	1,2,3	positive	1295 36 2 string cvrs (ZZ) eq
+convert.cvrs.zero	1,2,3	positive	0 8 1 string cvrs (0) eq
+convert.cvrs.decimal	1,2,3	positive	-357 10 4 string cvrs (-357) eq
+convert.cvrs.whole	1,2,3	positive	15.0 10 12 string cvrs dup 15.0 12 string cvs eq exch token pop type /realtype eq exch pop and
+convert.cvrs.real	1,2,3	positive	-7.625 10 16 string cvrs dup -7.625 16 string cvs eq exch cvr -7.625 eq and
+convert.cvrs.truncate	1,2,3	positive	255.99 16 2 string cvrs (FF) eq -0.5 3 1 string cvrs (0) eq and
+convert.cvrs.negative	1,2,3	positive	-1.9 16 16 string cvrs 1 31 bitshift 0 lt { (FFFFFFFF) } { (FFFFFFFFFFFFFFFF) } ifelse eq
+convert.cvrs.alias	1,2,3	positive	/buf (abcde) def 10 16 buf 1 3 getinterval cvrs dup (A) eq exch 0 90 put buf (aZcde) eq and
+convert.cvrs.executable	1,2,3	positive	90 7 8 string cvx cvrs dup xcheck exch (156) eq and
+convert.cvrs.global	2,3	positive	true setglobal 8 string false setglobal 55 11 3 -1 roll cvrs gcheck
+convert.cvrs.type	1,2,3	negative	{ (54) 10 4 string cvrs } stopped { clear $error /errorname get /typecheck eq $error /command get /cvrs load eq and } { clear false } ifelse
+convert.cvrs.radix	1,2,3	negative	{ 4 2.0 4 string cvrs } stopped { clear $error /errorname get /typecheck eq $error /command get /cvrs load eq and } { clear false } ifelse
+convert.cvrs.below	1,2,3	negative	{ 3 1 3 string cvrs } stopped { clear $error /errorname get /rangecheck eq $error /command get /cvrs load eq and } { clear false } ifelse
+convert.cvrs.above	1,2,3	negative	{ 8 37 2 string cvrs } stopped { clear $error /errorname get /rangecheck eq $error /command get /cvrs load eq and } { clear false } ifelse
+convert.cvrs.overflow	1,2,3	negative	{ 1e24 16 32 string cvrs } stopped { clear $error /errorname get /rangecheck eq $error /command get /cvrs load eq and } { clear false } ifelse
+convert.cvrs.small	1,2,3	negative	{ 32 2 5 string cvrs } stopped { clear $error /errorname get /rangecheck eq $error /command get /cvrs load eq and } { clear false } ifelse
+convert.cvrs.target	1,2,3	negative	{ 1 10 [] cvrs } stopped { clear $error /errorname get /typecheck eq $error /command get /cvrs load eq and } { clear false } ifelse
+convert.cvrs.readonly	1,2,3	negative	{ 1 8 (a) readonly cvrs } stopped { clear $error /errorname get /invalidaccess eq $error /command get /cvrs load eq and } { clear false } ifelse
+convert.cvrs.noaccess	1,2,3	negative	{ 1 8 (a) noaccess cvrs } stopped { clear $error /errorname get /invalidaccess eq $error /command get /cvrs load eq and } { clear false } ifelse
+convert.cvrs.stack	1,2,3	negative	{ 10 8 string cvrs } stopped { clear $error /errorname get /stackunderflow eq $error /command get /cvrs load eq and } { clear false } ifelse
+convert.cvs.int	1,2,3	positive	-831 4 string cvs (-831) eq
+convert.cvs.real	1,2,3	positive	3.0 20 string cvs token pop dup type /realtype eq exch 3 eq and exch pop
+convert.cvs.fraction	1,2,3	positive	.375 neg 32 string cvs cvr -.375 eq
+convert.cvs.bool	1,2,3	positive	true 4 string cvs (true) eq false 5 string cvs (false) eq and
+convert.cvs.name	1,2,3	positive	/demo 4 string cvs (demo) eq /demo cvx 4 string cvs (demo) eq and
+convert.cvs.operator	1,2,3	positive	/mul load 8 string cvs (mul) eq
+convert.cvs.null	1,2,3	positive	null 15 string cvs (--nostringval--) eq
+convert.cvs.other	1,2,3	positive	mark 15 string cvs (--nostringval--) eq [] noaccess 15 string cvs (--nostringval--) eq and
+convert.cvs.proc	1,2,3	positive	{ 23 } executeonly 15 string cvs (--nostringval--) eq
+convert.cvs.empty	1,2,3	positive	() 0 string cvs () eq / 0 string cvs () eq and
+convert.cvs.bytes	1,2,3	positive	<00FF808142> readonly 5 string cvs <00FF808142> eq
+convert.cvs.overlap	1,2,3	positive	/buf (ABCDE) def buf 0 3 getinterval buf 1 4 getinterval cvs (ABC) eq buf (AABCE) eq and
+convert.cvs.alias	1,2,3	positive	/buf (ABCDE) def /ok buf cvs dup length 2 eq exch 1 90 put buf (oZCDE) eq and
+convert.cvs.executable	1,2,3	positive	(X) 4 string cvx cvs dup xcheck exch (X) eq and
+convert.cvs.global	2,3	positive	true setglobal 8 string false setglobal (abc) exch cvs gcheck
+convert.cvs.noaccess	1,2,3	negative	{ (x) noaccess 3 string cvs } stopped { clear $error /errorname get /invalidaccess eq $error /command get /cvs load eq and } { clear false } ifelse
+convert.cvs.executeonly	1,2,3	negative	{ (x) executeonly 3 string cvs } stopped { clear $error /errorname get /invalidaccess eq $error /command get /cvs load eq and } { clear false } ifelse
+convert.cvs.readonly	1,2,3	negative	{ /x (abc) readonly cvs } stopped { clear $error /errorname get /invalidaccess eq $error /command get /cvs load eq and } { clear false } ifelse
+convert.cvs.locked	1,2,3	negative	{ false 8 string noaccess cvs } stopped { clear $error /errorname get /invalidaccess eq $error /command get /cvs load eq and } { clear false } ifelse
+convert.cvs.target	1,2,3	negative	{ 1 [] cvs } stopped { clear $error /errorname get /typecheck eq $error /command get /cvs load eq and } { clear false } ifelse
+convert.cvs.small	1,2,3	negative	{ true 3 string cvs } stopped { clear $error /errorname get /rangecheck eq $error /command get /cvs load eq and } { clear false } ifelse
+convert.cvs.stack	1,2,3	negative	{ 8 string cvs } stopped { clear $error /errorname get /stackunderflow eq $error /command get /cvs load eq and } { clear false } ifelse
