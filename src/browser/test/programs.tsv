@@ -155,3 +155,32 @@ access.restore	1,2,3	positive	/a [4] def save a readonly exch restore wcheck not
 access.reduce	1,2,3	negative	{ (ink) noaccess readonly } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
 access.execute-read	1,2,3	negative	{ { 42 } executeonly cvlit 0 get } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
 access.block-exec	1,2,3	negative	{ true { 1 } noaccess if } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+file.exec	2,3	positive	/f (6 7 mul) 0 () /SubFileDecode filter def f cvx exec 42 eq f status not and
+file.alias	2,3	positive	/f (42) 0 () /SubFileDecode filter def f cvx f eq f cvx xcheck and f xcheck not and f cvx cvlit xcheck not and
+file.exec-only	2,3	positive	/f (21 2 mul) 0 () /SubFileDecode filter def f executeonly rcheck not f rcheck and f cvx executeonly exec 42 eq and
+file.current	2,3	positive	/f (currentfile xcheck not currentfile f eq and) 0 () /SubFileDecode filter def f cvx exec
+file.alias-close	2,3	positive	/f (ab) 0 () /SubFileDecode filter def f noaccess status f noaccess closefile f status not and
+file.token-position	2,3	positive	/f (25 17 add) 0 () /SubFileDecode filter def f cvx token exch f cvx exec 42 eq and
+file.no-read	2,3	negative	{ (00>) /ASCIIHexDecode filter executeonly read } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+file.no-token	2,3	negative	{ (00>) /ASCIIHexDecode filter noaccess token } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+file.no-exec	2,3	negative	{ (23) 0 () /SubFileDecode filter noaccess cvx exec } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+file.no-upgrade	2,3	negative	{ (00>) /ASCIIHexDecode filter executeonly readonly } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+file.no-write	2,3	negative	{ 4 string /NullEncode filter noaccess 42 write } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+file.reuse	3	positive	/f (ink) /ReusableStreamDecode filter def f 4 string readstring not exch (ink) eq and f status and f resetfile f read { 105 eq and } { pop false } ifelse
+file.invalid-position	2,3	negative	{ (abcd) /ASCIIHexDecode filter fileposition } stopped { clear $error /errorname get /ioerror eq } { false } ifelse
+file.closed-read	2,3	positive	/f (42) 0 () /SubFileDecode filter def f closefile f read not f status not and
+error.command	1,2,3	negative	{ 14 false add } stopped { clear $error /command get /add load eq $error /errorname get /typecheck eq and } { false } ifelse
+error.operand	1,2,3	negative	{ 17 0 div } stopped { $error /ostack get dup length 2 eq exch 0 get 17 eq and exch 0 eq and exch 17 eq and } { false } ifelse
+error.name	1,2,3	negative	{ UnboundMarker } stopped { clear $error /errorname get /undefined eq $error /command get /UnboundMarker eq and } { false } ifelse
+error.nested	1,2,3	negative	errordict /typecheck { pop { 45 0 div } stopped { clear $error /errorname get /undefinedresult eq } { false } ifelse } put { 1 false add } stopped not and
+error.delegate	1,2,3	negative	/saved errordict /typecheck get def errordict /typecheck { /seen true def saved } put { 7 true mul } stopped { clear seen $error /command get /mul load eq and $error /errorname get /typecheck eq and } { false } ifelse
+error.parameters	2,3	negative	{ << /VMThreshold -8 >> setuserparams } stopped { clear $error /errorinfo get aload pop -8 eq exch /VMThreshold eq and $error /errorname get /rangecheck eq and } { false } ifelse
+error.clearinfo	2,3	negative	{ << /VMReclaim false >> setuserparams } stopped { clear $error /errorinfo get 0 get /VMReclaim eq } { false } ifelse { 4 0 div } stopped { pop pop $error /errorinfo get null eq and } { false } ifelse
+error.snapshots	2,3	negative	true setglobal { 19 false add } stopped { clear currentglobal not $error /dstack get length countdictstack eq and $error /ostack get gcheck not and } { false } ifelse
+error.literal	2,3	negative	<< /MaxOpStack 8 >> setuserparams { 1 2 3 4 5 6 7 8 9 } stopped { length 8 eq $error /errorname get /stackoverflow eq and $error /command get 9 eq and } { false } ifelse
+error.operator	2,3	negative	<< /MaxOpStack 8 >> setuserparams { 1 2 3 4 5 6 7 8 dup } stopped { 7 get 8 eq $error /errorname get /stackoverflow eq and $error /command get /dup load eq and } { false } ifelse
+stop.nested	1,2,3	positive	{ 8 { 11 stop 43 } stopped } stopped not and exch 11 eq and exch 8 eq and $error /newerror get not and
+stop.return	1,2,3	positive	{ 7 3 add } stopped not exch 10 eq and
+file.proc	2,3	positive	[(11 23 add) 0 () /SubFileDecode filter executeonly cvx] cvx exec 34 eq
+file.live	2,3	positive	/f (10 32 add) 0 () /SubFileDecode filter def /p { /p load 6 f cvx put 0 } def p 42 eq
+file.no-proc	2,3	negative	{ [(42) 0 () /SubFileDecode filter noaccess cvx] cvx exec } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse

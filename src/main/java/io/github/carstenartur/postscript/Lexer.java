@@ -80,7 +80,7 @@ public final class Lexer {
     }
     /** Incremental scanner with a shared raw input position. */
     public static final class Cursor {
-        private final String source;
+        private final CharSequence source;
         // A Level 1 executable string retains its bytes for parenthesized
         // tokens. File-backed scans always use the normal escape rules.
         private PsString literalSource;
@@ -98,7 +98,7 @@ public final class Lexer {
         private final int maxTokens;
         private int i,count;
         public Cursor(String source,int maxTokens) {this(source,maxTokens,1_000_000);}
-        Cursor(String source,int maxTokens,int maxSourceChars) {
+        Cursor(CharSequence source,int maxTokens,int maxSourceChars) {
             this.source=Objects.requireNonNull(source);this.filtered=null;this.stream=null;
             if(maxTokens<=0||maxSourceChars<=0||source.length()>maxSourceChars) throw new IllegalArgumentException("lexical limit");
             this.maxTokens=maxTokens;this.maxSourceChars=maxSourceChars;
@@ -169,7 +169,7 @@ public final class Lexer {
         }
         private char at(int index){return source!=null?source.charAt(index):(char)(buffer[index-base]&255);}
         private String slice(int start,int end){
-            return source!=null?source.substring(start,end):
+            return source!=null?source.subSequence(start,end).toString():
                     new String(buffer,start-base,end-start,java.nio.charset.StandardCharsets.ISO_8859_1);
         }
         // Cache only spellings. Dictionary lookup must still observe def, begin and restore.
