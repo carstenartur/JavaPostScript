@@ -2,6 +2,7 @@ package io.github.carstenartur.postscript.imageio;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import io.github.carstenartur.document.desktop.DocumentReadParam;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
@@ -13,6 +14,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import javax.imageio.IIOException;
 import javax.imageio.ImageIO;
+import javax.imageio.ImageReadParam;
+import javax.imageio.ImageTypeSpecifier;
 import javax.imageio.stream.MemoryCacheImageInputStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -80,6 +83,46 @@ class ReaderTest {
         assertEquals(5, crop.getHeight());
         assertEquals(0, crop.getRGB(0, 0));
         assertEquals(0xffff0000, crop.getRGB(2, 1));
+    }
+
+    @Test void commonReadParamClipsSamplesAtRequestedResolution() throws IOException {
+        var reader = reader(EPS + "0 0 1 setrgbcolor 31 10 36 36 rectfill\n");
+        assertEquals(72, reader.getDefaultReadParam().getDpi());
+        assertEquals(72, reader.read(0, new ImageReadParam()).getWidth());
+        var param = new DocumentReadParam();
+        param.setDpi(144);
+        assertEquals(144, reader.read(0, param).getWidth());
+        var target = new BufferedImage(8, 9, BufferedImage.TYPE_INT_ARGB);
+        param.setDestination(target);
+        param.setSourceRegion(new Rectangle(65, 4, 16, 12));
+        param.setSourceSubsampling(3, 2, 1, 1);
+        param.setDestinationOffset(new Point(-1, 1));
+        assertSame(target, reader.read(0, param));
+        // The clipped run begins at x=69, then samples the blue half at x=72.
+        assertEquals(0xffff0000, target.getRGB(0, 1));
+        assertEquals(0xff0000ff, target.getRGB(1, 1));
+        assertEquals(0xff0000ff, target.getRGB(3, 6));
+        assertEquals(0, target.getRGB(0, 0));
+        assertEquals(0, target.getRGB(4, 1));
+        assertEquals(0, target.getRGB(1, 7));
+    }
+
+    @Test void commonLayoutRejectsUnsupportedBandsTypesAndOverflowingSampling() {
+        var reader = reader(EPS);
+        var bands = new DocumentReadParam();
+        bands.setSourceBands(new int[]{0});
+        assertThrows(IIOException.class, () -> reader.read(0, bands));
+        var type = new DocumentReadParam();
+        type.setDestinationType(ImageTypeSpecifier.createFromBufferedImageType(BufferedImage.TYPE_BYTE_GRAY));
+        assertThrows(IIOException.class, () -> reader.read(0, type));
+        var extreme = new DocumentReadParam();
+        extreme.setSourceSubsampling(Integer.MAX_VALUE, 1, 0, 0);
+        assertThrows(IIOException.class, () -> reader.read(0, extreme));
+        extreme.setSourceSubsampling(65536, 65536, 0, 0);
+        for (var point : new Point[]{new Point(-65536, 0), new Point(0, -65536)}) {
+            extreme.setDestinationOffset(point);
+            assertThrows(IIOException.class, () -> reader.read(0, extreme));
+        }
     }
 
     @Test void pageSelectionAndReset() throws IOException {

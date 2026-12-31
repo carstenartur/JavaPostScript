@@ -10,6 +10,18 @@ execute PostScript, even for files without a PS extension. Use external
 isolation, a memory ceiling and a deadline for jobs from outside your
 trust boundary. See [SECURITY.md](../SECURITY.md).
 
+## Shared document settings
+
+The [AFP ImageIO provider](https://github.com/carstenartur/afp/blob/3e39a2565d4f2f31da0fd353160ce39510ebfa0b/docs/imageio.md)
+and this reader accept the same
+`io.github.carstenartur.document.desktop.DocumentReadParam`. Set the
+resolution with `setDpi` (1–1200, default 72). Specify the source region and
+subsampling in pixels at that resolution. The common Document Core checks
+destination bounds before allocation. The existing `PostScriptReadParam`
+inherits these settings and remains the default. Each format keeps its own
+input limits and rendering engine. Use matching core sources when both
+providers are installed in the same process.
+
 ## Java
 
 Put java-postscript-imageio-0.1.0-alpha.6.jar on the application class path.

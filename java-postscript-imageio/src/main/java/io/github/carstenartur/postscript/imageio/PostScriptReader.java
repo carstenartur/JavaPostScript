@@ -1,5 +1,6 @@
 package io.github.carstenartur.postscript.imageio;
 
+import io.github.carstenartur.document.desktop.DocumentImageReader;
 import io.github.carstenartur.postscript.Interpreter;
 import io.github.carstenartur.postscript.eps.EpsContainer;
 import io.github.carstenartur.postscript.render.Java2DFontMetrics;
@@ -15,13 +16,12 @@ import java.util.Iterator;
 import java.util.List;
 import javax.imageio.IIOException;
 import javax.imageio.ImageReadParam;
-import javax.imageio.ImageReader;
 import javax.imageio.ImageTypeSpecifier;
 import javax.imageio.metadata.IIOMetadata;
 import javax.imageio.stream.ImageInputStream;
 
 /** Bounded source snapshot, with a fresh interpreter for every requested page. */
-public final class PostScriptReader extends ImageReader {
+public final class PostScriptReader extends DocumentImageReader {
     static final int MAX_BYTES = 8_000_000;
     static final int MAX_PAGES = 256;
     static final long PIXELS = 40_000_000;
@@ -221,29 +221,16 @@ public final class PostScriptReader extends ImageReader {
         check(index);
         if (seekForwardOnly) minIndex = index;
         clearAbortRequest();
-        int dpi = param instanceof PostScriptReadParam p ? p.getDpi() : 72;
+        int dpi = resolution(param);
         var renderer = new Java2DRenderer(dpi / 72.0, PIXELS);
         var bounds = metadata.bounds();
         var dimensions = size(renderer, bounds);
         int w = dimensions.width, h = dimensions.height;
         if (param == null) param = getDefaultReadParam();
-        checkReadParamBandSettings(param, 4, 4);
-        if (param.getSourceBands() != null || param.getDestinationBands() != null) {
-            throw new IIOException("Band selection unsupported");
-        }
-        if (param.getDestinationType() != null && !ARGB.equals(param.getDestinationType())) {
-            throw new IIOException("Expected ARGB destination type");
-        }
         var src = new Rectangle();
         var dst = new Rectangle();
         var out = param.getDestination();
-        if (Math.abs((long) param.getDestinationOffset().x) > PIXELS
-                || Math.abs((long) param.getDestinationOffset().y) > PIXELS) {
-            throw new IIOException("Destination offset limit");
-        }
-        computeRegions(param, w, h, out, src, dst);
-        int width = dst.x + dst.width, height = dst.y + dst.height;
-        if ((long) width * height > PIXELS) throw new IIOException("Destination limit");
+        var extent = layout(param, w, h, ARGB, PIXELS, src, dst);
         processImageStarted(index);
         BufferedImage image;
         try {
@@ -257,7 +244,7 @@ public final class PostScriptReader extends ImageReader {
         if (out == null && dst.equals(new Rectangle(w, h)) && dx == 1 && dy == 1) {
             out = image;
         } else {
-            if (out == null) out = ARGB.createBufferedImage(width, height);
+            if (out == null) out = ARGB.createBufferedImage(extent.width, extent.height);
             for (int y = 0; y < dst.height && !abortRequested(); y++) {
                 for (int x = 0; x < dst.width; x++) {
                     out.setRGB(dst.x + x, dst.y + y, image.getRGB(src.x + x * dx, src.y + y * dy));
