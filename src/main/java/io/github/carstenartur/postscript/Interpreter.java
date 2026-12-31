@@ -243,7 +243,7 @@ public final class Interpreter {
     /** Controls only the fate of page marks after copypage (PLRM §8.2). */
     public enum CopyPageMode { RETAIN_LEVEL_1_2, ERASE_LEVEL_3 }
     private final CopyPageMode copyPageMode;
-    final LanguageLevel languageLevel;
+    private final LanguageLevel languageLevel;
     private final ClipPathResolver clipResolver;
     private final RasterDevice rasterDevice;
     /** Transform between retained page points and a top-down raster. The optional
@@ -746,6 +746,8 @@ public final class Interpreter {
         }
     }
     final class State {
+        final Dictionary errorDictionary=new Dictionary();
+        final ResourceManager resourceManager=new ResourceManager(this,limit,languageLevel,dctDecoder);
         final CMapOperators cmaps=new CMapOperators(this,limit,Math.min(maxSourceChars,limit),Math.min(maxImagePixels,maxImageSamples),languageLevel);
         final FontManager fontManager=new FontManager(this,languageLevel);
         final TextOperators textOperators=new TextOperators(this,fontMetrics,languageLevel);
@@ -1650,7 +1652,7 @@ public final class Interpreter {
         Dictionary dictionaryAt(int index){return (Dictionary)ExecutionOverride.data(dictionaries.get(index));}
         Dictionary currentDictionary(){return dictionaryAt(dictionaries.size()-1);}
         private final CommandCache commands=new CommandCache();
-        private void enter(Object ref){
+        void enter(Object ref){
             if(!(ExecutionOverride.data(ref) instanceof Dictionary dictionary))throw error("typecheck");
             if(dictionaries.size()>=maxDictStack)throw error("dictstackoverflow");
             readable(dictionary);
@@ -1674,7 +1676,6 @@ public final class Interpreter {
         final Dictionary system=new Dictionary(Opcode.BY_NAME.size()+8),global=new Dictionary(),user=new Dictionary();
         final Dictionary status=new Dictionary();
         final HandlerDictionary errorHandlers=new HandlerDictionary();
-        final Dictionary errorDictionary=new Dictionary(),resources=new Dictionary(),globalResources=new Dictionary();
         private record ParameterDetail(String key,Object value){}
         private ParameterDetail pendingParameter;
         int stoppedDepth;
@@ -1934,36 +1935,6 @@ public final class Interpreter {
             else if(value instanceof FileView f&&f.executable())executeFile(f,depth);
             else if(value instanceof PsString str&&executableStrings.contains(str))runString(str,depth);
             else push(value);
-        }
-        Dictionary category(String name,boolean create,boolean globalScope){
-            if(name.equals("Font"))return globalScope?fontManager.globalFonts:fontManager.fonts;
-            var registry=globalScope?globalResources:resources;
-            Object old=registry.get(name);
-            if(old instanceof Dictionary d)return d;
-            if(!create)return null;
-            var result=new Dictionary();
-            if(globalScope){globalObjects.add(result);registry.put(name,result);}else mutations.put(registry,name,result);
-            return result;
-        }
-        Dictionary resourceCategory(String category,String key){
-            var local=globalAllocation?null:category(category,false,false);
-            if(local!=null&&local.containsKey(key))return local;
-            var shared=category(category,false,true);
-            return shared!=null&&shared.containsKey(key)?shared:null;
-        }
-        String resourceName(Object value){return dictionaryKey(value);}
-        boolean matchResource(String pattern,String key){
-            // PostScript glob syntax: * and ?, with backslash escaping. Dynamic programming avoids regex backtracking.
-            if((long)(pattern.length()+1)*(key.length()+1)>limit)throw error("limitcheck: resource pattern");
-            boolean[] previous=new boolean[key.length()+1];previous[0]=true;
-            for(int i=0;i<pattern.length();i++){
-                char c=pattern.charAt(i);boolean escaped=c=='\\'&&i+1<pattern.length();if(escaped)c=pattern.charAt(++i);
-                boolean[] next=new boolean[key.length()+1];
-                next[0]=!escaped&&c=='*'&&previous[0];
-                for(int j=1;j<=key.length();j++){tick();next[j]=!escaped&&c=='*'?(previous[j]||next[j-1]):previous[j-1]&&(!escaped&&c=='?'||c==key.charAt(j-1));}
-                previous=next;
-            }
-            return previous[key.length()];
         }
         String valueText(Object value){
             if(value instanceof Name n)return n.text();
@@ -2280,7 +2251,7 @@ public final class Interpreter {
             if(globalObject(target)&&!canStoreGlobally(value))throw error("invalidaccess");
         }
         String dictionaryKey(Object key){if(key instanceof Name n)return n.text();if(key instanceof String s){readable(s);return s;}if(key instanceof PsString s){readable(s);return s.toString();}throw error("typecheck");}
-        private static String encodedName(Object key){
+        static String encodedName(Object key){
             if(key instanceof String text)return text;
             throw error("typecheck");
         }
@@ -2299,7 +2270,7 @@ public final class Interpreter {
             if(key instanceof Name||key instanceof String||key instanceof PsString)return dictionaryKey(key);
             return new IdentityKey(original);
         }
-        private Object keyObject(Object key){
+        Object keyObject(Object key){
             if(key instanceof IdentityKey identity)return identity.value;
             if(key instanceof NumericKey numeric)return numeric.original();
             if(key instanceof String name)return new Name(name);
@@ -2502,7 +2473,7 @@ public final class Interpreter {
         }
         // PLRM §3.3.2 and §8.2. An array or string reference owns its access
         // attribute. Its cells, allocation epoch and changes are shared.
-        private Object accessReference(Object value){
+        Object accessReference(Object value){
             if(value instanceof PsString str){
                 var alias=viewOf(str,str.alias());
                 if(executableStrings.contains(str))executableStrings.add(alias);
@@ -4003,7 +3974,7 @@ public final class Interpreter {
                 // No separation engine can consume a zone on these devices.
                 // Its language-visible result is the implicit newpath.
                 case SETTRAPZONE -> graphics.clear();
-                case DEFINERESOURCE, FINDRESOURCE, RESOURCESTATUS, UNDEFINERESOURCE, RESOURCEFORALL -> resourceOperator(opcode,depth);
+                case DEFINERESOURCE, FINDRESOURCE, RESOURCESTATUS, UNDEFINERESOURCE, RESOURCEFORALL -> resourceManager.execute(opcode,depth);
                 case EEXEC, FILTER, CLOSEFILE, CURRENTFILE, READ, READSTRING, READHEXSTRING, FILE, RUN,
                         BYTESAVAILABLE, STATUS, FILEPOSITION, SETFILEPOSITION, RESETFILE, TOKEN, READLINE,
                         WRITE, WRITESTRING, PRINT, CURRENTOBJECTFORMAT, SETOBJECTFORMAT, PRINTOBJECT,
@@ -4198,6 +4169,32 @@ public final class Interpreter {
             if(!(whole>=Integer.MIN_VALUE&&whole<=Integer.MAX_VALUE))throw error("rangecheck");
             return (int)whole;
         }
+        String typeName(Object value){
+            return switch(value) {
+                case PsNumbers.WholeReal ignored -> "realtype";
+                case Double n -> PsNumbers.integerRange(n)?"integertype":"realtype";
+                case Boolean ignored -> "booleantype";
+                case Name ignored -> "nametype";
+                case Command ignored -> "nametype";
+                case String ignored -> "stringtype";
+                case PsString ignored -> "stringtype";
+                case Dictionary ignored -> "dicttype";
+                case Procedure p -> p.packed?"packedarraytype":"arraytype";
+                case PackedArray ignored -> "packedarraytype";
+                case List<?> ignored -> "arraytype";
+                case Opcode ignored -> "operatortype";
+                case Mark ignored -> "marktype";
+                case NullValue ignored -> "nulltype";
+                case VmSave ignored -> "savetype";
+                case GState ignored -> "gstatetype";
+                case FontId ignored -> "fonttype";
+                case Lexer.Cursor ignored -> "filetype";
+                case DecodeFilter ignored -> "filetype";
+                case FileView ignored -> "filetype";
+                case OutputFile ignored -> "filetype";
+                default -> throw error("typecheck");
+            };
+        }
         private void conversionOperator(Opcode opcode,int depth){
             switch(opcode){
                 case CVN -> {
@@ -4235,34 +4232,7 @@ public final class Interpreter {
                 }
                 case CVI -> push(truncatedInteger(conversionNumber(pop(),depth)));
                 case CVR -> stack.pushReal(conversionNumber(pop(),depth));
-                case TYPE -> {
-                    Object value=pop();
-                    String type=switch(value) {
-                        case PsNumbers.WholeReal ignored -> "realtype";
-                        case Double n -> PsNumbers.integerRange(n)?"integertype":"realtype";
-                        case Boolean ignored -> "booleantype";
-                        case Name ignored -> "nametype";
-                        case Command ignored -> "nametype";
-                        case String ignored -> "stringtype";
-                        case PsString ignored -> "stringtype";
-                        case Dictionary ignored -> "dicttype";
-                        case Procedure p -> p.packed?"packedarraytype":"arraytype";
-                        case PackedArray ignored -> "packedarraytype";
-                        case List<?> ignored -> "arraytype";
-                        case Opcode ignored -> "operatortype";
-                        case Mark ignored -> "marktype";
-                        case NullValue ignored -> "nulltype";
-                        case VmSave ignored -> "savetype";
-                        case GState ignored -> "gstatetype";
-                        case FontId ignored -> "fonttype";
-                        case Lexer.Cursor ignored -> "filetype";
-                        case DecodeFilter ignored -> "filetype";
-                        case FileView ignored -> "filetype";
-                        case OutputFile ignored -> "filetype";
-                        default -> throw error("typecheck");
-                    };
-                    push(Command.of(type));
-                }
+                case TYPE -> push(Command.of(typeName(pop())));
                 default -> throw new AssertionError(opcode);
             }
         }
@@ -4451,10 +4421,7 @@ public final class Interpreter {
                     }
                     ramMounted=mounted;
                 }
-                case FINDENCODING -> {
-                    String key=dictionaryKey(pop());if(key.equals("ISOLatin1Encoding")||key.equals("StandardEncoding"))push(system.get(key));
-                    else{var d=resourceCategory("Encoding",key);if(d==null)throw error("undefinedresource");push(d.get(key));}
-                }
+                case FINDENCODING -> resourceManager.findEncoding(depth);
                 case VMSTATUS -> {push((double)vmSaves.size());push((double)(allocatedUnits+globalUnits));push((double)Math.max(4096,64L*limit));}
                 case CURRENTPACKING -> push(packing);
                 case SETPACKING -> packing=bool(pop());
@@ -4474,42 +4441,10 @@ public final class Interpreter {
                 default -> throw new AssertionError(opcode);
             }
         }
-        private Set<String> builtInResources(String category){
-            if(category.equals("Font"))return FontManager.STANDARD_FONTS;
-            var keys=ResourceCapabilities.named(category,dctDecoder);
-            if(languageLevel!=LanguageLevel.LEVEL_2)return keys;
-            var result=new HashSet<>(keys);
-            result.removeIf(key->!languageLevel.resource(category,key));
-            return result;
-        }
-        private void resourceLookup(Opcode op,String category,Object key){
-            var types=languageLevel.types(category);
-            boolean supported;
-            Object instance=key;
-            if(types!=null){
-                supported=key instanceof Double n&&PsNumbers.integerRange(n)&&types.contains(n.intValue());
-            }else{
-                String name=resourceName(key);
-                supported=builtInResources(category).contains(name);
-                if(op==Opcode.FINDRESOURCE&&supported){
-                    if(category.equals("IODevice")){
-                        var text=allocated(new PsString(name.length()));
-                        writeText(text,0,name);
-                        instance=text;
-                    }else instance=new Name(name);
-                }
-            }
-            if(op==Opcode.FINDRESOURCE){
-                if(!supported)throw error("undefinedresource");
-                push(instance);
-            }else if(supported){
-                push(0d);push(0d);push(true);
-            }else push(false);
-        }
         // PLRM §§6.3.2–3 and 8.2. The page adapters have no in-RIP trapping
         // engine. Parameter state is still observable and belongs to the job.
         private Dictionary trapping,trapSettings;
-        private Dictionary trappingProcedures(){
+        Dictionary trappingProcedures(){
             if(trapping==null){
                 trapping=new Dictionary();
                 for(var op:Opcode.values())if(op.trappingOperator())trapping.put(op.text,op);
@@ -4617,113 +4552,6 @@ public final class Interpreter {
                 if(details!=NullValue.INSTANCE)copy.put("ColorantZoneDetails",colorantZones(details));
                 return copy;
             }finally{allocationMode(shared);}
-        }
-        private void enumerateResources(String category,int depth){
-            Object scratch=pop();var proc=procedure(pop());String pattern=textOperand(pop());
-            if(!(scratch instanceof PsString str))throw error("typecheck");
-            writable(str);
-            var types=languageLevel.types(category);
-            if(types!=null){
-                if(pattern.equals("*"))looping(()->{
-                    for(int type:types){tick();push((double)type);runProcedure(proc,depth+1);}
-                });
-                return;
-            }
-            var keys=new TreeSet<>(builtInResources(category));
-            var shared=category(category,false,true);
-            if(shared!=null)for(Object key:shared.keySet())keys.add(encodedName(key));
-            if(!globalAllocation){
-                var local=category(category,false,false);
-                if(local!=null)for(Object key:local.keySet())keys.add(encodedName(key));
-            }
-            // PLRM §8.2: each string result is a view of the same caller-owned buffer.
-            looping(()->{
-                for(String key:keys){
-                    tick();
-                    if(!matchResource(pattern,key))continue;
-                    writable(str);
-                    writeText(str,0,key);
-                    push(prefix(str,key.length()));
-                    runProcedure(proc,depth+1);
-                }
-            });
-        }
-        private void resourceOperator(Opcode opcode,int depth){
-            String cat=resourceName(pop());
-            if(!languageLevel.category(cat))throw error("undefined");
-            if(opcode==Opcode.RESOURCEFORALL){enumerateResources(cat,depth);return;}
-            if(ResourceCapabilities.implicit(cat)){
-                if(opcode==Opcode.DEFINERESOURCE||opcode==Opcode.UNDEFINERESOURCE)throw error("invalidaccess");
-                resourceLookup(opcode,cat,pop());
-                return;
-            }
-            if(cat.equals("Font")&&opcode==Opcode.RESOURCESTATUS){
-                Object key=lookupKey(pop());
-                if(fontManager.globalFonts.containsKey(key)||!globalAllocation&&fontManager.fonts.containsKey(key)
-                        ||key instanceof String name&&builtInResources(cat).contains(name)){
-                    push(0d);push(-1d);push(true);
-                }else push(false);
-                return;
-            }
-            if(cat.equals("Font")){
-                fontManager.execute(switch(opcode){
-                    case DEFINERESOURCE -> Opcode.DEFINEFONT;
-                    case UNDEFINERESOURCE -> Opcode.UNDEFINEFONT;
-                    case FINDRESOURCE -> Opcode.FINDFONT;
-                    default -> throw new AssertionError(opcode);
-                },depth);
-                return;
-            }
-            switch(opcode){
-                case DEFINERESOURCE -> {
-                    Object value=pop();String key=resourceName(pop());
-                    if(cat.equals("CIDFont"))cmaps.prepareResource(value);
-                    var target=category(cat,true,globalAllocation);
-                    putDictionary(target,key,value);
-                    push(value);
-                }
-                case FINDRESOURCE -> {
-                    String key=resourceName(pop());
-                    var d=resourceCategory(cat,key);
-                    if(d!=null){push(d.get(key));break;}
-                    if(!languageLevel.resource(cat,key))throw error("undefinedresource");
-                    if(cat.equals("Encoding")&&builtInResources(cat).contains(key)){push(system.get(key));break;}
-                    if(cat.equals("CMap")&&(key.equals("Identity-H")||key.equals("Identity-V"))){push(cmaps.cmapResource(key));break;}
-                    if(cat.equals("ColorRendering")&&key.equals("DefaultColorRendering")){var crd=new Dictionary();crd.put("ColorRenderingType",1d);crd.readOnly=true;push(crd);break;}
-                    if(cat.equals("Category")&&key.equals("Generic")){
-                        var generic=new Dictionary();
-                        generic.put("Category",new Name("Generic"));
-                        generic.put("DefineResource",Opcode.DEFINERESOURCE);
-                        generic.put("FindResource",Opcode.FINDRESOURCE);
-                        generic.put("UndefineResource",Opcode.UNDEFINERESOURCE);
-                        generic.put("ResourceStatus",Opcode.RESOURCESTATUS);
-                        generic.put("ResourceForAll",Opcode.RESOURCEFORALL);
-                        generic.readOnly=true;globalObjects.add(generic);push(generic);break;
-                    }
-                    if(cat.equals("ProcSet")&&key.equals("Trapping")){push(trappingProcedures());break;}
-                    if(cat.equals("ProcSet")&&key.equals("ColorRendering")){push(colorRenderingProcedures());break;}
-                    if(cat.equals("ProcSet")&&key.equals("BitmapFontInit")){push(cmaps.bitmapProcSet());break;}
-                    if(cat.equals("ProcSet")&&key.equals("FontSetInit")){push(cmaps.fontSetProcSet());break;}
-                    if(cat.equals("ProcSet")&&key.equals("CIDInit")){push(cmaps.cidProcSet());break;}
-                    throw error("undefinedresource");
-                }
-                case RESOURCESTATUS -> {
-                    String key=resourceName(pop());
-                    if(resourceCategory(cat,key)!=null||builtInResources(cat).contains(key)){
-                        push(0d);push(-1d);push(true);
-                    }else push(false);
-                }
-                case UNDEFINERESOURCE -> {
-                    String key=resourceName(pop());
-                    var local=category(cat,false,false);
-                    if(local!=null)removeDictionary(local,key);
-                    if(globalAllocation){
-                        var shared=category(cat,false,true);
-                        if(shared!=null)removeDictionary(shared,key);
-                    }
-                }
-                default -> throw new AssertionError(opcode);
-            }
         }
         private void executeFontStream(Object file,int depth){
             if(encryptedInput!=null||depth>=maxExecStack-1)throw error("limitcheck");
@@ -4890,7 +4718,7 @@ public final class Interpreter {
                     looping(()->{
                         for(String name:fileSystem.names()){
                             tick();
-                            if(unnamedDevice(name)||(!ramMounted&&!name.startsWith("%"))||!matchResource(pattern,name))continue;
+                            if(unnamedDevice(name)||(!ramMounted&&!name.startsWith("%"))||!resourceManager.matchResource(pattern,name))continue;
                             if(name.length()>str.length())throw error("rangecheck");
                             writeText(str,0,name);
                             push(prefix(str,name.length()));runProcedure(proc,depth+1);
@@ -5510,7 +5338,7 @@ public final class Interpreter {
             return builtInProcedure(query,Opcode.DUP,name,Opcode.KNOWN,
                     builtInProcedure(name,Opcode.GET),builtInProcedure(Opcode.POP,new Name("none")),Opcode.IFELSE);
         }
-        private Dictionary colorRenderingProcedures(){
+        Dictionary colorRenderingProcedures(){
             if(colorRenderingSet==null){
                 var d=new Dictionary();
                 d.put("GetPageDeviceName",deviceNameProcedure(Opcode.CURRENTPAGEDEVICE,"PageDeviceName"));
@@ -5532,15 +5360,15 @@ public final class Interpreter {
         }
         private void findColorRendering(int depth){
             Object intent=pop();
-            String prefix=resourceName(intent);
-            var category=resourceCategory("ProcSet","ColorRendering");
+            String prefix=resourceManager.resourceName(intent);
+            var category=resourceManager.resourceCategory("ProcSet","ColorRendering");
             Object value=category==null?colorRenderingProcedures():category.get("ColorRendering");
             if(!(value instanceof Dictionary set))throw error("typecheck");
             readable(set);
             Name device=renderingName(set,"GetPageDeviceName",depth);
             Name screen=renderingName(set,"GetHalftoneName",depth);
             String key=prefix+"."+device.text()+"."+screen.text();
-            if(resourceCategory("ColorRendering",key)!=null){
+            if(resourceManager.resourceCategory("ColorRendering",key)!=null){
                 push(new Name(key));push(true);
             }else{
                 push(intent);
