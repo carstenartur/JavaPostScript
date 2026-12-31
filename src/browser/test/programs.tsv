@@ -2585,3 +2585,59 @@ memory.restore.alias	1,2,3	positive	save dup restore pop true
 memory.restore.dynamic-tail	1,2,3	positive	save [ /restore cvx ] cvx exec true
 memory.restore.retry	1,2,3	positive	/retry {clear s restore true} def /s save def 1 array {s restore} stopped /retry load {false} ifelse
 memory.vmreclaim.reachable	2,3	positive	/d 1 dict def d /key [3 5] put 0 setvmthreshold 0 vmreclaim 5 array pop 2 vmreclaim d /key get 1 get 5 eq
+objseq.defineuserobject.local	2,3	positive	true setglobal 1 7 defineuserobject UserObjects gcheck not currentglobal and false setglobal
+objseq.defineuserobject.grow	2,3	positive	0 42 defineuserobject true setglobal UserObjects length (v) defineuserobject false setglobal UserObjects gcheck not 0 execuserobject 42 eq and
+objseq.defineuserobject.grow-restore	2,3	positive	0 42 defineuserobject /old UserObjects def save old length 9 defineuserobject restore old UserObjects eq
+objseq.defineuserobject.reuse	2,3	positive	2 4 defineuserobject 2 7 defineuserobject 2 execuserobject 7 eq
+objseq.defineuserobject.shadow	2,3	positive	1 dict begin /UserObjects [4] def 0 7 defineuserobject 0 execuserobject 7 eq UserObjects 0 get 4 eq and end
+objseq.defineuserobject.array-alias	2,3	positive	/UserObjects [2 3] def /a UserObjects def 1 8 defineuserobject a 1 get 8 eq
+objseq.defineuserobject.global-store	2,3	negative	{ true setglobal /UserObjects 1 array def false setglobal 0 1 array defineuserobject } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+objseq.defineuserobject.readonly	2,3	negative	{ /UserObjects [0] readonly def 0 1 defineuserobject } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+objseq.defineuserobject.wrong-table	2,3	negative	{ /UserObjects 1 def 0 1 defineuserobject } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+objseq.execuserobject.procedure	2,3	positive	0 {3 mul} defineuserobject 4 0 execuserobject 12 eq
+objseq.execuserobject.literal	2,3	positive	0 /languagelevel defineuserobject 0 execuserobject /languagelevel eq
+objseq.execuserobject.operator	2,3	positive	1 /add load defineuserobject 11 12 1 execuserobject 23 eq
+objseq.execuserobject.gap	2,3	positive	3 1 defineuserobject 1 execuserobject null eq
+objseq.execuserobject.missing	2,3	negative	{ userdict /UserObjects undef 0 execuserobject } stopped { clear $error /errorname get /undefined eq } { false } ifelse
+objseq.execuserobject.access	2,3	negative	{ /UserObjects [2] noaccess def 0 execuserobject } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+objseq.execuserobject.range	2,3	negative	{ 0 2 defineuserobject UserObjects length execuserobject } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
+objseq.undefineuserobject.clear	2,3	positive	0 11 defineuserobject /n UserObjects length def 0 undefineuserobject 0 execuserobject null eq UserObjects length n eq and
+objseq.undefineuserobject.restore	2,3	positive	0 23 defineuserobject save 0 undefineuserobject restore 0 execuserobject 23 eq
+objseq.undefineuserobject.readonly	2,3	negative	{ /UserObjects [3] readonly def 0 undefineuserobject } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+objseq.undefineuserobject.missing	2,3	negative	{ userdict /UserObjects undef 1 undefineuserobject } stopped { clear $error /errorname get /undefined eq } { false } ifelse
+objseq.defineuserobject.negative	2,3	negative	{ 0 5 defineuserobject -1 1 defineuserobject } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
+objseq.defineuserobject.type	2,3	negative	{ true 1 defineuserobject } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+objseq.defineuserobject.empty	2,3	negative	{ defineuserobject } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+objseq.execuserobject.negative	2,3	negative	{ 0 5 defineuserobject -1 execuserobject } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
+objseq.execuserobject.type	2,3	negative	{ true execuserobject } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+objseq.execuserobject.empty	2,3	negative	{ execuserobject } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+objseq.undefineuserobject.negative	2,3	negative	{ 0 5 defineuserobject -1 undefineuserobject } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
+objseq.undefineuserobject.type	2,3	negative	{ true undefineuserobject } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+objseq.undefineuserobject.empty	2,3	negative	{ undefineuserobject } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+objseq.setobjectformat.off	2,3	positive	0 setobjectformat currentobjectformat 0 eq
+objseq.setobjectformat.input	2,3	positive	1 setobjectformat <870201> token pop 258 eq exch pop
+objseq.currentobjectformat.nested	2,3	positive	1 setobjectformat save 3 setobjectformat save 4 setobjectformat restore currentobjectformat 3 eq exch restore currentobjectformat 1 eq and
+objseq.currentobjectformat.initial	2,3	positive	currentobjectformat dup 0 ge exch 4 le and
+objseq.setobjectformat.negative	2,3	negative	{ -1 setobjectformat } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
+objseq.setobjectformat.large	2,3	negative	{ 5 setobjectformat } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
+objseq.setobjectformat.type	2,3	negative	{ true setobjectformat } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+objseq.setobjectformat.empty	2,3	negative	{  setobjectformat } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+objseq.setobjectformat.mode1	2,3	positive	1 setobjectformat currentobjectformat 1 eq
+objseq.writeobject.mode1	2,3	positive	1 setobjectformat /b 12 string def /f b /NullEncode filter def f 258 17 writeobject f closefile b 0 get 128 eq b 5 get 17 eq and b 11 get 2 eq and
+objseq.setobjectformat.mode2	2,3	positive	2 setobjectformat currentobjectformat 2 eq
+objseq.writeobject.mode2	2,3	positive	2 setobjectformat /b 12 string def /f b /NullEncode filter def f 258 17 writeobject f closefile b 0 get 129 eq b 5 get 17 eq and b 8 get 2 eq and
+objseq.setobjectformat.mode3	2,3	positive	3 setobjectformat currentobjectformat 3 eq
+objseq.writeobject.mode3	2,3	positive	3 setobjectformat /b 12 string def /f b /NullEncode filter def f 258 17 writeobject f closefile b 0 get 130 eq b 5 get 17 eq and b 11 get 2 eq and
+objseq.setobjectformat.mode4	2,3	positive	4 setobjectformat currentobjectformat 4 eq
+objseq.writeobject.mode4	2,3	positive	4 setobjectformat /b 12 string def /f b /NullEncode filter def f 258 17 writeobject f closefile b 0 get 131 eq b 5 get 17 eq and b 8 get 2 eq and
+objseq.writeobject.text-name	2,3	positive	1 setobjectformat /b 15 string def /f b /NullEncode filter def f /add 0 writeobject f closefile b 12 3 getinterval (add) eq
+objseq.writeobject.shared	2,3	positive	/a [2] def /b 36 string def /f b /NullEncode filter def f [a a] 0 writeobject f closefile b cvx exec dup 0 get 0 4 put 1 get 0 get 4 eq
+objseq.writeobject.dict	2,3	negative	{ 1 setobjectformat /b 15 string def /f b /NullEncode filter def f 1 dict 0 writeobject } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+objseq.writeobject.packed	2,3	negative	{ 1 setobjectformat /b 15 string def /f b /NullEncode filter def f 1 1 packedarray 0 writeobject } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+objseq.writeobject.operator	2,3	negative	{ 1 setobjectformat /b 15 string def /f b /NullEncode filter def f /add load 0 writeobject } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+objseq.writeobject.cycle	2,3	negative	{ 1 setobjectformat /b 15 string def /f b /NullEncode filter def f 1 array dup 0 2 index put 0 writeobject } stopped { clear $error /errorname get /limitcheck eq } { false } ifelse
+objseq.writeobject.access	2,3	negative	{ 1 setobjectformat /b 15 string def /f b /NullEncode filter def f (b) noaccess 0 writeobject } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+objseq.writeobject.tag	2,3	negative	{ 1 setobjectformat /b 15 string def /f b /NullEncode filter def f 3 256 writeobject } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
+objseq.writeobject.tag-low	2,3	negative	{ 1 setobjectformat /b 15 string def /f b /NullEncode filter def f 3 -1 writeobject } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
+objseq.writeobject.disabled	2,3	negative	{ 1 setobjectformat /b 15 string def /f b /NullEncode filter def f 0 setobjectformat 3 2 writeobject } stopped { clear $error /errorname get /undefined eq } { false } ifelse
+objseq.writeobject.empty	2,3	negative	{ writeobject } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
