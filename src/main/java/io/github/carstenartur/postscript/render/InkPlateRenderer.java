@@ -56,14 +56,15 @@ public final class InkPlateRenderer implements PageRenderer<BufferedImage> {
             double tint=coverage(mark.ink());
             if(process&&java.util.List.of("Cyan","Magenta","Yellow","Black").contains(colorant))tint=0;
             if(tint<0)continue;
-            if(marks.isEmpty())screen=mark.threshold();
-            else if(!Objects.equals(screen,mark.threshold())){
+            Threshold selected=mark.threshold()==null?null:mark.threshold().forPlate(colorant);
+            if(marks.isEmpty())screen=selected;
+            else if(!Objects.equals(screen,selected)){
                 result=composite(result,new Page(marks,page.pageSize(),page.sides()),viewport,screen);
                 long pixels=(long)result.getWidth()*result.getHeight();
                 remaining-=pixels;
                 if(remaining<pixels)throw new PlateLimit("limitcheck: plate layers");
                 marks.clear();
-                screen=mark.threshold();
+                screen=selected;
             }
             double v=1-Math.clamp(tint,0,1);
             if(raster!=null){

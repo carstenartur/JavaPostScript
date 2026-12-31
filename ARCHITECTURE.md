@@ -288,3 +288,8 @@ construction path or clip. ShadingOperators validates dictionaries and
 builds continuous, mesh and patch drawings. For axial and radial gradients
 in non-device spaces it calls ColorOperators during interpretation and stores
 sampled alternate components. No renderer needs a live interpreter for replay.
+
+HalftoneOperators handles screen and overprint operators. GraphicsState stores
+the installation form alongside immutable threshold data. InkPlateRenderer
+selects a named threshold at render time and PdfRenderer emits component
+streams under one PDF halftone dictionary.

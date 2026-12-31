@@ -40,6 +40,29 @@ class OutputExtensionsTest {
         assertEquals(0,screened.getRGB(0,0)&255);assertEquals(255,screened.getRGB(1,0)&255);
         assertThrows(IllegalArgumentException.class,()->cyan.render(i.render("0 0 2 2 rectfill"),view));
     }
+    @Test void namedAndDefaultThresholdsSurvivePlateAndPdfOutput(){
+        var view=new Viewport(0,0,4,2);
+        var page=i.render("""
+                << /HalftoneType 5
+                   /Default << /HalftoneType 3 /Width 1 /Height 1 /Thresholds <c0> >>
+                   /Cyan << /HalftoneType 3 /Width 1 /Height 1 /Thresholds <40> >>
+                >> sethalftone .5 .5 0 0 setcmykcolor 0 0 4 2 rectfill
+                """);
+        assertEquals(0,new InkPlateRenderer("Cyan",1,100).render(page,view).getRGB(1,1)&255);
+        assertEquals(255,new InkPlateRenderer("Magenta",1,100).render(page,view).getRGB(1,1)&255);
+        String pdf=new String(new PdfRenderer().render(page,view),StandardCharsets.ISO_8859_1);
+        assertTrue(pdf.contains("/HalftoneType 5 /Default "));
+        assertTrue(pdf.contains("/Cyan "));
+        assertEquals(2,pdf.split("/HalftoneType 6",-1).length-1);
+    }
+    @Test void invalidCallbackPreservesPreviousScreen(){
+        var vm=i.withLanguageLevel(LanguageLevel.LEVEL_3);
+        assertEquals(List.of(19d),vm.executeObjects("""
+                60 19 {pop} setscreen
+                { 60 13 {pop pop -2} setscreen } stopped pop clear
+                currentscreen pop exch pop
+                """));
+    }
     @Test void mixedScreensKeepPriorMarksOutsideCoverage(){
         var plate=new InkPlateRenderer("Cyan",1,100);
         var page=i.render("<< /HalftoneType 3 /Width 1 /Height 1 /Thresholds <40> >> sethalftone "+
