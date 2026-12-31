@@ -39,9 +39,10 @@ execution continue to apply in every mode.
 | [Dictionaries, access and enumeration](dictionaries-access.md) | 28 | 80 |
 | [Coordinate systems and matrices](transformations.md) | 16 | 48 |
 | [Types, conversions and random numbers](conversions.md) | 11 | 33 |
-| Total | 123 | 359 |
+| [Control flow and execution](control-flow.md) | 9 | 27 |
+| Total | 132 | 386 |
 
-The reviews cover 359 of 1,104 matrix rows within the documented host
+The reviews cover 386 of 1,104 matrix rows within the documented host
 limits. A feature group can remain open even after review of individual
 operators. Row counts do not measure the fraction of the language implemented.
 
@@ -67,9 +68,9 @@ Use a hex string for arbitrary bytes. No external fonts or files are needed.
 
 | LanguageLevel | Positive | Expected error | Graphics | Total runs per engine |
 | --- | ---: | ---: | ---: | ---: |
-| 1 | 427 | 474 | 10 | 911 |
-| 2 | 572 | 554 | 17 | 1,143 |
-| 3 | 590 | 561 | 21 | 1,172 |
+| 1 | 518 | 535 | 10 | 1,063 |
+| 2 | 675 | 620 | 17 | 1,312 |
+| 3 | 693 | 627 | 21 | 1,341 |
 
 A predicate must leave exactly one
 Boolean true. A negative case uses stopped and checks the expected error name.
@@ -113,7 +114,7 @@ local Ghostscript process with no display. It prints a TSV report and keeps
 differences visible. Use a trusted checkout. The command needs an installed
 `gs` and is independent of the product and its dependencies.
 
-Ghostscript 10.05.1 matched 1,117 of 1,151 Level 3 predicates. The 34
+Ghostscript 10.05.1 matched 1,286 of 1,320 Level 3 predicates. The 34
 differences fall into these groups.
 
 | Cases | What differs |

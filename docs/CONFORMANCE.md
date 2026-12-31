@@ -180,6 +180,10 @@ shared differential predicates.
   and switches FontDirectory. Font resources share the font operators.
   External lookup, all resource categories and complete directory semantics
   remain outside the supported subset.
+- [Control flow](../conformance/control-flow.md) respects dynamic loop scope.
+  An `exit` across `run` or `stopped` raises invalidexit. In an explicit
+  level, an uncaught `stop` or top-level `exit` ends only the current job.
+  The compatibility profile retains its invalidexit exception.
 - `stopped` catches explicit `stop` and supported language errors. A custom
   handler can recover a nested error or delegate to the saved default.
   The default handler records local stack snapshots. Levels 2 and 3 allow

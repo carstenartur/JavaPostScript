@@ -77,10 +77,10 @@ eofill	implemented-unverified
 eq	partial
 erasepage	partial
 exch	verified
-exec	implemented-unverified
+exec	verified
 execstack	partial
 executeonly	verified
-exit	implemented-unverified
+exit	verified
 exp	verified
 false	verified
 file	partial
@@ -94,7 +94,7 @@ floor	verified
 flush	partial
 flushfile	partial
 FontDirectory	implemented-unverified
-for	partial
+for	verified
 forall	verified
 gcheck	partial
 ge	verified
@@ -108,8 +108,8 @@ gsave	implemented-unverified
 gt	verified
 idiv	verified
 idtransform	verified
-if	implemented-unverified
-ifelse	implemented-unverified
+if	verified
+ifelse	verified
 image	partial
 imagemask	partial
 index	verified
@@ -126,7 +126,7 @@ lineto	implemented-unverified
 ln	verified
 load	verified
 log	verified
-loop	implemented-unverified
+loop	verified
 lt	verified
 makefont	partial
 makepattern	partial
@@ -159,7 +159,7 @@ readstring	partial
 rectclip	implemented-unverified
 rectfill	implemented-unverified
 rectstroke	implemented-unverified
-repeat	implemented-unverified
+repeat	verified
 resetfile	partial
 resourceforall	partial
 resourcestatus	partial
@@ -202,8 +202,8 @@ sin	verified
 sqrt	verified
 srand	verified
 status	partial
-stop	partial
-stopped	partial
+stop	verified
+stopped	verified
 store	verified
 string	verified
 stringwidth	partial
