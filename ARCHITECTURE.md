@@ -251,3 +251,8 @@ offer paths to the active charpath collector before painting.
 GlyphBudget accounts for outlines and masks across font formats. Its
 counters are the source for cachestatus and CurFontCache. All of these
 classes are portable Java and are instantiated per job.
+
+CMapOperators owns the job's CIDInit, BitmapFontInit and FontSetInit state,
+CMap construction, composition and CID selection. CMapIndex indexes immutable
+mappings and handles invalid byte sequences. The ordinary composite decoder
+in TextOperators receives only replacement bytes for nested mappings.

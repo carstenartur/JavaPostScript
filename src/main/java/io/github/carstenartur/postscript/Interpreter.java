@@ -208,6 +208,7 @@ public final class Interpreter {
         // Analysis metadata for a scaled font, never a PostScript dictionary entry.
         transient String fontSubstitution;
         transient boolean registeredFont,cidLeaf;
+        transient int procedureCid=-1;
         transient Dictionary originalFont;
         transient GraphicsModel.Matrix fontScale;
         transient boolean definedBitmapFont;
@@ -745,6 +746,7 @@ public final class Interpreter {
         }
     }
     final class State {
+        final CMapOperators cmaps=new CMapOperators(this,limit,Math.min(maxSourceChars,limit),Math.min(maxImagePixels,maxImageSamples),languageLevel);
         final FontManager fontManager=new FontManager(this,languageLevel);
         final TextOperators textOperators=new TextOperators(this,fontMetrics,languageLevel);
         DebugTarget debug;
@@ -1644,9 +1646,9 @@ public final class Interpreter {
         }
         final OperandStack stack = new OperandStack(limit);
         // Stack snapshots retain the reference passed to begin.
-        private final ArrayList<Object> dictionaries=new ArrayList<>();
-        private Dictionary dictionaryAt(int index){return (Dictionary)ExecutionOverride.data(dictionaries.get(index));}
-        private Dictionary currentDictionary(){return dictionaryAt(dictionaries.size()-1);}
+        final ArrayList<Object> dictionaries=new ArrayList<>();
+        Dictionary dictionaryAt(int index){return (Dictionary)ExecutionOverride.data(dictionaries.get(index));}
+        Dictionary currentDictionary(){return dictionaryAt(dictionaries.size()-1);}
         private final CommandCache commands=new CommandCache();
         private void enter(Object ref){
             if(!(ExecutionOverride.data(ref) instanceof Dictionary dictionary))throw error("typecheck");
@@ -1656,7 +1658,7 @@ public final class Interpreter {
             dictionary.commands=commands;
             dictionaries.add(ref);
         }
-        private void leave(){
+        void leave(){
             commands.clear();
             dictionaries.removeLast();
         }
@@ -1684,7 +1686,7 @@ public final class Interpreter {
         int maxDictStack=128,maxExecStack=128,vmThreshold=8000000,vmReclaim;
         final FontCacheParameters fontCache=new FontCacheParameters(limit);
         void resizeFontCache(int bytes){
-            if(bytes<bitmapCache.bytes())throw new BitmapFontCache.Full();
+            if(bytes<cmaps.bitmapCache.bytes())throw new BitmapFontCache.Full();
             if(bytes==fontCache.size())return;
             stencils.clear();
             fontCache.resize(bytes);
@@ -2071,7 +2073,7 @@ public final class Interpreter {
         final IdentityHashMap<Procedure,Procedure> localTemplates=new IdentityHashMap<>();
         private boolean reclaimingFilter;
         void discardObject(Object value){
-            if(value instanceof Dictionary font&&font.definedBitmapFont)bitmapCache.discard(font);
+            if(value instanceof Dictionary font&&font.definedBitmapFont)cmaps.bitmapCache.discard(font);
             if(value instanceof VirtualFile reusable)reusable.close();
             if(value instanceof DecodeFilter decoder){
                 filterCursors.remove(decoder);
@@ -2265,7 +2267,7 @@ public final class Interpreter {
             system.put("FontDirectory",shared?fontManager.globalFonts:fontManager.visibleFonts);
             commands.invalidate("FontDirectory");
         }
-        private final Set<Object> globalObjects=Collections.newSetFromMap(new IdentityHashMap<>());
+        final Set<Object> globalObjects=Collections.newSetFromMap(new IdentityHashMap<>());
         boolean globalObject(Object o){
             o=FileView.stream(o);
             return o==global||o==system||globalObjects.contains(o);
@@ -2379,7 +2381,7 @@ public final class Interpreter {
         private void saveVm() {
             var checkpoint=graphics.checkpoint();
             var token=undoLog.save();
-            saveCmapState();
+            cmaps.saveCmapState();
             var save=new VmSave(token,lifetime.checkpoint(),checkpoint,fontManager.selection(),new ArrayList<>(fontManager.savedFonts),allocatedUnits,packing,globalAllocation,objectFormat,userLimits());
             vmSaves.add(save);
             graphics.enterSavedState();
@@ -2416,7 +2418,7 @@ public final class Interpreter {
             graphics.restoreCheckpoint(save.graphics());
             fontManager.restoreSelection(save.font(),save.fontStack());
             lifetime.discardAfter(save.epoch(),this::discardObject);
-            glyphBudget.retain(bitmapCache,stencils);
+            glyphBudget.retain(cmaps.bitmapCache,stencils);
             allocatedUnits=save.units();
             packing=save.packing();
             allocationMode(save.global());
@@ -2949,7 +2951,7 @@ public final class Interpreter {
         int faceCount;
         void clearNativeFonts(){
             glyphBudget.reset(fontCache.size(),fontCache.upper());
-            glyphBudget.retain(bitmapCache,stencils);
+            glyphBudget.retain(cmaps.bitmapCache,stencils);
             if(!nativeFonts.isEmpty())nativeFonts.clear();
             if(!trueTypeFonts.isEmpty())trueTypeFonts.clear();
             if(!outlinesByFace.isEmpty())outlinesByFace.clear();
@@ -2989,475 +2991,6 @@ public final class Interpreter {
             else{stack.pushReal(x);stack.pushReal(y);}
         }
         void pushPoint(GraphicsModel.Matrix transform,GraphicsModel.Point p){pushCoordinates(transform.apply(p.x(),p.y()));}
-        // Type 4 CIDFont bitmaps live in the font cache. VM restore discards
-        // a font created since save, but leaves edits to older cache entries intact.
-        final BitmapFontCache bitmapCache=new BitmapFontCache();
-        private Dictionary bitmapInit;
-        private Dictionary bitmapProcSet(){
-            if(bitmapInit==null){
-                bitmapInit=new Dictionary();
-                for(var op:Opcode.values())if(op.bitmapOperator())bitmapInit.put(op.text,op);
-                bitmapInit.readOnly=true;
-                globalObjects.add(bitmapInit);
-            }
-            return bitmapInit;
-        }
-        void defineBitmapFont(Dictionary font){
-            if(font.definedBitmapFont)return;
-            if(undoLog.active()&&!globalObject(font))undoLog.record(()->{
-                bitmapCache.discard(font);
-                font.definedBitmapFont=false;
-            });
-            makeReadonly(font);
-            font.definedBitmapFont=true;
-        }
-        private void bitmapOperator(Opcode op){
-            if(!(pop() instanceof Dictionary font))throw error("typecheck");
-            readable(font);
-            if(!font.definedBitmapFont)throw error("invalidfont");
-            if(op==Opcode.ADDGLYPH){
-                int cid=parameterInt(pop(),0,65535);
-                String source=textOperand(pop());
-                if(!(pop() instanceof List<?> values))throw error("typecheck");
-                if(values.size()!=6&&values.size()!=10)throw error("rangecheck");
-                double[] metrics=numberArray(values,values.size());
-                bitmapCache.add(font,cid,metrics,source,fontCache.upper(),fontCache.size(),Math.min(maxImagePixels,maxImageSamples),this::tick);
-            }else{
-                int last=op==Opcode.REMOVEALL?65535:parameterInt(pop(),0,65535);
-                int first=op==Opcode.REMOVEALL?0:parameterInt(pop(),0,last);
-                bitmapCache.remove(font,first,last,this::tick);
-            }
-            // Only ordinary glyphs are evictable under cache pressure.
-            clearNativeFonts();
-        }
-        private CompositeChar bitmapChar(Dictionary parent,Dictionary cid,int index,int end){
-            var glyph=bitmapCache.get(cid,index);
-            if(glyph==null)throw error("invalidfont: missing bitmap CID 0");
-            var leaf=new Dictionary();
-            leaf.put("FontType",32d);
-            leaf.put("WMode",parent.getOrDefault("WMode",0d));
-            leaf.bitmapGlyph=glyph;
-            leaf.cidLeaf=true;
-            finishCidFont(leaf,cidMatrix(parent,cid));
-            return new CompositeChar(leaf,"A",index,end);
-        }
-        private Dictionary cidInit;
-        private Dictionary cidProcSet(){
-            if(cidInit==null){
-                cidInit=new Dictionary();
-                for(var op:Opcode.values())if(op.cidOperator())cidInit.put(op.text,op);
-                cidInit.readOnly=true;
-            }
-            return cidInit;
-        }
-        record CMapData(List<CMapIndex.Range> spaces,List<CMapIndex.Range> ranges,Map<Integer,GraphicsModel.Matrix> transforms){
-            CMapData(List<CMapIndex.Range> spaces,List<CMapIndex.Range> ranges){this(spaces,ranges,Map.of());}
-        }
-        // Adobe Technical Note 5014 §§6–7. A rearrangement has a private CMap.
-        // Its first component supplies a codespace and all the untouched glyphs.
-        private record Rearrangement(Name key,List<Dictionary> children,CMapIndex template){}
-        private Rearrangement rearrangement;
-        private int pendingMatrix=-1;
-        private void saveCmapState(){
-            var dictionary=cmapDictionary;
-            var recipe=rearrangement;
-            var kind=cmapOpcode;
-            int index=cmapFontIndex,count=cmapCount,pending=pendingMatrix;
-            undoLog.record(()->{
-                cmapDictionary=dictionary;rearrangement=recipe;cmapOpcode=kind;
-                cmapFontIndex=index;cmapCount=count;pendingMatrix=pending;
-            });
-        }
-        private void beginRearrangedFont(){
-            if(cmapDictionary!=null)throw error("syntaxerror");
-            Object fontsList=pop(),key=pop();
-            if(!(key instanceof Name name)||!(fontsList instanceof List<?> names))throw error("typecheck");
-            readable(names);
-            if(names.size()<2||names.size()>256)throw error("rangecheck");
-            var children=new ArrayList<Dictionary>();
-            for(Object entry:names){
-                tick();
-                if(!(entry instanceof Name component))throw error("typecheck");
-                var font=fontManager.findFont(component);
-                readable(font);
-                if(globalAllocation&&!globalObject(font))throw error("invalidaccess");
-                children.add(font);
-            }
-            var first=children.getFirst();
-            CMapIndex template=null;
-            List<CMapIndex.Range> spaces;
-            if(integer(first.get("FontType"))==0){
-                if(!(first.get("__CMapData") instanceof CMapIndex index))throw error("invalidfont: template CMap");
-                template=index;
-                spaces=index.spaces();
-            }else spaces=List.of(new CMapIndex.Range(1,0,255,-1,0,false));
-            if(spaces.size()>5000)throw error("limitcheck: template CMap");
-            var defaults=new ArrayList<CMapIndex.Range>();
-            for(var space:spaces){
-                tick();
-                var selector=new CMapIndex.Base(space.first(),space.length(),null);
-                defaults.add(new CMapIndex.Range(space.length(),space.first(),space.last(),-1,0,false,selector));
-            }
-            var local=allocated(new Dictionary());
-            local.put("CMapType",1d);
-            local.put("CMapName",name);
-            local.put("WMode",first.getOrDefault("WMode",0d));
-            local.put("__CMapData",new CMapData(spaces,List.copyOf(defaults)));
-            cmapDictionary=local;
-            rearrangement=new Rearrangement(name,List.copyOf(children),template);
-            cmapFontIndex=-1;
-        }
-        private void endRearrangedFont(){
-            if(rearrangement==null||pendingMatrix>=0||cmapCount>=0)throw error("syntaxerror");
-            composedFont(rearrangement.key(),cmapDictionary,rearrangement.children());
-            makeReadonly(cmapDictionary);
-            cmapDictionary=null;
-            rearrangement=null;
-        }
-        private int cmapComponent(boolean matrix){
-            if(cmapDictionary==null||cmapCount>=0||pendingMatrix>=0)throw error("syntaxerror");
-            if(rearrangement==null)return parameterInt(pop(),0,255);
-            return parameterInt(pop(),matrix?1:0,rearrangement.children().size()-1);
-        }
-        private void endUseMatrix(){
-            if(pendingMatrix<0)throw error("syntaxerror");
-            Object value=pop();
-            readable(value);
-            var transform=matrix(value);
-            var data=cmapData(cmapDictionary);
-            var transforms=new HashMap<>(data.transforms());
-            transforms.put(pendingMatrix,transform);
-            putDictionary(cmapDictionary,"__CMapData",new CMapData(data.spaces(),data.ranges(),Map.copyOf(transforms)));
-            pendingMatrix=-1;
-        }
-        int cmapFontIndex;
-        int cmapCount=-1;
-        Dictionary cmapDictionary;
-        Opcode cmapOpcode;
-        CMapIndex.Range cmapRange(Object first,Object last,int cid,boolean notdef){
-            String a=textOperand(first),b=textOperand(last);
-            if(a.isEmpty()||a.length()>4||a.length()!=b.length())throw error("rangecheck: CMap code length");
-            long x=cmapNumber(a,0,a.length()),y=cmapNumber(b,0,b.length());
-            if(y<x||cid>=0&&!notdef&&y-x>Integer.MAX_VALUE-cid)throw error("rangecheck: CMap range");
-            return new CMapIndex.Range(a.length(),x,y,cid,cmapFontIndex,notdef);
-        }
-        long cmapNumber(String text,int start,int length){long n=0;for(int j=0;j<length;j++)n=n*256+(text.charAt(start+j)&255);return n;}
-        CMapData cmapData(Dictionary dictionary){
-            return dictionary.get("__CMapData") instanceof CMapData data?data:new CMapData(List.of(),List.of());
-        }
-        void beginCmapRange(Opcode kind){
-            if(pendingMatrix>=0)throw error("syntaxerror");
-            if(rearrangement!=null&&(cmapFontIndex<0||kind!=Opcode.BEGINBFCHAR&&kind!=Opcode.BEGINBFRANGE))throw error("syntaxerror");
-            if(cmapCount>=0||cmapDictionary==null)throw error("invalidaccess: CMap construction");
-            cmapCount=size(pop());if(cmapCount>10000){cmapCount=-1;throw error("limitcheck: CMap ranges");}cmapOpcode=kind;
-        }
-        // PLRM §5.11.4. Store codes as intervals and copy individual names,
-        // so later changes to the operand array cannot change the CMap.
-        private void baseFontRange(Opcode kind,List<CMapIndex.Range> additions,int capacity){
-            Object target=pop(),last=pop(),first=kind==Opcode.BEGINBFCHAR?last:pop();
-            var range=cmapRange(first,last,-1,false);
-            long count=range.last()-range.first()+1;
-            if(rearrangement!=null){
-                CMapIndex index=rearrangement.template();
-                if(index==null?range.length()!=1:!index.covers(range.length(),range.first(),range.last(),this::tick))
-                    throw error("rangecheck: template codespace");
-            }
-            if(kind==Opcode.BEGINBFRANGE&&target instanceof List<?> names){
-                readable(names);
-                if(names.size()!=count)throw error("rangecheck: CMap name count");
-                if(names.size()>capacity-additions.size())throw error("limitcheck: CMap ranges");
-                // Source tuples are popped in reverse order, then reversed together.
-                for(int j=names.size()-1;j>=0;j--){
-                    tick();
-                    if(!(names.get(j) instanceof Name name))throw error("typecheck");
-                    long code=range.first()+j;
-                    additions.add(new CMapIndex.Range(range.length(),code,code,-1,cmapFontIndex,false,new CMapIndex.Base(name)));
-                }
-                return;
-            }
-            if(additions.size()>=capacity)throw error("limitcheck: CMap ranges");
-            CMapIndex.Base selector;
-            if(kind==Opcode.BEGINBFCHAR&&target instanceof Name name)selector=new CMapIndex.Base(name);
-            else{
-                String text=textOperand(target);
-                if(text.isEmpty()||text.length()>4)throw error("rangecheck: base font code");
-                long code=cmapNumber(text,0,text.length());
-                if(code+count>(1L<<(text.length()*8)))throw error("rangecheck: base font code");
-                selector=new CMapIndex.Base(code,text.length(),null);
-            }
-            additions.add(new CMapIndex.Range(range.length(),range.first(),range.last(),-1,cmapFontIndex,false,selector));
-        }
-        void endCmapRange(Opcode kind){
-            if(cmapCount<0||cmapDictionary==null||cmapOpcode!=kind)throw error("invalidaccess: CMap construction");
-            var data=cmapData(cmapDictionary);var spaces=new ArrayList<>(data.spaces());var ranges=new ArrayList<>(data.ranges());
-            if((long)spaces.size()+ranges.size()+cmapCount>10000)throw error("limitcheck: CMap ranges");
-            var additions=new ArrayList<CMapIndex.Range>();
-            for(int i=0;i<cmapCount;i++){tick();
-                if(kind==Opcode.BEGINCODESPACERANGE){Object last=pop();additions.add(cmapRange(pop(),last,-1,false));}
-                else if(kind==Opcode.BEGINBFCHAR||kind==Opcode.BEGINBFRANGE)baseFontRange(kind,additions,10000-spaces.size()-ranges.size());
-                else{int cid=integer(pop());if(cid<0)throw error("rangecheck");Object last=pop(),first=kind==Opcode.BEGINCIDCHAR||kind==Opcode.BEGINNOTDEFCHAR?last:pop();additions.add(cmapRange(first,last,cid,kind==Opcode.BEGINNOTDEFCHAR||kind==Opcode.BEGINNOTDEFRANGE));}
-            }
-            Collections.reverse(additions);if(kind==Opcode.BEGINCODESPACERANGE)spaces.addAll(additions);else ranges.addAll(additions);
-            putDictionary(cmapDictionary,"__CMapData",new CMapData(List.copyOf(spaces),List.copyOf(ranges),data.transforms()));cmapCount=-1;cmapOpcode=null;
-        }
-        private final Map<String,Dictionary> identities=new HashMap<>();
-        Dictionary cmapResource(String key){
-            var category=resourceCategory("CMap",key);
-            if(category!=null&&category.get(key) instanceof Dictionary cmap)return cmap;
-            if(key.equals("Identity-H")||key.equals("Identity-V")){
-                if(identities.containsKey(key))return identities.get(key);
-                var cmap=new Dictionary();cmap.put("WMode",key.endsWith("V")?1d:0d);
-                cmap.put("CMapName",new Name(key));cmap.put("CMapType",1d);
-                cmap.put("__CMapData",new CMapData(List.of(new CMapIndex.Range(2,0,65535,-1,0,false)),List.of(new CMapIndex.Range(2,0,65535,0,0,false))));
-                cmap.readOnly=true;
-                globalObjects.add(cmap);
-                identities.put(key,cmap);
-                return cmap;
-            }
-            throw error("undefinedresource");
-        }
-        Dictionary composedFont(Object name,Object map,Object children){
-            String key=resourceName(name);
-            Dictionary cmap=map instanceof Dictionary d?d:cmapResource(resourceName(map));
-            readable(cmap);
-            if(globalAllocation&&!globalObject(cmap))throw error("invalidaccess");
-            int mode=integer(cmap.getOrDefault("WMode",0d));if(mode<0||mode>1)throw error("invalidfont: WMode");
-            var data=cmapData(cmap);if(data.spaces().isEmpty()||data.ranges().isEmpty())throw error("invalidfont: CMap ranges");
-            if(!(children instanceof List<?> list)||list.isEmpty()||list.size()>256)throw error("invalidfont: CIDFont descendants");
-            readable(list);
-            for(int index:data.transforms().keySet())if(index>=list.size())throw error("rangecheck: CMap matrix index");
-            var resolved=new ArrayList<Dictionary>();
-            var encoding=new ArrayList<Double>();
-            for(Object desc:list){
-                tick();
-                if(!(desc instanceof Dictionary)){
-                    String childKey=resourceName(desc);
-                    var cat=resourceCategory("CIDFont",childKey);
-                    if(cat==null)cat=resourceCategory("Font",childKey);
-                    if(cat!=null)desc=cat.get(childKey);
-                    else if(FontManager.STANDARD_FONTS.contains(childKey))desc=fontManager.standardFont(childKey);
-                    else throw error("undefinedresource");
-                }
-                if(!(desc instanceof Dictionary child))throw error("invalidfont");
-                readable(child);
-                if(globalAllocation&&!globalObject(child))throw error("invalidaccess");
-                if(child.containsKey("CIDFontType")){
-                    int type=integer(child.get("CIDFontType"));
-                    if(type==4){
-                        if(!child.definedBitmapFont)throw error("invalidfont: unregistered bitmap CIDFont");
-                    }else if(type==2&&!(child.get("sfnts") instanceof List<?>)||type!=0&&type!=2)throw error("unsupported: CIDFontType");
-                }else{
-                    int type=integer(fontManager.font(child).get("FontType"));
-                    boolean nested=type==0&&child.get("__CMapData") instanceof CMapIndex;
-                    if(!nested&&type!=1&&type!=2&&type!=3&&type!=42)throw error("invalidfont: CMap base font");
-                }
-                var transform=data.transforms().get(resolved.size());
-                encoding.add((double)resolved.size());
-                resolved.add(transform==null?child:fontManager.transformedFont(child,transform));
-            }
-            for(var range:data.ranges()){
-                tick();
-                if(range.font()>=resolved.size())throw error("invalidfont: CMap font index");
-                var child=resolved.get(range.font());
-                var target=range.base();
-                if((target==null)!=child.containsKey("CIDFontType"))throw error("invalidfont: CMap selector");
-                if(target!=null){
-                    if(child.get("__CMapData") instanceof CMapIndex nested){
-                        if(target.name()!=null||!nested.covers(target.width(),target.code(),target.code()+range.last()-range.first(),this::tick))
-                            throw error("rangecheck: composite target");
-                    }else if(target.width()>1)throw error("rangecheck: base font code");
-                }
-            }
-            var result=allocated(new Dictionary());result.put("FontType",0d);result.put("FontName",new Name(key));result.put("FMapType",9d);
-            result.put("FontMatrix",fontManager.fontArray(1d,0d,0d,1d,0d,0d));
-            result.put("FDepVector",fontManager.fontArray(resolved.toArray()));
-            result.put("Encoding",fontManager.fontArray(encoding.toArray()));
-            result.put("WMode",(double)mode);
-            result.put("CMap",cmap);
-            result.put("__CMapData",new CMapIndex(data.spaces(),data.ranges(),this::tick));
-            fontManager.finishBuiltInFont(result);
-            fontManager.registerFont(key,result,globalObject(result));
-            return result;
-        }
-        private CompositeChar baseFontChar(Dictionary parent,Dictionary child,CMapIndex.Code code,int depth){
-            var leaf=new Dictionary();
-            for(var entry:child.entrySet()){tick();leaf.put(entry.getKey(),entry.getValue());}
-            leaf.put("WMode",parent.getOrDefault("WMode",0d));
-            finishCidFont(leaf,cidMatrix(parent,child));
-            var target=code.base();
-            if(integer(child.get("FontType"))==0){
-                if(target==null||target.name()!=null)throw error("invalidfont: composite target");
-                var nested=cmapChar(leaf,target.bytes(),0,depth+1);
-                if(nested.end()!=target.width())throw error("rangecheck: composite target");
-                return new CompositeChar(nested.font(),nested.text(),nested.code(),code.end(),nested.glyph());
-            }
-            if(target==null||target.name()!=null){
-                Name name=target==null?new Name(".notdef"):target.name();
-                return new CompositeChar(leaf,"",-1,code.end(),name);
-            }
-            return new CompositeChar(leaf,target.bytes(),(int)target.code(),code.end());
-        }
-        boolean missingCid(Dictionary font,int cid){
-            if(integer(font.get("CIDFontType"))==4)return bitmapCache.get(font,cid)==null;
-            int count=integer(font.get("CIDCount"));
-            if(count<=0)throw error("invalidfont: CIDCount");
-            return cid>=count;
-        }
-        CompositeChar cmapChar(Dictionary parent,String source,int start,int depth){
-            if(depth>=16)throw error("limitcheck: nested CMap");
-            if(!(parent.get("__CMapData") instanceof CMapIndex data)||!(FontManager.mappingVector(parent) instanceof List<?> descendants) )throw error("invalidfont");
-            var code=data.decode(source,start,this::tick);int index=code.cid();if(code.font()>=descendants.size()||!(descendants.get(code.font()) instanceof Dictionary cid))throw error("invalidfont");
-            if(!cid.containsKey("CIDFontType"))return baseFontChar(parent,cid,code,depth);
-            if(missingCid(cid,index)){
-                var replacement=data.fallback(source,start,code.end(),this::tick);
-                if(replacement.font()>=descendants.size()||!(descendants.get(replacement.font()) instanceof Dictionary substitute))
-                    throw error("invalidfont");
-                cid=substitute;
-                if(!cid.containsKey("CIDFontType"))return baseFontChar(parent,cid,replacement,depth);
-                index=missingCid(cid,replacement.cid())?0:replacement.cid();
-            }
-            return cidCharacter(parent,cid,index,code.end());
-        }
-        CompositeChar cidCharacter(Dictionary parent,Dictionary cid,int index,int end){
-            if(integer(cid.get("CIDFontType"))==4)return bitmapChar(parent,cid,index,end);
-            if(integer(cid.get("CIDFontType"))==0)return cidType0Char(parent,cid,index,end);
-            Object mapping=cid.get("CIDMap");int glyph;
-            if(mapping instanceof Double offset){long g=(long)index+integer(offset);if(g<0||g>Integer.MAX_VALUE)throw error("invalidfont");glyph=(int)g;}
-            else{
-                if(mapping==null)throw error("invalidfont: CIDMap");
-                readable(mapping);
-                if(mapping instanceof List<?> list&&!list.isEmpty()&&list.getFirst() instanceof Double){
-                    if(index>=list.size())throw error("invalidfont: CIDMap");
-                    glyph=integer(list.get(index));
-                }else glyph=CidGlyphMap.lookup(mapping,index,integer(cid.get("GDBytes")),this::readable,this::tick);
-            }
-            if(glyph<0)throw error("invalidfont");
-            var leaf=new Dictionary();leaf.putAll(cid);leaf.put("FontType",42d);leaf.put("__CIDGlyph",(double)glyph);leaf.put("WMode",parent.getOrDefault("WMode",0d));
-            var m=cidMatrix(parent,cid);
-            leaf.cidLeaf=true;
-            finishCidFont(leaf,m);
-            return new CompositeChar(leaf,"A",index,end);
-        }
-        private static void finishCidFont(Dictionary leaf,GraphicsModel.Matrix m){
-            leaf.put("FontMatrix",List.of(m.a(),m.b(),m.c(),m.d(),m.e(),m.f()));
-            leaf.registeredFont=true;
-            leaf.readOnly=true;
-        }
-        private GraphicsModel.Matrix cidMatrix(Dictionary parent,Dictionary cid){
-            var base=matrix(parent.get("FontMatrix"));
-            return base.concat(matrix(cid.getOrDefault("FontMatrix",List.of(1d,0d,0d,1d,0d,0d))));
-        }
-        private Dictionary fontSetInit;
-        private Dictionary fontSetProcSet(){
-            if(fontSetInit==null){
-                fontSetInit=new Dictionary();
-                fontSetInit.put("StartData",Opcode.FONTSET_STARTDATA);
-                fontSetInit.readOnly=true;
-                globalObjects.add(fontSetInit);
-            }
-            return fontSetInit;
-        }
-
-        // PLRM §§5.8.1 and 8.2. The resource key and the individual font names
-        // are independent. Publish nothing until every face has been decoded.
-        private void startFontSetData(){
-            Object count=pop();
-            if(count instanceof Name){
-                parameterInt(pop(),0,Math.min(maxSourceChars,limit));
-                resourceName(pop());
-                throw error("invalidfont: Chameleon font set");
-            }
-            int length=parameterInt(count,0,Math.min(maxSourceChars,limit));
-            String key=resourceName(pop());
-            if(input==null||currentDictionary()!=fontSetInit)
-                throw error("invalidaccess: StartData needs streaming FontSetInit");
-            var payload=allocated(new PsString(length));
-            CidData.read(input,payload,"Binary",this::tick);
-            byte[] data=new byte[length];
-            payload.copyTo(0,data,0,length);
-            var set=allocated(new Dictionary());
-            makeReadonly(payload);
-            set.put("GlyphData",payload);
-            var members=new java.util.LinkedHashMap<String,Dictionary>();
-            for(var program:CffOutline.fontSet(data,this::tick)){
-                var face=program.face();
-                var chars=allocated(new Dictionary(face.glyphs().size()));
-                chars.cffProgram=program;
-                for(int gid=0;gid<face.glyphs().size();gid++){
-                    tick();
-                    program.type2Glyph(gid,false,this::tick);
-                    chars.put(face.glyphs().get(gid),(double)gid);
-                }
-                chars.readOnly=true;
-                var font=allocated(new Dictionary());
-                font.put("FontType",2d);
-                font.put("PaintType",0d);
-                font.put("FontName",new Name(face.name()));
-                font.put("CharStrings",chars);
-                font.put("FontMatrix",allocated(new PsArray(face.matrix().toArray())));
-                font.put("FontBBox",allocated(new PsArray(face.bbox().toArray())));
-                font.put("Encoding",allocated(face.encoding()));
-                for(String field:List.of("FontMatrix","FontBBox","Encoding"))makeReadonly(font.get(field));
-                fontManager.finishBuiltInFont(font);
-                members.put(face.name(),font);
-            }
-            set.readOnly=true;
-            putDictionary(category("FontSet",true,globalAllocation),key,set);
-            for(var entry:members.entrySet()){
-                fontManager.registerFont(entry.getKey(),entry.getValue(),globalAllocation);
-            }
-            clearNativeFonts();
-            leave();
-        }
-
-        void startCidData(){
-            int length=parameterInt(pop(),0,Math.min(maxSourceChars,limit));
-            String format=textOperand(pop());
-            int depth=dictionaries.size();
-            if(input==null || depth<5 || dictionaryAt(depth-2)!=cidInit)
-                throw error("invalidaccess: StartData needs streaming CIDInit");
-            Dictionary instance=currentDictionary();
-            if(integer(instance.get("CIDFontType"))!=0)throw error("invalidfont");
-            String name=resourceName(instance.get("CIDFontName"));
-            var payload=allocated(new PsString(length));
-            CidData.read(input,payload,format,this::tick);
-            // Register only once the entire declared payload has been validated.
-            putDictionary(instance,"GlyphData",payload);
-            putDictionary(category("CIDFont",true,globalAllocation),name,instance);
-            leave();
-            leave();
-        }
-        Dictionary cidPrivate(Dictionary priv,String data){
-            int count=parameterInt(priv.getOrDefault("SubrCount",0d),0,Math.min(65535,limit));
-            if(count==0)return priv;
-            int offset=parameterInt(priv.get("SubrMapOffset"),0,data.length());
-            int width=parameterInt(priv.get("SDBytes"),1,4);
-            var programs=CidData.subroutines(data,offset,width,count,this::tick);
-            var local=new Dictionary();
-            local.putAll(priv);
-            local.put("Subrs",programs);
-            return local;
-        }
-        CompositeChar cidType0Char(Dictionary parent,Dictionary cid,int index,int end){
-            boolean vertical=integer(parent.getOrDefault("WMode",0d))==1;
-            if(!(cid.get("FDArray") instanceof List<?> dictionaries)||dictionaries.isEmpty())throw error("invalidfont: FDArray");
-            String data=textOperand(cid.get("GlyphData"));
-            int fd=integer(cid.get("FDBytes")),gd=integer(cid.get("GDBytes")),base=integer(cid.getOrDefault("CIDMapOffset",0d));
-            if(fd<0||fd>4||gd<1||gd>4||base<0)throw error("invalidfont: CIDMap");
-            int stride=fd+gd;long at=(long)base+(long)index*stride;
-            if(at+2L*stride>data.length())throw error("invalidfont: CIDMap");
-            int pos=(int)at;long font=cmapNumber(data,pos,fd),first=cmapNumber(data,pos+fd,gd),last=cmapNumber(data,pos+stride+fd,gd);
-            if(last<first||last>data.length())throw error("invalidfont: CID glyph bounds");
-            if(last==first){if(index==0)throw error("invalidfont: missing CID 0");return cidType0Char(parent,cid,0,end);}
-            if(font>=dictionaries.size()||!(dictionaries.get((int)font) instanceof Dictionary definition))throw error("invalidfont: FD index");
-            var chars=new Dictionary();chars.put("glyph",data.substring((int)first,(int)last));
-            var leaf=new Dictionary();leaf.putAll(definition);if(definition.get("Private") instanceof Dictionary priv)leaf.put("Private",cidPrivate(priv,data));leaf.put("FontType",1d);leaf.put("FontName",new Name("CIDGlyph"));leaf.put("__VerticalCID",vertical);leaf.put("CharStrings",chars);leaf.put("Encoding",List.of(new Name("glyph")));
-            var parentMatrix=cidMatrix(parent,cid);
-            var m=parentMatrix.concat(matrix(definition.getOrDefault("FontMatrix",List.of(.001,0d,0d,.001,0d,0d))));
-            leaf.cidLeaf=true;
-            finishCidFont(leaf,m);
-            return new CompositeChar(leaf,String.valueOf((char)0),index,end);
-        }
         FontMetricsProvider.Glyph embeddedGlyph(int glyph,boolean outline){
             if(!(fontManager.currentFont.get("sfnts") instanceof List<?> sfnts))throw error("invalidfont");
             int faceIndex=fontManager.currentFont.containsKey("FontIndex")?integer(fontManager.currentFont.get("FontIndex")):0;
@@ -4432,7 +3965,7 @@ public final class Interpreter {
 
             if(operatorCounts!=null)operatorCounts[opcode.ordinal()]++;
             switch(opcode) {
-                case ADDGLYPH,REMOVEGLYPHS,REMOVEALL -> bitmapOperator(opcode);
+                case ADDGLYPH,REMOVEGLYPHS,REMOVEALL -> cmaps.bitmapOperator(opcode);
                 case ADD, SUB, MUL, DIV, NEG, ABS, SQRT, EXP, LN, LOG, SIN, COS, ATAN, FLOOR, CEILING,
                         ROUND, TRUNCATE, IDIV, MOD -> arithmeticOperator(opcode);
                 case DUP, COUNT, INDEX, COPY, ROLL, EXCH, POP, CLEAR, MARK, ARRAY_OPEN, COUNTTOMARK,
@@ -4441,14 +3974,19 @@ public final class Interpreter {
                 case EQ, NE, LE, GE, LT, GT, AND, OR, XOR, NOT, BITSHIFT -> comparisonOperator(opcode);
                 case DEF, DICT, BEGIN, END, COUNTDICTSTACK, COUNTEXECSTACK, EXECSTACK, DICTSTACK,
                         CLEARDICTSTACK, CURRENTDICT -> dictionaryOperator(opcode);
-                case FONTSET_STARTDATA -> startFontSetData();
+                case FONTSET_STARTDATA -> cmaps.startFontSetData();
                 case ROOTFONT, FONTDIRECTORY, DEFINEFONT, SCALEFONT, MAKEFONT, SETFONT, CURRENTFONT,
                         FINDFONT, SELECTFONT, UNDEFINEFONT -> fontManager.execute(opcode,depth);
-                case COMPOSEFONT, DEFINEUSERNAME, STARTDATA, BEGINCMAP, ENDCMAP, USEFONT,
+                case DEFINEUSERNAME -> {
+                    Object name=pop();int index=parameterInt(pop(),0,65535);
+                    if(!(name instanceof Name n))throw error("typecheck");
+                    mutations.put(binaryNames,Integer.toString(index),n);
+                }
+                case COMPOSEFONT, STARTDATA, BEGINCMAP, ENDCMAP, USEFONT,
                         BEGINREARRANGEDFONT, ENDREARRANGEDFONT, BEGINUSEMATRIX, ENDUSEMATRIX,
                         USECMAP, BEGINBFCHAR, ENDBFCHAR, BEGINBFRANGE, ENDBFRANGE, BEGINCIDCHAR, BEGINCIDRANGE, BEGINCODESPACERANGE, BEGINNOTDEFCHAR,
                         BEGINNOTDEFRANGE, ENDCIDCHAR, ENDCIDRANGE, ENDNOTDEFCHAR, ENDNOTDEFRANGE,
-                        ENDCODESPACERANGE -> cmapOperator(opcode);
+                        ENDCODESPACERANGE -> cmaps.execute(opcode);
                 case SHOW, ASHOW, WIDTHSHOW,
                         AWIDTHSHOW, XSHOW, YSHOW, XYSHOW, KSHOW, CSHOW, CHARPATH, STRINGWIDTH, GLYPHSHOW,
                         SETCHARWIDTH, SETCACHEDEVICE, SETCACHEDEVICE2 -> textOperators.execute(opcode,depth);
@@ -4842,45 +4380,6 @@ public final class Interpreter {
                 default -> throw new AssertionError(opcode);
             }
         }
-        private void cmapOperator(Opcode opcode){
-            switch(opcode){
-                case COMPOSEFONT -> {Object children=pop(),map=pop(),name=pop();push(composedFont(name,map,children));}
-                case DEFINEUSERNAME -> {
-                    Object name=pop();int index=parameterInt(pop(),0,65535);
-                    if(!(name instanceof Name n))throw error("typecheck");
-                    mutations.put(binaryNames,Integer.toString(index),n);
-                }
-                case STARTDATA -> startCidData();
-                case BEGINREARRANGEDFONT -> beginRearrangedFont();
-                case ENDREARRANGEDFONT -> endRearrangedFont();
-                case BEGINUSEMATRIX -> pendingMatrix=cmapComponent(true);
-                case ENDUSEMATRIX -> endUseMatrix();
-                case BEGINCMAP -> {if(cmapDictionary!=null)throw error("invalidaccess");cmapDictionary=currentDictionary();cmapFontIndex=0;}
-                case ENDCMAP -> {
-                    if(rearrangement!=null||pendingMatrix>=0)throw error("syntaxerror");
-                    if(cmapDictionary==null||cmapCount>=0)throw error("invalidaccess");
-                    cmapDictionary=null;
-                }
-                case USEFONT -> cmapFontIndex=cmapComponent(false);
-                case USECMAP -> {
-                    if(rearrangement!=null||pendingMatrix>=0)throw error("syntaxerror");
-                    if(cmapDictionary==null||cmapCount>=0)throw error("invalidaccess");
-                    var inherited=cmapResource(resourceName(pop()));
-                    var local=cmapData(cmapDictionary);
-                    if(!local.spaces().isEmpty()||!local.ranges().isEmpty()||!local.transforms().isEmpty())throw error("invalidaccess: usecmap order");
-                    putDictionary(cmapDictionary,"__CMapData",cmapData(inherited));
-                }
-                case BEGINBFCHAR,BEGINBFRANGE,BEGINCIDCHAR,BEGINCIDRANGE,BEGINCODESPACERANGE,BEGINNOTDEFCHAR,BEGINNOTDEFRANGE -> beginCmapRange(opcode);
-                case ENDBFCHAR -> endCmapRange(Opcode.BEGINBFCHAR);
-                case ENDBFRANGE -> endCmapRange(Opcode.BEGINBFRANGE);
-                case ENDCIDCHAR -> endCmapRange(Opcode.BEGINCIDCHAR);
-                case ENDCIDRANGE -> endCmapRange(Opcode.BEGINCIDRANGE);
-                case ENDNOTDEFCHAR -> endCmapRange(Opcode.BEGINNOTDEFCHAR);
-                case ENDNOTDEFRANGE -> endCmapRange(Opcode.BEGINNOTDEFRANGE);
-                case ENDCODESPACERANGE -> endCmapRange(Opcode.BEGINCODESPACERANGE);
-                default -> throw new AssertionError(opcode);
-            }
-        }
         private void parameterOperator(Opcode opcode,int depth){
             switch(opcode){
                 case SETGLOBAL,SETSHARED -> allocationMode(bool(pop()));
@@ -4912,7 +4411,7 @@ public final class Interpreter {
                 case QUIT -> throw new QuitSignal();
                 case UCACHESTATUS -> {push(Mark.ARRAY);for(double v:new double[]{userPathBytes,userPathMax,userPathCache.size(),256,userPathItem})push(v);}
                 case SETUCACHEPARAMS -> {int n=stack.countToMark(Mark.ARRAY);if(n>1)throw error("rangecheck");if(n==1){userPathItem=parameterInt(pop(),0,limit);clearPathCache();}pop();}
-                case CACHESTATUS -> glyphBudget.status(stack,nativeFonts.size()+faceCount,bitmapCache,stencils);
+                case CACHESTATUS -> glyphBudget.status(stack,nativeFonts.size()+faceCount,cmaps.bitmapCache,stencils);
                 case CURRENTCACHEPARAMS -> fontCache.current(this);
                 case SETCACHELIMIT -> fontCache.setLimit(this);
                 case SETCACHEPARAMS -> fontCache.setParameters(this,languageLevel==LanguageLevel.COMPATIBILITY);
@@ -5178,19 +4677,9 @@ public final class Interpreter {
             switch(opcode){
                 case DEFINERESOURCE -> {
                     Object value=pop();String key=resourceName(pop());
-                    boolean bitmap=cat.equals("CIDFont")&&value instanceof Dictionary d&&Double.valueOf(4).equals(d.get("CIDFontType"));
-                    if(bitmap&&languageLevel!=LanguageLevel.COMPATIBILITY){
-                        if(globalAllocation)checkGlobalReference(fontManager.globalFonts,value);
-                        fontManager.prepareFont((Dictionary)value);
-                    }else if(bitmap){
-                        var font=(Dictionary)value;
-                        readable(font);
-                        if(!font.containsKey("FontMatrix"))throw error("invalidfont");
-                        matrix(font.get("FontMatrix"));
-                    }
+                    if(cat.equals("CIDFont"))cmaps.prepareResource(value);
                     var target=category(cat,true,globalAllocation);
                     putDictionary(target,key,value);
-                    if(bitmap)defineBitmapFont((Dictionary)value);
                     push(value);
                 }
                 case FINDRESOURCE -> {
@@ -5199,7 +4688,7 @@ public final class Interpreter {
                     if(d!=null){push(d.get(key));break;}
                     if(!languageLevel.resource(cat,key))throw error("undefinedresource");
                     if(cat.equals("Encoding")&&builtInResources(cat).contains(key)){push(system.get(key));break;}
-                    if(cat.equals("CMap")&&(key.equals("Identity-H")||key.equals("Identity-V"))){push(cmapResource(key));break;}
+                    if(cat.equals("CMap")&&(key.equals("Identity-H")||key.equals("Identity-V"))){push(cmaps.cmapResource(key));break;}
                     if(cat.equals("ColorRendering")&&key.equals("DefaultColorRendering")){var crd=new Dictionary();crd.put("ColorRenderingType",1d);crd.readOnly=true;push(crd);break;}
                     if(cat.equals("Category")&&key.equals("Generic")){
                         var generic=new Dictionary();
@@ -5213,9 +4702,9 @@ public final class Interpreter {
                     }
                     if(cat.equals("ProcSet")&&key.equals("Trapping")){push(trappingProcedures());break;}
                     if(cat.equals("ProcSet")&&key.equals("ColorRendering")){push(colorRenderingProcedures());break;}
-                    if(cat.equals("ProcSet")&&key.equals("BitmapFontInit")){push(bitmapProcSet());break;}
-                    if(cat.equals("ProcSet")&&key.equals("FontSetInit")){push(fontSetProcSet());break;}
-                    if(cat.equals("ProcSet")&&key.equals("CIDInit")){push(cidProcSet());break;}
+                    if(cat.equals("ProcSet")&&key.equals("BitmapFontInit")){push(cmaps.bitmapProcSet());break;}
+                    if(cat.equals("ProcSet")&&key.equals("FontSetInit")){push(cmaps.fontSetProcSet());break;}
+                    if(cat.equals("ProcSet")&&key.equals("CIDInit")){push(cmaps.cidProcSet());break;}
                     throw error("undefinedresource");
                 }
                 case RESOURCESTATUS -> {

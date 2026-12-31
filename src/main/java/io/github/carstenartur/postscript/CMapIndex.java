@@ -69,7 +69,47 @@ final class CMapIndex {
         }
     }
 
-    private record Width(Table space,Table normal,Table fallback) {}
+    // PLRM §5.11.4. Each byte must satisfy its own bounds. Keep contiguous
+    // ranges indexed, without expanding a four-byte rectangle into rows.
+    private static final class Codespace {
+        private final Table linear;
+        private final List<Range> rectangles=new ArrayList<>();
+
+        Codespace(List<Range> ranges,Runnable tick){
+            var intervals=new ArrayList<Range>();
+            for(var range:ranges){
+                boolean different=false,contiguous=true;
+                for(int shift=8*(range.length()-1);shift>=0;shift-=8){
+                    int low=octet(range.first(),shift),high=octet(range.last(),shift);
+                    if(low>high)throw new IllegalArgumentException("rangecheck: codespace byte");
+                    if(different&&(low!=0||high!=255))contiguous=false;
+                    different|=low!=high;
+                }
+                (contiguous?intervals:rectangles).add(range);
+            }
+            linear=new Table(intervals,tick);
+        }
+
+        long end(long value,Runnable tick){
+            var range=linear.find(value,tick);
+            if(range!=null)return range.last();
+            for(var box:rectangles){
+                tick.run();
+                if(value<box.first()||value>box.last())continue;
+                int shift=8*(box.length()-1);
+                while(shift>=0&&contains(box,shift,octet(value,shift)))shift-=8;
+                if(shift<0)return (value&~255L)|(box.last()&255);
+            }
+            return -1;
+        }
+    }
+
+    private static int octet(long value,int shift){return (int)(value>>>shift)&255;}
+    private static boolean contains(Range range,int shift,int value){
+        return value>=octet(range.first(),shift)&&value<=octet(range.last(),shift);
+    }
+
+    private record Width(Codespace space,Table normal,Table fallback) {}
     private final Width[] widths=new Width[4];
     private final List<Range> spaces;
     List<Range> spaces(){return spaces;}
@@ -77,9 +117,9 @@ final class CMapIndex {
         Width w=widths[width-1];
         if(w==null)return false;
         while(first<=last){
-            var range=w.space.find(first,tick);
-            if(range==null)return false;
-            first=range.last()+1;
+            long end=w.space.end(first,tick);
+            if(end<0)return false;
+            first=end+1;
         }
         return true;
     }
@@ -92,30 +132,56 @@ final class CMapIndex {
             for(var r:spaces)if(r.length()==n){tick.run();bounds.add(r);}
             if(bounds.isEmpty())continue;
             for(var r:mappings)if(r.length()==n){tick.run();(r.notdef()?fallback:normal).add(r);}
-            widths[n-1]=new Width(new Table(bounds,tick),new Table(normal,tick),new Table(fallback,tick));
+            widths[n-1]=new Width(new Codespace(bounds,tick),new Table(normal,tick),new Table(fallback,tick));
         }
+    }
+    boolean hasCid(String text,int start,int end,Runnable tick){
+        var width=widths[end-start-1];
+        if(width==null)return false;
+        long value=0;
+        for(int i=start;i<end;i++)value=value*256+(text.charAt(i)&255);
+        return width.space.end(value,tick)>=0&&width.normal.find(value,tick)!=null;
     }
     Code fallback(String text,int start,int end,Runnable tick){
         long value=0;
         for(int i=start;i<end;i++)value=value*256+(text.charAt(i)&255);
-        return fallback(widths[end-start-1],value,end,tick);
+        var width=widths[end-start-1];
+        return width==null?new Code(0,0,end):fallback(width,value,end,tick);
     }
     private static Code fallback(Width w,long value,int end,Runnable tick){
         var r=w.fallback.find(value,tick);
         return r==null?new Code(0,0,end):new Code(r.cid(),r.font(),end);
     }
     Code decode(String text,int start,Runnable tick){
+        return decode(text,start,tick,true);
+    }
+    Code decode(String text,int start,Runnable tick,boolean substitute){
         long value=0;
         for(int i=0;i<4&&start+i<text.length();i++){
             value=(value<<8)|(text.charAt(start+i)&255);
             Width w=widths[i];
-            if(w==null||w.space.find(value,tick)==null)continue;
+            if(w==null||w.space.end(value,tick)<0)continue;
             int end=start+i+1;
             var r=w.normal.find(value,tick);
             if(r!=null&&r.base()!=null)return new Code(-1,r.font(),end,r.base().offset(value-r.first()));
             if(r!=null)return new Code(r.cid()+(int)(value-r.first()),r.font(),end);
             return fallback(w,value,end,tick);
         }
-        throw new IllegalArgumentException("rangecheck: CMap code");
+        if(!substitute||start>=text.length()||spaces.isEmpty())
+            throw new IllegalArgumentException("rangecheck: CMap code");
+        // PLRM p. 390. A failed match consumes the shortest code with
+        // the longest valid prefix. The following character starts afresh.
+        int best=-1,length=5;
+        for(var range:spaces){
+            tick.run();
+            int matched=0;
+            while(matched<range.length()&&start+matched<text.length()
+                    &&contains(range,8*(range.length()-matched-1),text.charAt(start+matched)&255))matched++;
+            if(matched>best||matched==best&&range.length()<length){
+                best=matched;
+                length=range.length();
+            }
+        }
+        return new Code(0,0,Math.min(text.length(),start+length));
     }
 }

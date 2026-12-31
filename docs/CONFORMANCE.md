@@ -21,7 +21,7 @@ and language-level data.
 
 | Registered names | Partial | Unverified | Verified |
 | ---: | ---: | ---: | ---: |
-| 376 | 184 | 0 | 192 |
+| 376 | 157 | 0 | 219 |
 
 Each verified registry entry has a [review](../conformance/reviews.tsv)
 for every applicable profile. These are project assessments within the
@@ -48,7 +48,7 @@ operand forms and changes in behavior require separate tests.
 | --- | ---: | ---: | ---: | ---: | ---: |
 | 1 | 228 | 57 | 0 | 168 | 3 |
 | 2 | 108 | 83 | 0 | 23 | 2 |
-| 3 | 7 | 6 | 0 | 1 | 0 |
+| 3 | 7 | 5 | 0 | 2 | 0 |
 
 `ConformanceInventoryTest` checks lookup of all 343 names in compiled and
 streaming jobs after initializing UserObjects. The audit separately tracks
@@ -61,7 +61,7 @@ different procedures, in particular StartData.
 
 | Procedure set | Available names | Known gaps |
 | --- | ---: | --- |
-| CIDInit | 23 of 23 | Nested destinations restricted to CMap composites |
+| CIDInit | 23 of 23 | Nested stateful escape and shift mappings remain unsupported |
 | ColorRendering | 3 of 3 | Device-specific selection and color conversion remain limited |
 | BitmapFontInit | 3 of 3 | One-bit masks with integer extents and bounded job-local cache |
 | FontSetInit | 1 of 1 | Binary CFF1 font sets with named Type 2 glyphs |
@@ -357,14 +357,15 @@ shared differential predicates.
   compiled code for the next invocation. A running frame reads subsequent
   cells directly after a write, including writes through overlapping aliases. Mutable byte strings and their
   intervals are read one byte at a time by forall, including writes to later bytes.
+- [CMap and CID](../conformance/cmap-cid.md) tests include byte-wise codespace bounds, invalid-code recovery, procedural CIDFontType 1 and Type 3 forwarding.
 - Composefont supports multiple TrueType CIDFontType 2 descendants, Identity-H
   and Identity-V, explicit code spaces, CID char/range and notdef char/range,
   usefont and usecmap. The bfchar and bfrange operators support single-byte
   destinations for Type 1, 3 and 42 fonts and glyph names, including
   arrays of names for ranges. Type 3 glyphshow can also resolve names through Encoding for BuildChar.
   Each entry in a name array counts toward the 10,000-range limit.
-  Multi-byte destinations for nested composite fonts remain unsupported. TrueType vertical metrics use vhea/vmtx. A bounded
-  CIDFontType 0 path accepts direct GlyphData Type 1 charstrings with FDArray
+  Multi-byte targets can select nested FMapTypes 2, 4, 5, 6 and 9. TrueType vertical metrics use vhea/vmtx. A bounded
+  CIDFontType 0 path accepts GlyphDirectory arrays and dictionaries or direct GlyphData Type 1 charstrings with FDArray
   and CIDMapOffset. Streaming Binary and Hex StartData and Private SubrMap
   offsets are supported. See [CID data handling](CID-PROVENANCE.md)
   for decoding, validation and storage limits. Type 0 Identity-V uses explicit sbw displacement.

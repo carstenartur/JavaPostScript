@@ -66,7 +66,7 @@ final class TextOperators {
         var parent=new Dictionary();
         parent.put("FontMatrix",List.of(1d,0d,0d,1d,0d,0d));
         parent.put("WMode",source.getOrDefault("WMode",0d));
-        var item=state.cidCharacter(parent,source,state.missingCid(source,cid)?0:cid,1);
+        var item=state.cmaps.cidCharacter(parent,source,state.cmaps.missingCid(source,cid)?0:cid,1);
         try{fonts.currentFont=item.font();showText(item.text(),depth+1);}
         finally{fonts.currentFont=source;}
     }
@@ -324,8 +324,8 @@ final class TextOperators {
         if(type==8)return compositeChar(parent,unit,1,unit.charAt(0)==fonts.fontByte(parent,"ShiftIn",15)?0:1);
         return compositeChar(parent,unit,0,-1);
     }
-    private CompositeChar compositeChar(Dictionary parent,String source,int start,int rootSelector){
-        if(integer(parent.get("FMapType"))==9)return state.cmapChar(parent,source,start,0);
+    CompositeChar compositeChar(Dictionary parent,String source,int start,int rootSelector){
+        if(integer(parent.get("FMapType"))==9)return state.cmaps.cmapChar(parent,source,start,0);
         int at=start+1,character=source.charAt(start);
         var child=parent;var combined=GraphicsModel.Matrix.identity();
         for(int level=0;number(child.get("FontType"))==0;level++){
@@ -364,7 +364,20 @@ final class TextOperators {
             }
         }finally{fonts.restoreSelection(saved);}
     }
+    private record ProxyGlyph(int code,int cid){}
+    private ProxyGlyph proxyGlyph;
+
     private void showText(String text,int depth) {
+        if(proxyGlyph!=null&&text.length()==1&&text.charAt(0)==proxyGlyph.code()
+                &&fonts.currentFont!=null&&fonts.currentFont.containsKey("CIDFontType")&&!fonts.currentFont.cidLeaf){
+            var proxy=proxyGlyph;
+            var metrics=glyphMetrics;
+            proxyGlyph=null;
+            glyphMetrics=null;
+            try{showGlyphOperand((double)proxy.cid(),depth+1);}
+            finally{glyphMetrics=metrics;proxyGlyph=proxy;}
+            return;
+        }
         if(fonts.currentFont==null)throw error("invalidfont");
         int type=integer(fonts.currentFont.get("FontType"));
         if(type==0){
@@ -404,11 +417,20 @@ final class TextOperators {
             }
             return;
         }
+        if(type==10&&fonts.currentFont.procedureCid>=0){
+            type3Glyph(procedure(fonts.currentFont.get("BuildGlyph")),(double)fonts.currentFont.procedureCid,depth);
+            return;
+        }
         if(type==3){
             for(int i=0;i<text.length();i++){
                 state.tick();int code=text.charAt(i);
-                if(fonts.currentFont.get("BuildGlyph") instanceof Procedure builder)type3Glyph(builder,encodedGlyph(fontEncoding(),code),depth);
-                else type3Glyph(procedure(fonts.currentFont.get("BuildChar")),(double)code,depth);
+                var saved=proxyGlyph;
+                if(fonts.currentFont.procedureCid>=0)proxyGlyph=new ProxyGlyph(code,fonts.currentFont.procedureCid);
+                try{
+                    if(fonts.currentFont.get("BuildGlyph") instanceof Procedure builder)
+                        type3Glyph(builder,encodedGlyph(fontEncoding(),code),depth);
+                    else type3Glyph(procedure(fonts.currentFont.get("BuildChar")),(double)code,depth);
+                }finally{proxyGlyph=saved;}
             }
             return;
         }
@@ -490,7 +512,7 @@ final class TextOperators {
             });
             return new GraphicsModel.Point(sum[0],sum[1]);
         }
-        if(type==3){
+        if(type==3||type==10&&fonts.currentFont.procedureCid>=0){
             state.graphics.save();state.graphics.beginMeasure();var previous=fonts.currentFont;
             try{
                 state.graphics.move(0,0);
@@ -516,7 +538,7 @@ final class TextOperators {
             forEachDescendant(text,item->charPath(item.text(),item.glyph(),expand,depth+1));
             return;
         }
-        if(type==3){
+        if(type==3||type==10&&fonts.currentFont.procedureCid>=0){
             state.graphics.requireCurrent();
             if(glyphPath!=null)throw error("limitcheck");
             var path=new GlyphPath(expand,state::strokeOutline,state::tick);

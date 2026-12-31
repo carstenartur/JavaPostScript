@@ -71,7 +71,7 @@ final class FontManager {
         state.readable(font);
         if(!font.registeredFont)validateFont(font);
         installFontId(font);
-        if(Double.valueOf(4).equals(font.get("CIDFontType")))state.defineBitmapFont(font);
+        if(Double.valueOf(4).equals(font.get("CIDFontType")))state.cmaps.defineBitmapFont(font);
     }
     void registerFont(Object name,Dictionary font,boolean shared){
         if(shared){
@@ -172,7 +172,7 @@ final class FontManager {
             throw error("invalidfont");
         int type=switch(cid){
             case 0 -> {
-                if(!(font.get("FDArray") instanceof List<?>)||!font.containsKey("GlyphData"))throw error("invalidfont");
+                if(!(font.get("FDArray") instanceof List<?>)||!font.containsKey("GlyphData")&&!font.containsKey("GlyphDirectory"))throw error("invalidfont");
                 yield 9;
             }
             case 1 -> {
@@ -378,6 +378,7 @@ final class FontManager {
             if(languageLevel!=LanguageLevel.COMPATIBILITY)recordDerivation(source,result,transform,m,depth);
             result.registeredFont=source.registeredFont;
             result.cidLeaf=source.cidLeaf;
+            result.procedureCid=source.procedureCid;
             result.readOnly=true;
             return result;
         }finally{state.allocationMode(originalMode);}
