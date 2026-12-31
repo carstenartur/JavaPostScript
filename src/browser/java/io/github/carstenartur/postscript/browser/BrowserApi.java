@@ -6,6 +6,7 @@ import io.github.carstenartur.document.DocumentJob;
 import io.github.carstenartur.postscript.Interpreter.MaskSampling;
 import org.teavm.jso.JSExport;
 import io.github.carstenartur.postscript.Interpreter;
+import io.github.carstenartur.postscript.LanguageLevel;
 import io.github.carstenartur.document.raster.RasterPage;
 
 /** Same core as the JVM; browser adapter has no filesystem or desktop codec capabilities. */
@@ -651,6 +652,12 @@ public final class BrowserApi {
 
     @JSExport
     public static String renderSvg(String source,int budget,double x,double y,double width,double height,String fonts,int grid,String samples,boolean nearestMask){
+        return renderSvgAtLevel(source,budget,x,y,width,height,fonts,grid,samples,nearestMask,0);
+    }
+
+    @JSExport
+    public static String renderSvgAtLevel(String source,int budget,double x,double y,double width,double height,
+                                          String fonts,int grid,String samples,boolean nearestMask,int level){
         if(budget<=0||budget>1_000_000||source.length()>1_000_000||width>20000||height>20000)
             throw new IllegalArgumentException("browser limits");
         io.github.carstenartur.postscript.CmykColorTransform transform=null;
@@ -661,7 +668,9 @@ public final class BrowserApi {
             for(int i=0;i<data.length;i++)data[i]=(byte)samples.charAt(i);
             transform=new io.github.carstenartur.postscript.SampledCmykTransform(grid,data);
         }
-        return PortableSvg.render(source,budget,x,y,width,height,fontMap(fonts),transform,nearestMask?MaskSampling.NEAREST:MaskSampling.HONOR_HINT);
+        return PortableSvg.render(source,budget,x,y,width,height,fontMap(fonts),transform,
+                nearestMask?MaskSampling.NEAREST:MaskSampling.HONOR_HINT,
+                level==0?LanguageLevel.COMPATIBILITY:LanguageLevel.of(level));
     }
 
     private static io.github.carstenartur.document.MemoryBudget rasterMemory=

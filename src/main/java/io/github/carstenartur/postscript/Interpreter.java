@@ -109,7 +109,9 @@ public final class Interpreter {
     public static final class Program {
         private final Instructions body;
         private final int tokenCount;
-        private Program(List<Object> body,int tokenCount) {
+        private final LanguageLevel level;
+        private Program(List<Object> body,int tokenCount,LanguageLevel level) {
+            this.level=level;
             this.body=new Instructions(body);this.tokenCount=tokenCount;
         }
     }
@@ -158,6 +160,7 @@ public final class Interpreter {
             if(commands!=null)commands.invalidate(key);
             return super.remove(key);
         }
+        boolean fixedCapacity;
         final int declaredCapacity;
         Dictionary(){super();declaredCapacity=0;}
         Dictionary(int expectedSize){super(Math.min(4096,(int)Math.ceil(expectedSize/0.75)));declaredCapacity=expectedSize;}
@@ -176,6 +179,7 @@ public final class Interpreter {
     /** Controls only the fate of page marks after copypage (PLRM §8.2). */
     public enum CopyPageMode { RETAIN_LEVEL_1_2, ERASE_LEVEL_3 }
     private final CopyPageMode copyPageMode;
+    private final LanguageLevel languageLevel;
     private final ClipPathResolver clipResolver;
     private final RasterDevice rasterDevice;
     /** Transform between retained page points and a top-down raster. The optional
@@ -218,11 +222,13 @@ public final class Interpreter {
                        DctDecoder dctDecoder,CmykColorTransform cmykTransform,VirtualFileSystem fileSystem,
                        ClipPathResolver clipResolver,MaskSampling maskSampling,RasterDevice rasterDevice){
         this(limit,fontMetrics,maxSourceChars,maxImageSamples,maxImagePixels,dctDecoder,cmykTransform,
-                fileSystem==null?null:fileSystem.store(),clipResolver,maskSampling,rasterDevice,CopyPageMode.RETAIN_LEVEL_1_2);
+                fileSystem==null?null:fileSystem.store(),clipResolver,maskSampling,rasterDevice,CopyPageMode.RETAIN_LEVEL_1_2,LanguageLevel.COMPATIBILITY);
     }
     private Interpreter(int limit,FontMetricsProvider fontMetrics,int maxSourceChars,int maxImageSamples,int maxImagePixels,
                         DctDecoder dctDecoder,CmykColorTransform cmykTransform,VirtualFileSystem.Store fileSystem,
-                        ClipPathResolver clipResolver,MaskSampling maskSampling,RasterDevice rasterDevice,CopyPageMode copyPageMode){
+                        ClipPathResolver clipResolver,MaskSampling maskSampling,RasterDevice rasterDevice,
+                        CopyPageMode copyPageMode,LanguageLevel languageLevel){
+        this.languageLevel=Objects.requireNonNull(languageLevel);
         this.copyPageMode=Objects.requireNonNull(copyPageMode);
         this.rasterDevice=rasterDevice;
         this.maskSampling=Objects.requireNonNull(maskSampling);
@@ -238,7 +244,16 @@ public final class Interpreter {
      */
     public Interpreter withCopyPageMode(CopyPageMode mode){
         return new Interpreter(limit,fontMetrics,maxSourceChars,maxImageSamples,maxImagePixels,dctDecoder,
-                cmykTransform,fileSystem,clipResolver,maskSampling,rasterDevice,mode);
+                cmykTransform,fileSystem,clipResolver,maskSampling,rasterDevice,mode,languageLevel);
+    }
+
+    public LanguageLevel languageLevel(){return languageLevel;}
+
+    /** Select a profile and its standard copypage policy without sharing job state. */
+    public Interpreter withLanguageLevel(LanguageLevel level){
+        var policy=level==LanguageLevel.LEVEL_3?CopyPageMode.ERASE_LEVEL_3:CopyPageMode.RETAIN_LEVEL_1_2;
+        return new Interpreter(limit,fontMetrics,maxSourceChars,maxImageSamples,maxImagePixels,dctDecoder,
+                cmykTransform,fileSystem,clipResolver,maskSampling,rasterDevice,policy,level);
     }
     public List<Double> execute(String source) {
         return executeObjects(source).stream().map(Interpreter::number).toList();
@@ -258,14 +273,14 @@ public final class Interpreter {
     public List<GraphicsModel.Page> renderPages(String source) {return renderPages(compile(source));}
     public List<GraphicsModel.Page> renderPages(Program program) {return evaluate(program).graphics.pages();}
     public Program compile(String source) {
-        var tokens = Lexer.scan(source,limit,maxSourceChars);
+        var tokens = Lexer.scan(source,limit,maxSourceChars,languageLevel);
         var frames = new ArrayDeque<List<Object>>();
         frames.push(new ArrayList<>());
         for (var token : tokens) {
             parseToken(frames,token);
         }
         if (frames.size() != 1) throw error("syntaxerror: unclosed procedure");
-        return new Program(frames.pop(),tokens.size());
+        return new Program(frames.pop(),tokens.size(),languageLevel);
     }
     private record ImmediateName(String text){}
     private static void parseToken(ArrayDeque<List<Object>> frames,Lexer.Token token) {
@@ -574,7 +589,7 @@ public final class Interpreter {
         frames.push(new ArrayList<>());
         var debug=state.debug;
         var offsets=debug==null?null:new ArrayDeque<List<Integer>>();
-        for(Lexer.Token token;state.input==cursor&&(token=cursor.next(state.objectFormat!=0))!=null;) {
+        for(Lexer.Token token;state.input==cursor&&(token=cursor.next(state.objectFormat!=0,languageLevel))!=null;) {
             Object item;
             if(debug!=null){
                 int offset=debug.source==cursor?token.offset():-1;
@@ -589,7 +604,7 @@ public final class Interpreter {
             else if(frames.size()==1&&token.kind()==Lexer.Kind.NUMBER)
                 item=PsNumbers.literal(token.text(),finite(PsNumbers.parse(token.text())));
             else{
-                parseToken(frames,token);
+                state.readToken(cursor,frames,token);
                 if(debug!=null && token.kind()==Lexer.Kind.DELIMITER && token.text().equals("}"))
                     debug.positions.put((Procedure)frames.peek().getLast(),offsets.pop());
                 if(frames.size()!=1||frames.peek().isEmpty())continue;
@@ -608,6 +623,7 @@ public final class Interpreter {
     }
     private State evaluate(Program program) {
         Objects.requireNonNull(program);
+        if(program.level!=languageLevel)throw error("compiled program has a different language profile");
         if(program.tokenCount>limit) throw error("token limit");
         var state = new State();
         try {try{state.run(program.body,0,null);}catch(QuitSignal ignored){/* isolated job ended */}state.finishIo();}finally{state.closeFilters();}
@@ -764,6 +780,7 @@ public final class Interpreter {
             if(depth>=maxExecStack)throw error("limitcheck: executable string");
             readable(source);if(source.length()>remaining)throw error("execution limit");
             remaining-=source.length();var previous=input;input=new Lexer.Cursor(source.toString(),limit,maxSourceChars);
+            if(languageLevel==LanguageLevel.LEVEL_1)input.literalsFrom(source);
             try{executeCursor(this,input,depth+1);}finally{input=previous;}
         }
         final Dictionary binaryNames=new Dictionary();
@@ -772,7 +789,7 @@ public final class Interpreter {
             if(!(name instanceof Name n))throw error("undefined: binary user name");
             return n.text();
         }
-        int objectFormat=2;
+        int objectFormat=languageLevel==LanguageLevel.LEVEL_1?0:2;
         Object binaryValue(String bytes){
             if(objectFormat==0)throw BinaryTokens.syntax();
             int type=bytes.charAt(0);
@@ -925,10 +942,17 @@ public final class Interpreter {
             var value=user.get("UserObjects");if(value==null)return List.of();
             if(!(value instanceof List<?> array))throw error("typecheck");readable(array);return array;
         }
+        private void readToken(Lexer.Cursor cursor,ArrayDeque<List<Object>> frames,Lexer.Token token){
+            var original=cursor.literalSource(token);
+            if(original==null){parseToken(frames,token);return;}
+            var view=stringView(original,token.offset()+1,token.text().length());
+            executableStrings.remove(view);
+            frames.peek().add(view);
+        }
         Object tokenObject(Lexer.Cursor cursor,int depth){
             var frames=new ArrayDeque<List<Object>>();frames.push(new ArrayList<>());
-            for(Lexer.Token token;(token=cursor.next(objectFormat!=0))!=null;){
-                tick();parseToken(frames,token);
+            for(Lexer.Token token;(token=cursor.next(objectFormat!=0,languageLevel))!=null;){
+                tick();readToken(cursor,frames,token);
                 if(frames.size()==1&&!frames.peek().isEmpty()){
                     cursor.consumeTokenSeparator();Object item=frames.peek().getFirst();
                     return materializeObject(item,depth+1);
@@ -1135,6 +1159,7 @@ public final class Interpreter {
         void filter(){
             if(!(pop() instanceof Name name))throw error("typecheck");
             Object source=pop();
+            if(!languageLevel.resource("Filter",name.text()))throw error("undefined");
             if(EncodeFilter.supports(name.text())){encodingFilter(name.text(),source);return;}
             boolean closeSource=false;
             if(source instanceof Dictionary parameters){
@@ -1314,7 +1339,7 @@ public final class Interpreter {
             return d;
         }
 
-        private static final Set<String> CATCHABLE=Set.of("typecheck","rangecheck","stackunderflow","stackoverflow","undefined","undefinedresult","invalidaccess","invalidrestore","invalidfont","invalidexit","nocurrentpoint","unmatchedmark","syntaxerror","ioerror","undefinedfilename","invalidfileaccess","undefinedresource","dictstackunderflow","dictstackoverflow");
+        private static final Set<String> CATCHABLE=Set.of("dictfull","typecheck","rangecheck","stackunderflow","stackoverflow","undefined","undefinedresult","invalidaccess","invalidrestore","invalidfont","invalidexit","nocurrentpoint","unmatchedmark","syntaxerror","ioerror","undefinedfilename","invalidfileaccess","undefinedresource","dictstackunderflow","dictstackoverflow");
         // A handler can be obtained from errordict, saved and invoked by a replacement.
         // Keep its identity separate from the revision of the dictionary holding it.
         private static final class HandlerDictionary extends Dictionary {
@@ -1742,7 +1767,7 @@ public final class Interpreter {
             if(rasterDevice!=null)graphics.rasterDevice(rasterDevice);
             for(var entry:Opcode.BY_NAME.entrySet())if(!entry.getValue().cidOperator())system.put(entry.getKey(),entry.getValue());
             system.put("true",Boolean.TRUE);system.put("false",Boolean.FALSE);system.put("null",NullValue.INSTANCE);
-            system.put("languagelevel",3.0);
+            system.put("languagelevel",(double)languageLevel.number());
             system.put("product","JavaPostScript");
             system.put("revision",0.0);
             var numericVersion=new PsString(3);
@@ -1781,10 +1806,13 @@ public final class Interpreter {
             readOnlyObjects.add(startProcedure);system.put("start",startProcedure);
             system.put("systemdict",system);system.put("globaldict",global);system.put("shareddict",global);
             system.put("userdict",user);
+            if(languageLevel!=LanguageLevel.COMPATIBILITY)system.keySet().removeIf(name->!languageLevel.exposes(name));
             system.readOnly=true;
             global.commands=commands;
             user.commands=commands;
-            dictionaries.add(system);dictionaries.add(global);dictionaries.add(user);
+            dictionaries.add(system);
+            if(languageLevel!=LanguageLevel.LEVEL_1)dictionaries.add(global);
+            dictionaries.add(user);
         }
         Dictionary containing(String name) {
             for(int i=dictionaries.size()-1;i>=0;i--) {
@@ -1800,7 +1828,7 @@ public final class Interpreter {
             return parameterInt(value,1,100);
         }
         Object lookup(String name) {
-            if(dictionaries.size()==3){
+            if(languageLevel!=LanguageLevel.LEVEL_1&&dictionaries.size()==3){
                 Object value=user.isEmpty()?null:user.get(name);
                 if(value!=null)return value;
                 value=global.isEmpty()?null:global.get(name);
@@ -2026,7 +2054,13 @@ public final class Interpreter {
             }
             return new Name(key);
         }
-        void putDictionary(Dictionary target,String key,Object value){writable(target);checkGlobalReference(target,value);invalidateFontDictionary(target);if(globalObject(target)) target.put(key,value);else mutations.put(target,key,value);}
+        void putDictionary(Dictionary target,String key,Object value){
+            writable(target);
+            if(target.fixedCapacity&&target.size()>=target.declaredCapacity&&!target.containsKey(key))throw error("dictfull");
+            checkGlobalReference(target,value);
+            invalidateFontDictionary(target);
+            if(globalObject(target))target.put(key,value);else mutations.put(target,key,value);
+        }
         void removeDictionary(Dictionary target,String key){writable(target);invalidateFontDictionary(target);if(globalObject(target)) target.remove(key);else mutations.remove(target,key);}
         private final class GState {
             GraphicsState.Saved saved;Dictionary font;
@@ -2116,7 +2150,7 @@ public final class Interpreter {
                 else push(value);
                 return;
             }
-            if(command.opcode()==Opcode.UNKNOWN||command.opcode().cidOperator()){
+            if(command.opcode()==Opcode.UNKNOWN||command.opcode().cidOperator()||!languageLevel.exposes(name)){
                 if(!handlingError&&(stoppedDepth>0||errorHandlers.custom("undefined"))){languageError("undefined",command,depth);return;}
                 throw error("undefined: "+name);
             }
@@ -2214,7 +2248,9 @@ public final class Interpreter {
         }
         void rasterImage(RasterImage.Format format,int depth){
             Object source=pop();
-            if(source instanceof Dictionary dictionary){dictionaryImage(dictionary,format==RasterImage.Format.MASK8,depth);return;}
+            if(source instanceof Dictionary dictionary){
+                if(languageLevel==LanguageLevel.LEVEL_1)throw error("typecheck");
+                dictionaryImage(dictionary,format==RasterImage.Format.MASK8,depth);return;}
             var m=matrix(pop());
             boolean mask=format==RasterImage.Format.MASK8;
             boolean polarity=!mask||bool(pop());
@@ -2244,6 +2280,7 @@ public final class Interpreter {
         void dictionaryImage(Dictionary dictionary,boolean mask,int depth){
             readable(dictionary);
             int type=integer(dictionary.get("ImageType"));
+            if(languageLevel==LanguageLevel.LEVEL_2&&type!=1)throw error("rangecheck");
             Dictionary stencil=null;int interleave=0;
             if(type==3&&!mask){
                 interleave=parameterInt(dictionary.get("InterleaveType"),1,3);
@@ -3719,6 +3756,7 @@ public final class Interpreter {
         }
         ColorDefinition customColor(List<?> a){
             String type=colorName(a.getFirst());
+            if(!languageLevel.resource("ColorSpaceFamily",type))throw error("rangecheck");
             if(type.equals("Indexed")){
                 if(a.size()!=4)throw error("rangecheck");String alt=deviceName(a.get(1));int n=colorComponents(alt),high=parameterInt(a.get(2),0,4095);
                 var lookup=indexedPalette(a.get(3),high,n);
@@ -4027,7 +4065,15 @@ public final class Interpreter {
                             push(values.size()==proc.body.size()?proc:executableView(proc,proc.sharedCells().subList(0,values.size())));
                         }
                         else if(target instanceof List<?> to&&source instanceof List<?> from){if(from.size()>to.size())throw error("rangecheck");var values=new ArrayList<>(from);for(int i=0;i<values.size();i++){tick();setArray(to,i,values.get(i));}push(values.size()==to.size()?to:arrayView(to,0,values.size()));}
-                        else if(target instanceof Dictionary to&&source instanceof Dictionary from){for(var entry:from.entrySet()){tick();putDictionary(to,entry.getKey(),entry.getValue());}push(to);}
+                        else if(target instanceof Dictionary to&&source instanceof Dictionary from){
+                            if(languageLevel==LanguageLevel.LEVEL_1){
+                                if(!to.isEmpty())throw error("rangecheck");
+                                if(to.maximumLength()<from.size())throw error("dictfull");
+                            }
+                            for(var entry:from.entrySet()){tick();putDictionary(to,entry.getKey(),entry.getValue());}
+                            if(languageLevel==LanguageLevel.LEVEL_1&&!isWritable(from))makeReadonly(to);
+                            push(to);
+                        }
                         else if(target instanceof PsString to){
                             String value=textOperand(source);
                             writeText(to,0,value);
@@ -4084,7 +4130,7 @@ public final class Interpreter {
                     double n;
                     if(value instanceof String||value instanceof PsString) {
                         var scanner=new Lexer.Cursor(textOperand(value),limit,maxSourceChars);
-                        var token=scanner.next(objectFormat!=0);
+                        var token=scanner.next(objectFormat!=0,languageLevel);
                         if(token==null||token.kind()!=Lexer.Kind.NUMBER)throw error("typecheck");
                         n=PsNumbers.parse(token.text());
                     } else n=number(value);
@@ -4162,6 +4208,7 @@ public final class Interpreter {
                 default -> throw new AssertionError(opcode);
             }
         }
+        private int baseDictionaryCount(){return languageLevel==LanguageLevel.LEVEL_1?2:3;}
         private void dictionaryOperator(Opcode opcode){
             switch(opcode){
                 case DEF -> {
@@ -4172,7 +4219,9 @@ public final class Interpreter {
                 }
                 case DICT -> {
                     int capacity=size(pop());
-                    push(allocated(new Dictionary(capacity)));
+                    var result=allocated(new Dictionary(capacity));
+                    result.fixedCapacity=languageLevel==LanguageLevel.LEVEL_1;
+                    push(result);
                 }
                 case BEGIN -> {
                     if (!(pop() instanceof Dictionary d)) throw error("typecheck");
@@ -4180,7 +4229,7 @@ public final class Interpreter {
                     readable(d);enter(d);
                 }
                 case END -> {
-                    if (dictionaries.size() == 3) throw error("dictstackunderflow");
+                    if (dictionaries.size() == baseDictionaryCount()) throw error("dictstackunderflow");
                     leave();
                 }
                 case COUNTDICTSTACK -> push((double)dictionaries.size());
@@ -4205,7 +4254,7 @@ public final class Interpreter {
                     }
                 }
                 case CLEARDICTSTACK -> {
-                    for(int n=dictionaries.size()-3;n>0;n--){tick();leave();}
+                    for(int n=dictionaries.size()-baseDictionaryCount();n>0;n--){tick();leave();}
                 }
                 case CURRENTDICT -> push(dictionaries.getLast());
                 default -> throw new AssertionError(opcode);
@@ -4243,6 +4292,10 @@ public final class Interpreter {
                     Object value=pop(),key=pop();
                     if(!(value instanceof Dictionary font))throw error("typecheck");
                     if(!font.containsKey("FontType")||!font.containsKey("FontMatrix"))throw error("invalidfont");
+                    if(languageLevel==LanguageLevel.LEVEL_1||languageLevel==LanguageLevel.LEVEL_2){
+                        int type=integer(font.get("FontType"));
+                        if(type!=1&&type!=3&&!(languageLevel==LanguageLevel.LEVEL_2&&type==0))throw error("invalidfont");
+                    }
                     if(key instanceof Dictionary dictionary){
                         if(globalObject(font)){
                             checkGlobalReference(globalFonts,dictionary);
@@ -4353,7 +4406,7 @@ public final class Interpreter {
                 case PRODUCT -> push(system.get("product"));
                 case VERSION -> push(system.get("version"));
                 case REVISION,SERIALNUMBER -> push(0.0);
-                case LANGUAGELEVEL -> push(3.0);
+                case LANGUAGELEVEL -> push((double)languageLevel.number());
                 case REALTIME,USERTIME -> push((double)java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime()-started));
                 case STARTJOB -> {Object password=pop();if(!(password instanceof String||password instanceof PsString||password instanceof Double))throw error("typecheck");bool(pop());push(false);}
                 case ECHO -> echo=bool(pop());
@@ -4411,10 +4464,15 @@ public final class Interpreter {
             }
         }
         private Set<String> builtInResources(String category){
-            return category.equals("Font")?STANDARD_FONTS:ResourceCapabilities.named(category,dctDecoder);
+            if(category.equals("Font"))return STANDARD_FONTS;
+            var keys=ResourceCapabilities.named(category,dctDecoder);
+            if(languageLevel!=LanguageLevel.LEVEL_2)return keys;
+            var result=new HashSet<>(keys);
+            result.removeIf(key->!languageLevel.resource(category,key));
+            return result;
         }
         private void resourceLookup(Opcode op,String category,Object key){
-            var types=ResourceCapabilities.types(category);
+            var types=languageLevel.types(category);
             boolean supported;
             Object instance=key;
             if(types!=null){
@@ -4441,7 +4499,7 @@ public final class Interpreter {
             Object scratch=pop();var proc=procedure(pop());String pattern=textOperand(pop());
             if(!(scratch instanceof PsString str))throw error("typecheck");
             writable(str);
-            var types=ResourceCapabilities.types(category);
+            var types=languageLevel.types(category);
             if(types!=null){
                 if(pattern.equals("*"))looping(()->{
                     for(int type:types){tick();push((double)type);runProcedure(proc,depth+1);}
@@ -4469,6 +4527,7 @@ public final class Interpreter {
         }
         private void resourceOperator(Opcode opcode,int depth){
             String cat=resourceName(pop());
+            if(!languageLevel.category(cat))throw error("undefined");
             if(opcode==Opcode.RESOURCEFORALL){enumerateResources(cat,depth);return;}
             if(ResourceCapabilities.implicit(cat)){
                 if(opcode==Opcode.DEFINERESOURCE||opcode==Opcode.UNDEFINERESOURCE)throw error("invalidaccess");
@@ -4495,6 +4554,7 @@ public final class Interpreter {
                     String key=resourceName(pop());
                     var d=resourceCategory(cat,key);
                     if(d!=null){push(d.get(key));break;}
+                    if(!languageLevel.resource(cat,key))throw error("undefinedresource");
                     if(cat.equals("Encoding")&&builtInResources(cat).contains(key)){push(system.get(key));break;}
                     if(cat.equals("CMap")&&(key.equals("Identity-H")||key.equals("Identity-V"))){push(cmapResource(key));break;}
                     if(cat.equals("ColorRendering")&&key.equals("DefaultColorRendering")){var crd=new Dictionary();crd.put("ColorRenderingType",1d);crd.readOnly=true;push(crd);break;}
@@ -4630,7 +4690,10 @@ public final class Interpreter {
                     if(source instanceof VirtualFile v)cursor=v.cursor();
                     else if(source instanceof DecodeFilter f)cursor=filterCursors.computeIfAbsent(f,k->new Lexer.Cursor(k::readByte,limit,maxSourceChars));
                     else if(source instanceof Lexer.Cursor c&&c==input)cursor=c;
-                    else {string=textOperand(source);cursor=new Lexer.Cursor(string,limit,maxSourceChars);}
+                    else {
+                        string=textOperand(source);cursor=new Lexer.Cursor(string,limit,maxSourceChars);
+                        if(languageLevel==LanguageLevel.LEVEL_1&&source instanceof PsString bytes)cursor.literalsFrom(bytes);
+                    }
                     Object item=tokenObject(cursor,depth);
                     if(item==null)push(false);
                     else {if(string!=null)push(stringPart(source,cursor.position(),string.length()-cursor.position()));push(item);push(true);}
@@ -5218,6 +5281,7 @@ public final class Interpreter {
                     if(!(pop() instanceof Dictionary source)) throw error("typecheck");
                     readable(source);
                     if(number(source.get("PatternType"))==2){
+                        if(languageLevel==LanguageLevel.LEVEL_2)throw error("rangecheck");
                         if(!(source.get("Shading") instanceof Dictionary))throw error("typecheck");
                     }else{
                         if(number(source.get("PatternType"))!=1) throw error("rangecheck");

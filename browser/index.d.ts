@@ -1,5 +1,7 @@
 export {createEpsConverter, standardLatinFonts} from './eps.js';
 export interface RenderOptions {
+  /** Omit to keep the compatibility profile with extensions. */
+  languageLevel?: 1 | 2 | 3;
   width: number;
   height: number;
   x?: number;
