@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: MIT
+"""Compile the same interpreter for Java 21 with the portable RGB path."""
+from pathlib import Path
+import shutil
+import subprocess
+import xml.etree.ElementTree as ET
+
+root = ET.parse('pom.xml')
+version = root.findtext('{*}properties/{*}document.version')
+adapter = Path('java-postscript-imageio/src/main')
+target = Path('fiji/target')
+if target.exists():
+    shutil.rmtree(target)
+src = target / 'sources'
+for folder in [Path('src/main/java'), adapter / 'java', Path('fiji/java')]:
+    shutil.copytree(folder, src, dirs_exist_ok=True)
+shutil.copyfile('fiji/VectorRgb.java', src / 'io/github/carstenartur/postscript/render/VectorRgb.java')
+resources = target / 'resources'
+(resources / 'META-INF').mkdir(parents=True)
+shutil.copyfile('LICENSE', resources / 'META-INF/LICENSE')
+# Deliberately omit the automatic ImageIO service descriptor.
+menu = (adapter / 'resources/plugins.config').read_text(encoding='utf-8')
+menu += 'File>Import, "Isolated PostScript or EPS...", io.github.carstenartur.postscript.imageio.IsolatedImporter\n'
+(resources / 'plugins.config').write_text(menu.replace('io.github.carstenartur.', 'jpsfiji.'), encoding='utf-8')
+subprocess.run(['mvn','-B','-ntp','-f','fiji/pom.xml','-Ddocument.version=' + version,'package'], check=True)

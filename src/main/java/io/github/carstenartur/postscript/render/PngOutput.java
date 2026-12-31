@@ -100,7 +100,8 @@ public final class PngOutput {
         int at=0;
         byte[] compressed=new byte[32768];
         var raster=image.getRaster();
-        try(var deflater=new Deflater(Deflater.BEST_SPEED)){
+        var deflater=new Deflater(Deflater.BEST_SPEED);
+        try{
             int used=0;
             for(int y=0;y<height;y++){
                 for(int x=0;x<width;){
@@ -129,7 +130,7 @@ public final class PngOutput {
                 }
             }
             if(used>0)RasterPng.chunk(out,"IDAT",compressed,used);
-        }
+        } finally { deflater.end(); }
         RasterPng.chunk(out,"IEND",new byte[0]);
     }
     static void pack(int[] pixels,int count,byte[] rgba,int at){

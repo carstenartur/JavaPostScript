@@ -8,14 +8,14 @@ on:
         default: false
   push:
     branches: [main]
-    paths: ['demo/**', '.github/workflows/pages.yml', 'browser/package*.json', 'src/browser/**', 'src/main/java/**', 'pom.xml']
+    paths: ['fiji/**', 'java-postscript-imageio/**', 'demo/**', '.github/workflows/pages.yml', 'browser/package*.json', 'src/browser/**', 'src/main/java/**', 'pom.xml']
   pull_request:
-    paths: ['demo/**', '.github/workflows/pages.yml', 'browser/package*.json', 'src/browser/**', 'src/main/java/**', 'pom.xml']
+    paths: ['fiji/**', 'java-postscript-imageio/**', 'demo/**', '.github/workflows/pages.yml', 'browser/package*.json', 'src/browser/**', 'src/main/java/**', 'pom.xml']
 permissions: {}
 jobs:
   preview:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 20
     permissions:
       contents: read
     steps:
@@ -52,6 +52,21 @@ jobs:
         run: |
           browser/node_modules/.bin/playwright install --with-deps webkit
           node demo/check-site.mjs https://carstenartur.github.io/JavaPostScript/ "$BASE_SHA" --webkit-only
+      - name: Fetch pinned Fiji for the updater and ImageJ2 checks
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL -o fiji.zip https://downloads.imagej.net/fiji/archive/latest/20261112-1517/fiji-latest-linux64-jdk.zip
+          echo 'fb3a5206ee94434907dea34b88b84f174de08ce25b3038c7a999bc554edcda15  fiji.zip' | sha256sum --check
+          unzip -q fiji.zip 'Fiji/jars/*' 'Fiji/db.xml.gz'
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install through Fiji and test the menus, measurements and isolated worker
+        run: |
+          python3 fiji/build.py
+          python3 fiji/previous.py demo/site/fiji/postscript
+          xvfb-run -a bash fiji/check.sh "$RUNNER_TEMP/Fiji" demo/site/fiji/postscript --docker
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         if: github.ref == 'refs/heads/main'
         with:

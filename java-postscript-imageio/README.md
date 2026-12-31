@@ -100,6 +100,10 @@ and TIFF images in memory under the project's MIT license.
 
 ## ImageJ 1.x and Fiji
 
+For Fiji use the [Java 21 update site and examples](../fiji/README.md).
+The separate Java 25 JAR below registers a global ImageIO provider.
+Install only one version and only use the standalone JAR with trusted input.
+
 The [desktop integration run](https://github.com/carstenartur/JavaPostScript/actions/runs/52285062456/job/161694389514)
 loaded the plugin in Fiji with ImageJ2 2.18.0 and the ImageJ 1.54p legacy
 UI on Java 25. It checked the stack, page selection, pixels and calibration.
@@ -110,7 +114,7 @@ UI on Java 25. It checked the stack, page selection, pixels and calibration.
    or Fiji installation. Keep the underscore for plugin discovery.
    Start the application with JDK 25. Check the actual running Java version
    if the launcher uses a bundled runtime. Fiji needs its ImageJ 1.x
-   compatibility layer. The plugin leaves the normal File > Open route alone.
+   compatibility layer. ImageIO clients may discover this provider automatically.
 3. Choose **File > Import > Trusted PostScript or EPS...**. Set a resolution
    from 1 to 1200 dpi and a page number. Leave **Page** at zero for the
    whole stack. Positive page numbers start at one. Selecting one page
