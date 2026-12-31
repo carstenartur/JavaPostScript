@@ -2838,3 +2838,28 @@ pageops.setpagedevice.bad-margin	2,3	negative	{ << /Margins [1 false] >> setpage
 pageops.setpagedevice.access	2,3	negative	{ 0 dict noaccess setpagedevice } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
 pageops.setpagedevice.dict	2,3	negative	{ 4 setpagedevice } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
 pageops.setpagedevice.empty	2,3	negative	{ setpagedevice } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+execution.bind.nested	1,2,3	positive	{{add}} bind dup wcheck exch 0 get dup wcheck not exch 0 get /add load eq and and
+execution.bind.alias	1,2,3	positive	/child {add} def [/child load] cvx bind 0 get wcheck not /child load wcheck and /child load 0 get /add load eq and
+execution.bind.literal	1,2,3	positive	[/sub cvx] bind dup xcheck not exch 0 get /sub load eq and
+execution.bind.readonly	1,2,3	positive	{add} readonly bind 0 get type /nametype eq
+execution.bind.lookup	1,2,3	positive	/foo {pop} def {foo bar /add} bind dup 0 get type /nametype eq exch dup 1 get /bar eq exch 2 get xcheck not and and
+execution.bind.undo	1,2,3	positive	/p {{add}} def save /p load bind pop restore /p load 0 get dup wcheck exch 0 get type /nametype eq and
+execution.bind.packed	2,3	positive	true setpacking {mul} bind 0 get /mul load eq
+execution.bind.type	1,2,3	negative	{ 42 bind } stopped { clear $error /errorname get /typecheck eq $error /command get /bind load eq and } { false } ifelse
+execution.countexecstack.balance	1,2,3	positive	countexecstack {countexecstack pop} exec countexecstack eq
+execution.countexecstack.unwind	1,2,3	positive	countexecstack {{stop} exec} stopped pop countexecstack eq
+execution.execstack.depth	1,2,3	positive	{ countexecstack 256 array execstack length eq } exec
+execution.execstack.interval	1,2,3	positive	{ /a 256 array def a execstack dup length 0 gt exch 0 42 put a 0 get 42 eq and } exec
+execution.execstack.executable	1,2,3	positive	{ 256 array cvx execstack xcheck } exec
+execution.execstack.short	1,2,3	negative	{ 0 array execstack } stopped { clear $error /errorname get /rangecheck eq $error /command get /execstack load eq and } { false } ifelse
+execution.execstack.readonly	1,2,3	negative	{ 256 array readonly execstack } stopped { clear $error /errorname get /invalidaccess eq $error /command get /execstack load eq and } { false } ifelse
+execution.execstack.type	1,2,3	negative	{ 1 execstack } stopped { clear $error /errorname get /typecheck eq $error /command get /execstack load eq and } { false } ifelse
+execution.eq.names	1,2,3	positive	/ABC (ABC) eq /ABC /ABC cvx eq and (ABC) cvx (ABC) eq and
+execution.eq.numeric	1,2,3	positive	3 3.0 eq 0 -0.0 eq and true 1 eq not and
+execution.eq.alias	1,2,3	positive	[1 2] dup cvx readonly eq (abc) <616263> eq and
+execution.eq.bytes	1,2,3	positive	<00ff> <00ff> eq <00ff> <0000> eq not and
+execution.eq.access	1,2,3	negative	{ (x) noaccess /x eq } stopped { clear $error /errorname get /invalidaccess eq $error /command get /eq load eq and } { false } ifelse
+execution.ne.identity	1,2,3	positive	[1] [1] ne 1 dict 1 dict ne and {pop} {pop} ne and
+execution.ne.interval	1,2,3	positive	/a [1 2 3] def a 0 2 getinterval a 1 2 getinterval ne a a readonly ne not and
+execution.ne.length	1,2,3	positive	(abc) (abcd) ne /xy (xy) ne not and
+execution.ne.access	1,2,3	negative	{ (x) (y) noaccess ne } stopped { clear $error /errorname get /invalidaccess eq $error /command get /ne load eq and } { false } ifelse

@@ -343,3 +343,8 @@ Install, BeginPage, EndPage and policy callbacks. Graphics and VM restores
 delegate device transitions to this same controller. Immutable `PageDevice`
 values include margins and the declared imaging box. `GraphicsState`
 converts device margins to points when constructing the default matrix.
+
+`ExecutionOperators` binds live procedure cells through the VM mutation
+layer and shares destination validation between dictstack and execstack.
+`ComparisonOperators` handles object equality, byte ordering and logical
+operations in the shared Java core.

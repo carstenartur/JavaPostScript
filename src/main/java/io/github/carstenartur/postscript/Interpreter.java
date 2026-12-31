@@ -24,7 +24,7 @@ public final class Interpreter {
         private Instructions instructions;
         private boolean packed;
         private long compiledRevision;
-        private PsArray sharedCells(){
+        PsArray sharedCells(){
             if(!(body instanceof PsArray))body=new PsArray(body.toArray());
             return (PsArray)body;
         }
@@ -755,6 +755,8 @@ public final class Interpreter {
         final ObjectOperators objects=new ObjectOperators(this,Interpreter.this);
         final ParameterOperators parameters=new ParameterOperators(this,Interpreter.this);
         final PageOperators pages=new PageOperators(this,Interpreter.this);
+        final ComparisonOperators comparisons=new ComparisonOperators(this);
+        final ExecutionOperators executionOperators=new ExecutionOperators(this);
         final VmOperators vmOperators=new VmOperators(this,Interpreter.this);
         final UserPathOperators userPaths=new UserPathOperators(this,Interpreter.this);
         final GraphicsStateOperators snapshots=new GraphicsStateOperators(this,Interpreter.this);
@@ -1756,39 +1758,6 @@ public final class Interpreter {
             if(globalObject(p))p.sharedCells().set(index,item);
             else mutations.set(p.sharedCells(),index,item);
         }
-        Procedure bind(Procedure p,int depth,Set<Procedure> seen) {
-            if(seen!=null&&!seen.add(p))return p;
-            if(!isWritable(p)&&(!p.packed||noAccessObjects.contains(p)||executeOnlyObjects.contains(p)))return p;
-            if(depth>=128)throw error("execution nesting limit");
-            // Flat aliases are common in EPS prologues. Only nested procedures
-            // need cycle detection. Keep writes after the scan for VM rollback.
-            Object[] replacements=null;
-            int size=p.body.size();
-            for(int i=0;i<size;i++){
-                tick();
-                Object item=p.body.get(i);
-                if(replacements!=null)replacements[i]=item;
-                if(item instanceof Command c&&lookup(c.text()) instanceof Opcode op){
-                    if(size==1){
-                        writeProcedure(p,0,op);
-                        return p;
-                    }
-                    if(replacements==null)replacements=p.body.toArray();
-                    replacements[i]=op;
-                }else if(item instanceof Procedure nested){
-                    if(seen==null){
-                        seen=Collections.newSetFromMap(new IdentityHashMap<>());
-                        seen.add(p);
-                    }
-                    // Nested views can alias the enclosing array.
-                    if(replacements==null)replacements=p.body.toArray();
-                    bind(nested,depth+1,seen);
-                }
-            }
-            if(replacements!=null)for(int i=0;i<size;i++)
-                if(replacements[i]!=p.body.get(i))writeProcedure(p,i,replacements[i]);
-            return p;
-        }
         // PLRM §§3.3 and 4.3.3. A matrix is a six-element array. Treat
         // executable arrays as data and require access through this reference.
         GraphicsModel.Matrix matrix(Object value) {
@@ -2087,8 +2056,9 @@ public final class Interpreter {
                 case DUP, COUNT, INDEX, COPY, ROLL, EXCH, POP, CLEAR, MARK, ARRAY_OPEN, COUNTTOMARK,
                         CLEARTOMARK, NULL, TRUE, FALSE -> operandOperator(opcode);
                 case CVN, CVS, CVRS, CVI, CVR, TYPE -> conversionOperator(opcode,depth);
-                case EQ, NE, LE, GE, LT, GT, AND, OR, XOR, NOT, BITSHIFT -> comparisonOperator(opcode);
-                case DEF, DICT, BEGIN, END, COUNTDICTSTACK, COUNTEXECSTACK, EXECSTACK, DICTSTACK,
+                case COUNTEXECSTACK, EXECSTACK, BIND -> executionOperators.execute(opcode,depth);
+                case EQ, NE, LE, GE, LT, GT, AND, OR, XOR, NOT, BITSHIFT -> comparisons.execute(opcode);
+                case DEF, DICT, BEGIN, END, COUNTDICTSTACK, DICTSTACK,
                         CLEARDICTSTACK, CURRENTDICT -> dictionaryOperator(opcode);
                 case FONTSET_STARTDATA -> cmaps.startFontSetData();
                 case ROOTFONT, FONTDIRECTORY, DEFINEFONT, SCALEFONT, MAKEFONT, SETFONT, CURRENTFONT,
@@ -2157,7 +2127,7 @@ public final class Interpreter {
                 case IDENTMATRIX, MATRIX, CURRENTMATRIX, DEFAULTMATRIX, INITMATRIX, SETMATRIX, TRANSFORM,
                         DTRANSFORM, ITRANSFORM, IDTRANSFORM, CONCATMATRIX, INVERTMATRIX, CONCAT, TRANSLATE,
                         SCALE, ROTATE -> transformOperator(opcode);
-                case READONLY, NOACCESS, EXECUTEONLY, RCHECK, WCHECK, BIND, CVX, CVLIT, XCHECK -> accessOperator(opcode,depth);
+                case READONLY, NOACCESS, EXECUTEONLY, RCHECK, WCHECK, CVX, CVLIT, XCHECK -> accessOperator(opcode,depth);
                 case EXEC, STOP, STOPPED, IF, IFELSE, REPEAT, EXIT, LOOP, FOR, FORALL -> controlOperator(opcode,depth);
                 default -> throw error("undefined: "+opcode.text);
             }
@@ -2386,85 +2356,9 @@ public final class Interpreter {
                 default -> throw new AssertionError(opcode);
             }
         }
-        // PLRM §8.2. Ordered comparisons accept numbers or two readable byte
-        // strings. Names participate in equality only. Charge long common
-        // prefixes to the job without copying both string intervals.
-        private int orderedComparison(Object a,Object b){
-            if(PsNumbers.numeric(a)&&PsNumbers.numeric(b))
-                return Double.compare(number(a)+0d,number(b)+0d);
-            if(a instanceof PsString left&&b instanceof PsString right){
-                readable(left);
-                readable(right);
-                int length=Math.min(left.length(),right.length());
-                for(int index=0;index<length;index++){
-                    tick();
-                    int difference=left.get(index)-right.get(index);
-                    if(difference!=0)return difference;
-                }
-                return left.length()-right.length();
-            }
-            if(!(a instanceof PsString||a instanceof String)||!(b instanceof PsString||b instanceof String))
-                throw error("typecheck");
-            return textOperand(a).compareTo(textOperand(b));
-        }
-        private void comparisonOperator(Opcode opcode){
-            switch(opcode){
-                case EQ, NE -> {
-                    Object b=pop(),a=pop();
-                    boolean equal;
-                    var left=arrayCells(a);var right=arrayCells(b);
-                    if(streams.isFile(a)||streams.isFile(b))equal=FileView.stream(a)==FileView.stream(b);
-                    else if(left!=null&&right!=null)equal=left.sameInterval(right);
-                    else if(a instanceof Dictionary||a instanceof List<?>||a instanceof Procedure||
-                       b instanceof Dictionary||b instanceof List<?>||b instanceof Procedure) equal=a==b;
-                    else if(PsNumbers.numeric(a)&&PsNumbers.numeric(b)) equal=PsNumbers.equal(number(a),number(b));
-                    else if(textual(a)&&textual(b))equal=comparisonText(a).equals(comparisonText(b));
-                    else equal=a.equals(b);
-                    push(opcode==Opcode.EQ?equal:!equal);
-                }
-                case LE, GE, LT, GT -> {
-                    Object b=pop(),a=pop();
-                    int cmp=orderedComparison(a,b);
-                    push(switch(opcode){case LE->cmp<=0;case GE->cmp>=0;case LT->cmp<0;default->cmp>0;});
-                }
-                case AND, OR, XOR -> {
-                    Object b=pop(),a=pop();
-                    if(a instanceof Boolean x && b instanceof Boolean y) {
-                        push(switch(opcode){case AND->x&y;case OR->x|y;default->x^y;});
-                    } else {
-                        int x=integer(a),y=integer(b);
-                        push((double)switch(opcode){case AND->x&y;case OR->x|y;default->x^y;});
-                    }
-                }
-                case NOT -> {Object a=pop();if(a instanceof Boolean b) push(!b);else push((double)~integer(a));}
-                case BITSHIFT -> {
-                    Object count=pop(),operand=pop();
-                    int shift=integer(count),value=integer(operand);
-                    push((double)(shift>=32||shift<=-32?0:shift>=0?value<<shift:value>>>-shift));
-                }
-                default -> throw new AssertionError(opcode);
-            }
-        }
         private int baseDictionaryCount(){return languageLevel==LanguageLevel.LEVEL_1?2:3;}
         private void clearDictionaryStack(){
             while(dictionaries.size()>baseDictionaryCount()){tick();leave();}
-        }
-        private void copyDictionaryStack(Object target){
-            int n=dictionaries.size();
-            if(!(target instanceof Procedure||target instanceof List<?>))throw error("typecheck");
-            writable(target);
-            int length=target instanceof Procedure p?p.body.size():((List<?>)target).size();
-            if(length<n)throw error("rangecheck");
-            // Reject a global destination before writing the permanent dictionaries.
-            for(Object dictionary:dictionaries)checkGlobalReference(target,dictionary);
-            if(target instanceof Procedure proc){
-                for(int i=0;i<n;i++){tick();writeProcedure(proc,i,dictionaries.get(i));}
-                push(n==length?proc:executableView(proc,proc.sharedCells().subList(0,n)));
-            }else{
-                var array=(List<?>)target;
-                for(int i=0;i<n;i++){tick();setArray(array,i,dictionaries.get(i));}
-                push(n==length?array:arrayView(array,0,n));
-            }
         }
         private void dictionaryOperator(Opcode opcode){
             switch(opcode){
@@ -2486,15 +2380,7 @@ public final class Interpreter {
                     leave();
                 }
                 case COUNTDICTSTACK -> push((double)dictionaries.size());
-                case COUNTEXECSTACK -> push((double)executionFrames.size());
-                case EXECSTACK -> {
-                    Object target=pop();if(!(target instanceof List<?> a))throw error("typecheck");
-                    if(!isWritable(a))throw error("invalidaccess");
-                    int n=executionFrames.size();if(a.size()<n)throw error("rangecheck");
-                    for(int i=0;i<n;i++){tick();setArray(a,i,executionFrames.get(i));}
-                    push(a.size()==n?a:arrayView(a,0,n));
-                }
-                case DICTSTACK -> copyDictionaryStack(pop());
+                case DICTSTACK -> executionOperators.copyDictionaryStack(pop());
                 case CLEARDICTSTACK -> clearDictionaryStack();
                 case CURRENTDICT -> push(dictionaries.getLast());
                 default -> throw new AssertionError(opcode);
@@ -3114,11 +3000,6 @@ public final class Interpreter {
                         if(!composite(value))throw error("typecheck");
                         push(opcode==Opcode.WCHECK?isWritable(value):!noAccessObjects.contains(value)&&!executeOnlyObjects.contains(value));
                     }
-                }
-                case BIND -> {
-                    Object item=pop();
-                    if(item instanceof List<?>)push(item);
-                    else push(bind(procedure(item),depth+1,null));
                 }
                 case CVX, CVLIT -> {
                     Object ref=popReference();
