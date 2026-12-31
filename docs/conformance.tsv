@@ -17,7 +17,7 @@ astore	verified
 atan	verified
 awidthshow	verified
 begin	verified
-bind	partial
+bind	verified
 bitshift	verified
 bytesavailable	verified
 ceiling	verified
@@ -37,7 +37,7 @@ copypage	verified
 cos	verified
 count	verified
 countdictstack	verified
-countexecstack	partial
+countexecstack	verified
 counttomark	verified
 cshow	verified
 currentcmykcolor	verified
@@ -74,11 +74,11 @@ dup	verified
 end	verified
 eoclip	verified
 eofill	verified
-eq	partial
+eq	verified
 erasepage	verified
 exch	verified
 exec	verified
-execstack	partial
+execstack	verified
 executeonly	verified
 exit	verified
 exp	verified
@@ -135,7 +135,7 @@ matrix	verified
 mod	verified
 moveto	verified
 mul	verified
-ne	partial
+ne	verified
 neg	verified
 newpath	verified
 noaccess	verified
