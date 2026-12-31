@@ -4,6 +4,10 @@ import java.util.function.IntSupplier;
 
 /** One component stream. Rows begin on byte boundaries, even for packed 12-bit samples. */
 final class ImageSamples {
+    static final class EndOfData extends RuntimeException {
+        private static final long serialVersionUID=1L;
+    }
+
     private final IntSupplier source;
     private final int bits;
     private final int mask;
@@ -41,6 +45,15 @@ final class ImageSamples {
     }
 
     void beginRow(){available=0;}
+
+    // When a 12-bit component crosses a procedure buffer boundary, fetch
+    // the first byte of every plane before requesting a second one.
+    void prefetch(){
+        if(available==0){
+            buffer=source.getAsInt();
+            available=8;
+        }
+    }
 
     int next(){
         if(bits==8)return source.getAsInt();

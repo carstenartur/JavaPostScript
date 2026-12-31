@@ -236,10 +236,10 @@ public final class Interpreter {
     final int maxSourceChars,maxImageSamples,maxImagePixels;
     final FontMetricsProvider fontMetrics;
     final DctDecoder dctDecoder;
-    private final CmykColorTransform cmykTransform;
+    final CmykColorTransform cmykTransform;
     final VirtualFileSystem.Store fileSystem;
     public enum MaskSampling { HONOR_HINT, NEAREST }
-    private final MaskSampling maskSampling;
+    final MaskSampling maskSampling;
     /** Controls only the fate of page marks after copypage (PLRM §8.2). */
     public enum CopyPageMode { RETAIN_LEVEL_1_2, ERASE_LEVEL_3 }
     private final CopyPageMode copyPageMode;
@@ -747,6 +747,7 @@ public final class Interpreter {
     }
     final class State {
         final Dictionary errorDictionary=new Dictionary();
+        final ImageOperators images=new ImageOperators(this,Interpreter.this);
         final StreamOperators streams=new StreamOperators(this,Interpreter.this);
         final ResourceManager resourceManager=new ResourceManager(this,limit,languageLevel,dctDecoder);
         final CMapOperators cmaps=new CMapOperators(this,limit,Math.min(maxSourceChars,limit),Math.min(maxImagePixels,maxImageSamples),languageLevel);
@@ -1985,269 +1986,6 @@ public final class Interpreter {
             }
             push(value);
         }
-        void rasterImage(RasterImage.Format format,int depth){
-            Object source=pop();
-            if(source instanceof Dictionary dictionary){
-                if(languageLevel==LanguageLevel.LEVEL_1)throw error("typecheck");
-                dictionaryImage(dictionary,format==RasterImage.Format.MASK8,depth);return;}
-            var m=matrix(pop());
-            boolean mask=format==RasterImage.Format.MASK8;
-            boolean polarity=!mask||bool(pop());
-            int bits=mask?1:integer(pop()),height=size(pop()),width=size(pop());
-            double[] decode=null;
-            if(!polarity)decode=new double[]{1,0};
-            rasterImage(format,width,height,bits,m,List.of(source),false,decode,depth,false);
-        }
-        RasterImage.Format imageFormat(){if(graphics.patternSpace())throw error("unsupported: image in Pattern color space");return switch(graphics.space()){
-            case DeviceGray -> RasterImage.Format.GRAY8;
-            case DeviceRGB -> RasterImage.Format.RGB8;
-            case DeviceCMYK -> RasterImage.Format.CMYK8;
-        };}
-        ExplicitImageMask explicitMask(Dictionary mask,int interleave,int bits,int width,int height,GraphicsModel.Matrix placement,int depth){
-            readable(mask);
-            if(integer(mask.get("ImageType"))!=1||integer(mask.get("BitsPerComponent"))!=(interleave==1?bits:1)||
-                    bool(mask.getOrDefault("MultipleDataSources",false)))
-                throw error("rangecheck: expected an aligned mask");
-            var pair=numberArray(mask.get("Decode"),2);
-            if(!(pair[0]==0&&pair[1]==1||pair[0]==1&&pair[1]==0))throw error("rangecheck: mask Decode");
-            if(mask.containsKey("DataSource")!=(interleave==3))throw error("rangecheck: mask DataSource");
-            var result=new ExplicitImageMask(interleave,interleave==3?new ImageInput(mask.get("DataSource"),depth)::next:null,pair[0]==1,
-                    size(mask.get("Width")),size(mask.get("Height")),bool(mask.getOrDefault("Interpolate",false))&&maskSampling==MaskSampling.HONOR_HINT);
-            result.validate(width,height,placement,matrix(mask.get("ImageMatrix")));
-            return result;
-        }
-        void dictionaryImage(Dictionary dictionary,boolean mask,int depth){
-            readable(dictionary);
-            int type=integer(dictionary.get("ImageType"));
-            if(languageLevel==LanguageLevel.LEVEL_2&&type!=1)throw error("rangecheck");
-            Dictionary stencil=null;int interleave=0;
-            if(type==3&&!mask){
-                interleave=parameterInt(dictionary.get("InterleaveType"),1,3);
-                if(!(dictionary.get("DataDict") instanceof Dictionary data)||
-                        !(dictionary.get("MaskDict") instanceof Dictionary alpha))throw error("typecheck");
-                readable(data);
-                if(integer(data.get("ImageType"))!=1)throw error("rangecheck: DataDict");
-                dictionary=data;
-                stencil=alpha;
-                type=1;
-            }
-            if(type!=1&&(type!=4||mask))throw error("rangecheck: unsupported ImageType");
-            ColorDefinition custom=!mask&&graphics.colors().customSpace instanceof ColorDefinition c?c:null;
-            var format=mask?RasterImage.Format.MASK8:imageFormat();
-            int components=custom==null?format.components():custom.inputs();
-            int width=size(dictionary.get("Width")),height=size(dictionary.get("Height")),bits=integer(dictionary.get("BitsPerComponent"));
-            if(mask&&bits!=1)throw error("rangecheck");
-            boolean interpolate=bool(dictionary.getOrDefault("Interpolate",false));
-            boolean multiple=bool(dictionary.getOrDefault("MultipleDataSources",false));
-            if(mask&&multiple)throw error("rangecheck");
-            if(!(dictionary.get("Decode") instanceof List<?> values)||values.size()!=components*2)throw error("rangecheck");
-            readable(values);
-            double[] decode=new double[values.size()];
-            for(int index=0;index<decode.length;index++)decode[index]=number(values.get(index));
-            if(mask){
-                if(!((decode[0]==0&&decode[1]==1)||(decode[0]==1&&decode[1]==0)))throw error("rangecheck");
-                decode[0]=1-decode[0];decode[1]=1-decode[1];
-            }
-            Object source=dictionary.get("DataSource");
-            List<?> sources;
-            if(multiple){if(!(source instanceof List<?> list)||list.size()!=components)throw error("rangecheck");readable(list);sources=list;}
-            else {if(source==null)throw error("typecheck");sources=List.of(source);}
-            var m=matrix(dictionary.get("ImageMatrix"));
-            ImageColorKey key=null;
-            if(type==4){
-                if(!(dictionary.get("MaskColor") instanceof List<?> entries))throw error("typecheck: MaskColor");
-                readable(entries);
-                if(entries.size()!=components&&entries.size()!=2*components)throw error("rangecheck: MaskColor");
-                int[] keys=new int[entries.size()];
-                for(int j=0;j<keys.length;j++)keys[j]=integer(entries.get(j));
-                key=new ImageColorKey(components,bits,keys);
-            }
-            if(stencil!=null&&multiple&&interleave!=3)throw error("rangecheck: interleaved data sources");
-            var alpha=stencil==null?null:explicitMask(stencil,interleave,bits,width,height,m,depth);
-            if(custom!=null||key!=null||alpha!=null)customImage(custom,format,key,alpha,width,height,bits,m,sources,multiple,decode,depth,interpolate);
-            else rasterImage(format,width,height,bits,m,sources,multiple,decode,depth,interpolate);
-        }
-        void customImage(ColorDefinition custom,RasterImage.Format format,ImageColorKey key,ExplicitImageMask alpha,int width,int height,int bits,GraphicsModel.Matrix m,List<?> sources,boolean multiple,double[] decode,int depth,boolean interpolate){
-            String alternate=custom==null?switch(format){
-                case GRAY8->"DeviceGray";case RGB8->"DeviceRGB";case CMYK8->"DeviceCMYK";default->throw error("rangecheck");
-            }:custom.alternate();
-            int components=custom==null?format.components():custom.inputs();
-            var inputs=new ArrayList<java.util.function.IntSupplier>();
-            for(var source:sources)inputs.add(new ImageInput(source,depth)::next);
-            var decoder=new ColorImageDecoder(limit,maxImagePixels,maxImageSamples,cmykTransform,this::tick);
-            var previous=imageFunctions;
-            imageFunctions=custom!=null&&custom.usesCie()?new IdentityHashMap<>():null;
-            try{
-                var raster=decoder.decode(components,alternate,key,alpha,width,height,bits,m,graphics.matrix(),inputs,multiple,
-                        decode,custom==null?null:values->customAlternate(custom,values),interpolate);
-                if(!graphics.colors().noInk)graphics.image(raster);
-            }finally{imageFunctions=previous;}
-        }
-        void colorImage(int depth){
-            int components=integer(pop());boolean multiple=bool(pop());
-            var format=switch(components){case 1 -> RasterImage.Format.GRAY8;case 3 -> RasterImage.Format.RGB8;case 4 -> RasterImage.Format.CMYK8;default -> throw error("rangecheck");};
-            var sources=new ArrayList<Object>();
-            for(int i=0;i<(multiple?components:1);i++)sources.addFirst(pop());
-            var m=matrix(pop());int bits=integer(pop()),height=size(pop()),width=size(pop());
-            rasterImage(format,width,height,bits,m,sources,multiple,null,depth,false);
-        }
-        void rasterImage(RasterImage.Format format,int width,int height,int bits,GraphicsModel.Matrix m,List<?> sources,boolean multiple,double[] decode,int depth,boolean interpolate){
-            int components=format.components();
-            ImageSamples.validate(bits);
-            boolean identity=ImageSamples.identity(decode);
-            if((bits>8||!identity)&&format==RasterImage.Format.CMYK8&&cmykTransform!=null){
-                // Apply the host transform before 8-bit output quantization.
-                customImage(null,format,null,null,width,height,bits,m,sources,multiple,
-                        decode==null?new double[]{0,1,0,1,0,1,0,1}:decode,depth,interpolate);
-                return;
-            }
-            long pixels=(long)width*height;
-            if(width==0||height==0||pixels>maxImageSamples/components||pixels>maxImagePixels)throw error("limitcheck");
-            long count=pixels*components;
-            int perSource=multiple?1:components;
-            long rowBytes=((long)width*perSource*bits+7)/8;
-            long encodedLength=rowBytes*height*sources.size();
-            if(encodedLength>maxImageSamples)throw error("limitcheck");
-            var placement=graphics.matrix().concat(m.inverse());
-            byte[] samples=new byte[(int)count];
-            if(bits==8&&!multiple){
-                new ImageInput(sources.getFirst(),depth).copy8(samples);
-                if(!identity)ImageSamples.remap(samples,decode,components);
-            }else if(bits==8&&multiple&&identity){
-                var planes=new ImageInput[components];
-                for(int c=0;c<components;c++)planes[c]=new ImageInput(sources.get(c),depth);
-                for(int y=0;y<height;y++)for(int c=0;c<components;c++)
-                    planes[c].copyPlane(samples,y*width*components+c,width,components);
-            }else if(bits==1&&!multiple&&components==1){
-                var input=new ImageInput(sources.getFirst(),depth);
-                int zero=identity?0:(int)Math.round(Math.clamp(decode[0],0,1)*255);
-                int one=identity?255:(int)Math.round(Math.clamp(decode[1],0,1)*255);
-                for(int y=0,at=0;y<height;y++){
-                    for(int x=0;x<width;){
-                        tick();
-                        int packed=input.next();
-                        int n=Math.min(8,width-x);
-                        if(remaining<n-1)throw error("execution limit");
-                        remaining-=n-1;
-                        for(int j=0;j<n;j++)samples[at++]=(byte)((packed&(128>>j))==0?zero:one);
-                        x+=n;
-                    }
-                }
-            }else{
-                var inputs=new ArrayList<ImageSamples>(sources.size());
-                for(var source:sources)inputs.add(new ImageSamples(new ImageInput(source,depth)::next,bits));
-                int max=(1<<bits)-1;
-                for(int y=0;y<height;y++){
-                    for(int channel=0;channel<inputs.size();channel++){
-                        var encoded=inputs.get(channel);encoded.beginRow();
-                        for(int x=0;x<width*perSource;x++){
-                            tick();
-                            int value=encoded.next();
-                            int component=multiple?channel:x%components;
-                            int index=multiple?(y*width+x)*components+channel:y*width*components+x;
-                            if(identity)samples[index]=(byte)((value*255+max/2)/max);
-                            else{
-                                double fraction=(double)value/max;
-                                double adjusted=(1-fraction)*decode[component*2]+fraction*decode[component*2+1];
-                                samples[index]=(byte)Math.round(Math.clamp(adjusted,0,1)*255);
-                            }
-                        }
-                    }
-                }
-            }
-            if(format==RasterImage.Format.CMYK8&&cmykTransform!=null){
-                byte[] rgb=new byte[(int)pixels*3];
-                for(int at=0,to=0;at<samples.length;at+=4,to+=3){
-                    tick();
-                    var color=CmykColorTransform.convert(cmykTransform,Byte.toUnsignedInt(samples[at])/255.0,
-                            Byte.toUnsignedInt(samples[at+1])/255.0,Byte.toUnsignedInt(samples[at+2])/255.0,Byte.toUnsignedInt(samples[at+3])/255.0);
-                    rgb[to]=(byte)Math.round(color.red()*255);rgb[to+1]=(byte)Math.round(color.green()*255);rgb[to+2]=(byte)Math.round(color.blue()*255);
-                }
-                samples=rgb;format=RasterImage.Format.RGB8;
-            }
-            paintSamples(format,width,height,samples,placement,depth,interpolate);
-        }
-        void paintSamples(RasterImage.Format format,int width,int height,byte[] samples,
-                                  GraphicsModel.Matrix placement,int depth,boolean interpolate){
-            if(format==RasterImage.Format.MASK8&&graphics.patternSpace()){
-                var target=new ArrayList<GraphicsModel.Segment>();
-                for(int y=0;y<height;y++)for(int x=0;x<width;){
-                    tick();if(samples[y*width+x]==0){x++;continue;}
-                    int start=x;while(x<width&&samples[y*width+x]!=0){tick();x++;}
-                    if(target.size()>Math.min(limit,100000)-5)throw error("limitcheck: pattern mask geometry");
-                    target.add(new GraphicsModel.Move(placement.apply(start,y)));
-                    target.add(new GraphicsModel.Line(placement.apply(x,y)));
-                    target.add(new GraphicsModel.Line(placement.apply(x,y+1)));
-                    target.add(new GraphicsModel.Line(placement.apply(start,y+1)));
-                    target.add(new GraphicsModel.Close());
-                }
-                paintPattern(target,GraphicsModel.Paint.FILL,depth);
-            }else graphics.image(RasterImage.takeOwnership(width,height,format,samples,placement,maxImagePixels).withInterpolation(interpolate));
-        }
-        final class ImageInput {
-            private final Object source;
-            private final int depth;
-            private Object chunk;
-            private int offset,length;
-            private boolean used;
-            ImageInput(Object source,int depth){this.source=source;this.depth=depth;}
-            private void ensureChunk(){
-                if(offset==length){
-                    Object value=source;
-                    if(source instanceof Procedure p){
-                        if(noAccessObjects.contains(p))throw error("invalidaccess");
-                        tick();runProcedure(p,depth+1);value=pop();
-                    }else if(used)throw error("rangecheck");
-                    used=true;
-                    readable(value);
-                    if(value instanceof String s)length=s.length();
-                    else if(value instanceof PsString s)length=s.length();
-                    else throw error("typecheck");
-                    chunk=value;offset=0;
-                    if(length==0)throw error("rangecheck");
-                }
-            }
-            int next(){
-                if(streams.isFile(source)){tick();int value=streams.readFile(source);if(value<0)throw error("rangecheck");return value;}
-                ensureChunk();tick();return chunk instanceof PsString s?s.get(offset++):((String)chunk).charAt(offset++)&255;
-            }
-            // Keep component procedures in row order. Consume only the
-            // available chunk and charge the same two ticks per sample.
-            void copyPlane(byte[] target,int at,int count,int stride){
-                if(streams.isFile(source)){
-                    for(int i=0;i<count;i++,at+=stride){tick();target[at]=(byte)next();}
-                    return;
-                }
-                copyChunks(target,at,count,stride);
-            }
-            private void copyChunks(byte[] target,int at,int count,int stride){
-                while(count>0){
-                    tick();ensureChunk();
-                    int n=Math.min(length-offset,count);
-                    long charge=2L*n-1;
-                    if(charge>remaining)throw error("execution limit");
-                    remaining-=(int)charge;
-                    if(chunk instanceof PsString s){
-                        if(stride==1){
-                            s.copyTo(offset,target,at,n);
-                            at+=n;
-                        }else for(int i=0;i<n;i++,at+=stride)target[at]=(byte)s.get(offset+i);
-                    }else{
-                        String s=(String)chunk;
-                        for(int i=0;i<n;i++,at+=stride)target[at]=(byte)s.charAt(offset+i);
-                    }
-                    offset+=n;count-=n;
-                }
-            }
-            void copy8(byte[] target){
-                if(source instanceof DecodeFilter filter&&!streams.buffered(filter)){
-                    if(streams.readDecoded(filter,target,0,target.length)!=target.length)throw error("rangecheck");
-                    return;
-                }
-                if(streams.isFile(source)){for(int i=0;i<target.length;i++)target[i]=(byte)next();return;}
-                copyChunks(target,0,target.length,1);
-            }
-        }
         // PLRM §§3.14.5, 4.6.5 and 5.1.4. Snapshot numeric operands
         // before a glyph builder can change the supplied array.
         double[] numericSequence(Object source,int group){
@@ -2835,7 +2573,7 @@ public final class Interpreter {
                 long length=((long)n*m*components*bits+7)/8;
                 if(length>maxImageSamples||length>limit)throw error("limitcheck: function samples");
                 Object source=d.get("DataSource");if(!(source instanceof String||source instanceof PsString||streams.isFile(source)))throw error("typecheck: function data source");
-                byte[] data=new byte[(int)length];new ImageInput(source,depth).copy8(data);
+                byte[] data=new byte[(int)length];images.readSamples(source,depth,data);
                 return inputs==1?new ContinuousShading.Sampled(boxed(domain),boxed(range),n,bits,boxed(encode),boxed(decode),data):new ContinuousShading.SampledGrid(boxed(domain),boxed(range),n,m,bits,boxed(encode),boxed(decode),data);
             }
             if(type==4){
@@ -3091,8 +2829,8 @@ public final class Interpreter {
         void alternateColor(String space,double[] components){
             switch(space){case "DeviceGray"->graphics.gray(components[0]);case "DeviceRGB"->graphics.rgb(components[0],components[1],components[2]);case "DeviceCMYK"->graphics.cmyk(components[0],components[1],components[2],components[3]);default->throw error("rangecheck");}
         }
-        private IdentityHashMap<Procedure,SampleCache> imageFunctions;
-        private final class SampleCache {
+        IdentityHashMap<Procedure,SampleCache> imageFunctions;
+        final class SampleCache {
             final CalculatorFunction function;
             final double[] samples=new double[256];
             final boolean[] known=new boolean[256];
@@ -4529,9 +4267,7 @@ public final class Interpreter {
                 case STROKEPATH -> graphics.replacePath(strokeOutline(graphics.currentPath()));
                 case FILL -> paintCurrent(GraphicsModel.Paint.FILL,depth);
                 case RECTCLIP -> graphics.rectClip(rectangleOperands());
-                case IMAGE -> {textOperators.checkGlyphPaint();rasterImage(RasterImage.Format.GRAY8,depth);}
-                case COLORIMAGE -> {textOperators.checkGlyphPaint();colorImage(depth);}
-                case IMAGEMASK -> rasterImage(RasterImage.Format.MASK8,depth);
+                case IMAGE,COLORIMAGE,IMAGEMASK -> images.execute(opcode,depth);
                 case RECTFILL -> paintRectangles(GraphicsModel.Paint.FILL,depth);
                 case RECTSTROKE -> paintRectangles(GraphicsModel.Paint.STROKE,depth);
                 case CLIP -> graphics.clip(false);

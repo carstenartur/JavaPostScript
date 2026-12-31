@@ -55,9 +55,10 @@ execution continue to apply in every mode.
 | [CMaps, CID fonts and glyph registration](cmap-cid.md) | 27 | 27 |
 | [Named resources and encoding lookup](resource-management.md) | 6 | 12 |
 | [Filter construction and reusable streams](stream-filters.md) | 1 | 2 |
-| Total | 226 | 592 |
+| [Image, mask and color planes](image-operators.md) | 3 | 8 |
+| Total | 229 | 600 |
 
-The reviews cover 592 of 1,104 matrix rows within the documented host
+The reviews cover 600 of 1,104 matrix rows within the documented host
 limits. A feature group can remain open even after review of individual
 operators. Row counts do not measure the fraction of the language implemented.
 
@@ -83,9 +84,9 @@ Use a hex string for arbitrary bytes. No external fonts or files are needed.
 
 | LanguageLevel | Positive | Expected error | Graphics | Total runs per engine |
 | --- | ---: | ---: | ---: | ---: |
-| 1 | 779 | 713 | 38 | 1,530 |
-| 2 | 1,160 | 941 | 63 | 2,164 |
-| 3 | 1,214 | 985 | 69 | 2,268 |
+| 1 | 784 | 722 | 40 | 1,546 |
+| 2 | 1,170 | 955 | 72 | 2,197 |
+| 3 | 1,224 | 999 | 82 | 2,305 |
 
 A predicate must leave exactly one
 Boolean true. A negative case uses stopped and checks the expected error name.
@@ -129,13 +130,14 @@ local Ghostscript process with no display. It prints a TSV report and keeps
 differences visible. Use a trusted checkout. The command needs an installed
 `gs` and is independent of the product and its dependencies.
 
-Ghostscript 10.05.1 matched 2,126 of 2,199 Level 3 predicates. The 73
+Ghostscript 10.05.1 matched 2,147 of 2,223 Level 3 predicates. The 76
 differences fall into these groups.
 
 | Cases | What differs |
 | ---: | --- |
 | 1 | Access after a custom DefineResource callback (see [named resources](resource-management.md)) |
 | 3 | Source lifetime in reusable streams (see [filter construction](stream-filters.md)) |
+| 3 | Image source access, nonstandard component depth and unequal procedure buffers (see [image operators](image-operators.md)) |
 | 31 | CMap and CID programs including malformed construction, rearrangements and external font registration (see [case groups](cmap-cid.md)) |
 | 2 | Missing FontBBox and read-only input for definefont (see [font registration](font-registration.md)) |
 | 1 | Calling a redefined findfont for an already registered selectfont key (see [font derivation](font-derivation.md)) |

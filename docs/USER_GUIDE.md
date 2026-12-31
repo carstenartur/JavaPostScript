@@ -312,7 +312,10 @@ buffer /LZWDecode filter 4 string readstring pop (ink) eq
 
 `image` and `imagemask`
 accept ImageType 1 dictionaries; `colorimage` supports interleaved or per-channel
-DeviceGray/RGB/CMYK data. A Ghostscript-compatible extension accepts
+DeviceGray/RGB/CMYK data. In explicit language profiles, Level 1 requires
+procedures, while Levels 2 and 3 can reuse direct string sources. A short
+file or an empty callback leaves missing rows blank. The default
+compatibility profile retains strict length checks and accepts
 16-bit big-endian image components. For 12- and 16-bit input, profiled CMYK is converted before
 rounding to the 8-bit display model. This does not provide 16-bit output.
 Dictionary images also support Indexed, Separation, DeviceN and selected CIE color spaces.

@@ -21,7 +21,7 @@ and language-level data.
 
 | Registered names | Partial | Unverified | Verified |
 | ---: | ---: | ---: | ---: |
-| 376 | 150 | 0 | 226 |
+| 376 | 147 | 0 | 229 |
 
 Each verified registry entry has a [review](../conformance/reviews.tsv)
 for every applicable profile. These are project assessments within the
@@ -46,8 +46,8 @@ operand forms and changes in behavior require separate tests.
 
 | Base level in §8.1 | Names | Partial | Unverified | Verified | Dictionary entries |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| 1 | 228 | 57 | 0 | 168 | 3 |
-| 2 | 108 | 76 | 0 | 30 | 2 |
+| 1 | 228 | 55 | 0 | 170 | 3 |
+| 2 | 108 | 75 | 0 | 31 | 2 |
 | 3 | 7 | 5 | 0 | 2 | 0 |
 
 `ConformanceInventoryTest` checks lookup of all 343 names in compiled and
@@ -288,7 +288,10 @@ shared differential predicates.
   definition with invalidaccess. Explicit userdict writes persist.
   The host reinstates the caller's dictionary stack on exit. Nested
   eexec and PFB container unpacking remain unsupported.
-- The 16-bit image extension covers ordinary and planar samples and
+- [Image operators](../conformance/image-operators.md) repeat string data in explicit
+  Levels 2 and 3. Empty callbacks and EOF retain completed rows. Level 1
+  requires procedures. The compatibility profile retains the 16-bit
+  extension for ordinary and planar samples and
   supported custom spaces. ImageType 4 MaskColor is limited to 12 bits.
   Managed 12- and 16-bit CMYK converts before rounding. Packed planar
   sources discard padding on each row. The page model stores 8-bit channels.

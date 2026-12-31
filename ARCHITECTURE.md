@@ -268,3 +268,10 @@ StreamOperators owns each job's stream registry, filter construction,
 file operators, cursor aliases and cleanup. The VM calls it to check active
 callbacks before restore and to reclaim streams. Decoders and encoders
 continue to share the interpreter's execution and storage budgets.
+
+ImageOperators handles image, imagemask and colorimage, including source
+validation, component ordering and placement. TextOperators reuses the same
+stencil painter. ColorImageDecoder handles alternate color spaces and masks.
+ImageSamples unpacks component bits. Sampled functions use exact-length
+reads independently of the short-image policy. JVM, JS and Wasm GC share
+these Java classes.
