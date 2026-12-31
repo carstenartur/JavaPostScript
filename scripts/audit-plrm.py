@@ -17,6 +17,7 @@ from collections import Counter
 import csv
 from pathlib import Path
 import sys
+import re
 
 DOCS = Path(__file__).resolve().parents[1] / "docs"
 DICTIONARIES = {"errordict", "$error", "StandardEncoding", "GlobalFontDirectory",
@@ -91,17 +92,79 @@ def audit():
     return rows
 
 
+def matrix(rows):
+    # Stable IDs preserve ownership when two ProcSets export the same name.
+    result = {}
+    for (scope, name), (minimum, binding) in rows.items():
+        if minimum == "-":
+            continue
+        owner = scope if scope.startswith("ProcSet.") else "language"
+        for level in range(int(minimum), 4):
+            key = (owner + "." + name, str(level))
+            if key in result:
+                raise SystemExit(f"Duplicate requirement {key}")
+            result[key] = ["required", "8.2", binding, "open", "-", "All operand forms, results, side effects and errors"]
+    features = set()
+    for name, levels, kind, section, criterion in records(DOCS.parent / "conformance/features.tsv",
+                                                         "id levels kind plrm criterion"):
+        if (not re.fullmatch(r"[a-z][a-z0-9-]*", name) or name in features
+                or kind not in {"required", "optional", "device"}
+                or levels not in {"1", "2", "3", "12", "23", "123"}):
+            raise SystemExit(f"Invalid feature {name}")
+        features.add(name)
+        for level in levels:
+            result["feature." + name, level] = [kind, section, "-", "open", "-", criterion]
+    if len(features) < 66 or "inventory-review" not in features:
+        raise SystemExit("Check feature inventory for omissions")
+    folder = DOCS.parent / "conformance"
+    for name, level, decision, report in records(folder / "reviews.tsv", "id level decision report"):
+        key = (name, level)
+        if key not in result or result[key][3] != "open":
+            raise SystemExit(f"Unknown or repeated review {key}")
+        kind, _, binding, *_ = result[key]
+        if decision != "verified" and not (decision == "unavailable" and kind in {"optional", "device"}):
+            raise SystemExit(f"Invalid decision for {key}")
+        if binding not in {"-", "verified", "dictionary", "procedure"}:
+            raise SystemExit(f"Unverified binding {key}")
+        path = (folder / report).resolve()
+        if (not path.is_relative_to(folder.resolve()) or path.suffix != ".md" or not path.is_file()
+                or not path.read_text(encoding="utf-8").strip()):
+            raise SystemExit(f"Missing review report {report}")
+        result[key][3:5] = [decision, report]
+    return result
+
+
+def require_ready(result):
+    pending = Counter(level for (_, level), row in result.items() if row[3] == "open")
+    if pending:
+        raise SystemExit(f"1.0 conformance review incomplete. Open rows per level: {dict(sorted(pending.items()))}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--tsv", action="store_true", help="Join the level table to the current implementation status")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--matrix", action="store_true", help="Export per-level requirements and review state")
+    mode.add_argument("--require-1-0", action="store_true", help="Reject outstanding conformance requirements")
+    mode.add_argument("--tsv", action="store_true", help="Join the level table to the current implementation status")
     args = parser.parse_args()
     rows = audit()
+    requirements = matrix(rows)
+    if args.require_1_0:
+        require_ready(requirements)
+        return
+    if args.matrix:
+        writer = csv.writer(sys.stdout, delimiter="\t", lineterminator="\n")
+        writer.writerow("id level kind plrm binding decision report criterion".split())
+        for key, fields in sorted(requirements.items()):
+            writer.writerow([*key, *fields])
+        return
     if args.tsv:
         writer = csv.writer(sys.stdout, delimiter="\t", lineterminator="\n")
         writer.writerow(["name", "level", "scope", "status"])
         for (scope, name), (level, status) in rows.items():
             writer.writerow([name, level, scope, status])
         return
+    print("Matrix (requirements by level, not a coverage percentage):", len(requirements))
     summary = [st for (s, _), (_, st) in rows.items() if s == "summary"]
     registered = len(summary) - summary.count("dictionary")
     print(f"PLRM summary: {len(summary)} distinct names, {registered} registered")

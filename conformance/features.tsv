@@ -1,0 +1,67 @@
+id	levels	kind	plrm	criterion
+scanner	123	required	3.2	Names, comments, numeric ranges, literal strings, escapes and source positions
+extended-syntax	23	required	3.2	Immediate names, ASCII85 strings and dictionary delimiters
+objects	123	required	3.3	Types, executable attributes, access checks, identity, equality and shared intervals
+packed	23	required	3.3	Read-only packed arrays and executable conversions
+execution	123	required	3.5	Lookup, execution stack, redefinition, loops and non-local exits
+stack	123	required	3.4	Stack bounds, underflow, overflow and execution contexts
+vm	123	required	3.7	Local allocation, save checkpoints, lifetime validation and restore
+global	23	required	3.7	Global allocation, dictionary visibility, references and reclamation
+files	123	required	3.8	File access, currentfile, close, EOF, executable streams and access errors
+host-files	123	device	3.8	Named file policy, path matching, enumeration and virtual devices
+resources	23	required	3.9	Category ownership, status, enumeration, scoping, defaults and removal
+resources-3	3	required	A.1	Level 3 categories and instances, including unavailable device capabilities
+startup	123	device	3.1	Job initialization, standard streams, termination and host restrictions
+errors	123	required	3.11	Handlers, command and operand retention, snapshots, nesting and recovery
+binding	123	required	3.12	Binding time, shadowing and executable arrays
+filters-2	2	required	3.13	Level 2 filters, including encoder requirements and parameter variants
+decode-3	3	required	3.13	Standard input filters, predictors, reusable streams and malformed data
+null-encode	3	required	A.1	NullEncode endpoints, closure, lifetime and errors
+other-encoders	3	optional	A.1	Other encoding filters, where advertised
+binary	23	required	3.14	Binary tokens, sequences, byte order, names, sharing and malformed lengths
+graphics	123	required	4.2	Graphics state, clipping, save and restore
+transforms	123	required	4.3	Matrix composition, default transforms, inverse operations and singularities
+paths	123	required	4.4	Path geometry, current point, winding, clipping and bounds
+painting	123	required	4.5	Fills, strokes, joins, caps, dash patterns and line adjustment
+user-paths	23	required	4.6	Encoded and ordinary paths, caching, transformations and insideness
+colors	123	required	4.8	Color components, conversion, clipping and graphics state
+color-spaces	23	required	4.8	Indexed, CIE, Separation and special spaces with tint transforms
+color-spaces-3	3	required	A.1	DeviceN and extended CIE families
+patterns	23	required	4.9	Tiling patterns, cell clipping, color types and painting
+shading	3	required	4.9	Shading dictionaries, functions, meshes, patches and shading patterns
+images	123	required	4.10	Images and masks, sample packing, placement and exhaustion
+image-dictionaries	23	required	4.10	Dictionary images, multiple sources and decoding
+masked-images	3	required	A.1	Image types 3 and 4, explicit masks, interpolation and color keys
+forms	23	required	4.7	Form execution, matrices, clipping, resource lifetime and errors
+text	123	required	5.1	Font selection, glyph advances, encodings, paths and text positioning
+font-programs	123	required	5.7	Type 1 outlines, Type 3 build procedures, metrics and cache behavior
+composite	23	required	5.10	Composite encodings, descendants, escape state and writing modes
+cid	3	required	5.11	CIDFonts, CMaps, rearrangement, bitmap cache, font sets and invalid data
+font-types	3	required	A.1	Additional font types, selectors and cache requirements
+pages	123	required	6.1	Page transmission, copy semantics, graphics state and clearing by level
+page-device	23	required	6.2	Page parameters, policies, media selection, installation and callbacks
+hardware	23	device	6.2	Hardware-specific media, trays and duplex capabilities
+trap-interface	3	required	6.3	Procedure availability, parameter validation and zone handling
+trap-marks	3	device	6.3	In-RIP trapping on capable output devices
+rendering	23	required	7.1	Color rendering dictionaries, conversions and gamut handling
+intent	3	required	7.1	Rendering-intent selection, substitution and custom procedures
+transfer	123	required	7.3	Transfer functions, sampling, clamping and device defaults
+halftone	123	required	7.4	Screens, thresholds, phases and supported halftone types by level
+separations	23	device	4.8	Colorants, overprint, separations and output-specific rendering
+limits	123	required	B	Implementation limits, documented deviations and boundary conditions
+level-differences	123	required	A.3	Changed semantics, including dictionary copy and page clearing
+functions	3	required	3.10	Sampled, exponential, stitching and calculator functions with range checks
+font-dict	123	required	5.2	Required entries, construction, validity and supported font resources
+encoding	123	required	5.3	Character selectors, missing glyphs, StandardEncoding and permitted substitutions
+metrics	123	required	5.4	Paint origin, advance, widths, character paths and text callbacks
+cache	123	required	5.5	Cache devices, limits, identities and invalidation
+unique-id	123	required	5.6	Font identifiers, replacement and derived identities
+base-formats	123	required	5.8	Additional base formats required for each level and malformed data
+font-derivation	123	required	5.9	Matrix composition, re-encoding and derived font independence
+output-device	3	device	6.4	Reported output configuration and capabilities
+conversions	123	required	7.2	Gray, RGB, CMYK conversions and black generation as applicable
+scan-conversion	123	required	7.5	Path coverage, stroke adjustment, image placement and clipping
+parameters	23	required	C	User, system and device parameters, types, defaults and constraints
+standard-encodings	123	required	E	Standard character mappings and required character sets
+system-names	23	required	F	Binary system name indices, missing names and reverse mapping
+inventory-review	123	required	A	Review this inventory against the entire language reference and errata
