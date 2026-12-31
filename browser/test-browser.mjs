@@ -109,6 +109,47 @@ try {
         return samples.map(([x, y]) => [...context.getImageData(x,y,1,1).data]);
       } finally { URL.revokeObjectURL(im.src); }
     }
+    // Each synthetic program leaves one boolean. Check the resulting ink and
+    // blank region independently so identical errors in both engines fail too.
+    const probes = {
+      radix: '16#FFFFFFFF -1 eq (16#80000000) cvi -2147483648 eq and',
+      overflow: '(16#100000000) {token} stopped exch pop $error /errorname get /limitcheck eq and',
+      realOverflow: '(1e999) {cvr} stopped exch pop $error /errorname get /limitcheck eq and',
+      syntax: '(<~!~>) {token} stopped exch pop $error /errorname get /syntaxerror eq and',
+      bounds: 'gsave [1 0 1 1 0 0] concat 0 0 moveto 3 8 lineto pathbbox ' +
+        '8 eq exch 11 eq and exch 0 eq and exch -8 eq and grestore',
+      pathLimit: 'gsave 0 0 10 10 setbbox 2 2 moveto {3 4 11 1 2 3 curveto} stopped ' +
+        '{clear $error /errorname get /rangecheck eq} {false} ifelse grestore',
+      userPath: 'gsave .25 .75 translate {0 0 10 10 setbbox 1 2 moveto 3 4 lineto} uappend ' +
+        'currentpoint 4.25 eq exch 2.75 eq and grestore',
+      standardHandler: '{pop} stopped $error /errorname get /stackunderflow eq and ' +
+        '$error /ostack get length 0 eq and errordict /handleerror get exec $error /newerror get not and',
+      realControl: '1 .5 1 {type /realtype eq} for',
+      implicitResource: '7 /ShadingType findresource 7 eq /ASCII85Encode /Filter resourcestatus ' +
+        '{pop pop true} {false} ifelse and',
+      enumeration: '(Null*) {dup type /stringtype eq exch (NullEncode) eq and} 32 string /Filter resourceforall',
+      baseFontMapping: '/BF << /FontType 3 /FontMatrix [1 0 0 1 0 0] /FontBBox [0 0 1 1] ' +
+        '/Encoding 256 array /BuildGlyph {exch pop /A eq {2} {3} ifelse 0 setcharwidth} >> definefont pop ' +
+        '/CIDInit /ProcSet findresource begin 12 dict begin begincmap ' +
+        '1 begincodespacerange <00> <ff> endcodespacerange 1 beginbfchar <01> /A endbfchar ' +
+        '1 beginbfrange <02> <03> [/B /A] endbfrange endcmap /Local currentdict /CMap defineresource pop end end ' +
+        '/Comp /Local [/BF] composefont 2 scalefont setfont <010203> stringwidth 0 eq exch 14 eq and',
+      renderingIntent: '<< /PageDeviceName /Proof >> setpagedevice ' +
+        '/X.Proof.none << /ColorRenderingType 1 >> /ColorRendering defineresource pop ' +
+        '/X findcolorrendering exch /X.Proof.none eq and',
+      procedureSource: '{(41>)} /ASCIIHexDecode filter read exch 65 eq and',
+      ascii85: '/s 7 string def s /ASCII85Encode filter dup (ABCD) writestring closefile s (5sdq,~>) eq',
+      runLength: '/s 5 string def s 3 /RunLengthEncode filter dup (AAAAAA) writestring closefile s <FE41FE4180> eq',
+      chained: '/s 5 string def s /ASCIIHexEncode filter << /CloseTarget true >> /NullEncode filter ' +
+        'dup (AB) writestring closefile s (4142>) eq'
+    };
+    for (const [label, probe] of Object.entries(probes)) {
+      for (const [engine, render] of [['JS', renderSvg], ['Wasm', wasm.renderSvg]]) {
+        const svg = render(probe + ' {0 0 10 10 rectfill} if', options);
+        const [inside, outside] = await pixels(svg, [[5,15], [15,5]]);
+        if (inside[3] !== 255 || outside[3] !== 0) throw Error(engine + ' failed ' + label);
+      }
+    }
     const shadeSvg = wasm.renderSvg(shading, options), triangleSvg = wasm.renderSvg(triangle, options);
     const shadePixels = await pixels(shadeSvg, [[2,10],[17,10]]);
     const trianglePixels = await pixels(triangleSvg, [[3,16],[15,5]]);

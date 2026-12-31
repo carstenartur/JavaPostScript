@@ -193,6 +193,11 @@ const wasm = await createWasmRenderer();
 const sameSvg = wasm.renderSvg(source, options);
 ```
 
+Both SVG methods accept an optional `languageLevel` of 1, 2 or 3. For example,
+`wasm.renderSvg(source, {...options, languageLevel: 2})` makes Level 3 names
+unavailable for that job. Omit the option for compatibility with earlier
+packages. The [profile notes](../COMPATIBILITY.md) describe scope and limits.
+
 Both methods accept a string or raw `Uint8Array`. Bytes are preserved for
 streaming `currentfile` data. Bounds are supplied by the caller in points.
 The Wasm loader accepts an optional URL or fetched binary. Serve assets over

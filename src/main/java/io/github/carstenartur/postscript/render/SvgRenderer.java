@@ -5,9 +5,11 @@ import java.util.Objects;
 
 /** SVG adapter for fills and invertible affine strokes. */
 public final class SvgRenderer implements PageRenderer<String> {
+    // Signed zero has no geometric effect but differs in JS and Wasm serialization.
+    private static double coordinate(double value){return value==0 ? 0.0 : value;}
     private static StringBuilder appendMatrix(StringBuilder out,Matrix m){
-        return out.append(m.a()).append(' ').append(m.b()).append(' ')
-                .append(m.c()).append(' ').append(m.d()).append(' ').append(m.e()).append(' ').append(m.f());
+        return out.append(coordinate(m.a())).append(' ').append(coordinate(m.b())).append(' ')
+                .append(coordinate(m.c())).append(' ').append(coordinate(m.d())).append(' ').append(coordinate(m.e())).append(' ').append(coordinate(m.f()));
     }
     // Placement is serialized separately. Only the bitmap and paint determine the PNG.
     private static final class GlyphImages {
@@ -35,7 +37,7 @@ public final class SvgRenderer implements PageRenderer<String> {
         var out=new StringBuilder(128+Math.min(4096,page.drawings().size())*128);
         out.append("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"");
         out.append("0 0 ").append(v.width()).append(' ').append(v.height()).append("\">");
-        out.append("<g transform=\"matrix(1 0 0 -1 ").append(-v.x()).append(' ').append(v.y()+v.height()).append(")\">");
+        out.append("<g transform=\"matrix(1 0 0 -1 ").append(coordinate(-v.x())).append(' ').append(v.y()+v.height()).append(")\">");
         var clips=new java.util.IdentityHashMap<Clip,Integer>();
         Drawing previous=null;
         String style=null;

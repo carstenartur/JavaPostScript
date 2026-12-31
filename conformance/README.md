@@ -1,0 +1,152 @@
+# PostScript conformance target for version 1.0
+
+**Version 1.0 aims for complete PostScript LanguageLevel 1, 2 and 3
+conformance on the JVM, JavaScript and Wasm GC.** This is a release criterion.
+The current experimental version still implements a subset. See the
+[behavior and limitations](../docs/CONFORMANCE.md).
+
+The normative reference for this project is the [Adobe PostScript Language
+Reference, third edition](https://www.adobe.com/jp/print/postscript/pdfs/PLRM.pdf),
+including the earlier behavior documented in Appendix A. Use the cited
+format specifications for embedded data. No Adobe certification is implied.
+
+## Read the matrix
+
+Run `python3 scripts/audit-plrm.py --matrix` from the repository root.
+Each row identifies one requirement in one level. The output expands
+[operator and procedure ownership](../docs/language-levels.tsv) and the
+[behavior checklist](features.tsv) across levels. For example, the same
+operator name can require different results in two profiles. The two
+StartData procedures have separate owners. Extensions with no assigned
+base level stay in the inventory and outside the standard profile.
+
+The checklist groups behaviors for review. A row is a starting point for
+testing all operands, returned values, side effects, errors and limits
+described in the referenced section. A registered name or passing example
+cannot establish that all these variants work. Appendix A.1 makes the
+Level 3 output filters other than NullEncode optional. Device capabilities
+must be reported accurately. A host that lacks a trapping engine still
+needs the applicable language interface. Host restrictions on files and
+execution continue to apply in every mode.
+
+## Reviewed bindings
+
+[Operand stack, logic and ordering](operand-logic.md) covers 23
+bindings and 69 rows. [Arithmetic and graphics parameters](numbers-graphics.md)
+covers another 31 bindings and 90 rows. Together they account for 159
+of the 1,104 matrix rows. Verification describes the specified operators
+within the documented host limits. A feature group can remain open even
+after individual operators have been reviewed.
+
+The last column of the matrix and [reviews.tsv](reviews.tsv) links each
+verified binding to a comma-separated list of shared test IDs. The audit
+checks that the tests exist and apply to the stated profile. At least one
+positive program or graphics case is required for each verified registry
+binding. Include negative and boundary cases for every applicable error
+and variant in the review. The audit checks references. Reviewers assess
+the expectations and completeness of the tests.
+
+Run `python3 scripts/test_audit_plrm.py` to exercise failure cases in
+temporary copies of the review data. Normal CI validates the real data via
+`scripts/release_metadata.py`.
+
+## Shared tests
+
+The [language programs](../src/browser/test/programs.tsv) and
+[graphics programs](../src/browser/test/graphics.tsv) are original MIT
+fixtures. Each line contains a unique test ID, its applicable levels,
+the expected result and the source. Keep programs on one ASCII line.
+Use a hex string for arbitrary bytes. No external fonts or files are needed.
+
+| LanguageLevel | Positive | Expected error | Graphics | Total runs per engine |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 131 | 147 | 8 | 286 |
+| 2 | 199 | 182 | 15 | 396 |
+| 3 | 217 | 189 | 19 | 425 |
+
+A predicate must leave exactly one
+Boolean true. A negative case uses stopped and checks the expected error name.
+An unrelated exception fails the test. Graphics cases specify interior pixels
+as x,y,AARRGGBB on a transparent 20 × 20 page, counting from the upper left.
+They cover winding rules, transforms, clipping, color, masks, image decoding,
+form bounds, tile repetition, axial shading, page procedures and
+nested color palettes. They do not measure edge
+coverage or overall document accuracy.
+
+### Run locally and in CI
+
+- `mvn -B -Dtest=ConformanceProgramsTest,ConformanceGraphicsTest,LanguageLevelTest,ConformanceInventoryTest test`
+  exercises compiled and streaming JVM execution, portable SVG and Java2D.
+  The normal CI and quality builds include the suite.
+- Run the [browser preview](../.github/workflows/pages.yml) with the commands
+  below. It runs on pull requests and main changes involving the interpreter,
+  browser source, shared programs or demo. The preview loads the current
+  JavaScript and Wasm GC builds through the debug loader in an isolated
+  Chromium worker. Playwright supplies the test worker. Nothing is added
+  to the published site. Each engine must produce the success mark for
+  exactly one true result. Chromium decodes the SVG for pixel assertions.
+  The runner also checks name visibility and procedure-set ownership against
+  [the level inventory](../docs/language-levels.tsv).
+
+```sh
+mvn -B -Pbrowser -DskipTests package
+bash demo/build.sh
+npm ci --prefix browser --ignore-scripts
+browser/node_modules/.bin/playwright install chromium
+python3 -m http.server 8362 --bind 127.0.0.1 --directory demo/site &
+server=$!
+trap 'kill "$server"' EXIT
+node demo/test.mjs http://127.0.0.1:8362/
+```
+
+### Compare an external implementation
+
+`python3 conformance/compare.py` runs each Level 3 predicate in a separate
+local Ghostscript process with no display. It prints a TSV report and keeps
+differences visible. Use a trusted checkout. The command needs an installed
+`gs` and is independent of the product and its dependencies.
+
+Ghostscript 10.05.1 matched 380 of 406 Level 3 predicates. The 26
+differences fall into these groups.
+
+| Cases | What differs |
+| ---: | --- |
+| 1 | Sign extension on a negative right shift (see the [bitshift review](operand-logic.md)) |
+| 1 | Smoothness after initgraphics (see the [graphics review](numbers-graphics.md)) |
+| 6 | Trapping procedure set availability |
+| 5 | Rearranged font support and error behavior |
+| 2 | LZW unit sizes and packing (PLRM Table 3.17) |
+| 2 | Error policy for an incomplete Flate row and zero fax columns |
+| 2 | User parameter key and value in `$error /errorinfo` (§3.11) |
+| 2 | Overflow at an eight-element `MaxOpStack` limit (Appendix C.3) |
+| 5 | Page reactivation count, invalid BeginPage, recursive showpage and two parameter error reports (§§6.2.6, 6.2.7 and 8.2) |
+
+For example, the page reactivation test expects a new count of zero
+after switching back to a saved page device. Calling `showpage` from
+`EndPage` must raise `undefined`. Compare the specification and device
+contract before changing a test. The results describe these programs
+on one reference configuration. They do not measure overall conformance.
+
+## Release decision
+
+- Run `python3 scripts/audit-plrm.py --require-1-0` to check readiness.
+  An open requirement blocks a stable 1.0 release. Ordinary development
+  checks validate inventory integrity without asserting completion.
+- Record each reviewed row in [reviews.tsv](reviews.tsv) with the exact
+  matrix identifier and level. Link a repository-relative Markdown report
+  describing the positive, negative and boundary cases, the results on
+  all three targets and any independent comparison. Mark a binding
+  verified in the registry only after reviewing its complete semantics
+  in every applicable level. Enter shared test IDs in the last column.
+  Use `-` for a device or feature review with only external evidence.
+- Every device or optional row needs either verification or a reviewed
+  explanation of why the capability is unavailable. A missing mandatory
+  behavior cannot be waived. The reference inventory itself needs human
+  review for omissions before release.
+- Keep a visible record of deviations and runtime limits. Test representative
+  documents and record resolution, sampling and tolerances separately from
+  language tests. A visual match alone cannot close a language requirement.
+
+All original tests and tooling in this directory use the project's
+[MIT license](../LICENSE). Follow [CLEANROOM.md](../CLEANROOM.md) for
+independently authored inputs and external comparison processes.

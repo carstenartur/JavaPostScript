@@ -27,7 +27,7 @@ class CalculatorFunctionTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"abs,-3,3","neg,3,-3","ceiling,-2.8,-2","floor,-2.2,-3","round,-2.5,-2",
+    @CsvSource({"abs,-3,3","neg,3,-3","ceiling,-2.8,-2","floor,-2.2,-3","round,-2.5,-2","round,0.49999999999999994,0",
             "truncate,-2.8,-2","truncate,2.8,2","cvi,1.9,1","cvr,2,2","cos,180,-1",
             "sin,90,1","ln,1,0","log,100,2","sqrt,81,9","not,3,-4"})
     void unary(String op,double input,double expected){

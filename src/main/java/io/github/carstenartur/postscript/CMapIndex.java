@@ -6,8 +6,24 @@ import java.util.List;
 
 /** Immutable lookup tables built once when composing a CID font. */
 final class CMapIndex {
-    record Range(int length,long first,long last,int cid,int font,boolean notdef) {}
-    record Code(int cid,int font,int end) {}
+    // Preserve leading zero bytes when a selector is itself a composite code.
+    record Base(long code,int width,Interpreter.Name name) {
+        Base(Interpreter.Name name){this(-1,0,name);}
+        Base offset(long delta){return delta==0?this:new Base(code+delta,width,null);}
+        String bytes(){
+            char[] bytes=new char[width];
+            for(int i=0;i<width;i++)bytes[width-1-i]=(char)((code>>>(8*i))&255);
+            return new String(bytes);
+        }
+    }
+    record Range(int length,long first,long last,int cid,int font,boolean notdef,Base base) {
+        Range(int length,long first,long last,int cid,int font,boolean notdef){
+            this(length,first,last,cid,font,notdef,null);
+        }
+    }
+    record Code(int cid,int font,int end,Base base) {
+        Code(int cid,int font,int end){this(cid,font,end,null);}
+    }
 
     private static final class Table {
         private final List<Range> ranges;
@@ -36,7 +52,8 @@ final class CMapIndex {
         }
         private static Range part(Range r,long first,long last){
             int cid=r.notdef()||r.cid()<0?r.cid():Math.toIntExact(r.cid()+first-r.first());
-            return new Range(r.length(),first,last,cid,r.font(),r.notdef());
+            return new Range(r.length(),first,last,cid,r.font(),r.notdef(),
+                    r.base()==null?null:r.base().offset(first-r.first()));
         }
         Range find(long code,Runnable tick) {
             int low=0,high=ranges.size()-1;
@@ -54,7 +71,20 @@ final class CMapIndex {
 
     private record Width(Table space,Table normal,Table fallback) {}
     private final Width[] widths=new Width[4];
+    private final List<Range> spaces;
+    List<Range> spaces(){return spaces;}
+    boolean covers(int width,long first,long last,Runnable tick){
+        Width w=widths[width-1];
+        if(w==null)return false;
+        while(first<=last){
+            var range=w.space.find(first,tick);
+            if(range==null)return false;
+            first=range.last()+1;
+        }
+        return true;
+    }
     CMapIndex(List<Range> spaces,List<Range> mappings,Runnable tick){
+        this.spaces=List.copyOf(spaces);
         for(int n=1;n<=4;n++){
             var bounds=new ArrayList<Range>();
             var normal=new ArrayList<Range>();
@@ -82,6 +112,7 @@ final class CMapIndex {
             if(w==null||w.space.find(value,tick)==null)continue;
             int end=start+i+1;
             var r=w.normal.find(value,tick);
+            if(r!=null&&r.base()!=null)return new Code(-1,r.font(),end,r.base().offset(value-r.first()));
             if(r!=null)return new Code(r.cid()+(int)(value-r.first()),r.font(),end);
             return fallback(w,value,end,tick);
         }

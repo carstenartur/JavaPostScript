@@ -243,6 +243,33 @@ The fallback streams filter-None data through zlib level 1. Compression
 time and size depend on the document, and identical pixels can yield
 different bytes. Other image types use ImageIO quality 0.9 for FAST. BALANCED uses 0.75, COMPACT 0.0, and UNCOMPRESSED 1.0. Compression quality controls encoding effort, not pixel fidelity. Java applications can use `PngOutput.write(image, path, profile)`. Faster profiles may produce larger files. See [benchmark guidance](../PERFORMANCE.md).
 
+## Virtual files
+
+Pass a `VirtualFileSystem` to the interpreter with an explicit input map,
+a set of writable names and a byte limit. Names never resolve to host paths.
+Inputs are copied. Any writing mode requires an allowed output name.
+A committed output takes precedence over a same-named input. The special
+channels `%stdin`, `%lineedit` and `%statementedit` accept only `r`.
+`%stdout` and `%stderr` accept only `w` and require explicit authorization.
+
+| Mode | Initial content | Position and operations |
+| --- | --- | --- |
+| `r` or `r+` | Existing file required | Start at zero, read only or read and overwrite |
+| `w` or `w+` | Empty | Write only or read and overwrite |
+| `a` or `a+` | Existing content or empty | Start at the end, always append writes, allow reads with `a+` |
+
+Use `setfileposition` within the current extent. It flushes pending writes
+before seeking. Call `flushfile` or `closefile` before collecting output
+with `VirtualFileSystem.output`. On an output file `resetfile` discards
+writes since the last flush. Copies of the file object share a position.
+Restricting one reference with `readonly`, `executeonly` or `noaccess`
+leaves the other references unchanged.
+
+In explicit language profiles, reading past the end closes a named input.
+Compatibility mode keeps its legacy rewind behavior for named inputs.
+A Level 3 `ReusableStreamDecode` stream stays open at end of data and
+rewinds on `resetfile`. No physical file, printer or terminal is required.
+
 ## Bounded file input and image decoding
 
 `EpsReader.readStreaming(Path)` inspects textual DSC in a first pass and interprets
@@ -254,7 +281,33 @@ completed page synchronously instead of retaining all pages.
 
 Read-only filters support `ASCIIHexDecode`, `ASCII85Decode`, `RunLengthDecode`,
 `FlateDecode` and `LZWDecode` (including `EarlyChange` 0 or 1). Supported sources
-are strings, `currentfile` and other decoding filters. `image` and `imagemask`
+include strings, procedures returning strings, `currentfile` and other decoding filters.
+At Level 3, `LZWDecode` also accepts `UnitLength` from 3 to 8 and Boolean
+`LowBitFirst`. Units smaller than a byte require prediction to be disabled.
+
+Encoding filters accept writable strings, procedures and writable files.
+Close the filter to finish its stream before reading the destination. For
+example, the following Level 2 program leaves `true` after a round trip.
+
+```postscript
+/buffer 128 string def
+buffer /LZWEncode filter dup (ink) writestring closefile
+buffer /LZWDecode filter 4 string readstring pop (ink) eq
+```
+
+- `LZWEncode` and `FlateEncode` support 1, 2, 4 and 8 bits per component
+  in predictor rows. At Level 3, predictor 15 selects a PNG function per row.
+- `CCITTFaxEncode` supports Group 3, mixed coding and Group 4 using compressed
+  modes. Supply a `FaxDecoder` provider such as `PortableJpegDecoder` for
+  `CCITTFaxDecode`. Mixed streams without line tags use the K schedule.
+  The existing host path for bounded Group 4 strips uses explicit Rows.
+- `DCTEncode` writes 8-bit baseline sequential JPEG with one to four
+  components. Supply Columns, Rows and Colors. Sampling factors, QFactor,
+  quantization and Huffman tables can be supplied. The portable decoder
+  supports one, three or four components. Lossy output can differ between
+  encoders even at the same QFactor.
+
+`image` and `imagemask`
 accept ImageType 1 dictionaries; `colorimage` supports interleaved or per-channel
 DeviceGray/RGB/CMYK data. A Ghostscript-compatible extension accepts
 16-bit big-endian image components. For 12- and 16-bit input, profiled CMYK is converted before
@@ -323,10 +376,6 @@ read/write/token operators, page devices, clippath, tiling patterns and shfill.
 See [the limitations and
 verification inventory](CONFORMANCE.md).
 
-- Virtual files: construct a `VirtualFileSystem` with an explicit input map and
-  output-name allowlist, and pass it to the interpreter. Names do not resolve
-  to host paths. Output is bounded; explicitly close or flush an output file
-  before reading it from the host.
 - Composite Type 0 FMapType 2/4/5 (nested) and root 3/8 and host-decoded Type 42 TrueType outlines
   support show, stringwidth and filled charpath, including nested descendants
   in these mappings. A portable unhinted provider handles glyf, OpenType CFF1 and CFF2 outlines and
@@ -450,6 +499,34 @@ The offset survives initmatrix and initgraphics. The physical clip stays fixed.
 An explicit NumCopies from 1 to 100 overrides the legacy #copies value.
 Use /NumCopies null to resume lookup on each showpage and copypage.
 The default is one copy. Counts above 100 are rejected.
+
+Use page procedures to decorate pages or combine logical pages. This example
+adds two small marks to every emitted page. `Install` shifts the default
+origin once when the device is configured.
+
+```postscript
+<< /Install { 2 0 translate }
+   /BeginPage { pop gsave 0 1 0 setrgbcolor 0 1 5 5 rectfill grestore }
+   /EndPage { 2 ne exch pop dup {
+       gsave 1 0 0 setrgbcolor 10 11 5 5 rectfill grestore
+   } if }
+>> setpagedevice
+showpage
+```
+
+`BeginPage` receives the number of completed pages in this activation.
+`EndPage` receives that count and a reason. Return true to emit the
+page or false to retain its marks for a later page. The example returns
+false on device deactivation (reason 2). Use `showpage` explicitly to finish
+a job. At Level 2, `copypage` uses reason 1 and retains the page and count.
+At Level 3 it uses reason 0 like `showpage` and advances the count.
+
+Use `currentpagedevice` to inspect the read-only configuration. On this
+virtual device an unknown key normally causes `configurationerror`.
+For example, `<< /Tray 2 /Policies << /Tray 1 >> >> setpagedevice`
+allows an unsupported tray request to be ignored. A supplied
+`PolicyReport` procedure receives the ignored keys and policy codes.
+The device cannot select physical trays or prompt an operator.
 
 For native inks, use one JVM renderer per
 colorant. The following produces an opaque grayscale image at 300 dpi.

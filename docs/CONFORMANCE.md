@@ -1,6 +1,10 @@
-# PostScript Level 3 conformance
+# PostScript Levels 1–3 conformance
 
-The language reference is the Adobe PostScript Language Reference, third edition (1999).
+This document describes the working tree. Published alpha packages can have
+different capabilities. The reference is Adobe's [PostScript Language Reference,
+third edition (1999)](https://www.adobe.com/jp/print/postscript/pdfs/PLRM.pdf).
+See the [implementation provenance](../CLEANROOM.md) for the separation between
+specification-based implementation and external comparisons.
 
 The DOS EPS envelope follows Adobe's [Encapsulated PostScript File Format
 Specification 3.0](https://printtechnologies.org/standards/files/epsf_spec_v3_0.pdf#page=23),
@@ -11,19 +15,123 @@ The [external checks](../integration/eps/README.md) exercise public documents.
 The [WasmTex comparison](../benchmarks/eps-interop/README.md) uses the binary
 package as an external comparator only.
 
-The [implementation inventory](conformance.tsv) matches all 362 names in
+The [implementation inventory](conformance.tsv) matches all 376 names in
 the interpreter registry, including constants and delimiters. It records
-243 as `partial` and 119 as `implemented-unverified`. Neither status
-certifies full operator semantics. The inventory also supports `missing`
-and `verified` entries.
+253 as `partial`, 69 as `implemented-unverified` and 54 as `verified`.
+Each verified registry entry has a [review](../conformance/reviews.tsv)
+for every applicable profile. These are project assessments within the
+documented implementation limits. The inventory also supports `missing`.
 Verification requires documented specification semantics, operand variants,
 error conditions, boundary cases and differential tests where applicable.
 The inventory test prevents registered names from silently escaping tracking.
+The [version 1.0 matrix and shared programs](../conformance/README.md)
+track level-specific requirements and test results separately.
 
 Full Level 3 claims require an independently reviewed complete reference inventory,
 language and graphics semantics, font/image/filter support, resource and VM
 behavior, and representative real-document comparisons. Performance claims require
 equivalent output and controlled comparisons, not smoke measurements.
+
+## Language-level inventory
+
+Run `python3 scripts/audit-plrm.py` or add `--tsv` for one row per binding.
+The [level table](language-levels.tsv) joins the [project index](plrm-8.1.txt)
+to PLRM §8.1 and Appendix A. A name is grouped by its base level. Later
+operand forms and changes in behavior require separate tests.
+
+| Base level in §8.1 | Names | Partial | Unverified | Verified | Dictionary entries |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | 228 | 112 | 61 | 52 | 3 |
+| 2 | 108 | 97 | 8 | 1 | 2 |
+| 3 | 7 | 6 | 0 | 1 | 0 |
+
+`ConformanceInventoryTest` checks lookup of all 343 names in compiled and
+streaming jobs after initializing UserObjects. The audit separately tracks
+five Level 2 aliases, eexec and five other registrations without a level assignment.
+Passing lookup alone gives no percentage of language conformance.
+
+Table A.1 adds 33 bindings in procedure sets. The JVM test resolves all 33
+executables in their own dictionaries. The same spelling can identify
+different procedures, in particular StartData.
+
+| Procedure set | Available names | Known gaps |
+| --- | ---: | --- |
+| CIDInit | 23 of 23 | Nested destinations restricted to CMap composites |
+| ColorRendering | 3 of 3 | Device-specific selection and color conversion remain limited |
+| BitmapFontInit | 3 of 3 | One-bit masks with integer extents and bounded job-local cache |
+| FontSetInit | 1 of 1 | Binary CFF1 font sets with named Type 2 glyphs |
+| Trapping | 3 of 3 | Output devices do not generate trap marks |
+
+### Behavior covered by the new tests
+
+- **Access attributes** (§§3.3.2 and 8.2). For arrays, procedures,
+  strings and files, readonly, executeonly and noaccess restrict the returned
+  reference. Other references keep their rights and share the same data.
+  Dictionaries share their access state. Executable conversion preserves
+  restrictions. An executable file can run with read access disabled.
+- **Numbers and control flow** (PLRM §§3.2, 8.2). Radix literals in bases
+  2 through 36 use all 32 bits. A decimal integer outside the signed range
+  can become a real. Out-of-range radix patterns signal limitcheck.
+  Malformed string literals signal syntaxerror. The token and conversion
+  operators distinguish these errors from hard host limits. A real initial
+  value or increment produces real loop indices. Repeat requires an integer.
+- **Composite fonts** (§5.11 and Adobe Technical Note 5014). Rearranged
+  fonts map code ranges to other fonts. Each descendant can have its own
+  transformation. A nested FMapType 9 destination accepts one to four bytes
+  with a depth limit of 16. BitmapFontInit adds and removes one-bit CIDFont
+  type 4 glyphs with horizontal or vertical metrics. Each cache entry costs
+  128 logical bytes plus its row-padded bitmap. Existing pages retain their
+  masks when the job removes glyphs.
+- **Font sets** (§5.8.1 and Adobe Technical Notes 5176 and 5177).
+  FontSetInit StartData reads a binary CFF1 stream with up to 16 faces and
+  65,535 glyphs in total. Tests check widths, outlines, re-encoding, lookup
+  and restore. CID-keyed and synthetic font sets, Expert encodings, stroked
+  outlines, Chameleon and the virtual font set file system remain outside
+  this path. The CIDInit procedure of the same name reads CIDFont data.
+- **Trapping** (§6.3). Programs can query and change trap parameters and
+  submit a zone. The interpreter consumes the path. Output devices expose
+  no TrappingType 1001 implementation and produce no additional marks.
+- **Filters** (§3.13). Writable strings, procedures, chained filters and
+  authorized files can receive NullEncode, ASCIIHexEncode, ASCII85Encode,
+  RunLengthEncode, LZWEncode, FlateEncode, CCITTFaxEncode and DCTEncode.
+  Tests cover packet boundaries, termination, flushing, CloseTarget and
+  errors. A callback cannot restore past its active filter. See the
+  [filter options and limits](USER_GUIDE.md#bounded-file-input-and-image-decoding).
+  The LZW decoder accepts 3–8 bit units and either code bit order at Level 3.
+  The encoder uses 8-bit units and high bits first. Level 2 excludes PNG
+  prediction and Flate. Complete predictor rows are required on close.
+- **Paths** (§§4.4, 4.6, 8.2). Pathbbox projects the device rectangle back
+  into user space and returns four reals. A final unused moveto is omitted
+  when the path already contains a drawn segment. Setbbox constrains
+  subsequent coordinates, including curve control points. User paths check
+  their header and round the translation during construction.
+- **Pages** (§8.2, copypage). Existing configurations retain marks as in
+  Levels 1 and 2. `vm.withCopyPageMode(Interpreter.CopyPageMode.ERASE_LEVEL_3)`
+  returns a Java interpreter that erases marks after all copies. Both keep
+  the graphics state. This option selects only copypage behavior.
+- **Color rendering** (§7.1.3). Findcolorrendering calls the ColorRendering
+  procedure set for the device and halftone names. A matching resource
+  returns its name and true. Otherwise the substitute procedure receives
+  the original intent and its result is paired with false. The default
+  substitute is DefaultColorRendering. Programs can define a replacement
+  procedure set.
+
+### Independent checks and known differences
+
+The tests use project-authored programs and generated byte patterns.
+`ExtendedDifferentialIT` compares 24 added predicates with an external
+Ghostscript process. The browser probes render a mark only on success and
+check both foreground and background pixels in JavaScript and Wasm GC.
+No interpreter source, prologues, third-party documents or fonts are needed
+for these probes.
+
+Local black-box comparisons used Ghostscript 10.05.1. The native build has
+wider integers than this interpreter. Its path bounds can differ around
+declared rectangles and fractional user-path translations. On implicit
+restore of an encoder with an older string target, JavaPostScript writes the
+end marker while the reference left the target unchanged. Explicit close
+is tested separately. The JVM tests keep these cases distinct from the
+shared differential predicates.
 
 ## Current tested extensions
 
@@ -57,20 +165,23 @@ equivalent output and controlled comparisons, not smoke measurements.
 
 ## Extended operators and limits
 
-362 operator names are registered (243 partial, 119 implemented-unverified).
-The inventory includes eight CMap construction operators. Partial support
-includes the following limitations.
-
-- Resource categories use execution-local registration and VM undo, named
-  keys, status and glob iteration. Non-Font global registrations survive local
-  restore and local entries shadow them; no external resource search, complete
-  built-in categories, or global FontDirectory semantics.
-- Stop/stopped handles explicit stop and a defined subset of language errors,
-  retaining operands at the failing operator and reporting `$error`. Hard
-  interpreter limits are not catchable. Explicit custom errordict handlers
-  and opt-in operand/dictionary/procedure stack snapshots are supported.
-  countexecstack and execstack report active user procedures, not the full
-  reference VM continuation stack. Default handler inventory and full semantics remain open.
+- Resource lookup, status and enumeration cover supported implicit filter,
+  color-space and numbered type categories. Codec availability follows the
+  configured host. Named enumeration reuses the supplied scratch string.
+  Local entries can shadow global entries. Global mode restricts lookup
+  and switches FontDirectory. Font resources share the font operators.
+  External lookup, all resource categories and complete directory semantics
+  remain outside the supported subset.
+- `stopped` catches explicit `stop` and supported language errors. A custom
+  handler can recover a nested error or delegate to the saved default.
+  The default handler records local stack snapshots. Levels 2 and 3 allow
+  disabling them via `$error /recordstacks` and report offending parameters
+  for supported parameter dictionaries via `errorinfo`. Overflow at a
+  recoverable job-selected operand limit preserves the previous stack as
+  an array. Hard interpreter limits remain in force. The execution stack
+  models active procedures. Complete continuations and printer-specific
+  errors remain open. Explicit `handleerror` can report text or binary to
+  host-authorized virtual stdout. The host controls job termination.
 - VM status reports bounded logical allocations, not JVM heap usage or full
   PostScript GC accounting. The job-local Park–Miller generator retains
   its state across restore. The packing, global allocation and binary format
@@ -78,16 +189,24 @@ includes the following limitations.
   and memory limits, VM thresholds, reclamation mode, JobName, the user
   path item limit and glyph cache thresholds. Packed arrays preserve shared read-only storage and type
   under cvx, cvlit and getinterval.
-- Virtual named read/write/append files, run, readline, token, status and
-  flushing are host-allowlisted and memory-bounded. No implicit OS filesystem,
-  unrestricted standard device handling, full filter file-position/reset or external
-  resource policy. File names, glob enumeration, rename/delete, stdout and hex writes
-  use the same host-authorized virtual namespace; input files cannot be changed. Virtual reads and writes support seek/position within the
-  current extent (append remains append-only); output is committed
-  at explicit flush/close.
-- Page device PageSize, PageOffset, NumCopies, Duplex, Tumble and Orientation (0–3), including multi-page PDF using explicit
-  device sizes, nullable NumCopies with #copies fallback on showpage and copypage, rotated physical pages and initmatrix, other keys and device
-  policies are rejected. Clippath uses an
+- Virtual named files support reading, writing, appending and updating
+  within the [host policy](USER_GUIDE.md#virtual-files). File attributes
+  belong to each reference. Aliases share position, close state and VM
+  lifetime. Executable filters and named files can supply `currentfile`.
+  With no active file, `currentfile` yields an invalid literal file.
+  A string executes in the context of its enclosing file. Use streaming
+  execution for inline data. Full filter positioning, standard devices,
+  external resources and concurrent update semantics remain open.
+- The virtual page device supports PageDeviceName, PageSize, PageOffset,
+  NumCopies with #copies fallback, Duplex, Tumble and Orientation (0–3).
+  See [page procedures](USER_GUIDE.md#duplex-and-vector-plates) for
+  Install, BeginPage, EndPage, suppressed pages, reactivation and the
+  different copypage behavior at Levels 2 and 3. A null device suspends
+  callbacks. The currentpagedevice dictionary is read-only. Policies can
+  reject, ignore and report unsupported requests. Physical stock matching,
+  tray selection, an operator panel and automatic job-end deactivation
+  remain open. The host chooses raster resolution and printable viewport.
+- Clippath uses an
   optional Java2D intersection provider and a portable bounded polygon
   arrangement supporting concave/self-intersecting paths, multiple contours,
   nonzero/even-odd winding and holes; curves are flattened at 0.05 page points.
@@ -160,12 +279,24 @@ includes the following limitations.
   grid using the restricted calculator evaluator. Transfer affects contone path,
   image and shading output. Screen, halftone and color-rendering descriptors are
   retained; physical halftone screening and general CRD execution are not
-  reproduced. Indexed palettes, Separation and DeviceN with bounded calculator
-  tint transforms, and CIEBasedA/ABC matrix conversion and CIEBasedDEF/DEFG table interpolation with white-point adaptation
-  are supported for vector marks and bounded ImageType 1, coextensive Type 3 and Type 4 dictionary images. Native PDF can preserve vector spot names and tint
-  functions; SVG/Java2D use alternate contone colors, not physical plates.
-  Custom-space images are converted to contone RGB; native separation image
-  planes and arbitrary CIE decode procedures remain open.
+  reproduced.
+- Indexed palettes accept device and supported CIE bases. Level 3 also
+  accepts Separation and DeviceN bases. Lookup procedures can supply signed
+  CIE values. Lookup strings always scale bytes to the unit interval.
+  Separation and DeviceN can use CIE alternatives. Tint transforms and
+  CIE decode procedures use a bounded calculator. Supported paths include
+  CIEBasedA/ABC matrices and CIEBasedDEF/DEFG table interpolation for
+  vectors, bounded ImageType 1, coextensive Type 3 and Type 4 images.
+  Matching white and black points bypass adaptation. Changing the rendering
+  dictionary remaps the current CIE color.
+- Explicit profiles derive device queries from the logical color space.
+  When it has no device equivalent, the queries return zero components.
+  CMYK to gray adds the black component before clipping (PLRM §7.2).
+  Compatibility mode retains its preview-based queries. PDF can preserve
+  native vector spot names and tint functions with supported device
+  alternatives. CIE alternatives and custom-space images use RGB output.
+  Native spot planes for those cases and arbitrary decode procedures
+  remain open.
   Device CMYK overprint is retained for unprofiled native PDF vector marks,
   CMYK images and native painted stencils. One-bit stencils also support
   Separation and DeviceN via the vector tint function resource.
@@ -196,7 +327,11 @@ includes the following limitations.
   intervals are read one byte at a time by forall, including writes to later bytes.
 - Composefont supports multiple TrueType CIDFontType 2 descendants, Identity-H
   and Identity-V, explicit code spaces, CID char/range and notdef char/range,
-  usefont and usecmap. TrueType vertical metrics use vhea/vmtx. A bounded
+  usefont and usecmap. The bfchar and bfrange operators support single-byte
+  destinations for Type 1, 3 and 42 fonts and glyph names, including
+  arrays of names for ranges. Named Type 3 glyphs require BuildGlyph.
+  Each entry in a name array counts toward the 10,000-range limit.
+  Multi-byte destinations for nested composite fonts remain unsupported. TrueType vertical metrics use vhea/vmtx. A bounded
   CIDFontType 0 path accepts direct GlyphData Type 1 charstrings with FDArray
   and CIDMapOffset. Streaming Binary and Hex StartData and Private SubrMap
   offsets are supported. See [CID data handling](CID-PROVENANCE.md)
@@ -223,16 +358,6 @@ includes the following limitations.
 The inventory is not exhaustive. Do not equate name coverage with Adobe
 Level 3 compliance.
 
-## Adobe summary cross-check
-
-Run `python3 scripts/audit-plrm.py`. The [transcription](plrm-8.1.txt)
-covers distinct names in the [third edition, section 8.1](https://www.adobe.com/jp/print/postscript/pdfs/PLRM.pdf#page=519).
-It groups repeated signatures, excludes error identifiers and includes
-inustroke from the insideness tests. It distinguishes dictionary entries
-from opcode dispatch and identifies the four startup/interactive names
-outside this batch interpreter. Section 8.1 omits some procedure sets.
-This check does not validate operand combinations or error behavior.
-
 ## Additional implementation boundaries
 
 - Type 1 and embedded TrueType cache counters use logical bytes per glyph and path segment. Limits
@@ -247,12 +372,9 @@ This check does not validate operand combinations or error behavior.
 - Browser tests sample actual pixels for streamed CID subroutines, executable
   strings and interpolated images with both mask sampling policies.
 
-## Reference inventory and execution limits
+## Execution limits
 
-Run `python3 scripts/audit-plrm.py` for the section 8.1 transcription.
-ConformanceInventoryTest resolves these names in both execution modes.
-338 of 343 distinct names have operator registrations, including partial
-implementations. The remaining five are dictionary entries. The bounded
+The bounded
 executive reads one host-provided virtual %stdin stream per invocation.
 It calls prompt once, supports echo on consumed input and writes only to
 authorized %stdout. Start dispatches to executive. This subset has no

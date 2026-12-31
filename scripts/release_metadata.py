@@ -4,6 +4,8 @@ import hashlib
 import json
 import os
 import re
+import subprocess
+import sys
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
@@ -59,6 +61,12 @@ def check(write=False):
         if (ROOT / name).read_text(encoding="utf-8") != content:
             raise SystemExit(f"Stale {name}. Review scripts/release_metadata.py and regenerate with --write")
     version = POM.findtext("{*}version")
+    # The quality workflow runs this on every change. Stable 1.0 versions
+    # additionally require the reviewed conformance matrix.
+    audit = [sys.executable, str(ROOT / "scripts/audit-plrm.py")]
+    if re.fullmatch(r"1\.0(?:\.\d+)?(?:\+.*)?", version):
+        audit.append("--require-1-0")
+    subprocess.run(audit, check=True, stdout=subprocess.DEVNULL)
     for module in PLUGINS:
         descriptor = ET.parse(ROOT / module / "pom.xml")
         if descriptor.findtext("{*}version") != version or descriptor.findtext("{*}artifactId") != module:

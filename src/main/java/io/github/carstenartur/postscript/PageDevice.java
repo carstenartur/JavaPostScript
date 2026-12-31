@@ -1,10 +1,18 @@
 package io.github.carstenartur.postscript;
 
+import java.util.Map;
 import static io.github.carstenartur.postscript.GraphicsModel.*;
 
 /** Immutable device configuration shared by graphics checkpoints. */
-record PageDevice(PageSize media, int copies, int orientation, Boolean duplex, boolean tumble, Point offset) {
-    static final PageDevice DEFAULT=new PageDevice(null,0,0,null,false,new Point(0,0));
+record PageDevice(PageSize media, int copies, int orientation, Boolean duplex, boolean tumble, Point offset, Interpreter.Name name,
+                  Interpreter.Procedure install, Interpreter.Procedure beginPage, Interpreter.Procedure endPage,
+                  Matrix installedMatrix, Policies policies) {
+    record Policies(Map<String,Integer> codes,Interpreter.Procedure report) {
+        Policies {codes=Map.copyOf(codes);}
+        int action(String key){return codes.getOrDefault(key,codes.get("PolicyNotFound"));}
+    }
+    static final PageDevice DEFAULT=new PageDevice(null,0,0,null,false,new Point(0,0),null,null,null,null,null,
+            new Policies(Map.of("PolicyNotFound",0),null));
 
     PageSize pageSize(){return media==null?new PageSize(612,792):media;}
     PageSize physicalPageSize(){
@@ -16,8 +24,8 @@ record PageDevice(PageSize media, int copies, int orientation, Boolean duplex, b
         if(!duplex)return Sides.SIMPLEX;
         return tumble?Sides.SHORT_EDGE:Sides.LONG_EDGE;
     }
-    boolean sameGeometry(PageDevice other){
-        return java.util.Objects.equals(media,other.media)&&orientation==other.orientation&&offset.equals(other.offset);
+    PageDevice withInstalledMatrix(Matrix matrix){
+        return new PageDevice(media,copies,orientation,duplex,tumble,offset,name,install,beginPage,endPage,matrix,policies);
     }
     Matrix defaultMatrix(){
         var size=pageSize();

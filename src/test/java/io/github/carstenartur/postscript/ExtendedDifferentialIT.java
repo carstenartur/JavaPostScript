@@ -10,6 +10,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Base64;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
@@ -27,6 +28,70 @@ class ExtendedDifferentialIT {
         assertEquals(0,process.exitValue(),Files.readString(log)+Files.readString(result));
         return Files.readString(result).strip();
     }
+    // PLRM 3rd ed., §§3.2.2, 3.9, 3.11, 3.13 and §8.2 (pathbbox).
+    // Each synthetic program must leave exactly one true result. Checking the
+    // stack size also catches lost operands and extra values from callbacks.
+    private void comparePredicates(String... programs) throws Exception {
+        for(String ps:programs){
+            assertEquals(List.of("true","0"),evaluate(ps+" = count =").lines().toList(),ps);
+            assertEquals(List.of(true),i.executeObjects(ps),ps);
+            assertEquals(List.of(true),i.executeStreaming(ps),ps);
+        }
+    }
+
+    @Test void implicitResources() throws Exception {
+        comparePredicates(
+                "7 /ShadingType findresource 7 eq",
+                "/DeviceN /ColorSpaceFamily findresource /DeviceN eq",
+                "/NullEncode /Filter resourcestatus {0 eq exch 0 eq and} {false} ifelse",
+                "(ASCIIHexDecode) /Filter findresource /ASCIIHexDecode eq",
+                "false (ASCIIHex*) { type /stringtype eq or } 32 string /Filter resourceforall",
+                "false (*) { 3 eq or } 0 string /ImageType resourceforall",
+                "/StandardEncoding /Encoding findresource StandardEncoding eq");
+    }
+
+    @Test void numericAndSyntaxErrors() throws Exception {
+        comparePredicates(
+                "(1e+) token pop type /nametype eq exch pop",
+                "(16#ff rest) token pop 255 eq exch (rest) eq and",
+                "{ (<abZ>) token } stopped { clear $error /errorname get /syntaxerror eq } if",
+                "{ (<~!~>) token } stopped { clear $error /errorname get /syntaxerror eq } if",
+                "true 1 .5 2 {type /realtype eq and} for");
+    }
+
+    @Test void standardErrorHandlers() throws Exception {
+        comparePredicates(
+                "true [/typecheck /undefinedresult /invalidaccess /syntaxerror /undefinedresource] " +
+                        "{errordict exch get xcheck and} forall",
+                "true setglobal {7 (bad) add} stopped { clear currentglobal not $error /errorname get " +
+                        "/typecheck eq and } if",
+                "/saved errordict /undefinedresult get def errordict /undefinedresult { /seen true def saved " +
+                        "} put {3 0 div} stopped { clear seen $error /errorname get /undefinedresult eq and } if",
+                "{-1 {} repeat} stopped { clear $error /errorname get /rangecheck eq } if");
+    }
+
+    @Test void devicePathBounds() throws Exception {
+        comparePredicates(
+                "[1 0 1 1 0 0] concat 0 0 moveto 3 8 lineto pathbbox " +
+                        "8 eq exch 11 eq and exch 0 eq and exch -8 eq and",
+                "1 2 moveto 3 8 lineto 1000 500 moveto pathbbox " +
+                        "8 eq exch 3 eq and exch 2 eq and exch 1 eq and",
+                "4 5 moveto pathbbox 4 array astore true exch {type /realtype eq and} forall");
+    }
+
+    @Test void outputFilterPackets() throws Exception {
+        comparePredicates(
+                "/s 9 string def /f s /ASCIIHexEncode filter def f (ABCD) writestring f closefile s " +
+                        "(41424344>) eq",
+                "/s 12 string def /f s /ASCII85Encode filter def f <00000000FFFFFFFF000000> writestring f " +
+                        "closefile s (zs8W-!!!!!~>) eq",
+                "/s 5 string def /f s 3 /RunLengthEncode filter def f (AAAAAA) writestring f closefile s " +
+                        "<FE41FE4180> eq",
+                "/s 3 string def /f s /NullEncode filter def f (xyz) writestring f closefile s (xyz) eq",
+                "/parts [(4) (14) (2>FF) (43)] def /pos 0 def /f { parts pos get /pos pos 1 add def } " +
+                        "/ASCIIHexDecode filter def f 9 string readstring pop (AB) eq pos 3 eq and");
+    }
+
     @Test void stringOrderingAndReusableInput() throws Exception {
         for(String ps:new String[]{"<80> <7f> gt","(ab) (abc) lt","(a) (a) ge","() () le",
                 "(4142>) << /Filter /ASCIIHexDecode >> /ReusableStreamDecode filter read pop 65 eq"}){

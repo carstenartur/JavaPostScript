@@ -14,7 +14,7 @@ final class CidData {
                 for (int i = 0; i < output.length(); i++) {
                     tick.run();
                     int value = source.readByte();
-                    if (value < 0) throw new IllegalArgumentException("ioerror: truncated CID data");
+                    if (value < 0) throw new IllegalArgumentException("ioerror: truncated binary font data");
                     output.set(i, value);
                 }
             }

@@ -26,6 +26,9 @@ public final class Lexer {
         return values;
     }
     static int hexDigit(int value){return (value&~255)==0?HEX[value]:-1;}
+    static IllegalArgumentException syntax(String problem, int start) {
+        return new IllegalArgumentException("syntaxerror: " + problem + " at " + start);
+    }
     private static boolean digit(char c){return c>='0'&&c<='9';}
     static boolean numberWord(String word){
         int n=word.length(),p=0;
@@ -34,7 +37,7 @@ public final class Lexer {
         if(first=='+'||first=='-')p++;
         int digits=0;
         while(p<n&&digit(word.charAt(p))){p++;digits++;}
-        if(p<n&&word.charAt(p)=='#')return !Double.isNaN(PsNumbers.parse(word));
+        if(p<n&&word.charAt(p)=='#')return PsNumbers.radixWord(word,p);
         if(p<n&&word.charAt(p)=='.'){
             p++;
             while(p<n&&digit(word.charAt(p))){p++;digits++;}
@@ -51,9 +54,12 @@ public final class Lexer {
     }
     public static List<Token> scan(String source, int maxTokens) {return scan(source,maxTokens,1_000_000);}
     static List<Token> scan(String source,int maxTokens,int maxSourceChars){
+        return scan(source,maxTokens,maxSourceChars,LanguageLevel.COMPATIBILITY);
+    }
+    static List<Token> scan(String source,int maxTokens,int maxSourceChars,LanguageLevel level){
         var cursor=new Cursor(source,maxTokens,maxSourceChars);
         List<Token> result=new ArrayList<>();
-        for(Token token; (token=cursor.next())!=null;) result.add(token);
+        for(Token token; (token=cursor.next(level!=LanguageLevel.LEVEL_1,level))!=null;) result.add(token);
         return List.copyOf(result);
     }
     private static final class KnownSpellings {
@@ -74,7 +80,14 @@ public final class Lexer {
     }
     /** Incremental scanner with a shared raw input position. */
     public static final class Cursor {
-        private final String source;
+        private final CharSequence source;
+        // A Level 1 executable string retains its bytes for parenthesized
+        // tokens. File-backed scans always use the normal escape rules.
+        private PsString literalSource;
+        Cursor literalsFrom(PsString value){literalSource=value;return this;}
+        PsString literalSource(Token token){
+            return literalSource!=null&&token.kind()==Kind.STRING&&at(token.offset())=='('?literalSource:null;
+        }
         private final IntSupplier filtered;
         private final InputStream stream;
         private final int maxSourceChars;
@@ -85,7 +98,7 @@ public final class Lexer {
         private final int maxTokens;
         private int i,count;
         public Cursor(String source,int maxTokens) {this(source,maxTokens,1_000_000);}
-        Cursor(String source,int maxTokens,int maxSourceChars) {
+        Cursor(CharSequence source,int maxTokens,int maxSourceChars) {
             this.source=Objects.requireNonNull(source);this.filtered=null;this.stream=null;
             if(maxTokens<=0||maxSourceChars<=0||source.length()>maxSourceChars) throw new IllegalArgumentException("lexical limit");
             this.maxTokens=maxTokens;this.maxSourceChars=maxSourceChars;
@@ -156,7 +169,7 @@ public final class Lexer {
         }
         private char at(int index){return source!=null?source.charAt(index):(char)(buffer[index-base]&255);}
         private String slice(int start,int end){
-            return source!=null?source.substring(start,end):
+            return source!=null?source.subSequence(start,end).toString():
                     new String(buffer,start-base,end-start,java.nio.charset.StandardCharsets.ISO_8859_1);
         }
         // Cache only spellings. Dictionary lookup must still observe def, begin and restore.
@@ -281,7 +294,8 @@ public final class Lexer {
             i=end;return new Token(Kind.BINARY,slice(start,end),start);
         }
         public Token next(){return next(true);}
-        Token next(boolean binaryEnabled){
+        Token next(boolean binaryEnabled){return next(binaryEnabled,LanguageLevel.COMPATIBILITY);}
+        Token next(boolean binaryEnabled,LanguageLevel level){
         compact();
         while (available(i)) {
             char c = at(i);
@@ -292,14 +306,17 @@ public final class Lexer {
             }
             if (count++ >= maxTokens) throw new IllegalArgumentException("token limit");
             int start = i++;
+            if(level==LanguageLevel.LEVEL_1&&c=='<'&&available(i)&&(at(i)=='~'||at(i)=='<'))
+                throw syntax("Level 2 string or dictionary syntax",start);
+            if(level==LanguageLevel.LEVEL_1&&c=='>')throw syntax("unmatched >",start);
             if (binaryEnabled&&BinaryTokens.binary(c))return binaryToken(c,start);
             if (c == '(') {
                 int depth = 1;
                 StringBuilder value = new StringBuilder();
                 while (available(i) && depth > 0) {
                     char ch = at(i++);
-                    if (ch == '\\') {
-                        if (!available(i)) throw new IllegalArgumentException("unfinished escape");
+                    if (literalSource==null && ch == '\\') {
+                        if (!available(i)) throw syntax("unfinished escape", start);
                         char e = at(i++);
                         if (e == '\r' || e == '\n') {
                             if (e == '\r' && available(i) && at(i) == '\n') i++;
@@ -316,22 +333,22 @@ public final class Lexer {
                         });
                     } else if (ch == '(') { depth++; value.append(ch); }
                     else if (ch == ')') { if (--depth > 0) value.append(ch); }
-                    else if (ch == '\r') {
+                    else if (literalSource==null && ch == '\r') {
                         if (available(i) && at(i) == '\n') i++;
                         value.append('\n');
                     } else value.append(ch);
                 }
-                if (depth != 0) throw new IllegalArgumentException("unterminated string at " + start);
+                if (depth != 0) throw syntax("unterminated string", start);
                 return new Token(Kind.STRING, value.toString(), start);
             } else if (c == '/') {
-                boolean immediate=available(i)&&at(i)=='/';
+                boolean immediate=level!=LanguageLevel.LEVEL_1&&available(i)&&at(i)=='/';
                 if(immediate)i++;
                 while (available(i) && !space(at(i)) && !delimiter(at(i))&&(!binaryEnabled||!BinaryTokens.binary(at(i)))) i++;
                 return new Token(immediate?Kind.IMMEDIATE_NAME:Kind.LITERAL_NAME, slice(start+(immediate?2:1),i), start);
             } else if(c=='<'&&available(i)&&at(i)=='~') {
                 i++;
                 var value=new StringBuilder();
-                var decoder=new DecodeFilter.Ascii85(()->available(i)?at(i++):-1);
+                var decoder=DecodeFilter.Ascii85.literal(()->available(i)?at(i++):-1, start);
                 for(int b;(b=decoder.read())>=0;)value.append((char)b);
                 return new Token(Kind.STRING,value.toString(),start);
             } else if (c == '<' && (!available(i) || (at(i) != '<' && at(i) != '~'))) {
@@ -341,24 +358,24 @@ public final class Lexer {
                     char ch = at(i++);
                     if (space(ch)) continue;
                     int digit = hexDigit(ch);
-                    if (digit < 0) throw new IllegalArgumentException("invalid hex string at " + start);
+                    if (digit < 0) throw syntax("invalid hex string", start);
                     if (high < 0) high = digit;
                     else { value.append((char)((high << 4) | digit)); high = -1; }
                 }
-                if (!available(i)) throw new IllegalArgumentException("unterminated hex string at " + start);
+                if (!available(i)) throw syntax("unterminated hex string", start);
                 i++;
                 if (high >= 0) value.append((char)(high << 4));
                 return new Token(Kind.STRING,value.toString(),start);
             } else if (delimiter(c)) {
                 if ((c == '<' || c == '>') && available(i) && at(i) == c) i++;
+                if (c == ')' || c == '>' && i - start == 1) throw syntax("unmatched " + c, start);
                 String spelling=switch(c){
                     case '[' -> "[";
                     case ']' -> "]";
                     case '{' -> "{";
                     case '}' -> "}";
                     case '<' -> i-start==2?"<<":"<";
-                    case '>' -> i-start==2?">>":">";
-                    case ')' -> ")";
+                    case '>' -> ">>";
                     default -> slice(start,i);
                 };
                 return new Token(Kind.DELIMITER, spelling, start);

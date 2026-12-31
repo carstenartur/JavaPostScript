@@ -123,7 +123,7 @@ public record CalculatorFunction(List<Double> domain,List<Double> range,Block bo
             switch(op){
                 case ABS->push(Math.abs(num()));case NEG->push(-num());
                 case CEILING->push(Math.ceil(num()));case FLOOR->push(Math.floor(num()));
-                case ROUND->push(Math.floor(num()+.5));case TRUNCATE-> {double a=num();push(a<0?Math.ceil(a):Math.floor(a));}
+                case ROUND->push(PsNumbers.round(num()));case TRUNCATE-> {double a=num();push(a<0?Math.ceil(a):Math.floor(a));}
                 case CVI->{double a=num();if(a<Integer.MIN_VALUE||a>Integer.MAX_VALUE)throw new IllegalArgumentException("rangecheck: calculator cvi");push((double)(int)a);}
                 case CVR->push(num());
                 case COS->push(Math.cos(Math.toRadians(num())));case SIN->push(Math.sin(Math.toRadians(num())));

@@ -171,3 +171,18 @@ test('URW Latin mapping covers all twelve styles without implicit substitutes', 
   assert.throws(()=>standardLatinFonts({'../NimbusSans-Regular.otf':fonts.Helvetica}),TypeError);
   assert.throws(()=>standardLatinFonts({'NimbusSans-Regular.otf':new Uint8Array()}),TypeError);
 });
+
+test('language profiles select syntax and operator visibility per SVG job', () => {
+  for (const fn of [renderSvg, wasm.renderSvg]) {
+    const draw = ' {0 0 moveto 10 10 lineto stroke} if';
+    for (const languageLevel of [0, 4, '2', null, 2.5])
+      assert.throws(() => fn('', {...options, languageLevel}), RangeError);
+    assert.match(fn('/languagelevel where {pop false} {true} ifelse' + draw, {...options, languageLevel:1}), /<path /);
+    assert.throws(() => fn('<< >>', {...options, languageLevel:1}));
+    assert.match(fn('languagelevel 2 eq /shfill where {pop false} {true} ifelse and' + draw,
+      {...options, languageLevel:2}), /<path /);
+    assert.throws(() => fn('clipsave', {...options, languageLevel:2}));
+    assert.match(fn('clipsave cliprestore languagelevel 3 eq' + draw, {...options, languageLevel:3}), /<path /);
+    assert.match(fn('/internaldict where {pop true} {false} ifelse' + draw, options), /<path /);
+  }
+});

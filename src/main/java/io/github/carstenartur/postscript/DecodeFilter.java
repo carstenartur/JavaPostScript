@@ -10,14 +10,20 @@ final class DecodeFilter implements AutoCloseable {
         int read();
         @Override default void close() {}
     }
-    private final Decoder decoder;
+    private Decoder decoder;
     private final Runnable charge;
     private int next=-2;
-    private boolean closed;
+    private boolean closed,reading;
     private Runnable closeSource;
     void closeSourceWithFilter(Runnable action){closeSource=action;}
-    record Options(int earlyChange,int predictor,int colors,int bits,int columns,int colorTransform){
+    record Options(int earlyChange,int predictor,int colors,int bits,int columns,int colorTransform,
+                   int unitLength,boolean lowBitFirst){
+        Options(int earlyChange,int predictor,int colors,int bits,int columns,int colorTransform){
+            this(earlyChange,predictor,colors,bits,columns,colorTransform,8,false);
+        }
         Options {
+            if(unitLength<3||unitLength>8||unitLength!=8&&predictor!=1)
+                throw new IllegalArgumentException("rangecheck: LZW unit length");
             if(earlyChange!=0&&earlyChange!=1||predictor!=1&&predictor!=2&&(predictor<10||predictor>15)||colors<=0||columns<=0||
                bits!=1&&bits!=2&&bits!=4&&bits!=8&&bits!=16||colorTransform< -1||colorTransform>1)throw new IllegalArgumentException("rangecheck: decode parameters");
         }
@@ -29,10 +35,10 @@ final class DecodeFilter implements AutoCloseable {
         if(options.predictor()!=1&&(rowSamples>maxSamples||rowSamples*options.bits()>8L*maxSamples||rowSamples*options.bits()>Integer.MAX_VALUE))throw new IllegalArgumentException("limitcheck: predictor row");
         Decoder raw=switch(name){
             case "ASCIIHexDecode" -> new Hex(input);
-            case "ASCII85Decode" -> new Ascii85(input,true);
+            case "ASCII85Decode" -> Ascii85.filter(input);
             case "RunLengthDecode" -> new RunLength(input);
             case "FlateDecode" -> new Flate(input);
-            case "LZWDecode" -> new Lzw(input,options.earlyChange());
+            case "LZWDecode" -> new Lzw(input,options);
             case "DCTDecode" -> new Dct(input,options.colorTransform(),dct,maxInput,maxSamples,maxPixels);
             default -> throw new IllegalArgumentException("undefined: "+name);
         };
@@ -68,6 +74,7 @@ final class DecodeFilter implements AutoCloseable {
     // One decoded byte of lookahead consumes the end marker at exact image boundaries.
     int peekByte(){if(closed)return -1;if(next==-2)next=advance();return next;}
     boolean isOpen(){return !closed;}
+    boolean isActive(){return reading;}
     int readByte(){
         if(closed)return -1;
         if(next==-2)next=advance();
@@ -112,15 +119,25 @@ final class DecodeFilter implements AutoCloseable {
         return 0;
     }
     private int advance(){
-        charge.run();int value=decoder.read();
+        if(reading)throw new IllegalArgumentException("invalidaccess");
+        charge.run();
+        int value;
+        reading=true;
+        try{value=decoder.read();}finally{reading=false;}
         if(value<0)close();
         return value;
     }
     @Override public void close(){
         if(closed)return;
+        if(reading)throw new IllegalArgumentException("invalidaccess");
         closed=true;
-        try{decoder.close();}
-        finally{if(closeSource!=null)closeSource.run();}
+        // A VM checkpoint may keep the closed file itself alive for restore.
+        var oldDecoder=decoder;
+        decoder=null;
+        var action=closeSource;
+        closeSource=null;
+        try{oldDecoder.close();}
+        finally{if(action!=null)action.run();}
     }
     private static IllegalArgumentException malformed(){return new IllegalArgumentException("ioerror: malformed or truncated filter data");}
     private static boolean space(int c){return c==0||c==9||c==10||c==12||c==13||c==32;}
@@ -149,27 +166,36 @@ final class DecodeFilter implements AutoCloseable {
         private long group;
         private int remaining;
         private boolean ended;
-        private final boolean boundedEof;
-        Ascii85(IntSupplier input){this(input,false);}
-        Ascii85(IntSupplier input,boolean boundedEof){this.input=input;this.boundedEof=boundedEof;}
+        // A string literal requires ~> and reports syntaxerror (PLRM §8.2).
+        // A filter can also reach the end of its source and reports ioerror.
+        private final int literalStart;
+        private Ascii85(IntSupplier input, int literalStart) {
+            this.input = input;
+            this.literalStart = literalStart;
+        }
+        static Ascii85 literal(IntSupplier input, int start) { return new Ascii85(input, start); }
+        static Ascii85 filter(IntSupplier input) { return new Ascii85(input, -1); }
+        private IllegalArgumentException badEncoding() {
+            return literalStart < 0 ? malformed() : Lexer.syntax("invalid ASCII85 string", literalStart);
+        }
         public int read(){
             if(remaining==0){
                 if(ended)return -1;
                 long value=0;int n=0;
                 while(n<5){
                     int c=nonSpace(input);
-                    if(c=='~'||boundedEof&&c<0){
-                        if((c=='~'&&required(input)!='>')||n==1)throw malformed();
+                    if(c=='~'||literalStart<0&&c<0){
+                        if((c=='~'&&input.getAsInt()!='>')||n==1)throw badEncoding();
                         ended=true;if(n==0)return -1;
                         remaining=n-1;
                         while(n++<5)value=value*85+84;
                         break;
                     }
                     if(c=='z'&&n==0){group=0;remaining=4;return emit();}
-                    if(c<'!'||c>'u')throw malformed();
+                    if(c<'!'||c>'u')throw badEncoding();
                     value=value*85+c-'!';n++;
                 }
-                if(value>0xffffffffL)throw malformed();
+                if(value>0xffffffffL)throw badEncoding();
                 group=value;if(!ended)remaining=4;
             }
             return emit();
@@ -285,27 +311,44 @@ final class DecodeFilter implements AutoCloseable {
     }
     private static final class Lzw implements Decoder {
         private final IntSupplier input;
-        private final int earlyChange;
+        private final int earlyChange,initialWidth,clear;
+        private final boolean lowBitFirst;
         private final int[] prefix=new int[4096];
         private final byte[] suffix=new byte[4096],output=new byte[4096];
-        private int width=9,nextCode=258,previous=-1,bits,bitBuffer,position;
+        private int width,nextCode,previous=-1,bits,bitBuffer,position;
         private boolean ended;
-        Lzw(IntSupplier input,int earlyChange){this.input=input;this.earlyChange=earlyChange;}
+        // PLRM §3.13, Table 3.17. A unit expands to a byte even for small palettes.
+        Lzw(IntSupplier input,Options options){
+            this.input=input;
+            earlyChange=options.earlyChange();
+            lowBitFirst=options.lowBitFirst();
+            initialWidth=options.unitLength()+1;
+            clear=1<<options.unitLength();
+            reset();
+        }
+        private void reset(){width=initialWidth;nextCode=clear+2;previous=-1;}
         private int code(){
+            if(lowBitFirst){
+                while(bits<width){bitBuffer|=required(input)<<bits;bits+=8;}
+                int result=bitBuffer&((1<<width)-1);
+                bitBuffer>>>=width;
+                bits-=width;
+                return result;
+            }
             while(bits<width){bitBuffer=bitBuffer<<8|required(input);bits+=8;}
             bits-=width;return bitBuffer>>>bits&((1<<width)-1);
         }
         private int expand(int code){
-            while(code>=258){if(position>=output.length-1||code>=nextCode)throw malformed();output[position++]=suffix[code];code=prefix[code];}
-            if(code<0||code>255||position>=output.length)throw malformed();
+            while(code>=clear+2){if(position>=output.length-1||code>=nextCode)throw malformed();output[position++]=suffix[code];code=prefix[code];}
+            if(code<0||code>=clear||position>=output.length)throw malformed();
             output[position++]=(byte)code;return code;
         }
         public int read(){
             while(position==0){
                 if(ended)return -1;
                 int code=code();
-                if(code==256){width=9;nextCode=258;previous=-1;continue;}
-                if(code==257){ended=true;return -1;}
+                if(code==clear){reset();continue;}
+                if(code==clear+1){ended=true;return -1;}
                 int first;
                 if(code==nextCode&&previous>=0&&nextCode<4096){
                     position=1;first=expand(previous);output[0]=(byte)first;
