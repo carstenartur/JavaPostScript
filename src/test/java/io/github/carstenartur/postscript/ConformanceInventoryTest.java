@@ -15,6 +15,25 @@ class ConformanceInventoryTest {
   var names=Interpreter.registeredNames();
   for(String name:names) assertTrue(rows.containsKey(name)&&!rows.get(name).equals("missing"),"Untracked "+name);
   for(var entry:rows.entrySet()) if(!entry.getValue().equals("missing")) assertTrue(names.contains(entry.getKey()),"Unregistered "+entry.getKey());
+  var guide=Files.readAllLines(Path.of("docs/CONFORMANCE.md"));
+  var statuses=new ArrayList<String>();
+  for(String name:names)statuses.add(rows.get(name));
+  assertTrue(guide.contains("| "+inventoryCounts(statuses)+" |"),"Refresh registered counts in docs/CONFORMANCE.md");
+  var levels=new TreeMap<String,List<String>>();
+  for(String line:Files.readAllLines(Path.of("docs/language-levels.tsv"))){
+   String[] fields=line.split("\\t");
+   if(!fields[2].equals("summary"))continue;
+   String status=fields[3].equals("dictionary")?"dictionary":rows.get(fields[0]);
+   levels.computeIfAbsent(fields[1],key->new ArrayList<>()).add(status);
+  }
+  levels.forEach((level,entries)->{
+   String expected="| "+level+" | "+inventoryCounts(entries)+" | "+Collections.frequency(entries,"dictionary")+" |";
+   assertTrue(guide.contains(expected),"Refresh docs/CONFORMANCE.md row "+expected);
+  });
+ }
+ private static String inventoryCounts(List<String> states){
+  return states.size()+" | "+Collections.frequency(states,"partial")+" | "+
+    Collections.frequency(states,"implemented-unverified")+" | "+Collections.frequency(states,"verified");
  }
  @Test void procedureSetBindingsResolveInBothModes() throws Exception {
   var job=new StringBuilder();
