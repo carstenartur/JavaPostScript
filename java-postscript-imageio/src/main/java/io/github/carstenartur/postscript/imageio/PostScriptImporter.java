@@ -18,11 +18,12 @@ import javax.imageio.stream.FileImageInputStream;
 /** Optional ImageJ 1.x / Fiji entry point. The ImageIO SPI has no ImageJ dependency. */
 public final class PostScriptImporter implements PlugIn {
     @Override public void run(String arg) {
-        String path = new OpenDialog("Open trusted PS or EPS", arg).getPath();
+        boolean large = "large".equals(arg);
+        String path = new OpenDialog("Open trusted PS or EPS", large ? "" : arg).getPath();
         if (path == null) return;
         try {
             var file = Path.of(path);
-            ImagePlus image = withReader(file, reader -> {
+            ImagePlus image = withReader(file, large, reader -> {
                 var plan = ImportDialog.choose(reader);
                 return plan == null ? null : render(file, reader, plan.plan(), plan.virtual(), plan.background());
             });
@@ -52,13 +53,24 @@ public final class PostScriptImporter implements PlugIn {
                 virtual && page == 0, background));
     }
 
+    /** Explicitly opt into the larger resource budget for one trusted page. */
+    public static ImagePlus openLarge(Path path, int dpi, int page) throws IOException {
+        if (page < 1) throw new IllegalArgumentException("Select one page");
+        return withReader(path, true, reader -> render(path, reader, ImportPlan.inspect(reader, dpi, page),
+                false, Color.WHITE));
+    }
+
     @FunctionalInterface
     interface Operation<T> {
         T apply(PostScriptReader reader) throws IOException;
     }
 
     static <T> T withReader(Path path, Operation<T> operation) throws IOException {
-        var reader = new PostScriptReader(new PostScriptReaderSpi());
+        return withReader(path, false, operation);
+    }
+
+    private static <T> T withReader(Path path, boolean large, Operation<T> operation) throws IOException {
+        var reader = new PostScriptReader(new PostScriptReaderSpi(), ImportProfile.trusted(large));
         try (var stream = new FileImageInputStream(path.toFile())) {
             reader.setInput(stream);
             return operation.apply(reader);
@@ -78,6 +90,7 @@ public final class PostScriptImporter implements PlugIn {
         var meta = reader.getImageMetadata(0);
         result.setProperty("Info", (meta.isEps() ? "EPS" : "PostScript") + " at " + plan.dpi() + " dpi\n"
                 + (plan.page() == 0 ? "All pages (" + stack.getSize() + ")" : "Page " + plan.page())
+                + "\nLarge import " + reader.profile.large()
                 + "\nSource bounds in points " + meta.bounds()
                 + "\nPixels " + plan.width() + " x " + plan.height() + "\nVirtual " + virtual
                 + "\nRGB bytes per page " + plan.bytesPerPage()

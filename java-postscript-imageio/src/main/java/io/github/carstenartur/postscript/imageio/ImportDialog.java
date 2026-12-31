@@ -23,15 +23,16 @@ final class ImportDialog {
         int count = reader.getNumImages(false);
         var dialog = new GenericDialog("PostScript import");
         dialog.addMessage("Only open trusted programs. Reading one page can execute earlier pages.");
+        if (reader.profile.large()) dialog.addMessage("Large import: allow up to 100 million pixels. Check free heap.");
         dialog.addMessage(count < 0 ? "Page count unknown" : "Document pages   " + count);
         dialog.addNumericField("Resolution (dpi)", 72, 0);
-        dialog.addNumericField("Page (0 for all)", 0, 0);
+        dialog.addNumericField("Page (0 for all)", reader.profile.large() ? 1 : 0, 0);
         dialog.addCheckbox("Virtual stack", false);
         dialog.addStringField("Background (RRGGBB)", "FFFFFF", 8);
         dialog.addMessage("For transparency use the separate PS channels command.");
         dialog.addMessage("Estimated RGB pixel storage");
         var options = new ImportDialog(reader, (Label) dialog.getMessage());
-        options.update(72, 0, false);
+        options.update(72, reader.profile.large() ? 1 : 0, false);
         dialog.addDialogListener((fields, event) ->
                 options.update(fields.getNextNumber(), fields.getNextNumber(), fields.getNextBoolean()));
         dialog.showDialog();

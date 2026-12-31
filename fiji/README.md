@@ -11,8 +11,8 @@ https://carstenartur.github.io/JavaPostScript/fiji/postscript/
 
 ## Choosing a File › Import command
 
-PostScript is executable. **Only open trusted programs in the two Trusted
-commands**, including when extracting images. Both run in Fiji.
+PostScript is executable. **Only open trusted programs in the three trusted
+commands**, including when extracting images. All three run in Fiji.
 
 * **Trusted PostScript or EPS...** renders calibrated RGB. Set 1–1200 dpi,
   a background (six hex digits, white by default) and a one-based page.
@@ -20,6 +20,11 @@ commands**, including when extracting images. Both run in Fiji.
   Duplicate before editing. The cache holds up to three pages within 64 MiB.
   A cache miss can execute earlier pages again to recover definitions.
   Inspect Image › Show Info for bounds, resolution and page details.
+* **Large trusted PostScript or EPS...** explicitly allows larger files,
+  pages and more interpreter work. Start with one page. A 100 million
+  pixel RGB page needs about 381 MiB just for the pixel array. Allow
+  additional heap for the source, interpreter, shading, images and Fiji.
+  In a macro use `run("Large trusted PostScript or EPS...", "open=["+path+"] resolution=600 page=1");`.
 * **Trusted PS channels...** with image 0 returns red, green, blue and
   alpha as four 8-bit slices. Alpha 0 means transparent. Positive image
   numbers select decoded raster placements on the selected page in drawing
@@ -29,10 +34,23 @@ commands**, including when extracting images. Both run in Fiji.
 * **Isolated PostScript or EPS...** returns one calibrated RGB page on
   white. Only this command uses the Linux container described below.
 
-Limits include 8,000,000 input bytes, 256 pages and 40 million pixels per
-eager stack or virtual page. Estimates cover retained pixels only. Fonts,
-unsupported operators and bounding boxes can change measurements. Verify
-a known distance and inspect the output before using quantitative results.
+| Command | Input bytes | Pages | Pixels per stack or virtual page | Steps per execution |
+|---|---:|---:|---:|---:|
+| Trusted RGB or channels | 8,000,000 | 256 | 40 million | 20 million |
+| Large trusted RGB | 16,000,000 | 2,048 | 100 million | 120 million |
+| Isolated single page | 8,000,000 | 256 | 40 million | 2 million |
+
+The large command allows 600 million cumulative shading grid pixels per
+render. There is no automatic escalation. If the standard command reaches
+a limit, lower the resolution or select the large command for trusted files.
+
+Fiji uses the outer DSC BoundingBox, rounds fractional edges outward to
+whole points and anchors the raster at the lower left. The print rendering
+profile uses device-positioned glyphs and preview stroke coverage. To use
+the previous tighter HiResBoundingBox and geometric rendering for trusted
+imports, start Fiji with `-Dpostscript.fiji.hires=true`. The standalone
+ImageIO reader still prefers HiResBoundingBox. Check a known distance
+before using measurements, especially if fonts have been substituted.
 
 ## Try a measurement
 
@@ -85,12 +103,36 @@ Bio-Formats, JRE, Docker or third-party fonts are distributed in this JAR.
 
 ## Reference comparison
 
-For 1,250 PS/EPS inputs the Java 21 adapter rendered **898** first pages at
-600 dpi on white. **352** raised IIOException. Of those rendered, **323**
-differed in dimensions from the integer Ghostscript viewport. We did not
-resize or score them. Of **575** equal-sized pairs, **24** matched exactly
-and **501** met both tolerances below. This is a first-page import test,
-not a whole-document fidelity rate.
+We checked the same 1,250 SHA-256 verified inputs at 600 dpi on white,
+first page only. All counts below use the original Ghostscript reference
+dimensions. No resizing or post-render alignment was performed.
+
+| Java 21 adapter | Opened | Same dimensions | Both tolerances | Pixel identical |
+|---|---:|---:|---:|---:|
+| Initial Fiji run | 898 | 575 | 501 | 24 |
+| Trusted | 1,232 | 1,231 | 1,150 | 328 |
+| Large trusted | 1,250 | 1,249 | 1,161 | 332 |
+
+The initial 352 errors comprised 287 rejected DSC data sections, 31 step
+limits, 16 missing JPEG providers, 10 raster limits, 3 missing fax decoders,
+2 input limits, 2 zero page counts and 1 missing clip resolver. Of the 323
+dimension mismatches, 158 had the same point bounds but rounded one pixel
+too far, 140 used a different HiRes box, 22 used fractional bounds and
+3 fell back to Letter (a deferred box, a blank header line and the nested
+logo described below).
+
+Standard import now stops at 12 raster, 3 step, 2 input and 1 shading
+limits. The large command recovers those 18 cases. The only remaining
+geometry difference is case 222. The reference takes a 205 × 170 point
+box from a nested EPS logo in a 21-page document. Fiji keeps the outer
+Letter page. That pair is excluded from pixel scoring. Of the other pairs,
+88 exceed at least one error threshold. All 501 previous passes still pass.
+The earlier WebAssembly test supplied explicit viewports and used another
+raster path. Its results cannot be substituted for an ImageJ import test.
+
+[Print results](print-results.tsv) give both modes and the large-mode
+error and ink totals. For every successful standard import these totals
+also agree with the large import.
 
 The independent Bio-Formats 8.5.0 EPSReader probe returned no complete
 first planes for this corpus (905 FormatException, 199 NullPointerException,
@@ -101,16 +143,18 @@ specific raster reader, not all Fiji openers or general EPS support.
 To reproduce with your own trusted fixtures, compile Compare.java and
 BioProbe.java separately with -proc:none, target/classes from the Fiji
 build, document-core dependencies, Fiji jars and zstd-jni on the class
-path. Run Compare BASE 0 1 with the same class path, -Xmx580m and
+path. Run Compare BASE 0 1 with the same class path, -Xmx620m and
 -XX:ActiveProcessorCount=1. The recorded run used three shards (0, 1, 2
-with divisor 3). The Bio-Formats child has 8 seconds per response.
+with divisor 3). Set -DskipBio=true for the two print runs and add
+-Dlarge=true for the large command. The initial comparison used -Xmx580m.
+The Bio-Formats child has 8 seconds per response.
 BASE/cases72.tsv has index, SHA-256, x, y, width and height in points,
 tab-separated. Supply ps/HASH.ps and gs/600-HASH.zst with row-major RGB8
 bytes under BASE. We used 914 existing references and regenerated 336
 from verified inputs with the reference script's Ghostscript ppmraw
 settings (4-bit text and graphics antialiasing).
 
-[Results](results.tsv) list index, Bio-Formats result, reference dimensions,
+[Initial results](results.tsv) list index, Bio-Formats result, reference dimensions,
 adapter result and, for equal sizes, absolute channel error E and reference
 ink I (sum of 255 minus each channel). Require E/(765 × width × height)
 ≤ 0.02 and E ≤ 0.20 × I with I positive. The external tools and corpus are

@@ -44,16 +44,20 @@ public final class EpsReader {
     }
     /** Inspect an already separated program. No string copy or retained input. */
     public Viewport inspectProgram(byte[] program) {
+        return inspectProgram(program, true);
+    }
+    /** Select the DSC envelope instead of the tighter HiRes box for print import. */
+    public Viewport inspectProgram(byte[] program, boolean preferHiRes) {
         if (program.length > maxBytes) throw new IllegalArgumentException("EPS input limit");
         try {
-            return inspect(new ByteArrayInputStream(program));
+            return inspect(new ByteArrayInputStream(program), preferHiRes);
         } catch (IOException e) { throw new UncheckedIOException(e); }
     }
 
     public StreamingDocument readStreaming(byte[] bytes) {
         var section = EpsContainer.parse(bytes, maxBytes).postScript();
         try (var in = new ByteArrayInputStream(bytes, section.offset(), section.length())) {
-            var viewport = inspect(in);
+            var viewport = inspect(in, true);
             String source = new String(bytes, section.offset(), section.length(), StandardCharsets.ISO_8859_1);
             return new StreamingDocument(source, viewport);
         } catch (IOException e) { throw new UncheckedIOException(e); }
@@ -71,7 +75,7 @@ public final class EpsReader {
     public FileDocument readStreaming(Path path) throws IOException {
         Path source=Objects.requireNonNull(path).toAbsolutePath();
         try (var file = Files.newByteChannel(source)) {
-            return new FileDocument(source, inspect(program(file, maxBytes)), maxBytes);
+            return new FileDocument(source, inspect(program(file, maxBytes), true), maxBytes);
         }
     }
 
@@ -139,7 +143,7 @@ public final class EpsReader {
             return line==null?"":line.toString();
         }
     }
-    private static Viewport inspect(InputStream input) throws IOException {
+    private static Viewport inspect(InputStream input, boolean preferHiRes) throws IOException {
         var lines=new Lines(input);
         String first=lines.next(true);
         if(first==null||!first.startsWith("%!PS-Adobe-")||!first.contains(" EPSF-"))
@@ -168,7 +172,7 @@ public final class EpsReader {
                 if(header&&value.equals("(atend)")) boxAtEnd=true;
                 else box=parseBox(value);
             }
-            if(line.startsWith("%%HiResBoundingBox:")&&(header||trailer&&hiresAtEnd)) {
+            if(preferHiRes&&line.startsWith("%%HiResBoundingBox:")&&(header||trailer&&hiresAtEnd)) {
                 String value=line.substring("%%HiResBoundingBox:".length()).trim();
                 if(header&&value.equals("(atend)")) hiresAtEnd=true;
                 else hires=parseBox(value);

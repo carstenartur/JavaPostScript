@@ -15,6 +15,7 @@ import java.awt.image.BufferedImage;
 public final class Java2DRenderer implements PageRenderer<BufferedImage> {
     private final double pixelsPerPoint;
     private final long maxPixels;
+    private final long shadingBudget;
     /** PREVIEW adds sampled small marks and device-positioned glyphs to quarter-pixel strokes. */
     public enum StrokeCoverage { GEOMETRIC, QUARTER_PIXEL, PREVIEW }
     /** POLYGON opts into approximate preview coverage with Java2D fallback. */
@@ -28,6 +29,13 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
         this(pixelsPerPoint,maxPixels,coverage,ScanConversion.JAVA2D);
     }
     public Java2DRenderer(double pixelsPerPoint,long maxPixels,StrokeCoverage coverage,ScanConversion conversion) {
+        this(pixelsPerPoint,maxPixels,coverage,conversion,Math.max(maxPixels,8000000L));
+    }
+    /** Limit cumulative shading grid work separately from the size of one surface. */
+    public Java2DRenderer(double pixelsPerPoint,long maxPixels,StrokeCoverage coverage,
+                          ScanConversion conversion,long shadingBudget) {
+        if(shadingBudget<1)throw new IllegalArgumentException("Invalid shading budget");
+        this.shadingBudget=shadingBudget;
         this.conversion=java.util.Objects.requireNonNull(conversion);
         if(conversion==ScanConversion.POLYGON&&coverage!=StrokeCoverage.PREVIEW)
             throw new IllegalArgumentException("Polygon scan conversion requires PREVIEW");
@@ -236,7 +244,7 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
                     previousClip=d.clip();
                 }
                 if(d.shading()!=null){
-                    if((shadingPixels+=(long)image.getWidth()*image.getHeight())>Math.max(maxPixels,8000000L))
+                    if((shadingPixels+=(long)image.getWidth()*image.getHeight())>shadingBudget)
                         throw new IllegalArgumentException("limitcheck: shading pixels");
                     var raster=shade(d,g,v,image.getWidth(),image.getHeight());
                     drawRaster(rasters,stencils,g,Drawing.image(raster,d.color(),d.clip()));

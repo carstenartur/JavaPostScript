@@ -3,7 +3,6 @@ package io.github.carstenartur.postscript.imageio;
 
 import ij.VirtualStack;
 import ij.process.ImageProcessor;
-import io.github.carstenartur.postscript.render.Java2DRenderer;
 import io.github.carstenartur.postscript.render.Viewport;
 import java.awt.Color;
 import java.io.ByteArrayInputStream;
@@ -18,11 +17,13 @@ final class ReplayStack extends VirtualStack {
     private final Color background;
     private final int dpi;
     private final int capacity;
+    private final ImportProfile profile;
     private final LinkedHashMap<Integer, ImageProcessor> cache = new LinkedHashMap<>(4, 0.75f, true);
 
     ReplayStack(PostScriptReader reader, ImportPlan plan, Color background) throws IOException {
         super(plan.width(), plan.height(), reader.getNumImages(true), "rgb");
-        if (getSize() < 1 || getSize() > PostScriptReader.MAX_PAGES) throw new IIOException("Invalid page count");
+        profile = reader.profile;
+        if (getSize() < 1 || getSize() > profile.pages()) throw new IIOException("Invalid page count");
         program = reader.programSnapshot();
         bounds = reader.getImageMetadata(0).bounds();
         this.background = background;
@@ -38,8 +39,8 @@ final class ReplayStack extends VirtualStack {
         var existing = cache.get(index);
         if (existing != null) return existing.duplicate();
         try {
-            var page = PostScriptReader.engine().renderPageStreaming(new ByteArrayInputStream(program), index);
-            var renderer = new Java2DRenderer(dpi / 72.0, PostScriptReader.PIXELS);
+            var page = profile.engine().renderPageStreaming(new ByteArrayInputStream(program), index);
+            var renderer = profile.renderer(dpi);
             var result = PostScriptImporter.rgb(renderer.render(page, bounds), background);
             if (capacity > 0) {
                 if (cache.size() >= capacity) cache.pollFirstEntry();

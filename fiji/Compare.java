@@ -14,10 +14,11 @@ public class Compare {
             if (Integer.parseInt(row[0]) % Integer.parseInt(args[2]) != Integer.parseInt(args[1])) continue;
             var file = base.resolve("ps/" + row[1] + ".ps");
             int w = extent(row[4]), h = extent(row[5]);
-            String bio = probe(file);
+            String bio = Boolean.getBoolean("skipBio") ? "-" : probe(file);
             String result;
             try {
-                var image = PostScriptImporter.open(file, 600, 1);
+                var image = Boolean.getBoolean("large") ? PostScriptImporter.openLarge(file, 600, 1)
+                        : PostScriptImporter.open(file, 600, 1);
                 result = image.getWidth() + "x" + image.getHeight();
                 if (image.getWidth() == w && image.getHeight() == h) {
                     var path = base.resolve("gs/600-" + row[1] + ".zst");
@@ -40,7 +41,10 @@ public class Compare {
                         result += "\t" + error + "\t" + ink;
                     }
                 }
-            } catch (Exception | OutOfMemoryError ex) { result = ex.getClass().getSimpleName(); }
+            } catch (Exception | OutOfMemoryError ex) { result = ex.getClass().getSimpleName();
+                if (ex.getMessage() != null) result += ": " + ex.getMessage().split("[\\r\\n]")[0];
+                if (ex.getCause() != null) result += " " + ex.getCause().getClass().getSimpleName()
+                        + ": " + String.valueOf(ex.getCause().getMessage()).split(" \\[|[\\r\\n]")[0]; }
             System.out.println(row[0]+"\t"+bio+"\t"+w+"x"+h+"\t"+result);
         }
     }

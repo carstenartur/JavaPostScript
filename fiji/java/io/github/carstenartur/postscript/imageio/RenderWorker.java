@@ -10,7 +10,7 @@ public final class RenderWorker {
     static final int MAGIC = 0x4a505331;
 
     public static void main(String[] args) throws Exception {
-        var reader = new PostScriptReader(new PostScriptReaderSpi());
+        var reader = new PostScriptReader(new PostScriptReaderSpi(), ImportProfile.ISOLATED);
         try (var in = new MemoryCacheImageInputStream(System.in);
              var out = new DataOutputStream(new BufferedOutputStream(System.out))) {
             reader.setInput(in);

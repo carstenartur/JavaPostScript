@@ -30,6 +30,11 @@ public class MenuTest {
       if (channels == null || channels.getStackSize()!=4
           || channels.getStack().getProcessor(4).get(5, 5)!=255) throw new AssertionError("Alpha");
       channels.close();
+      IJ.run("Large trusted PostScript or EPS...", "open=[" + args[0] + "] resolution=144 page=2");
+      ImagePlus large = WindowManager.getCurrentImage();
+      if (large == null || !large.getInfoProperty().contains("Large import true")
+          || large.getStackSize()!=1) throw new AssertionError("Large import");
+      large.close();
       System.exit(0);
     } catch (Throwable t) { t.printStackTrace(); System.exit(1); }
   }

@@ -61,8 +61,9 @@ The reader recognizes textual %!PS, %! followed by a space and bare %!
 headers. EPS requires the Adobe EPSF header and a DSC BoundingBox.
 The alpha.6 reader recognizes DOS EPS containers and isolates their
 PostScript section before reading DSC and rendering. The input limit covers
-the whole file including the preview. DSC binary/data blocks inside the
-program are unsupported. For PS, all pages use the document
+the whole file including the preview. During metadata scanning, marked DSC data
+and binary sections are skipped. The interpreter still receives the
+original bytes, including data consumed through currentfile. For PS, all pages use the document
 HiResBoundingBox or BoundingBox, falling back
 to US Letter (612 by 792 points). No per-page media switching is inferred.
 The reader returns ARGB with transparent unpainted areas.
@@ -101,6 +102,9 @@ and TIFF images in memory under the project's MIT license.
 ## ImageJ 1.x and Fiji
 
 For Fiji use the [Java 21 update site and examples](../fiji/README.md).
+The current Fiji commands default to the outer print box, while ImageIO
+prefers the high-resolution crop. Use `PostScriptImporter.openLarge(path, dpi, page)`
+for an explicitly trusted single page that exceeds standard limits.
 The separate Java 25 JAR below registers a global ImageIO provider.
 Install only one version and only use the standalone JAR with trusted input.
 

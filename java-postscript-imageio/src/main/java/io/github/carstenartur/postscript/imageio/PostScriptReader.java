@@ -1,9 +1,7 @@
 package io.github.carstenartur.postscript.imageio;
 
 import io.github.carstenartur.document.desktop.DocumentImageReader;
-import io.github.carstenartur.postscript.Interpreter;
 import io.github.carstenartur.postscript.eps.EpsContainer;
-import io.github.carstenartur.postscript.render.Java2DFontMetrics;
 import io.github.carstenartur.postscript.render.Java2DRenderer;
 import io.github.carstenartur.postscript.render.Viewport;
 import java.awt.Dimension;
@@ -32,10 +30,13 @@ public final class PostScriptReader extends DocumentImageReader {
     private PostScriptMetadata metadata;
     private int count = -1;
 
-    PostScriptReader(PostScriptReaderSpi origin) { super(origin); }
+    final ImportProfile profile;
 
-    static Interpreter engine() {
-        return new Interpreter(2_000_000, new Java2DFontMetrics(), MAX_BYTES, 4_000_000, 2_000_000);
+    PostScriptReader(PostScriptReaderSpi origin) { this(origin, ImportProfile.IMAGE_IO); }
+
+    PostScriptReader(PostScriptReaderSpi origin, ImportProfile profile) {
+        super(origin);
+        this.profile = profile;
     }
 
     @Override public void setInput(Object input, boolean forward, boolean ignore) {
@@ -59,8 +60,8 @@ public final class PostScriptReader extends DocumentImageReader {
         byte[] chunk = new byte[8192];
         stream.mark();
         try {
-            for (int n; (n = stream.read(chunk, 0, Math.min(chunk.length, MAX_BYTES + 1 - bytes.size()))) >= 0;) {
-                if (n == 0 || bytes.size() + n > MAX_BYTES) throw new IIOException("PS input limit");
+            for (int n; (n = stream.read(chunk, 0, Math.min(chunk.length, profile.bytes() + 1 - bytes.size()))) >= 0;) {
+                if (n == 0 || bytes.size() + n > profile.bytes()) throw new IIOException("PS input limit");
                 bytes.write(chunk, 0, n);
             }
         } finally {
@@ -72,11 +73,11 @@ public final class PostScriptReader extends DocumentImageReader {
             EmbeddedPreview embedded = EmbeddedPreview.NONE;
             boolean wrapped = EpsContainer.isDos(snapshot);
             if (wrapped) {
-                var container = EpsContainer.parse(snapshot, MAX_BYTES);
+                var container = EpsContainer.parse(snapshot, profile.bytes());
                 program = container.postScript().copyOf(snapshot);
                 embedded = EmbeddedPreview.extract(container, snapshot);
             }
-            Header header = Header.parse(program);
+            Header header = Header.parse(program, profile);
             if (wrapped && !header.metadata().isEps()) {
                 throw new IIOException("Missing EPSF header in DOS EPS");
             }
@@ -95,8 +96,8 @@ public final class PostScriptReader extends DocumentImageReader {
         if (count < 0 && search) {
             int[] total = {0};
             try {
-                engine().renderPagesStreaming(new ByteArrayInputStream(data), page -> {
-                    if (++total[0] > MAX_PAGES) throw new IllegalArgumentException("Page limit");
+                profile.engine().renderPagesStreaming(new ByteArrayInputStream(data), page -> {
+                    if (++total[0] > profile.pages()) throw new IllegalArgumentException("Page limit");
                 });
                 count = total[0];
             } catch (RuntimeException ex) {
@@ -108,7 +109,7 @@ public final class PostScriptReader extends DocumentImageReader {
 
     private void check(int index) throws IOException {
         inspect();
-        if (index < minIndex || index >= MAX_PAGES || (count >= 0 && index >= count)) {
+        if (index < minIndex || index >= profile.pages() || (count >= 0 && index >= count)) {
             throw new IndexOutOfBoundsException("Page " + index);
         }
     }
@@ -123,11 +124,11 @@ public final class PostScriptReader extends DocumentImageReader {
         check(index);
         return List.of(ARGB).iterator();
     }
-    private static Dimension size(Java2DRenderer renderer, Viewport bounds)
+    private Dimension size(Java2DRenderer renderer, Viewport bounds)
             throws IIOException {
         try {
             int w = renderer.pixelExtent(bounds.width()), h = renderer.pixelExtent(bounds.height());
-            if ((long) w * h > PIXELS || w > 65535 || h > 65535) throw new IIOException("Raster limit");
+            if ((long) w * h > profile.pixels() || w > 65535 || h > 65535) throw new IIOException("Raster limit");
             return new Dimension(w, h);
         } catch (IllegalArgumentException ex) {
             throw new IIOException("Invalid raster extent", ex);
@@ -136,14 +137,14 @@ public final class PostScriptReader extends DocumentImageReader {
 
     // Same outward rounding and raster limits as read(), without running PostScript.
     Dimension pageSize(PostScriptReadParam param) throws IOException {
-        return size(new Java2DRenderer(param.getDpi() / 72.0, PIXELS), getImageMetadata(0).bounds());
+        return size(profile.renderer(param.getDpi()), getImageMetadata(0).bounds());
     }
 
     @Override public int getWidth(int index) throws IOException {
-        return size(new Java2DRenderer(1, PIXELS), getImageMetadata(index).bounds()).width;
+        return size(profile.renderer(72), getImageMetadata(index).bounds()).width;
     }
     @Override public int getHeight(int index) throws IOException {
-        return size(new Java2DRenderer(1, PIXELS), getImageMetadata(index).bounds()).height;
+        return size(profile.renderer(72), getImageMetadata(index).bounds()).height;
     }
 
     /** A copy of the embedded TIFF stream, or an empty array if absent. */
@@ -204,7 +205,7 @@ public final class PostScriptReader extends DocumentImageReader {
         check(page - 1);
         if (placement < 1) throw new IIOException("Image numbers start at one");
         try {
-            var model = engine().renderPageStreaming(new ByteArrayInputStream(data), page);
+            var model = profile.engine().renderPageStreaming(new ByteArrayInputStream(data), page);
             int found = 0;
             for (var drawing : model.drawings()) {
                 if (drawing.raster() != null && ++found == placement) return drawing.raster();
@@ -218,14 +219,14 @@ public final class PostScriptReader extends DocumentImageReader {
     // Single-pass path for ImageJ. Do not retain the interpreter's page models.
     void visitPages(int dpi, java.util.function.Consumer<BufferedImage> sink) throws IOException {
         inspect();
-        var renderer = new Java2DRenderer(dpi / 72.0, PIXELS);
+        var renderer = profile.renderer(dpi);
         var box = metadata.bounds();
         try {
             var dimensions = size(renderer, box);
             long pixels = (long) dimensions.width * dimensions.height;
             int[] seen = {0};
-            engine().renderPagesStreaming(new ByteArrayInputStream(data), page -> {
-                if (++seen[0] > MAX_PAGES || pixels * seen[0] > PIXELS) {
+            profile.engine().renderPagesStreaming(new ByteArrayInputStream(data), page -> {
+                if (++seen[0] > profile.pages() || pixels * seen[0] > profile.pixels()) {
                     throw new IllegalArgumentException("Stack limit");
                 }
                 sink.accept(renderer.render(page, box));
@@ -243,7 +244,7 @@ public final class PostScriptReader extends DocumentImageReader {
         if (seekForwardOnly) minIndex = index;
         clearAbortRequest();
         int dpi = resolution(param);
-        var renderer = new Java2DRenderer(dpi / 72.0, PIXELS);
+        var renderer = profile.renderer(dpi);
         var bounds = metadata.bounds();
         var dimensions = size(renderer, bounds);
         int w = dimensions.width, h = dimensions.height;
@@ -251,11 +252,11 @@ public final class PostScriptReader extends DocumentImageReader {
         var src = new Rectangle();
         var dst = new Rectangle();
         var out = param.getDestination();
-        var extent = layout(param, w, h, ARGB, PIXELS, src, dst);
+        var extent = layout(param, w, h, ARGB, profile.pixels(), src, dst);
         processImageStarted(index);
         BufferedImage image;
         try {
-            var page = engine().renderPageStreaming(new ByteArrayInputStream(data), index + 1);
+            var page = profile.engine().renderPageStreaming(new ByteArrayInputStream(data), index + 1);
             image = renderer.render(page, bounds);
         } catch (RuntimeException e) {
             if (count < 0 && "missing page".equals(e.getMessage())) throw new IndexOutOfBoundsException(index);
