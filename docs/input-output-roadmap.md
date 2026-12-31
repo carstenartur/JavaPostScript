@@ -12,10 +12,9 @@ AFP resolves fields and resources to PageModel. DocumentPage presents
 that model as a portable Page. The PostScript interpreter supplies a
 PostScriptPage view over its own graphics model. Both implement replay
 against Page.Canvas. PdfDocument implements Page.Sink. RasterPage
-consumes the same page contract. The portable core contains font primitives,
-JPEG, T.4/T.6, scan conversion and PDF object writing. AFP maintains the
-authoritative source tree. JavaPostScript checks its bundled source tree
-with scripts/check-document-core.py.
+consumes the same page contract. The MIT [Document Core](https://github.com/carstenartur/document-core)
+project maintains font primitives, JPEG, T.4/T.6, scan conversion and
+PDF object writing. Both input projects depend on versioned modules.
 
 The native AFP callback receives an AFP page model. The PostScript
 callback receives a `GraphicsModel.Page`. The two `DocumentJob` sources

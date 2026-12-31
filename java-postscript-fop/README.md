@@ -2,8 +2,9 @@
 
 This optional, third-party converter targets Apache FOP 2.12 and JDK 25.
 It registers an XML Graphics Commons ImageConverter through META-INF/services.
-FOP supplies Batik and XML Graphics Commons. The plugin JAR includes the
-MIT-licensed JavaPostScript interpreter. Do not add a second interpreter JAR.
+FOP supplies Batik and XML Graphics Commons. The thin Maven plugin depends on
+the interpreter and shared Document Core modules. The `standalone`
+classifier includes these dependencies for a dedicated FOP installation.
 
 ## Use with a binary distribution
 
@@ -32,13 +33,12 @@ From the repository root at this revision, with Maven 3.9+ and JDK 25:
 ```sh
 mvn clean install
 mvn -f java-postscript-fop/pom.xml clean verify
-PLUGIN="$PWD/java-postscript-fop/target/java-postscript-fop-0.1.0-alpha.6.jar"
+PLUGIN="$PWD/java-postscript-fop/target/java-postscript-fop-0.1.0-alpha.6-standalone.jar"
 python3 java-postscript-fop/check_cli.py "$FOP/fop" "$PLUGIN"
 ```
 
 The first command installs the interpreter locally. The independent module
-does not require JavaPostScript on Maven Central. Use the packaged JAR,
-not the original- prefixed file. The optional CLI checks require Linux,
+does not require JavaPostScript on Maven Central. Use the standalone JAR. The optional CLI checks require Linux,
 Python 3 and PyMuPDF with assertions enabled. They generate synthetic
 fixtures in temporary directories, inspect PDF paths, pixels and image
 objects and check the missing-provider, invalid-program and limit cases.

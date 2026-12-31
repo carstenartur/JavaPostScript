@@ -2,22 +2,29 @@
 
 Requirements: JDK 25 or later, Maven 3.9 or later. Java target remains 25.
 
-The default build compiles the bundled document-core source. Run
-`python3 scripts/check-document-core.py` from a Git checkout to check
-the staged source tree against its pinned AFP tree and reject local drift.
+## Shared document runtime
 
-For changes to shared code, edit AFP first. Copy its document-core/src/main/java
-tree unchanged, stage it and record its reviewed Git tree in the checker.
-Update the provenance in the SBOM generator and the shared library guide.
-Use sibling checkouts named afp and JavaPostScript. Run this from AFP.
+JavaPostScript imports `io.github.carstenartur:document-bom:0.1.0-alpha.3`.
+Maven downloads releases with strict checksum verification from
+[Document Core](https://github.com/carstenartur/document-core/tree/maven).
+A normal checkout is sufficient. Change shared code in that MIT project,
+publish a fixed release, then update `document.version` in the consumer POMs.
+Use the same BOM when combining AFP and JavaPostScript. Keep the thin
+interpreter and adapters on one application class path. Maven resolves one
+copy of each shared module. Never mix standalone plugin assemblies into
+that class path.
 
 ```sh
-mvn -B -f integration/pom.xml -Ddocument.core.jar -Dpostscript.dir=../../JavaPostScript clean verify
+mvn -B clean install
+bash scripts/build-plugins.sh
+CP="target/classes:$(cat target/core.cp)"
 ```
 
-This reactor uses one document-core JAR for both consumers. Never mix
-standalone and thin builds in one output directory without cleaning.
-For standalone release builds, omit the property and use a clean checkout.
+The script installs both plugins locally, runs a Maven consumer with both
+and checks that shared classes occur only once. It also exercises the
+standalone ImageIO plugin in isolation. Only enable the plugins for
+[trusted inputs](SECURITY.md). The interpreter alone does not install an
+ImageIO provider.
 
 | Task | Command |
 |---|---|
@@ -66,16 +73,13 @@ A skipped workflow provides no validation evidence.
 
 ## SpotBugs and print profiles
 
-The quality profile runs SpotBugs at maximum effort and low threshold.
-`scripts/spotbugs-print.xml` scopes two false positives to the exact method
-signatures in the shared document core. `ProductionProfileTest` exercises
-both contracts.
+The [quality profile](QUALITY.md) runs SpotBugs on JavaPostScript
+sources. The shared implementation lives in Document Core.
+`ProductionProfileTest` verifies that the resolved release still honors
+both print contracts.
 
 - `Preflight.accept` tests parity only on positive one-based side numbers.
   `PrintJob.Side` rejects zero and negative values before the test.
 - `SheetPlan.Builder.place` pairs sides only when their declared stock sizes
   match exactly. It rejects nonpositive and nonfinite sizes first. Even a
   one-ULP difference in either axis starts a new sheet.
-
-Recheck these entries when updating the shared core and remove an entry
-if its corresponding expression changes or SpotBugs stops reporting it.

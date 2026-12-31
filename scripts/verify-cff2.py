@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 
+classpath = os.pathsep.join(("target/classes", Path("target/core.cp").read_text().strip()))
 api = runpy.run_path("scripts/instance-font.py")
 builder = FontBuilder(1000, isTTF=False)
 builder.setupGlyphOrder([".notdef", "triangle"])
@@ -30,7 +31,7 @@ with tempfile.TemporaryDirectory() as folder:
         resource = raw.replace("/CIDMap 0", f"/CIDMap 0 /VariationAxes << /wght {weight} >>")
         source.write_text(resource + "\n/F /Identity-H [/Instance] composefont 10 scalefont setfont "
                           "10 10 moveto <0001> show showpage")
-        subprocess.run(["java", "-cp", "target/classes", "io.github.carstenartur.postscript.render.PsPdfCli",
+        subprocess.run(["java", "-cp", classpath, "io.github.carstenartur.postscript.render.PsPdfCli",
                         source, pdf, "40", "40"], check=True, timeout=30)
         expected = f"10 10 m\n{right} 10 l\n{(10+right)/2:g} 17 l\nh\nf".encode()
         if expected not in pdf.read_bytes():

@@ -3,10 +3,10 @@
 Start with the [build and sample conversion](../README.md). Run the shell
 examples from the repository root. Choose an output path you can overwrite.
 
-Use `CP=target/classes` in a POSIX shell or `$CP = "target/classes"` in
-PowerShell after a standalone build. The standalone JAR also works as the
-entire classpath. [Thin builds](../DEVELOPMENT.md) require the matching
-document-core JAR alongside the application JAR.
+After a [source build](../DEVELOPMENT.md), set the class path with
+`CP="target/classes:$(cat target/core.cp)"` in a POSIX shell or
+`$CP = "target/classes;" + (Get-Content -Raw target/core.cp).Trim()` in
+PowerShell. With the historical alpha.6 ZIP, use the standalone JAR.
 
 | Input | API or command | Bounds |
 | --- | --- | --- |
@@ -571,5 +571,6 @@ Add this entry inside the consuming project's `dependencies` element.
 </dependency>
 ```
 
-The standalone artifact includes document-core. For a joint AFP build,
-follow the [shared reactor instructions](../DEVELOPMENT.md).
+The released alpha.6 artifact embeds its own core. When using AFP in the
+same application, use the [current Maven build](../DEVELOPMENT.md) and
+its matching Document Core modules instead.

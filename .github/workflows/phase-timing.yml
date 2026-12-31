@@ -20,7 +20,7 @@ jobs:
           for input in target/corpus/*.eps; do
             for trial in 1 2 3 4 5; do
               start=$(date +%s%N)
-              java -Djava.awt.headless=true -Dpostscript.phaseTiming=true -cp target/classes io.github.carstenartur.postscript.render.EpsRasterCli "$input" target/phase.png 2>target/phase.tmp
+              java -Djava.awt.headless=true -Dpostscript.phaseTiming=true -cp "target/classes:$(cat target/core.cp)" io.github.carstenartur.postscript.render.EpsRasterCli "$input" target/phase.png 2>target/phase.tmp
               end=$(date +%s%N)
               printf '%s\t%s\t%s\t%s\n' "$(basename "$input")" "$trial" "$(cat target/phase.tmp)" "$((end-start))" >> target/phases.tsv
             done

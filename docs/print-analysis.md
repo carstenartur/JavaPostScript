@@ -34,7 +34,7 @@ for a targeted check. Timings depend on the host and include instrumentation.
 
 ## Run on the JVM
 
-Use JDK 25 and the standalone build from the repository root.
+Use JDK 25 and the source build from the repository root.
 Run only [trusted or isolated input](../SECURITY.md). The commands write
 UTF-8 reports to standard output. The default report is JSON.
 
@@ -42,9 +42,9 @@ UTF-8 reports to standard output. The default report is JSON.
 mvn verify
 tool=io.github.carstenartur.document.analysis.PrintTool
 sample=benchmarks/plate-overprint.ps
-java -cp target/classes "$tool" analyze ps "$sample" --width 100 --height 20 --plates > plates.json
-java -cp target/classes "$tool" analyze ps "$sample" --width 100 --height 20 --sets 2 --mono 0.01 --color 0.07 --format html > proof.html
-java -cp target/classes "$tool" compare ps "$sample" ps "$sample" --width 100 --height 20 --format csv > match.csv
+java -cp "target/classes:$(cat target/core.cp)" "$tool" analyze ps "$sample" --width 100 --height 20 --plates > plates.json
+java -cp "target/classes:$(cat target/core.cp)" "$tool" analyze ps "$sample" --width 100 --height 20 --sets 2 --mono 0.01 --color 0.07 --format html > proof.html
+java -cp "target/classes:$(cat target/core.cp)" "$tool" compare ps "$sample" ps "$sample" --width 100 --height 20 --format csv > match.csv
 ```
 
 - The default media is 612 × 792 points for PS. Explicit page devices can
@@ -93,9 +93,9 @@ masks leave `--text` (mapped text and structure) and `--resources`
 (reported fonts, image counts and pixels, and producer hints) in force.
 Resource inventories are bounded and do not compare binary font files.
 
-For AFP versus PS, use the [joint reactor](../DEVELOPMENT.md) with one
-copy of [document-core](document-core.md). Include both thin JARs, the
-shared library and their runtime dependencies on the class path. The
+For AFP versus PS, use the [shared Maven build](../DEVELOPMENT.md)
+and include both thin JARs and all runtime dependencies once on the
+class path. The
 [AFP guide](https://github.com/carstenartur/afp/blob/main/docs/document-jobs.md)
 includes a working build and integration check. Use matching media,
 fonts and resource mappings before interpreting differences.
@@ -219,7 +219,7 @@ rules on the JVM. The browser checks the fixed paper preview. In JVM
 reports the source can request a different paper size. The trace color
 threshold is an advisory rule in both places.
 
-For a standalone build use `CP=target/classes` in the examples below.
+For a source build use `CP="target/classes:$(cat target/core.cp)"` in the examples below.
 ## Production review and CI
 
 Use the same UTF-8 properties file for the AFP and PS providers. The values
@@ -253,7 +253,7 @@ java -cp "$CP" "$tool" inspect afp job.afp > resources.json
 java -cp "$CP" "$tool" manifest afp job.afp --width 595 --height 842 > comparison.afp.json
 ```
 
-In a standalone build, run just the commands for the installed provider.
+In a source build, run just the commands for the installed provider.
 Use `review` in a CI shell step after Maven verification or invoke it with
 the Maven Exec plugin's `exec` goal. Exit code 1 means the profile failed.
 Invalid options, input or incomplete execution give a nonzero error code

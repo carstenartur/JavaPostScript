@@ -18,7 +18,7 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y ghostscript python3-pil
       - run: mvn -B clean verify
       - run: |
-          java -Djava.awt.headless=true -cp "target/classes:.build/afp/document-core/target/document-core-0.1.0-SNAPSHOT.jar" io.github.carstenartur.postscript.render.EpsRasterCli corpus/raster-operators.eps target/raster-java.png
+          java -Djava.awt.headless=true -cp "target/classes:$(cat target/core.cp)" io.github.carstenartur.postscript.render.EpsRasterCli corpus/raster-operators.eps target/raster-java.png
           gs -q -dSAFER -dBATCH -dNOPAUSE -dEPSCrop -sDEVICE=png16m -r72 -sOutputFile=target/raster-gs.png corpus/raster-operators.eps
           python3 - <<'PY'
           from PIL import Image,ImageChops

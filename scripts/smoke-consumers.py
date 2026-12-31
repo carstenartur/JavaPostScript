@@ -1,6 +1,8 @@
 """Use locally built release archives from clean consumer directories, fully offline."""
 import argparse
 import json
+import os
+import release_metadata
 from pathlib import Path
 import subprocess
 import tempfile
@@ -33,10 +35,12 @@ public final class Render {
 }
 """, encoding="utf-8")
     subprocess.run(["java", "-Xmx256m", "-Djava.awt.headless=true", "-cp",
-                    stage / f"java-postscript-imageio-{version}.jar",
+                    stage / f"java-postscript-imageio-{version}-standalone.jar",
                     root / "java-postscript-imageio/integration/Standalone.java"],
                    cwd=java, timeout=90, check=True)
-    svg = subprocess.check_output(["java", "--class-path", jar, "Render.java", program],
+    cp = os.pathsep.join([str(jar)] + [str(stage / f"{m}-{release_metadata.CORE_VERSION}.jar")
+                                        for m in release_metadata.CORE_MODULES])
+    svg = subprocess.check_output(["java", "--class-path", cp, "Render.java", program],
                                   cwd=java, timeout=60, text=True)
     if "<path " not in svg:
         raise SystemExit("Missing path in Java output")

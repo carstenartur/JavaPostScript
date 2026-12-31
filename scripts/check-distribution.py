@@ -24,19 +24,20 @@ with zipfile.ZipFile(jar) as z:
     if z.read("META-INF/jpms.args").splitlines() != [b"--add-modules", b"jdk.incubator.vector"]:
         raise SystemExit("Unexpected compiler module arguments")
     allowed.add("META-INF/jpms.args")
-    service = "META-INF/services/io.github.carstenartur.document.analysis.PrintInput"
-    if z.read(service) != (root / "src/main/resources" / service).read_bytes():
-        raise SystemExit("Incorrect PostScript input provider")
-    allowed.add(service)
+    for provider in ("analysis.PrintInput", "spi.DocumentInput"):
+        service = "META-INF/services/io.github.carstenartur.document." + provider
+        if z.read(service) != (root / "src/main/resources" / service).read_bytes():
+            raise SystemExit("Incorrect PostScript input provider")
+        allowed.add(service)
     if z.read(metadata+"pom.xml") != (root / "pom.xml").read_bytes():
         raise SystemExit("Stale JAR metadata")
     if len(set(z.namelist())) != len(z.namelist()):
         raise SystemExit("Duplicate JAR member")
-    if "io/github/carstenartur/document/Page.class" not in z.namelist():
-        raise SystemExit("Distribution requires a clean standalone build with document-core")
+    if "io/github/carstenartur/postscript/Interpreter.class" not in z.namelist():
+        raise SystemExit("Missing interpreter")
     for entry in z.namelist():
         if not (entry.endswith("/") or entry in allowed or
-                (entry.startswith(("io/github/carstenartur/postscript/", "io/github/carstenartur/document/")) and entry.endswith(".class"))):
+                (entry.startswith("io/github/carstenartur/postscript/") and entry.endswith(".class"))):
             raise SystemExit("Unexpected JAR entry: " + entry)
 expected = {"package.json", "LICENSE", "README.md", "THIRD_PARTY_NOTICES.md",
             "index.js", "navigation.js", "eps.js", "eps-only.js", "eps.d.ts", "index.d.ts", "worker.js", "dist/postscript.js",

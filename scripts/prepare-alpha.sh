@@ -7,7 +7,6 @@ grep -Fxq "# JavaPostScript $version" docs/RELEASE-NOTES.md
 jq -e --arg v "$version" '.name == "@carstenhammer/java-postscript" and .version == $v and
     .repository.url == "git+https://github.com/carstenartur/JavaPostScript.git"' browser/package.json
 python3 scripts/release_metadata.py
-python3 scripts/check-document-core.py
 python3 -c 'import sys, xml.etree.ElementTree as ET; sys.exit(ET.parse("pom.xml").findtext("{*}version") != sys.argv[1])' "$version"
 mvn -B -ntp install
 bash scripts/build-plugins.sh

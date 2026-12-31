@@ -12,9 +12,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("jar", type=Path)
     parser.add_argument("cache", type=Path)
-    parser.add_argument("--core", type=Path, default=Path(__file__).resolve().parents[2] /
-                        "afp" / "document-core" / "target" / "document-core-0.1.0-SNAPSHOT.jar",
-                        help="Matching document-core JAR from the sibling AFP build")
+    parser.add_argument("--core", type=Path, default=Path(__file__).resolve().parents[1] /
+                        "target/core.cp", help="Document Core class path from mvn package")
     parser.add_argument("--java", default="java")
     parser.add_argument("--sample", type=Path, default=Path(__file__).resolve().parents[1] /
                         "corpus" / "raster-operators.eps")
@@ -25,7 +24,7 @@ def main():
     sample = args.sample.resolve(strict=True)
     launch = ["-Djava.awt.headless=true", "-Dpostscript.strokeCoverage=PREVIEW",
               "-Dpostscript.scanConversion=POLYGON", "-Dpostscript.pngProfile=FAST",
-              "-cp", os.pathsep.join(str(jar.resolve(strict=True)) for jar in (args.jar, args.core)),
+              "-cp", os.pathsep.join((str(args.jar.resolve(strict=True)), args.core.read_text().strip())),
               "io.github.carstenartur.postscript.render.EpsRasterCli"]
 
     def cached(path):

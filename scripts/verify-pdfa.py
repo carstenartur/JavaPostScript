@@ -1,5 +1,6 @@
 """Generate and independently validate JVM archive output after mvn compile."""
 import argparse
+import os
 from pathlib import Path
 import subprocess
 import tempfile
@@ -7,16 +8,17 @@ import tempfile
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--srgb", required=True, type=Path)
 parser.add_argument("--verapdf", default="verapdf")
-parser.add_argument("--classpath", type=Path, default=Path("target/classes"))
+parser.add_argument("--classpath", help="Resolved Java class path, including Document Core")
 args = parser.parse_args()
 profile = args.srgb.resolve(strict=True)
+classpath = args.classpath or os.pathsep.join(("target/classes", Path("target/core.cp").read_text().strip()))
 flags = ["-Dpostscript.pdf=2b", f"-Dpostscript.srgbProfile={profile}"]
 
 
 def export(source, output, options=flags, reject=False):
     eps = source.suffix == ".eps"
     cli = "io.github.carstenartur.postscript.render." + ("EpsPdfCli" if eps else "PsPdfCli")
-    command = ["java", *options, "-cp", args.classpath.resolve(strict=True), cli, source, output]
+    command = ["java", *options, "-cp", classpath, cli, source, output]
     if not eps:
         command.extend(["120", "60"])
     result = subprocess.run(command, timeout=60, capture_output=True)

@@ -39,7 +39,6 @@ def run(*command):
     subprocess.run(command, cwd=root, check=True)
 
 
-run(sys.executable, "scripts/check-document-core.py")
 run(sys.executable, "scripts/audit-publication.py")
 run(sys.executable, "scripts/check-distribution.py")
 with tempfile.TemporaryDirectory(dir=target) as folder:
@@ -48,7 +47,7 @@ with tempfile.TemporaryDirectory(dir=target) as folder:
     stage.mkdir()
     api = tmp / "api"
     sources = tmp / "sources"
-    for folder in ("src/main/java", "document-core/src/main/java"):
+    for folder in ("src/main/java",):
         tracked = subprocess.check_output(["git", "ls-files", "-z", "--", folder], cwd=root)
         paths = {root / name for name in tracked.decode().split("\0") if name.endswith(".java")}
         if not paths or paths != set((root / folder).rglob("*.java")):
@@ -63,6 +62,7 @@ with tempfile.TemporaryDirectory(dir=target) as folder:
     # incubator warnings while shipping and verifying all Java sources.
     internal = sources / "io/github/carstenartur/postscript/render/VectorRgb.java"
     run("javadoc", "-quiet", "-Werror", "-Xdoclint:all,-missing", "-notimestamp", "-d", api,
+        "-classpath", release_metadata.core_classpath(),
         *(p for p in sorted(sources.rglob("*.java")) if p != internal))
     files = sorted(sources.rglob("*.java"))
     if not (api / "index.html").is_file():
@@ -76,11 +76,14 @@ with tempfile.TemporaryDirectory(dir=target) as folder:
     shutil.copyfile(root / "pom.xml", stage / f"{stem}.pom")
     shutil.copyfile(target / f"{stem}.jar", stage / f"{stem}.jar")
     shutil.copyfile(root / "browser" / npm, stage / npm)
+    for jar in release_metadata.core_jars():
+        shutil.copyfile(jar, stage / jar.name)
     plugins = []
     for module in release_metadata.PLUGINS:
-        output = stage / f"{module}-{version}.jar"
-        shutil.copyfile(root / module / "target" / output.name, output)
-        plugins.append(output)
+        for suffix in ("", "-standalone"):
+            output = stage / f"{module}-{version}{suffix}.jar"
+            shutil.copyfile(root / module / "target" / output.name, output)
+            plugins.append(output)
     for artifact in [stage / f"{stem}.jar", stage / npm, *plugins]:
         artifact.with_suffix(".cdx.json").write_text(release_metadata.inventory(artifact), encoding="utf-8")
     sums = "".join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n" for p in sorted(stage.iterdir()))

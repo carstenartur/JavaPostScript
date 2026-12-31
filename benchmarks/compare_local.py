@@ -20,6 +20,14 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def classpath(jar):
+    # Older standalone releases and new thin JARs have different layouts.
+    cp = jar.parent / "core.cp"
+    if cp.is_file():
+        return os.pathsep.join((str(jar), cp.read_text().strip()))
+    return os.pathsep.join(map(str, [jar, *sorted(jar.parent.glob("document-*.jar"))]))
+
+
 def read_image(path, size):
     with Image.open(path) as image:
         if image.size != size:
@@ -57,7 +65,7 @@ def compare(args, directory, source):
             if args.png_study:
                 profile = "DEFAULT" if engine == "default" else "FAST"
                 heap.append(f"-Dpostscript.pngProfile={profile}")
-            command = ["java", *heap, "-cp", os.pathsep.join(map(str, (jar, directory.parent))),
+            command = ["java", *heap, "-cp", os.pathsep.join((classpath(jar), str(directory.parent))),
                        "JavaBatch", source, target, *counts]
         else:
             target = directory / f"{index}-{args.warmup + args.samples}.png"
@@ -132,7 +140,7 @@ def main():
     if args.baseline_jar:
         report["baseline_jar"] = digest(args.baseline_jar)
     with tempfile.TemporaryDirectory() as tmp:
-        subprocess.run(["javac", "-cp", args.jar, "-d", tmp,
+        subprocess.run(["javac", "-cp", classpath(args.jar), "-d", tmp,
                         Path(__file__).with_name("JavaBatch.java")], check=True)
         for name in FIXTURES:
             folder = Path(tmp) / name

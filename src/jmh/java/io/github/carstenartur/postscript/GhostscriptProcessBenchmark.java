@@ -27,7 +27,7 @@ public class GhostscriptProcessBenchmark {
     }
     @TearDown public void cleanup() throws java.io.IOException {Files.deleteIfExists(output);}
     @Benchmark public long javaRasterProcess() throws Exception {
-        return run(new ProcessBuilder(Path.of(System.getProperty("java.home"),"bin","java").toString(),"-Djava.awt.headless=true","-cp",Path.of("target/classes").toAbsolutePath().toString(),"io.github.carstenartur.postscript.render.EpsRasterCli",input.toString(),output.toString()));
+        return run(new ProcessBuilder(Path.of(System.getProperty("java.home"),"bin","java").toString(),"-Djava.awt.headless=true","-cp",Path.of("target/classes").toAbsolutePath()+java.io.File.pathSeparator+Files.readString(Path.of("target/core.cp")).trim(),"io.github.carstenartur.postscript.render.EpsRasterCli",input.toString(),output.toString()));
     }
     @Benchmark public long rasterProcess() throws Exception {
         return run(new ProcessBuilder(System.getProperty("ghostscript.executable","gs"),

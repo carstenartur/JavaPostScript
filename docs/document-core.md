@@ -1,13 +1,33 @@
 # Shared library build and PDF export
 
-The default JavaPostScript build includes the MIT sources from
-[AFP document-core](https://github.com/carstenartur/afp/tree/3e39a2565d4f2f31da0fd353160ce39510ebfa0b/document-core).
-The [source check](../scripts/check-document-core.py) uses the Git tree
-of the Java sources. It works offline. The standalone package includes
-the same license as the core. The two projects use the same development
-snapshot coordinate `io.github.carstenartur:document-core:0.1.0-alpha.2-SNAPSHOT`
-in their optional [joint reactor](../DEVELOPMENT.md). No registry
-publication is assumed.
+[Document Core](https://github.com/carstenartur/document-core) owns the
+MIT-licensed shared code. Its Maven BOM pins the page contracts and SPI,
+portable rendering, PDF and SVG writers, desktop settings, analysis and
+print modules. The [build instructions](../DEVELOPMENT.md) show how to
+consume these alongside AFP without copying Java source.
+
+JavaPostScript owns `PostScriptInput`. It advertises both the legacy
+`PrintInput` and the shared `DocumentInput` services. The descriptor marks
+PostScript as executable code. Allow it only in a host that explicitly
+accepts this effect and [isolates untrusted jobs](../SECURITY.md).
+The separate ImageIO and FOP providers retain their existing opt-in
+installation and automatic discovery behavior.
+
+A JVM host can discover providers from a trusted class loader. Calling
+`catalog.input("ps")` rejects the executable format by default. To accept
+that specific effect for a trusted job, select the input explicitly.
+
+```java
+var catalog = PluginCatalog.discover(PostScriptInput.class.getClassLoader());
+var input = catalog.input("ps", "default", "postscript", Set.of(Descriptor.Effect.EXECUTE_CODE));
+var output = catalog.output("pdf");
+```
+
+The catalog and descriptor are in `io.github.carstenartur.document.spi`.
+The legacy `PrintInput` and direct interpreter APIs still require the
+caller to enforce the trust boundary.
+
+## Build and validate the portable engines
 
 ```sh
 mvn verify
@@ -84,9 +104,8 @@ stroke eligibility in this repository and delegates scan conversion to the libra
 
 The [job contract](https://github.com/carstenartur/afp/blob/84e8609c53a73300676b662baf589a6a6865a600/docs/document-jobs.md)
 connects AFP and PostScript to the same portable PDF, SVG and raster targets.
-JavaPostScript alpha.6 bundles the portable core for standalone use.
-The [joint reactor](../DEVELOPMENT.md) uses one matching core JAR for
-both interpreters.
+The [current build](../DEVELOPMENT.md) shares one set of Maven modules
+with AFP. The historical alpha.6 distribution contains its own core.
 
 ```java
 var source = PostScriptSource.stream(vm, input, 612, 792);

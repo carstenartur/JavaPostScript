@@ -10,6 +10,12 @@
   </properties>
   <repositories>
     <repository>
+      <id>document-core-releases</id>
+      <url>https://raw.githubusercontent.com/carstenartur/document-core/maven/</url>
+      <releases><checksumPolicy>fail</checksumPolicy></releases>
+      <snapshots><enabled>false</enabled></snapshots>
+    </repository>
+    <repository>
       <id>java-postscript-github</id>
       <url>https://raw.githubusercontent.com/carstenartur/JavaPostScript/maven-repository/</url>
       <releases><checksumPolicy>fail</checksumPolicy></releases>

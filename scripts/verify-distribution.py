@@ -27,10 +27,16 @@ binary = pom.with_suffix(".jar")
 sources = stage / f"{pom.stem}-sources.jar"
 docs = stage / f"{pom.stem}-javadoc.jar"
 version = release_metadata.POM.findtext("{*}version")
-plugins = [stage / f"{module}-{version}.jar" for module in release_metadata.PLUGINS]
+plugins = [stage / f"{module}-{version}{suffix}.jar" for module in release_metadata.PLUGINS
+           for suffix in ("", "-standalone")]
 products = [binary, npm, *plugins]
 boms = [artifact.with_suffix(".cdx.json") for artifact in products]
-files = sorted([pom, sources, docs, *products, *boms])
+dependencies = [stage / jar.name for jar in release_metadata.core_jars()]
+files = sorted([pom, sources, docs, *products, *boms, *dependencies])
+for origin, staged in zip(release_metadata.core_jars(), dependencies, strict=True):
+    if staged.read_bytes() != origin.read_bytes():
+        raise SystemExit(f"Document Core binary differs from resolved release: {origin.name}")
+deps = os.pathsep.join(map(str, dependencies))
 if sorted(stage.iterdir()) != sorted(files + [stage / "SHA256SUMS"]) or any(p.is_symlink() for p in stage.iterdir()):
     raise SystemExit("Unexpected release inventory")
 for artifact, bom in zip(products, boms, strict=True):
@@ -52,7 +58,8 @@ if options.compare_with:
     print("Both staged builds are byte-identical", flush=True)
 if pom.read_bytes() != (root / "pom.xml").read_bytes():
     raise SystemExit("Release POM differs from checkout")
-for module, plugin in zip(release_metadata.PLUGINS, plugins, strict=True):
+for plugin in plugins:
+    module, = (name for name in release_metadata.PLUGINS if plugin.name.startswith(name + "-"))
     if (root / module / "target" / plugin.name).read_bytes() != plugin.read_bytes():
         raise SystemExit(f"Staged plugin differs from build: {module}")
 for package in (binary, npm):
@@ -64,7 +71,7 @@ with tempfile.TemporaryDirectory() as folder:
     tmp = Path(folder)
     with zipfile.ZipFile(sources) as archive:
         originals = {p.relative_to(base).as_posix(): p
-                     for base in (root / "src/main/java", root / "document-core/src/main/java")
+                     for base in (root / "src/main/java",)
                      for p in base.rglob("*.java")}
         expected_sources = set(originals)
         expected_sources.add("META-INF/LICENSE")
@@ -74,12 +81,12 @@ with tempfile.TemporaryDirectory() as folder:
         for member in archive.namelist():
             if member == "META-INF/LICENSE":
                 continue
-            if not member.startswith(("io/github/carstenartur/postscript/", "io/github/carstenartur/document/")) or ".." in member.split("/") or not member.endswith(".java"):
+            if not member.startswith("io/github/carstenartur/postscript/") or ".." in member.split("/") or not member.endswith(".java"):
                 raise SystemExit("Unexpected source entry")
             if archive.read(member) != originals[member].read_bytes():
                 raise SystemExit("Source differs from checkout")
             source_files.append(archive.extract(member, tmp))
-    subprocess.run(["javac", "-g", "-proc:none", "-encoding", "UTF-8", "--release", "25", "--add-modules", "jdk.incubator.vector", "-d", "classes", *source_files],
+    subprocess.run(["javac", "-g", "-proc:none", "-encoding", "UTF-8", "--release", "25", "-cp", deps, "--add-modules", "jdk.incubator.vector", "-d", "classes", *source_files],
                    check=True, cwd=tmp, timeout=120)
     with zipfile.ZipFile(binary) as archive:
         classes = {file.relative_to(tmp / "classes").as_posix() for file in (tmp / "classes").rglob("*.class")}
@@ -100,4 +107,4 @@ with tempfile.TemporaryDirectory() as folder:
         env = dict(os.environ, POSTSCRIPT_TEST_PACKAGE=str(tmp / "package"), POSTSCRIPT_GS_REFERENCE="1")
         subprocess.run(["node", "test-browser.mjs"], cwd=root / "browser", env=env, check=True, timeout=180)
     subprocess.run([sys.executable, root / "scripts/verify-pdfa.py", "--srgb", options.srgb.resolve(strict=True),
-                    "--verapdf", options.verapdf, "--classpath", binary], cwd=tmp, check=True, timeout=300)
+                    "--verapdf", options.verapdf, "--classpath", os.pathsep.join((str(binary), deps))], cwd=tmp, check=True, timeout=300)

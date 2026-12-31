@@ -35,10 +35,12 @@ without buffering the entire font program. Type1Cipher remains independent
 of both the lexical cursor and the input representation.
 
 ## Decisions and limitations
-The main Maven build includes document-core and the JVM renderers.
-FOP and ImageIO are separate Maven projects. Each plugin JAR bundles
-the interpreter. The [joint reactor](DEVELOPMENT.md) instead shares one
-document-core JAR between AFP and JavaPostScript.
+The interpreter and its FOP and ImageIO adapters use the same
+[Document Core BOM](DEVELOPMENT.md) as AFP. The default Maven artifacts
+remain thin. Each optional `standalone` plugin assembly embeds the
+interpreter and shared dependencies for a dedicated desktop installation.
+The shared input SPI identifies PostScript by its execution effect.
+Hosts must decide which effects to allow before processing a job.
 
 Paths use page coordinates. Strokes retain the painting CTM for anisotropic
 scaling. Singular strokes are rejected. Hairlines use device-width painting

@@ -107,9 +107,12 @@ def write_evidence(folder, tree):
     package, = distribution.glob("*.tgz")
     lines = ["# Unsigned release rehearsal", "", f"Source tree `{tree}`", "",
              "| Product | SHA-256 |", "| --- | --- |"]
+    version = pom.stem.removeprefix("java-postscript-")
     for label, path in (("Java JAR", jar), ("npm tarball", package),
-                        ("FOP plugin", next(distribution.glob("java-postscript-fop-*.jar"))),
-                        ("ImageIO plugin", next(distribution.glob("java-postscript-imageio-*.jar")))):
+                        ("FOP plugin", distribution / f"java-postscript-fop-{version}.jar"),
+                        ("ImageIO plugin", distribution / f"java-postscript-imageio-{version}.jar"),
+                        ("FOP standalone", distribution / f"java-postscript-fop-{version}-standalone.jar"),
+                        ("ImageIO standalone", distribution / f"java-postscript-imageio-{version}-standalone.jar")):
         lines.append(f"| {label} | `{digest(path)}` |")
     lines.extend(["", "Two independent builds compared. Browser and PDF/A checks passed.",
                   "Strict EPS corpus " + ("passed." if args.corpus else "not requested."),

@@ -36,6 +36,8 @@ jar = check("Java JAR", f"java-postscript-{version}.jar")
 check("npm tarball", npm)
 check("FOP plugin", f"java-postscript-fop-{version}.jar")
 check("ImageIO plugin", f"java-postscript-imageio-{version}.jar")
+check("FOP standalone", f"java-postscript-fop-{version}-standalone.jar")
+check("ImageIO standalone", f"java-postscript-imageio-{version}-standalone.jar")
 if args.timings:
     report = json.loads(args.timings.read_text(encoding="utf-8"))
     if report["jar"] != jar:

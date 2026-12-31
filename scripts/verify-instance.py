@@ -11,6 +11,7 @@ from fontTools.ttLib import TTFont, newTable
 from fontTools.ttLib.tables._f_v_a_r import Axis
 from fontTools.ttLib.tables.TupleVariation import TupleVariation
 
+classpath = os.pathsep.join(("target/classes", Path("target/core.cp").read_text().strip()))
 api = runpy.run_path("scripts/instance-font.py")
 fixture = Path("browser/vertical-fixture.ps").read_text()
 font = TTFont(io.BytesIO(bytes.fromhex(re.search(r"sfnts \[<(.*?)>", fixture)[1])))
@@ -44,7 +45,7 @@ with tempfile.TemporaryDirectory() as folder:
         source.write_text(api["resource"](static) + "\n/F /Identity-H [/Instance] composefont 10 scalefont setfont "
                           f"<0001> stringwidth pop {width/100} sub abs .01 gt {{badwidth}} if "
                           "10 10 moveto <0001> show showpage")
-        subprocess.run(["java", "-cp", "target/classes", "io.github.carstenartur.postscript.render.PsPdfCli",
+        subprocess.run(["java", "-cp", classpath, "io.github.carstenartur.postscript.render.PsPdfCli",
                         source, root / "test.pdf", "40", "40"], check=True, timeout=30)
         # Select the same design coordinate at runtime in the uninstanced sfnt.
         raw = api["resource"](font)
@@ -56,7 +57,7 @@ with tempfile.TemporaryDirectory() as folder:
         source.write_text(raw + "\n" + vertical_check + "\n/F /Identity-H [/Instance] composefont 10 scalefont setfont "
                           f"<0001> stringwidth pop {width/100} sub abs .01 gt {{badwidth}} if "
                           "10 10 moveto <0001> show showpage")
-        subprocess.run(["java", "-cp", "target/classes", "io.github.carstenartur.postscript.render.PsPdfCli",
+        subprocess.run(["java", "-cp", classpath, "io.github.carstenartur.postscript.render.PsPdfCli",
                         source, root / "dynamic.pdf", "40", "40"], check=True, timeout=30)
         drawing = (root / "dynamic.pdf").read_bytes().split(b"stream\n")[1]
         right = 10 + (width-100)/100

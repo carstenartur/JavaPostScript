@@ -25,7 +25,7 @@ The JavaScript and WebAssembly GC renderers share the same SVG API.
 
 ## Build and test locally
 
-The source build includes the portable document-core code.
+TeaVM compiles the reachable code from the versioned MIT Document Core modules.
 From the repository root use Java 25, Maven 3.9+ and Node.js 22+.
 
 ```sh

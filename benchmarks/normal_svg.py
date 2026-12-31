@@ -34,10 +34,16 @@ BLOCKS = 10
 JOBS = BATCH * len(SOURCES)
 
 
+def classpath(tree):
+    output = Path(tree) / "target/browser-build"
+    cp = output / "core.cp"
+    return str(output / "classes") + (os.pathsep + cp.read_text().strip() if cp.is_file() else "")
+
+
 def command(engine, tree, classes):
     if engine == "java":
         return ["java", "-Xbatch", "-XX:ActiveProcessorCount=1", "-XX:+UseSerialGC",
-                "-Xms256m", "-Xmx256m", "-cp", f"{classes}:{tree}/target/browser-build/classes",
+                "-Xms256m", "-Xmx256m", "-cp", os.pathsep.join((str(classes), classpath(tree))),
                 "NormalSvg", *SOURCES]
     return ["node", str(HERE / "normal-svg.mjs"), engine, f"{tree}/target/browser", *SOURCES]
 
@@ -108,7 +114,7 @@ def main(before, after):
     subprocess.run(["java", "-version"], check=True)
     subprocess.run(["node", "--version"], check=True)
     with tempfile.TemporaryDirectory() as classes:
-        subprocess.run(["javac", "-cp", before / "target/browser-build/classes",
+        subprocess.run(["javac", "-cp", classpath(before),
                         "-d", classes, HERE / "NormalSvg.java"], check=True)
         for engine in ("java", "js", "wasm"):
             measure(engine, before, after, classes)

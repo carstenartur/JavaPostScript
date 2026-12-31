@@ -19,7 +19,7 @@ jobs:
           printf 'document\tfirst\tsecond\tcount\n' > target/operator-pairs.tsv
           cp target/operator-pairs.tsv target/bound-pairs.tsv
           for name in gnuplot-lines matplotlib-lines graphviz-graph inkscape-shapes dvips-typesetting; do
-            java -Djava.awt.headless=true -Dpostscript.operatorPairs=true -cp target/classes io.github.carstenartur.postscript.render.EpsRasterCli "target/corpus/$name.eps" target/pairs.png 2>target/pairs.tmp
+            java -Djava.awt.headless=true -Dpostscript.operatorPairs=true -cp "target/classes:$(cat target/core.cp)" io.github.carstenartur.postscript.render.EpsRasterCli "target/corpus/$name.eps" target/pairs.png 2>target/pairs.tmp
             awk -F '\t' -v doc="$name" '$1=="postscript.pair" {print doc "\t" $2 "\t" $3 "\t" $4; n++} END {if(!n)exit 1}' target/pairs.tmp >> target/operator-pairs.tsv
             awk -F '\t' -v doc="$name" '$1=="postscript.boundpair" {print doc "\t" $2 "\t" $3 "\t" $4}' target/pairs.tmp >> target/bound-pairs.tsv
             echo "Top bound pairs: $name"

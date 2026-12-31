@@ -1,6 +1,8 @@
 # Third-party notices
 
-JavaPostScript source is MIT licensed (see the repository LICENSE). Generated
+JavaPostScript and the [Document Core modules](https://github.com/carstenartur/document-core)
+use the same MIT license and copyright notice in the packaged LICENSE.
+Generated
 JavaScript/Wasm distributions include the TeaVM runtime and reachable Java
 class library implementation (TeaVM 0.17.1, Apache License 2.0), including
 components adapted from JZlib (BSD license) and potentially Joda-Time (Apache
