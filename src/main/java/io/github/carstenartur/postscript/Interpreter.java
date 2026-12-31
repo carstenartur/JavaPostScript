@@ -755,6 +755,7 @@ public final class Interpreter {
         final ObjectOperators objects=new ObjectOperators(this,Interpreter.this);
         final DiagnosticOperators diagnostics=new DiagnosticOperators(this,languageLevel);
         final JobOperators jobs=new JobOperators(this,Interpreter.this);
+        final SeparationOperators separations=new SeparationOperators(this);
         final ParameterOperators parameters=new ParameterOperators(this,Interpreter.this);
         final PageOperators pages=new PageOperators(this,Interpreter.this);
         final ComparisonOperators comparisons=new ComparisonOperators(this);
@@ -2046,11 +2047,8 @@ public final class Interpreter {
                 case CACHESTATUS, CURRENTCACHEPARAMS, SETCACHELIMIT,
                         SETCACHEPARAMS, FINDENCODING, CURRENTPACKING,
                         SETPACKING, PACKEDARRAY, RAND, SRAND, RRAND -> runtimeOperator(opcode,depth);
-                case CURRENTTRAPPARAMS -> push(currentTrapParameters());
-                case SETTRAPPARAMS -> setTrapParameters();
-                // No separation engine can consume a zone on these devices.
-                // Its language-visible result is the implicit newpath.
-                case SETTRAPZONE -> graphics.clear();
+                case CURRENTTRAPPARAMS, SETTRAPPARAMS, SETTRAPZONE, SETOVERPRINT, CURRENTOVERPRINT,
+                        SETOVERPRINTMODE, CURRENTOVERPRINTMODE -> separations.execute(opcode);
                 case DEFINERESOURCE, FINDRESOURCE, RESOURCESTATUS, UNDEFINERESOURCE, RESOURCEFORALL -> resourceManager.execute(opcode,depth);
                 case EEXEC, FILTER -> streams.execute(opcode,depth);
                 case CLOSEFILE, CURRENTFILE, READ, READSTRING, READHEXSTRING, FILE, RUN,
@@ -2080,8 +2078,7 @@ public final class Interpreter {
                         RECTFILL, RECTSTROKE, EOFILL -> paintOperator(opcode,depth);
                 case CURRENTLINEWIDTH, CURRENTMITERLIMIT, CURRENTLINECAP, CURRENTLINEJOIN,
                         SETLINECAP, SETDASH, CURRENTDASH, SETLINEJOIN, SETMITERLIMIT, SETLINEWIDTH -> lineOperator(opcode);
-                case SETOVERPRINT, CURRENTOVERPRINT, SETOVERPRINTMODE, CURRENTOVERPRINTMODE,
-                        SETSCREEN, CURRENTSCREEN, SETCOLORSCREEN, CURRENTCOLORSCREEN,
+                case SETSCREEN, CURRENTSCREEN, SETCOLORSCREEN, CURRENTCOLORSCREEN,
                         SETHALFTONE, CURRENTHALFTONE -> halftones.execute(opcode);
                 case SETPATTERN, SHFILL, MAKEPATTERN -> patterns.execute(opcode);
                 case CURRENTGRAY, CURRENTCMYKCOLOR, CURRENTCOLORSPACE, SETTRANSFER, CURRENTTRANSFER,
@@ -2376,118 +2373,6 @@ public final class Interpreter {
                 case RRAND -> push((double)random.state());
                 default -> throw new AssertionError(opcode);
             }
-        }
-        // PLRM §§6.3.2–3 and 8.2. The page adapters have no in-RIP trapping
-        // engine. Parameter state is still observable and belongs to the job.
-        private Dictionary trapping,trapSettings;
-        Dictionary trappingProcedures(){
-            if(trapping==null){
-                trapping=new Dictionary();
-                for(var op:Opcode.values())if(op.trappingOperator())trapping.put(op.text,op);
-                trapping.readOnly=true;
-                globalObjects.add(trapping);
-            }
-            return trapping;
-        }
-        private Dictionary trapParameters(){
-            if(trapSettings==null){
-                // Device defaults. Table 6.13 defines the types and ranges.
-                trapSettings=new Dictionary();
-                trapSettings.put("TrapSetName",NullValue.INSTANCE);
-                trapSettings.put("Enabled",false);
-                trapSettings.put("StepLimit",.1);
-                trapSettings.put("TrapWidth",.25);
-                trapSettings.put("TrapColorScaling",1d);
-                trapSettings.put("BlackDensityLimit",1.6);
-                trapSettings.put("BlackColorLimit",1d);
-                trapSettings.put("BlackWidth",.5);
-                trapSettings.put("SlidingTrapLimit",1d);
-                trapSettings.put("ImageToObjectTrapping",false);
-                trapSettings.put("ImageInternalTrapping",false);
-                trapSettings.put("ImageTrapPlacement",new Name("Normal"));
-                trapSettings.put("ImageResolution",300d);
-                trapSettings.put("ColorantZoneDetails",new Dictionary());
-            }
-            return trapSettings;
-        }
-        private Dictionary trapDictionary(Object value){
-            if(!(value instanceof Dictionary d))throw error("typecheck");
-            readable(d);
-            return d;
-        }
-        private Dictionary colorantZones(Object value){
-            var source=trapDictionary(value);
-            var zones=allocated(new Dictionary());
-            for(var entry:source.entrySet()){
-                tick();
-                String key=encodedName(entry.getKey());
-                if(!key.isEmpty()&&key.charAt(0)>255)throw error("typecheck");
-                var channel=trapDictionary(entry.getValue());
-                var copy=allocated(new Dictionary());
-                // Only the two parameters of Table 6.15 can be overridden.
-                for(String option:List.of("StepLimit","TrapColorScaling"))
-                    if(channel.containsKey(option))copy.put(option,trapValue(option,channel.get(option)));
-                zones.put(key,copy);
-            }
-            return zones;
-        }
-        private Object trapValue(String key,Object value){
-            if(value==NullValue.INSTANCE)return value;
-            switch(key){
-                case "TrapSetName" -> {
-                    if(!(value instanceof Name||value instanceof PsString||value instanceof String))throw error("typecheck");
-                }
-                case "Enabled","ImageToObjectTrapping","ImageInternalTrapping" -> bool(value);
-                case "StepLimit","TrapWidth","BlackDensityLimit","BlackWidth" -> {
-                    if(number(value)<=0)throw error("rangecheck");
-                }
-                case "TrapColorScaling","BlackColorLimit","SlidingTrapLimit" -> {
-                    double n=number(value);
-                    if(n<0||n>1)throw error("rangecheck");
-                }
-                case "ImageTrapPlacement" -> {
-                    if(!(value instanceof Name name))throw error("typecheck");
-                    switch(name.text()){
-                        case "Normal","Spread","Choke","Center" -> {}
-                        default -> throw error("rangecheck");
-                    }
-                }
-                case "ImageResolution" -> integer(value);
-                case "ColorantZoneDetails" -> {return colorantZones(value);}
-                default -> throw new AssertionError(key);
-            }
-            return value;
-        }
-        private void setTrapParameters(){
-            var request=trapDictionary(pop());
-            var previous=trapParameters();
-            boolean shared=globalAllocation;
-            // Keep the private snapshot in restorable VM, including a complete
-            // replacement of ColorantZoneDetails. Publish only after validation.
-            allocationMode(false);
-            try{
-                var next=allocated(new Dictionary());
-                next.putAll(previous);
-                for(Object raw:previous.keySet()){
-                    tick();String key=encodedName(raw);
-                    if(request.containsKey(key))next.put(key,trapValue(key,request.get(key)));
-                }
-                if(undoLog.active())undoLog.record(()->trapSettings=previous);
-                trapSettings=next;
-            }finally{allocationMode(shared);}
-        }
-        private Dictionary currentTrapParameters(){
-            var source=trapParameters();
-            boolean shared=globalAllocation;
-            // Keep string identity without introducing global-to-local links.
-            if(!canStoreGlobally(source.get("TrapSetName")))allocationMode(false);
-            try{
-                var copy=allocated(new Dictionary());
-                copy.putAll(source);
-                Object details=source.get("ColorantZoneDetails");
-                if(details!=NullValue.INSTANCE)copy.put("ColorantZoneDetails",colorantZones(details));
-                return copy;
-            }finally{allocationMode(shared);}
         }
         private void lookupOperator(Opcode opcode){
             switch(opcode){

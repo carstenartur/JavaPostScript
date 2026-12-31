@@ -21,7 +21,7 @@ and language-level data.
 
 | Registered names | Partial | Unverified | Verified |
 | ---: | ---: | ---: | ---: |
-| 376 | 10 | 0 | 366 |
+| 376 | 7 | 0 | 369 |
 
 Each verified registry entry has a [review](../conformance/reviews.tsv)
 for every applicable profile. These are project assessments within the
@@ -65,7 +65,7 @@ different procedures, in particular StartData.
 | ColorRendering | 3 of 3 | Device-specific selection and color conversion remain limited |
 | BitmapFontInit | 3 of 3 | One-bit masks with integer extents and bounded job-local cache |
 | FontSetInit | 1 of 1 | Binary CFF1 font sets with named Type 2 glyphs |
-| Trapping | 3 of 3 | Output devices do not generate trap marks |
+| Trapping | 3 of 3 | Continuous-tone CMYK vector plates only |
 
 ### Tested language behavior
 
@@ -101,9 +101,11 @@ different procedures, in particular StartData.
   and restore. CID-keyed and synthetic font sets, Expert encodings, stroked
   outlines, Chameleon and the virtual font set file system remain outside
   this path. The CIDInit procedure of the same name reads CIDFont data.
-- **Trapping** (§6.3). Programs can query and change trap parameters and
-  submit a zone. The interpreter consumes the path. Output devices expose
-  no TrappingType 1001 implementation and produce no additional marks.
+- [Trapping and overprint](../conformance/separations.md) (§§4.8.5, 6.3).
+  Pages retain ordered zone paths and resolved plate parameters. The JVM
+  plate preview spreads process inks on continuous-tone CMYK vector pages.
+  No device advertises full TrappingType 1001. PDF and composite renderers
+  do not apply this plate preview.
 - **Filters** (§3.13). Writable strings, procedures, chained filters and
   authorized files can receive NullEncode, ASCIIHexEncode, ASCII85Encode,
   RunLengthEncode, LZWEncode, FlateEncode, CCITTFaxEncode and DCTEncode.

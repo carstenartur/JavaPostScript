@@ -550,6 +550,21 @@ earlier marks outside the current geometry. The cumulative layer budget is
 the larger of eight million pixels and the configured single-image limit.
 Native CMYK images retain their individual samples, including zero process
 components in overprint mode. A stencil uses the current native ink.
+On continuous-tone native CMYK vector pages, the renderer also applies
+enabled trapping zones. Define a zone before painting, for example:
+
+```postscript
+/Trapping /ProcSet findresource begin
+<< /Enabled true /TrapWidth 0.25 >> settrapparams
+0 0 moveto 100 0 lineto 100 50 lineto 0 50 lineto closepath settrapzone
+end
+1 0 0 0 setcmykcolor 0 0 50 50 rectfill
+0 1 0 0 setcmykcolor 50 0 50 50 rectfill
+```
+
+Later zones take precedence, including disabled ones. A page with spot inks,
+rasters or threshold screens uses the ordinary plate renderer without trap
+spreading. See [coverage and device limits](../conformance/separations.md).
 Profile-converted or RGB images, shadings and marks without native ink data are
 rejected. The result is a plate preview. Verify actual print conditions on
 the target device. PDF/A export still requires resolved RGB appearance.

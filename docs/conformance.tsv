@@ -361,9 +361,9 @@ usefont	verified
 ucachestatus	verified
 setucacheparams	verified
 findcolorrendering	verified
-currenttrapparams	partial
-settrapparams	partial
-settrapzone	partial
+currenttrapparams	verified
+settrapparams	verified
+settrapzone	verified
 currentshared	verified
 setshared	verified
 StartData	verified

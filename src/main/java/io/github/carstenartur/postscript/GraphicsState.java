@@ -102,6 +102,7 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
     boolean hasPageDevice(){return !nullDevice;}
     void pageDevice(PageDevice next){
         device=next;
+        resetTrapZones();
         nullDevice=false;
         colors=new ColorSetup();
         strokeAdjust=true;
@@ -110,7 +111,17 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
         clipSaves.clear();
         initGraphics();
     }
-    void installedMatrix(){device=device.withInstalledMatrix(matrix);}
+    // Zones belong to page output. Graphics saves only retain device defaults.
+    private final List<TrapZone> trapZones=new ArrayList<>();
+    void addTrapZone(TrapZone zone){
+        if(trapZones.size()>=4096)throw new IllegalArgumentException("limitcheck: trapping zones");
+        trapZones.add(zone);
+    }
+    void resetTrapZones(){
+        trapZones.clear();
+        for(var zone:device.defaultZones()){tick.run();trapZones.add(zone);}
+    }
+    void installedMatrix(){device=device.withInstallation(matrix,trapZones);}
     boolean patternSpace(){return patternSpace;}
     Space patternBase(){return patternBase;}
     Interpreter.PatternPaint pattern(){return pattern;}
@@ -192,20 +203,21 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
     /** The in-progress page, or the last completed page just after showpage. */
     Page debugPage() {
         return !pages.isEmpty() && drawings.isEmpty() ? pages.getLast()
-                : new Page(drawings,device.media()==null?null:device.physicalPageSize(),device.sides());
+                : new Page(drawings,device.media()==null?null:device.physicalPageSize(),device.sides(),trapZones);
     }
     Page page() {
         if(pages.size()>1||(!pages.isEmpty()&&!drawings.isEmpty()&&!atPageBoundary)) throw new IllegalArgumentException("multiple pages: use renderPages");
-        return pages.isEmpty()?new Page(atPageBoundary?List.of():drawings,device.media()==null?null:device.physicalPageSize(),device.sides()):pages.getFirst();
+        return pages.isEmpty()?new Page(atPageBoundary?List.of():drawings,device.media()==null?null:device.physicalPageSize(),device.sides(),trapZones):pages.getFirst();
     }
     List<Page> pages() {
         var result=new ArrayList<>(pages);
-        if(!atPageBoundary&&(!drawings.isEmpty()||result.isEmpty())) result.add(new Page(drawings,device.media()==null?null:device.physicalPageSize(),device.sides()));
+        if(!atPageBoundary&&(!drawings.isEmpty()||result.isEmpty())) result.add(new Page(drawings,device.media()==null?null:device.physicalPageSize(),device.sides(),trapZones));
         return List.copyOf(result);
     }
     void emitPage(){
         for(int n=drawings.size();n>0;n--)tick.run();
-        var page=new Page(drawings,device.media()==null?null:device.physicalPageSize(),device.sides());
+        for(int n=trapZones.size();n>0;n--)tick.run();
+        var page=new Page(drawings,device.media()==null?null:device.physicalPageSize(),device.sides(),trapZones);
         if(pageSink instanceof Interpreter.AnalysisSink sink)
             for(int start:runStarts)sink.runStart(start);
         if(pageSink instanceof Interpreter.StructuredSink structured)structured.page(page,List.copyOf(runs));

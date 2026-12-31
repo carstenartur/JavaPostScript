@@ -2958,3 +2958,17 @@ jobctl.executive.call	1,2,3	positive	/executive {1 add} def 41 start 42 eq
 jobctl.executive.scope	1,2,3	positive	1 dict begin /executive {true} def start end
 jobctl.quit.visible	1,2,3	positive	/quit load xcheck
 jobctl.quit.conditional	1,2,3	positive	false {quit} if true
+seps.currenttrapparams.fresh	3	positive	/Trapping /ProcSet findresource begin currenttrapparams currenttrapparams ne end
+seps.currenttrapparams.copy	3	positive	/Trapping /ProcSet findresource begin currenttrapparams /Enabled true put currenttrapparams /Enabled get not end
+seps.currenttrapparams.readonly	3	positive	/Trapping /ProcSet findresource begin currentdict wcheck not end
+seps.currenttrapparams.details	3	positive	/Trapping /ProcSet findresource begin << /ColorantZoneDetails << /Cyan << /StepLimit .4 >> >> >> settrapparams currenttrapparams /ColorantZoneDetails get /Cyan get /StepLimit .1 put currenttrapparams /ColorantZoneDetails get /Cyan get /StepLimit get .4 eq end
+seps.settrapparams.null	3	positive	/Trapping /ProcSet findresource begin << /Enabled true >> settrapparams << /Enabled null >> settrapparams currenttrapparams /Enabled get null eq end
+seps.settrapparams.graphics	3	positive	/Trapping /ProcSet findresource begin gsave << /TrapWidth .75 >> settrapparams grestore currenttrapparams /TrapWidth get .75 eq end
+seps.settrapparams.badscale	3	negative	/Trapping /ProcSet findresource begin { << /TrapColorScaling 1.1 >> settrapparams } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse end
+seps.settrapparams.unreadable	3	negative	/Trapping /ProcSet findresource begin { 0 dict noaccess settrapparams } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse end
+seps.settrapparams.invalid	3	negative	/Trapping /ProcSet findresource begin { true settrapparams } stopped { clear $error /errorname get /typecheck eq } { false } ifelse end
+seps.settrapparams.missing	3	negative	/Trapping /ProcSet findresource begin { settrapparams } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse end
+seps.settrapzone.empty	3	positive	/Trapping /ProcSet findresource begin newpath settrapzone count 0 eq end
+seps.settrapzone.state	3	positive	/Trapping /ProcSet findresource begin 3 setlinewidth true setoverprint 1 1 moveto 10 1 lineto 10 8 lineto closepath settrapzone currentlinewidth 3 eq currentoverprint and end
+seps.settrapzone.repeat	3	positive	/Trapping /ProcSet findresource begin 1 1 moveto 10 1 lineto 10 8 lineto closepath settrapzone 1 1 moveto 10 1 lineto 10 8 lineto closepath settrapzone count 0 eq end
+seps.settrapzone.params	3	positive	/Trapping /ProcSet findresource begin << /Enabled true /TrapWidth .5 >> settrapparams 1 1 moveto 10 1 lineto 10 8 lineto closepath settrapzone currenttrapparams /TrapWidth get .5 eq end
