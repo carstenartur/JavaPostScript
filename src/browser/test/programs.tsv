@@ -2066,3 +2066,28 @@ cacheglyph.setcachedevice2.priorwidth	2,3	negative	{ /Probe 7 dict dup begin /Fo
 cacheglyph.setcachedevice2.gray	2,3	negative	{ /Probe 7 dict dup begin /FontType 3 def /FontMatrix [1 0 0 1 0 0] def /FontBBox [0 0 3 4] def /WMode 0 def /Encoding 256 array def /BuildChar { pop pop 5 1 0 0 3 3 2 -6 1 2 setcachedevice2 0 setgray } def end definefont setfont 3 4 moveto (A) show } stopped { clear $error /errorname get /undefined eq } { false } ifelse
 cacheglyph.setcachedevice2.rgb	2,3	negative	{ /Probe 7 dict dup begin /FontType 3 def /FontMatrix [1 0 0 1 0 0] def /FontBBox [0 0 3 4] def /WMode 0 def /Encoding 256 array def /BuildChar { pop pop 5 1 0 0 3 3 2 -6 1 2 setcachedevice2 1 0 0 setrgbcolor } def end definefont setfont 3 4 moveto (A) show } stopped { clear $error /errorname get /undefined eq } { false } ifelse
 cacheglyph.setcachedevice2.image	2,3	negative	{ /Probe 7 dict dup begin /FontType 3 def /FontMatrix [1 0 0 1 0 0] def /FontBBox [0 0 3 4] def /WMode 0 def /Encoding 256 array def /BuildChar { pop pop 5 1 0 0 3 3 2 -6 1 2 setcachedevice2 1 1 8 matrix <ff> image } def end definefont setfont 3 4 moveto (A) show } stopped { clear $error /errorname get /undefined eq } { false } ifelse
+fontparams.currentcacheparams.count	2,3	positive	currentcacheparams counttomark 3 eq exch pop exch pop exch pop exch pop
+fontparams.currentcacheparams.types	2,3	positive	currentcacheparams ] true exch { type /integertype eq and } forall
+fontparams.currentcacheparams.system	2,3	positive	currentcacheparams pop pop exch pop currentsystemparams /MaxFontCache get eq
+fontparams.currentcacheparams.user	2,3	positive	currentcacheparams currentuserparams /MaxFontItem get eq exch currentuserparams /MinFontCompress get eq and exch pop exch pop
+fontparams.currentcacheparams.roundtrip	2,3	positive	currentcacheparams setcacheparams currentcacheparams counttomark 3 eq exch pop exch pop exch pop exch pop
+fontparams.setcachelimit.positive	1,2,3	positive	543 setcachelimit cachestatus 7 1 roll 6 { pop } repeat 543 eq
+fontparams.setcachelimit.zero	1,2,3	positive	0 setcachelimit cachestatus 7 1 roll 6 { pop } repeat 0 eq
+fontparams.setcachelimit.negative	1,2,3	positive	-1 setcachelimit cachestatus 7 1 roll 6 { pop } repeat 0 eq
+fontparams.setcachelimit.restore	1,2,3	positive	82 setcachelimit save 42 setcachelimit restore cachestatus 7 1 roll 6 { pop } repeat 82 eq
+fontparams.setcachelimit.user	2,3	positive	57 setcachelimit currentuserparams /MaxFontItem get 57 eq
+fontparams.setcachelimit.alias	2,3	positive	<< /MaxFontItem 65 >> setuserparams cachestatus 7 1 roll 6 { pop } repeat 65 eq
+fontparams.setcachelimit.real	1,2,3	negative	{ 1.5 setcachelimit } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+fontparams.setcachelimit.boolean	1,2,3	negative	{ false setcachelimit } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+fontparams.setcachelimit.missing	1,2,3	negative	{ setcachelimit } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+fontparams.setcacheparams.both	2,3	positive	mark 12 84 setcacheparams currentcacheparams 84 eq exch 12 eq and exch pop exch pop
+fontparams.setcacheparams.partial	2,3	positive	mark 12 99 setcacheparams mark 84 setcacheparams currentcacheparams 84 eq exch 12 eq and exch pop exch pop
+fontparams.setcacheparams.empty	2,3	positive	mark 12 84 setcacheparams mark setcacheparams currentcacheparams 84 eq exch 12 eq and exch pop exch pop
+fontparams.setcacheparams.restore	2,3	positive	mark 12 84 setcacheparams save mark 31 71 setcacheparams restore currentcacheparams 84 eq exch 12 eq and exch pop exch pop
+fontparams.setcacheparams.extra	2,3	positive	mark 78 79 currentsystemparams /MaxFontCache get 12 84 setcacheparams currentcacheparams 84 eq exch 12 eq and exch pop exch pop
+fontparams.setcacheparams.nested	2,3	positive	mark 42 mark 12 84 setcacheparams counttomark 1 eq exch 42 eq and exch pop
+fontparams.setcacheparams.alias	2,3	positive	<< /MinFontCompress 12 /MaxFontItem 84 >> setuserparams currentcacheparams 84 eq exch 12 eq and exch pop exch pop
+fontparams.setcacheparams.missing	2,3	negative	{ 4 5 setcacheparams } stopped { clear $error /errorname get /unmatchedmark eq } { false } ifelse
+fontparams.setcacheparams.upper	2,3	negative	{ mark false setcacheparams } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+fontparams.setcacheparams.lower	2,3	negative	{ mark (bad) 123 setcacheparams } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+fontparams.setcacheparams.size	2,3	negative	{ mark true 123 124 setcacheparams } stopped { clear $error /errorname get /typecheck eq } { false } ifelse

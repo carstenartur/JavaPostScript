@@ -51,6 +51,15 @@ class BitmapPlacementTest {
         assertEquals(0xff000000,image.getRGB(1,5));
         assertEquals(0xffff0000,image.getRGB(5,5));
     }
+    @Test void loweringTheLimitRetainsExistingStencilsButRejectsNewOnes(){
+        var drawings=vm.render(BITMAP+"1 2 moveto (A) show 0 setcachelimit (ABB) show").drawings();
+        assertEquals(4,drawings.size());
+        var first=drawings.getFirst().raster().glyphPrototype();
+        assertNotNull(first);
+        assertSame(first,drawings.get(1).raster().glyphPrototype());
+        assertNotSame(drawings.get(2).raster().glyphPrototype(),drawings.get(3).raster().glyphPrototype());
+    }
+
     @Test void dualMetricsReuseOnlyEligibleMasks(){
         String dual=BITMAP.replace("8 8 setcachedevice","8 8 0 -16 4 8 setcachedevice2");
         String show="1 2 moveto (AA) show";

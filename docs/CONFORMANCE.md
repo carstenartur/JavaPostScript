@@ -21,7 +21,7 @@ and language-level data.
 
 | Registered names | Partial | Unverified | Verified |
 | ---: | ---: | ---: | ---: |
-| 376 | 188 | 0 | 188 |
+| 376 | 185 | 0 | 191 |
 
 Each verified registry entry has a [review](../conformance/reviews.tsv)
 for every applicable profile. These are project assessments within the
@@ -46,8 +46,8 @@ operand forms and changes in behavior require separate tests.
 
 | Base level in §8.1 | Names | Partial | Unverified | Verified | Dictionary entries |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| 1 | 228 | 59 | 0 | 166 | 3 |
-| 2 | 108 | 85 | 0 | 21 | 2 |
+| 1 | 228 | 58 | 0 | 167 | 3 |
+| 2 | 108 | 83 | 0 | 23 | 2 |
 | 3 | 7 | 6 | 0 | 1 | 0 |
 
 `ConformanceInventoryTest` checks lookup of all 343 names in compiled and
@@ -168,6 +168,7 @@ shared differential predicates.
   `FontMetricsProvider.protectedOutlines` (default false).
 - [Font registration](../conformance/font-registration.md) checks dictionary structure,
   handles local and global resource bindings and exposes findfont as a procedure.
+- [Font cache parameters](../conformance/font-parameters.md) share user thresholds with MaxFontItem and MinFontCompress.
 - [Font derivation](../conformance/font-derivation.md) tracks the original font,
   composes scale matrices and resolves selectfont misses via findfont.
 - [Text measurement and positioning](../conformance/text-positioning.md)

@@ -139,7 +139,7 @@ public final class Interpreter {
     enum Mark { ARRAY }
     public enum NullValue { INSTANCE }
     // PLRM Tables 3.2 and 5.2. A fontID is an opaque simple object.
-    private static final class FontId {}
+    static final class FontId {}
     /** Job-local positive lookups. A stack change invalidates all names. A
      * dictionary write (including undo) invalidates only its own hash slot. */
     private static final class CommandCache {
@@ -202,16 +202,16 @@ public final class Interpreter {
             return other instanceof NumericKey key&&PsNumbers.equal(number(original),number(key.original));
         }
     }
-    private static class Dictionary extends HashMap<Object,Object> {
+    static class Dictionary extends HashMap<Object,Object> {
         private static final long serialVersionUID = 1L;
         private transient CommandCache commands;
         // Analysis metadata for a scaled font, never a PostScript dictionary entry.
-        private transient String fontSubstitution;
-        private transient boolean registeredFont,cidLeaf;
-        private transient Dictionary originalFont;
-        private transient GraphicsModel.Matrix fontScale;
-        private transient boolean definedBitmapFont;
-        private transient BitmapFontCache.Glyph bitmapGlyph;
+        transient String fontSubstitution;
+        transient boolean registeredFont,cidLeaf;
+        transient Dictionary originalFont;
+        transient GraphicsModel.Matrix fontScale;
+        transient boolean definedBitmapFont;
+        transient BitmapFontCache.Glyph bitmapGlyph;
         // Kept with the CharStrings dictionary so scaled and re-encoded copies
         // share the program without exposing host objects as PostScript values.
         private transient CffOutline cffProgram;
@@ -230,29 +230,6 @@ public final class Interpreter {
         int maximumLength(){return Math.max(declaredCapacity,size());}
         boolean readOnly;
         void writable() {if(readOnly) throw error("invalidaccess");}
-    }
-    // PLRM §§3.7.2 and 8.2. A reference to the local FontDirectory must
-    // keep seeing changes to both layers, including VM undo operations.
-    private static final class FontLayer extends Dictionary {
-        private static final long serialVersionUID=1L;
-        private final Dictionary visible;
-        private final Dictionary local;
-        private Dictionary shared;
-        FontLayer(Dictionary visible,Dictionary local){
-            this.visible=visible;
-            this.local=local;
-        }
-        @Override public Object put(Object key,Object value){
-            var old=super.put(key,value);
-            if(local==null||!local.containsKey(key))visible.put(key,value);
-            return old;
-        }
-        @Override public Object remove(Object key){
-            var old=super.remove(key);
-            if(shared!=null&&shared.containsKey(key))visible.put(key,shared.get(key));
-            else if(local==null||!local.containsKey(key))visible.remove(key);
-            return old;
-        }
     }
     private final int limit;
     private final int maxSourceChars,maxImageSamples,maxImagePixels;
@@ -724,18 +701,18 @@ public final class Interpreter {
         try {try{state.run(program.body,0,null);}catch(QuitSignal ignored){/* isolated job ended */}state.finishIo();}finally{state.closeFilters();}
         return state;
     }
-    private static IllegalArgumentException error(String message) { return new IllegalArgumentException(message); }
+    static IllegalArgumentException error(String message) { return new IllegalArgumentException(message); }
     private static double finite(double n) {
         if (!Double.isFinite(n)) throw error("undefinedresult");
         return n;
     }
-    private static double number(Object o) {
+    static double number(Object o) {
         o=ExecutionOverride.data(o);
         if (o instanceof Double n) return n;
         if (o instanceof PsNumbers.WholeReal r) return r.value();
         throw error("typecheck");
     }
-    private static int integer(Object o) {
+    static int integer(Object o) {
         if(ExecutionOverride.data(o) instanceof PsNumbers.WholeReal)throw error("typecheck");
         double n=number(o);
         if(!PsNumbers.integral(n)||n<Integer.MIN_VALUE||n>Integer.MAX_VALUE) throw error("typecheck");
@@ -767,14 +744,15 @@ public final class Interpreter {
             this.key=key;
         }
     }
-    private final class State {
+    final class State {
+        final FontManager fontManager=new FontManager(this,languageLevel);
         DebugTarget debug;
 
         private void boundary(ProfileCollector profile, Opcode next, boolean failed) {
             var condition = profile.condition;
             Object binding = condition.trigger() == ExecutionProfile.Trigger.VARIABLE
                     ? lookup(condition.argument()) : null;
-            profile.resources.settle(stack, currentFont, failed);
+            profile.resources.settle(stack, fontManager.currentFont, failed);
             if (profile.boundary(remaining, allocatedUnits + globalUnits, stack.size(),
                     graphics, next, binding, !failed && debug.count >= debug.resumeFrom))
                 debug.hit = true;
@@ -798,7 +776,7 @@ public final class Interpreter {
                     item instanceof Command command?shortText(command.text()):"exec";
             if (profile != null) {
                 profile.start(offset, op, name);
-                profile.resources.observe(op, offset, stack, currentFont, graphics);
+                profile.resources.observe(op, offset, stack, fontManager.currentFont, graphics);
             }
             if(debug.recorder!=null){
                 debug.recorder.before(name,offset,debug.count);
@@ -812,7 +790,7 @@ public final class Interpreter {
                 // Capture here, before a pause unwinds a nested graphics scope.
                 if (done || failure != null) boundary(profile, null, failure != null);
                 profile.snapshot(allocatedUnits, globalUnits, hardVm, maxLocalVm, maxGlobalVm,
-                        glyphBudget.bytes, cacheMax, userPathBytes, userPathMax, graphics);
+                        glyphBudget.bytes, fontCache.size(), userPathBytes, userPathMax, graphics);
             }
             var values=new ArrayList<String>();
             for(int i=0;i<Math.min(16,stack.size());i++)values.add(describe(stack.inspect(i)));
@@ -1691,9 +1669,6 @@ public final class Interpreter {
         }
         final ArrayList<Procedure> executionFrames=new ArrayList<>(16);
         final Dictionary system=new Dictionary(Opcode.BY_NAME.size()+8),global=new Dictionary(),user=new Dictionary();
-        final Dictionary visibleFonts=new Dictionary();
-        final FontLayer fonts=new FontLayer(visibleFonts,null);
-        final FontLayer globalFonts=new FontLayer(visibleFonts,fonts);
         final Dictionary status=new Dictionary();
         final HandlerDictionary errorHandlers=new HandlerDictionary();
         final Dictionary errorDictionary=new Dictionary(),resources=new Dictionary(),globalResources=new Dictionary();
@@ -1706,7 +1681,14 @@ public final class Interpreter {
         final long hardVm=Math.max(4096,64L*limit);
         long maxLocalVm=hardVm,maxGlobalVm=hardVm;
         int maxDictStack=128,maxExecStack=128,vmThreshold=8000000,vmReclaim;
-        int cacheMax=Math.min(1000000,limit),cacheLower=Math.min(1000,limit),cacheUpper=Math.min(10000,limit);
+        final FontCacheParameters fontCache=new FontCacheParameters(limit);
+        void resizeFontCache(int bytes){
+            if(bytes<bitmapCache.bytes())throw new BitmapFontCache.Full();
+            if(bytes==fontCache.size())return;
+            stencils.clear();
+            fontCache.resize(bytes);
+            clearNativeFonts();
+        }
         int userPathMax=Math.min(100000,limit),userPathItem=Math.min(10000,limit),userPathBytes;
         record PathCacheKey(List<?> definition,GraphicsModel.Matrix matrix,double flatness){}
         record CachedPath(List<GraphicsModel.Segment> segments,int bytes){}
@@ -1733,20 +1715,26 @@ public final class Interpreter {
         String jobName="";
         boolean ramMounted=true;
         Dictionary userParams(){
-            var d=new Dictionary();d.put("MaxOpStack",(double)stack.limit());d.put("MaxDictStack",(double)maxDictStack);d.put("MaxExecStack",(double)maxExecStack);
+            var d=new Dictionary();
+            d.put("MaxFontItem",(double)fontCache.upper());
+            d.put("MinFontCompress",(double)fontCache.lower());
+            d.put("MaxOpStack",(double)stack.limit());d.put("MaxDictStack",(double)maxDictStack);d.put("MaxExecStack",(double)maxExecStack);
             d.put("MaxLocalVM",(double)maxLocalVm);d.put("MaxGlobalVM",(double)maxGlobalVm);d.put("VMThreshold",(double)vmThreshold);d.put("VMReclaim",(double)vmReclaim);d.put("JobName",jobName);d.put("MaxUPathItem",(double)userPathItem);d.put("MaxPatternItem",0d);return d;
         }
         Dictionary systemParams(){
-            var d=new Dictionary();d.put("MaxPatternCache",0d);d.put("MaxFontCache",(double)cacheMax);d.put("CurFontCache",(double)glyphBudget.bytes);d.put("MaxLocalVM",(double)maxLocalVm);d.put("MaxGlobalVM",(double)maxGlobalVm);d.put("LanguageLevel",3.0);d.put("MaxUPathCache",(double)userPathMax);d.put("CurUPathCache",(double)userPathBytes);return d;
+            var d=new Dictionary();d.put("MaxPatternCache",0d);d.put("MaxFontCache",(double)fontCache.size());d.put("CurFontCache",(double)glyphBudget.bytes);d.put("MaxLocalVM",(double)maxLocalVm);d.put("MaxGlobalVM",(double)maxGlobalVm);d.put("LanguageLevel",3.0);d.put("MaxUPathCache",(double)userPathMax);d.put("CurUPathCache",(double)userPathBytes);return d;
         }
         int parameterInt(Object value,int min,int max){int n=integer(value);if(n<min||n>max)throw error("rangecheck");return n;}
         void setUserParameters(Dictionary d){
             readable(d);
+            int low=fontCache.lower(),high=fontCache.upper();
             int op=stack.limit(),dict=maxDictStack,exec=maxExecStack,threshold=vmThreshold,reclaim=vmReclaim;
             long local=maxLocalVm,shared=maxGlobalVm;String name=jobName;int pathItem=userPathItem;
             for(var entry:d.entrySet()){
                 tick();var value=entry.getValue();
                 try{switch(encodedName(entry.getKey())){
+                    case "MaxFontItem"->high=parameterInt(value,0,limit);
+                    case "MinFontCompress"->low=parameterInt(value,0,limit);
                     case "MaxOpStack"->op=parameterInt(value,Math.max(1,stack.size()),limit);
                     case "MaxDictStack"->dict=parameterInt(value,dictionaries.size(),128);
                     case "MaxExecStack"->exec=parameterInt(value,Math.max(1,executionFrames.size()+1),128);
@@ -1760,6 +1748,7 @@ public final class Interpreter {
                     default->throw error("rangecheck: unknown user parameter "+entry.getKey());
                 }}catch(IllegalArgumentException ex){throw new ParameterError(encodedName(entry.getKey()),ex);}
             }
+            fontCache.thresholds(this,low,high);
             stack.limit(op);maxDictStack=dict;maxExecStack=exec;maxLocalVm=local;maxGlobalVm=shared;vmThreshold=threshold;vmReclaim=reclaim;jobName=name;if(pathItem!=userPathItem){userPathItem=pathItem;clearPathCache();}
         }
         Dictionary deviceParams(String device){
@@ -1867,7 +1856,7 @@ public final class Interpreter {
         }
         void languageError(String name,Object command,int depth,ParameterDetail parameter){
             if (debug != null && debug.profile != null)
-                debug.profile.resources.settle(stack, currentFont, true);
+                debug.profile.resources.settle(stack, fontManager.currentFont, true);
             // Handlers are ordinary procedures. A nested stopped context can
             // recover a second error before delegating the original one.
             if(depth>=maxExecStack)throw error("execution nesting limit");
@@ -1944,7 +1933,7 @@ public final class Interpreter {
             else push(value);
         }
         Dictionary category(String name,boolean create,boolean globalScope){
-            if(name.equals("Font"))return globalScope?globalFonts:fonts;
+            if(name.equals("Font"))return globalScope?fontManager.globalFonts:fontManager.fonts;
             var registry=globalScope?globalResources:resources;
             Object old=registry.get(name);
             if(old instanceof Dictionary d)return d;
@@ -1983,176 +1972,6 @@ public final class Interpreter {
             if(value instanceof Boolean)return value.toString();
             return "--nostringval--";
         }
-        Dictionary currentFont,rootFont,initialFont;
-        private void finishBuiltInFont(Dictionary font){
-            if(languageLevel!=LanguageLevel.COMPATIBILITY){
-                font.put("FID",new FontId());
-                font.registeredFont=true;
-            }
-            font.readOnly=true;
-        }
-        // PLRM §8.2, definefont. A dictionary copy inherits entries but
-        // does not inherit the registration of its source.
-        private void defineFont(){
-            Object value=pop(),key=pop();
-            if(!(value instanceof Dictionary font))throw error("typecheck");
-            Object name=lookupKey(key);
-            boolean explicit=languageLevel!=LanguageLevel.COMPATIBILITY;
-            boolean shared=explicit?globalAllocation:globalObject(font);
-            if(shared)checkEntry(globalFonts,name,font);
-            if(explicit)prepareFont(font);
-            else if(!font.containsKey("FontType")||!font.containsKey("FontMatrix"))throw error("invalidfont");
-            registerFont(name,font,shared);
-            clearNativeFonts();
-            makeReadonly(font);
-            push(font);
-        }
-        private void prepareFont(Dictionary font){
-            readable(font);
-            if(!font.registeredFont)validateFont(font);
-            installFontId(font);
-            if(Double.valueOf(4).equals(font.get("CIDFontType")))defineBitmapFont(font);
-        }
-        private void registerFont(Object name,Dictionary font,boolean shared){
-            if(shared){
-                // PLRM §8.2, defineresource. A new global definition supersedes
-                // the local binding. Its removal is itself subject to VM undo.
-                if(languageLevel!=LanguageLevel.COMPATIBILITY&&fonts.containsKey(name))
-                    mutations.remove(fonts,name);
-                globalFonts.put(name,font);
-            }else mutations.put(fonts,name,font);
-        }
-        private static int fontInteger(Object value){
-            if(!(value instanceof Double n)||!PsNumbers.integerRange(n))throw error("invalidfont");
-            return n.intValue();
-        }
-        private void fontVector(Object value,int size){
-            if(!(value instanceof List<?>||value instanceof Procedure))throw error("invalidfont");
-            readable(value);
-            var items=arrayItems(value);
-            if(items.size()!=size)throw error("invalidfont");
-            for(Object item:items)if(!PsNumbers.numeric(item))throw error("invalidfont");
-        }
-        private void validateFont(Dictionary font){
-            int level=languageLevel.number();
-            int required=fontInteger(font.getOrDefault("LanguageLevel",1d));
-            int mode=fontInteger(font.getOrDefault("WMode",0d));
-            if(required<1||required>level||mode<0||mode>1)throw error("invalidfont");
-            if(font.containsKey("CIDFontType")){
-                registerCidFont(font,level);
-                return;
-            }
-            int type=fontInteger(font.get("FontType"));
-            fontVector(font.get("FontMatrix"),6);
-            if(!(font.get("Encoding") instanceof List<?> encoding))throw error("invalidfont");
-            readable(encoding);
-            if(type==0){
-                if(level<2)throw error("invalidfont");
-                validateComposite(font,encoding);
-                return;
-            }
-            fontVector(font.get("FontBBox"),4);
-            switch(type){
-                case 3 -> {
-                    boolean byCode=font.get("BuildChar") instanceof Procedure;
-                    boolean byName=font.get("BuildGlyph") instanceof Procedure;
-                    if(!byCode&&(!byName||level==1))throw error("invalidfont");
-                    if(font.containsKey("BuildChar")&&!byCode||font.containsKey("BuildGlyph")&&!byName)
-                        throw error("invalidfont");
-                }
-                case 1,2,42 -> {
-                    if(type!=1&&level<3||!(font.get("CharStrings") instanceof Dictionary chars))
-                        throw error("invalidfont");
-                    if(type==42&&!(font.get("sfnts") instanceof List<?>))throw error("invalidfont");
-                    if(type==1&&!hostFamilies.containsKey(chars)&&!(font.get("Private") instanceof Dictionary))
-                        throw error("invalidfont");
-                }
-                default -> throw error("invalidfont");
-            }
-        }
-        private void validateComposite(Dictionary font,List<?> encoding){
-            int map=fontInteger(font.get("FMapType"));
-            if(!(font.get("FDepVector") instanceof List<?> children)||children.isEmpty()||encoding.isEmpty())
-                throw error("invalidfont");
-            readable(children);
-            for(Object item:children){
-                tick();
-                if(!(item instanceof Dictionary child)||!child.registeredFont&&!child.definedBitmapFont)
-                    throw error("invalidfont");
-            }
-            for(Object item:encoding){
-                tick();
-                int index=fontInteger(item);
-                if(index<0||index>=children.size())throw error("invalidfont");
-            }
-            switch(map){
-                case 2,4,5 -> { /* fixed-width mapping */ }
-                case 3 -> fontDefault(font,"EscChar",255);
-                case 6 -> {if(!(font.get("SubsVector") instanceof PsString))throw error("invalidfont");}
-                case 8 -> {
-                    int in=fontByte(font,"ShiftIn",15),out=fontByte(font,"ShiftOut",14);
-                    if(in==out)throw error("invalidfont");
-                    fontDefault(font,"ShiftIn",in);
-                    fontDefault(font,"ShiftOut",out);
-                }
-                case 9 -> {if(!(font.get("__CMapData") instanceof CMapIndex))throw error("invalidfont");}
-                default -> throw error("invalidfont");
-            }
-        }
-        private void fontDefault(Dictionary font,String name,int fallback){
-            if(!font.containsKey(name))putDictionary(font,name,(double)fallback);
-            else fontByte(font,name,fallback);
-        }
-        private void registerCidFont(Dictionary font,int level){
-            if(level<3)throw error("invalidfont");
-            int cid=fontInteger(font.get("CIDFontType"));
-            fontVector(font.get("FontBBox"),4);
-            if(cid!=0||font.containsKey("FontMatrix"))fontVector(font.get("FontMatrix"),6);
-            if(cid!=4&&(!(font.get("CIDFontName") instanceof Name)||!(font.get("CIDSystemInfo") instanceof Dictionary)))
-                throw error("invalidfont");
-            int type=switch(cid){
-                case 0 -> {
-                    if(!(font.get("FDArray") instanceof List<?>)||!font.containsKey("GlyphData"))throw error("invalidfont");
-                    yield 9;
-                }
-                case 1 -> {
-                    if(!(font.get("BuildGlyph") instanceof Procedure))throw error("invalidfont");
-                    yield 10;
-                }
-                case 2 -> {
-                    if(fontInteger(font.get("FontType"))!=42||!(font.get("sfnts") instanceof List<?>)
-                            ||!font.containsKey("CIDMap"))throw error("invalidfont");
-                    yield 11;
-                }
-                case 4 -> 32;
-                default -> throw error("invalidfont");
-            };
-            putDictionary(font,"FontType",(double)type);
-            if(!font.containsKey("FontMatrix"))putDictionary(font,"FontMatrix",fontArray(1d,0d,0d,1d,0d,0d));
-        }
-        private void installFontId(Dictionary font){
-            if(languageLevel==LanguageLevel.LEVEL_1&&font.containsKey("FID"))throw error("invalidfont");
-            if(font.registeredFont)return;
-            putDictionary(font,"FID",new FontId());
-            if(undoLog.active()&&!globalObject(font))undoLog.record(()->font.registeredFont=false);
-            font.registeredFont=true;
-        }
-        Dictionary activeFont(){
-            if(currentFont!=null)return currentFont;
-            if(initialFont==null){
-                initialFont=new Dictionary();
-                initialFont.put("FontType",3d);
-                initialFont.put("FontName",systemString(""));
-                initialFont.put("PaintType",0d);
-                initialFont.put("FontMatrix",List.of(1d,0d,0d,1d,0d,0d));
-                initialFont.put("FontBBox",new Procedure(List.of(0d,0d,0d,0d)));
-                initialFont.put("Encoding",system.get("StandardEncoding"));
-                initialFont.put("BuildChar",new Procedure(List.of(Opcode.POP,Opcode.POP,0d,0d,Opcode.SETCHARWIDTH)));
-                for(String key:List.of("FontMatrix","FontBBox","BuildChar"))readOnlyObjects.add(initialFont.get(key));
-                finishBuiltInFont(initialFont);
-            }
-            return initialFont;
-        }
         Type3GlyphCache.Metrics glyphMetrics;
         final Type3GlyphCache stencils=new Type3GlyphCache();
         private void paintSingleGlyph(FontMetricsProvider.Glyph glyph,int depth){
@@ -2161,14 +1980,14 @@ public final class Interpreter {
                 return;
             }
             var origin=graphics.currentPoint();
-            var transform=matrix(currentFont.get("FontMatrix"));
+            var transform=matrix(fontManager.currentFont.get("FontMatrix"));
             graphics.paintGlyph(glyph.path(),origin,transform);
             advanceText(origin,transform,glyph.advance());
         }
         private GlyphPath glyphPath;
         private void showGlyphOperand(Object operand,int depth){
-            if(currentFont==null)throw error("invalidfont");
-            if(!currentFont.containsKey("CIDFontType")||currentFont.cidLeaf){
+            if(fontManager.currentFont==null)throw error("invalidfont");
+            if(!fontManager.currentFont.containsKey("CIDFontType")||fontManager.currentFont.cidLeaf){
                 if(!(operand instanceof Name name))throw error("typecheck");
                 graphics.requireCurrent();
                 glyphShow(name,depth);
@@ -2177,7 +1996,7 @@ public final class Interpreter {
             int cid=integer(operand);
             if(cid<0||cid>65535)throw error("rangecheck");
             graphics.requireCurrent();
-            var source=currentFont;
+            var source=fontManager.currentFont;
             if(integer(source.get("CIDFontType"))==1){
                 type3Glyph(procedure(source.get("BuildGlyph")),(double)cid,depth);
                 return;
@@ -2186,34 +2005,34 @@ public final class Interpreter {
             parent.put("FontMatrix",List.of(1d,0d,0d,1d,0d,0d));
             parent.put("WMode",source.getOrDefault("WMode",0d));
             var item=cidCharacter(parent,source,missingCid(source,cid)?0:cid,1);
-            try{currentFont=item.font();showText(item.text(),depth+1);}
-            finally{currentFont=source;}
+            try{fontManager.currentFont=item.font();showText(item.text(),depth+1);}
+            finally{fontManager.currentFont=source;}
         }
         void glyphShow(Name name,int depth) {
             if(graphics.collectText())graphics.unknownText();
-            if(currentFont==null)throw error("invalidfont");
+            if(fontManager.currentFont==null)throw error("invalidfont");
             auditTextFont();
             var sink=graphics.fontSink();
             if (sink!=null) {
                 int missing=HostGlyphs.text(name.text())==null ? 1 : 0;
                 inspectFont(sink,1-missing,missing);
             }
-            int type=integer(currentFont.get("FontType"));
+            int type=integer(fontManager.currentFont.get("FontType"));
             if(type==2||type==42){
                 paintSingleGlyph(indexedGlyph(name,true),depth);return;
             }
-            if(number(currentFont.get("FontType"))==1){
+            if(number(fontManager.currentFont.get("FontType"))==1){
                 var glyph=type1NamedGlyph(name,true);
                 paintTextOutline(glyph.advance(),glyph.path(),depth);return;
             }
-            if(number(currentFont.get("FontType"))!=3) throw error("invalidfont");
+            if(number(fontManager.currentFont.get("FontType"))!=3) throw error("invalidfont");
             if(glyphMetrics!=null) throw error("limitcheck");
-            if(currentFont.get("BuildGlyph") instanceof Procedure builder)type3Glyph(builder,name,depth);
+            if(fontManager.currentFont.get("BuildGlyph") instanceof Procedure builder)type3Glyph(builder,name,depth);
             else{
                 var encoding=fontEncoding();
                 readable(encoding);
                 int code=GlyphPath.lookup(encoding,name,this::tick);
-                type3Glyph(procedure(currentFont.get("BuildChar")),(double)code,depth);
+                type3Glyph(procedure(fontManager.currentFont.get("BuildChar")),(double)code,depth);
             }
         }
         private FontMetricsProvider.Glyph type1NamedGlyph(Name name,boolean outlines){
@@ -2229,11 +2048,11 @@ public final class Interpreter {
         void type3Glyph(Procedure builder,Object argument,int depth){
             if(glyphMetrics!=null)throw error("limitcheck");
             var origin=graphics.currentPoint();
-            var fontMatrix=matrix(currentFont.get("FontMatrix"));
+            var fontMatrix=matrix(fontManager.currentFont.get("FontMatrix"));
             var ctm=graphics.matrix();
             var key=Type3GlyphCache.Key.of(argument,ctm,fontMatrix,verticalFont());
             var position=ctm.apply(origin.x(),origin.y());
-            var cached=glyphPath!=null?null:stencils.find(currentFont,key);
+            var cached=glyphPath!=null?null:stencils.find(fontManager.currentFont,key);
             if(cached!=null&&!graphics.patternSpace()&&graphics.colors().transfer.isIdentity()){
                 var mask=cached.mask();
                 for(int i=0;i<mask.height();i++)tick();
@@ -2243,7 +2062,7 @@ public final class Interpreter {
             }
             int before=graphics.drawingCount();
             var metrics=new Type3GlyphCache.Metrics();
-            var previousFont=currentFont;var previousRoot=rootFont;
+            var previousFont=fontManager.currentFont;var previousRoot=fontManager.rootFont;
             graphics.save();
             glyphMetrics=metrics;
             try {
@@ -2252,16 +2071,16 @@ public final class Interpreter {
                 graphics.concat(new GraphicsModel.Matrix(1,0,0,1,origin.x(),origin.y()));
                 graphics.concat(fontMatrix);
                 graphics.clear();
-                push(currentFont);push(argument);
+                push(fontManager.currentFont);push(argument);
                 runProcedure(builder,depth+1);
                 if(!metrics.defined) throw error("invalidfont");
             } finally {
-                glyphMetrics=null;currentFont=previousFont;rootFont=previousRoot;graphics.restore();
+                glyphMetrics=null;fontManager.currentFont=previousFont;fontManager.rootFont=previousRoot;graphics.restore();
             }
             RasterImage image;
             if(metrics.cacheDevice&&cached==null&&glyphPath==null
                     &&(image=graphics.markGlyphStencil(before,position))!=null){
-                stencils.store(currentFont,key,metrics,image,cacheUpper,cacheMax-bitmapCache.bytes());
+                stencils.store(fontManager.currentFont,key,metrics,image,fontCache.upper(),fontCache.size()-bitmapCache.bytes());
             }
             advanceText(origin,fontMatrix,new GraphicsModel.Point(metrics.x,metrics.y));
         }
@@ -2270,7 +2089,7 @@ public final class Interpreter {
             glyphMetrics.width(x,y);
         }
         private boolean verticalFont(){
-            return currentFont!=null&&integer(currentFont.getOrDefault("WMode",0.0))==1;
+            return fontManager.currentFont!=null&&integer(fontManager.currentFont.getOrDefault("WMode",0.0))==1;
         }
         private void cacheDevice(boolean dual){
             double vy=0,vx=0,w1y=0,w1x=0;
@@ -2290,70 +2109,11 @@ public final class Interpreter {
         private void checkGlyphPaint(){
             if(glyphMetrics!=null&&glyphMetrics.cacheDevice)throw error("undefined");
         }
-        private record FontSelection(Dictionary current,Dictionary root){}
-        private FontSelection selection(){return new FontSelection(currentFont,rootFont);}
-        private void restoreSelection(FontSelection saved){currentFont=saved.current();rootFont=saved.root();}
-        final ArrayList<FontSelection> savedFonts=new ArrayList<>();
-        Dictionary font(Object value) {
-            if(!(value instanceof Dictionary d)||!d.containsKey("FontType")||!d.containsKey("FontMatrix")) throw error("invalidfont");
-            return d;
-        }
-        private static final Set<String> STANDARD_FONTS=Set.of(
-            "Courier","Courier-Bold","Courier-Oblique","Courier-BoldOblique",
-            "Helvetica","Helvetica-Bold","Helvetica-Oblique","Helvetica-BoldOblique",
-            "Helvetica-Narrow","Helvetica-Narrow-Bold","Helvetica-Narrow-Oblique","Helvetica-Narrow-BoldOblique",
-            "Times-Roman","Times-Bold","Times-Italic","Times-BoldItalic",
-            "AvantGarde-Book","AvantGarde-BookOblique","AvantGarde-Demi","AvantGarde-DemiOblique",
-            "Bookman-Light","Bookman-LightItalic","Bookman-Demi","Bookman-DemiItalic",
-            "NewCenturySchlbk-Roman","NewCenturySchlbk-Bold","NewCenturySchlbk-Italic","NewCenturySchlbk-BoldItalic",
-            "Palatino-Roman","Palatino-Bold","Palatino-Italic","Palatino-BoldItalic",
-            "Symbol","ZapfDingbats","ZapfChancery-MediumItalic");
-        private final Map<Dictionary,String> hostFamilies=new IdentityHashMap<>();
-        private final Map<String,Dictionary> hostSets=new HashMap<>();
-        Dictionary standardFont(String name) {
-            var result=allocated(new Dictionary());
-            result.put("FontName",new Name(name));
-            Object encoding=system.get("StandardEncoding");
-            if(name.equals("Symbol")){
-                encoding=HostGlyphs.symbol();
-                readOnlyObjects.add(encoding);
-            }
-            result.put("Encoding",encoding);
-            var hostCharacters=hostSets.computeIfAbsent(name,family->{
-                var glyphs=new Dictionary();
-                for(String glyph:HostGlyphs.names())glyphs.put(glyph,NullValue.INSTANCE);
-                glyphs.readOnly=true;
-                hostFamilies.put(glyphs,family);
-                return glyphs;
-            });
-            result.put("CharStrings",hostCharacters);
-            var bbox=allocated(new Procedure(HostGlyphs.bounds(name)));
-            readOnlyObjects.add(bbox);
-            result.put("FontBBox",bbox);
-            result.put("FontType",1.0);
-            var matrix=allocated(new PsArray(new Object[]{0.001,0.0,0.0,0.001,0.0,0.0}));
-            readOnlyObjects.add(matrix);
-            result.put("FontMatrix",matrix);
-            finishBuiltInFont(result);
-            registerFont(name,result,globalObject(result));
-            return result;
-        }
-        // Aliases and their standard fonts share the same dictionary. Remember
-        // only the last lookup per substitute face, and freeze its provenance
-        // in each derived font. This preserves findfont identity and VM costs.
-        private record Request(Dictionary font,String label) {}
-        private Map<String,Request> substitutions;
-        private String substitution(Dictionary source) {
-            if (source.fontSubstitution != null) return source.fontSubstitution;
-            if (substitutions == null || !(source.get("FontName") instanceof Name face)) return null;
-            Request request = substitutions.get(face.text());
-            return request != null && request.font() == source ? request.label() : null;
-        }
         // A mapping gap means no reliable Unicode label, even when a glyph paints.
         private void inspectFont(AnalysisSink sink,int mapped,int missing) {
-            if (noAccessObjects.contains(currentFont) || executeOnlyObjects.contains(currentFont)) return;
-            String name=currentFont.get("FontName") instanceof Name face ? face.text() : "(unnamed)";
-            String label=substitution(currentFont);
+            if (noAccessObjects.contains(fontManager.currentFont) || executeOnlyObjects.contains(fontManager.currentFont)) return;
+            String name=fontManager.currentFont.get("FontName") instanceof Name face ? face.text() : "(unnamed)";
+            String label=fontManager.substitution(fontManager.currentFont);
             sink.font(label==null ? name : label,label!=null,mapped,missing);
         }
         private void displayedText(int type,String text) {
@@ -2361,8 +2121,8 @@ public final class Interpreter {
             var sink=graphics.fontSink();
             if (!collect && sink==null) return;
             int missing=0;
-            if ((type==1 || type==2 || type==42) && !currentFont.containsKey("__CIDGlyph")
-                    && currentFont.get("Encoding") instanceof List<?> codes) {
+            if ((type==1 || type==2 || type==42) && !fontManager.currentFont.containsKey("__CIDGlyph")
+                    && fontManager.currentFont.get("Encoding") instanceof List<?> codes) {
                 var mapped=new StringBuilder();
                 for (int i=0;i<text.length();i++) {
                     int code=text.charAt(i);
@@ -2384,131 +2144,21 @@ public final class Interpreter {
         }
 
         private void auditTextFont() {
-            if (!graphics.auditing() || noAccessObjects.contains(currentFont)
-                    || executeOnlyObjects.contains(currentFont)) return;
-            if (currentFont.get("FontName") instanceof Name face) graphics.resource("font",face.text());
-            if (currentFont.get("FontType") instanceof Number kind && kind.intValue()==1
-                    && currentFont.get("FontMatrix") instanceof List<?> values && values.size()==6
+            if (!graphics.auditing() || noAccessObjects.contains(fontManager.currentFont)
+                    || executeOnlyObjects.contains(fontManager.currentFont)) return;
+            if (fontManager.currentFont.get("FontName") instanceof Name face) graphics.resource("font",face.text());
+            if (fontManager.currentFont.get("FontType") instanceof Number kind && kind.intValue()==1
+                    && fontManager.currentFont.get("FontMatrix") instanceof List<?> values && values.size()==6
                     && values.get(2) instanceof Number x && values.get(3) instanceof Number y) {
                 var m=graphics.matrix();
                 graphics.resource("font-size-pt",Double.toString(1000*Math.hypot(
                         m.a()*x.doubleValue()+m.c()*y.doubleValue(),m.b()*x.doubleValue()+m.d()*y.doubleValue())));
             }
-            String label = substitution(currentFont);
+            String label = fontManager.substitution(fontManager.currentFont);
             if (label != null) graphics.resource("substitution",label);
         }
-        Dictionary findFont(Object key) {
-            Object id=lookupKey(key);
-            Object value=globalAllocation?globalFonts.get(id):fonts.getOrDefault(id,globalFonts.get(id));
-            if(!(id instanceof String name))return font(value);
-            if (substitutions != null) substitutions.remove(name);
-            if(value==null&&name.endsWith("-ISOLatin1")){
-                String family=name.substring(0,name.length()-"-ISOLatin1".length());
-                if(STANDARD_FONTS.contains(family)){
-                    var copy=allocated(new Dictionary());
-                    copy.putAll(findFont(new Name(family)));
-                    copy.put("FontName",new Name(name));
-                    copy.put("Encoding",system.get("ISOLatin1Encoding"));
-                    finishBuiltInFont(copy);
-                    registerFont(name,copy,globalObject(copy));
-                    return copy;
-                }
-            }
-            if(value==null){
-                String substitute=switch(name){
-                    case "Times","GaramondNo8-Reg" -> "Times-Roman";
-                    case "CourierNewBold-Bold","LetterGothic-Bol" -> "Courier-Bold";
-                    case "Fixed" -> "Courier";
-                    case "dialog" -> "Helvetica";
-                    case "Century" -> "NewCenturySchlbk-Roman";
-                    default -> null;
-                };
-                if(substitute!=null) {
-                    var resolved = findFont(new Name(substitute));
-                    if (graphics.auditing()) {
-                        if (substitutions == null) substitutions = new HashMap<>();
-                        substitutions.put(substitute, new Request(resolved, name+" -> "+substitute));
-                    }
-                    return resolved;
-                }
-            }
-            if(value==null&&STANDARD_FONTS.contains(name)) return standardFont(name);
-            if(value==null) throw error("invalidfont: "+name);
-            return font(value);
-        }
-        private Dictionary fontOperand(Object value){
-            if(!(value instanceof Dictionary candidate))throw error("typecheck");
-            if(languageLevel!=LanguageLevel.COMPATIBILITY&&!candidate.registeredFont)
-                throw error("invalidfont");
-            readable(candidate);
-            return font(candidate);
-        }
-        private static GraphicsModel.Matrix fontScaling(double scale){
-            return new GraphicsModel.Matrix(scale,0,0,scale,0,0);
-        }
-        private Dictionary selectionSource(Object key,int depth){
-            // PLRM §8.2: only a resource miss executes the name findfont.
-            Object binding=lookup("findfont");
-            if(binding==system.get("findfont")||languageLevel==LanguageLevel.COMPATIBILITY)return findFont(key);
-            Object id=lookupKey(key);
-            if(globalFonts.containsKey(id)||!globalAllocation&&fonts.containsKey(id))return findFont(key);
-            push(key);
-            command(Command.of("findfont"),depth+1);
-            return fontOperand(pop());
-        }
-        private static Object mappingVector(Dictionary font){
-            // Mapping accumulates the parent matrices itself. Use the original
-            // descendants so a propagated transformation is never applied twice.
-            return (font.originalFont==null?font:font.originalFont).get("FDepVector");
-        }
-        private void recordDerivation(Dictionary source,Dictionary result,GraphicsModel.Matrix transform,
-                                      GraphicsModel.Matrix combined,int depth){
-            result.originalFont=source.originalFont==null?source:source.originalFont;
-            result.fontScale=source.fontScale==null?transform:transform.concat(source.fontScale);
-            result.put("OrigFont",result.originalFont);
-            result.put("ScaleMatrix",fontArray(matrixComponents(result.fontScale)));
-            if(!Double.valueOf(0).equals(source.get("FontType"))||!(mappingVector(source) instanceof List<?> vector))return;
-            readable(vector);
-            Object[] children=new Object[vector.size()];
-            for(int i=0;i<children.length;i++){
-                tick();
-                Object child=vector.get(i);
-                if(child instanceof Dictionary d&&Double.valueOf(0).equals(d.get("FontType")))
-                    child=transformedFont(d,combined,depth+1);
-                children[i]=child;
-            }
-            result.put("FDepVector",fontArray(children));
-        }
-        Dictionary transformedFont(Dictionary source,GraphicsModel.Matrix transform) {
-            return transformedFont(source,transform,0);
-        }
-        private Dictionary transformedFont(Dictionary source,GraphicsModel.Matrix transform,int depth){
-            if(depth>=16)throw error("limitcheck: composite font depth");
-            // The font acts first, then the requested transform (PLRM §8.2, makefont).
-            var m=transform.concat(matrix(source.getOrDefault("FontMatrix",List.of(1d,0d,0d,1d,0d,0d))));
-            // Derived font dictionaries always live in the source font's VM.
-            boolean originalMode=globalAllocation;
-            allocationMode(globalObject(source));
-            try{
-                var result=allocated(new Dictionary());
-                if (graphics.auditing()) result.fontSubstitution = substitution(source);
-                for(var entry:source.entrySet()) {tick();result.put(entry.getKey(),entry.getValue());}
-                result.put("FontMatrix",fontArray(matrixComponents(m)));
-                result.bitmapGlyph=source.bitmapGlyph;
-                if(languageLevel!=LanguageLevel.COMPATIBILITY)recordDerivation(source,result,transform,m,depth);
-                result.registeredFont=source.registeredFont;
-                result.cidLeaf=source.cidLeaf;
-                result.readOnly=true;
-                return result;
-            }finally{allocationMode(originalMode);}
-        }
-        private PsArray fontArray(Object... cells){
-            var array=allocated(new PsArray(cells));
-            makeReadonly(array);
-            return array;
-        }
         // Built-in strings have standard string views and live in global VM.
-        private PsString systemString(String text){
+        PsString systemString(String text){
             var value=new PsString(text.length());
             for(int i=0;i<text.length();i++)value.set(i,text.charAt(i));
             readOnlyObjects.add(value);
@@ -2518,7 +2168,7 @@ public final class Interpreter {
         State(){this(null);}
         State(java.util.function.Consumer<GraphicsModel.Page> sink) {this(sink,false);}
         State(java.util.function.Consumer<GraphicsModel.Page> sink,boolean inspect) {
-            glyphBudget.reset(cacheMax,cacheUpper);
+            glyphBudget.reset(fontCache.size(),fontCache.upper());
             globalObjects.add(solidDash);
             graphics=inspect?new DrawingTrace.Recorder(this::tick,cmykTransform)
                     :new GraphicsState(this::tick,sink,cmykTransform);
@@ -2539,9 +2189,8 @@ public final class Interpreter {
             var processColors=new Procedure(List.of(3d));
             readOnlyObjects.add(processColors);
             status.put("processcolors",processColors);
-            fonts.shared=globalFonts;
-            visibleFonts.readOnly=true;
-            system.put("FontDirectory",visibleFonts);globalFonts.readOnly=true;globalObjects.add(globalFonts);system.put("GlobalFontDirectory",globalFonts);system.put("SharedFontDirectory",globalFonts);
+            fontManager.visibleFonts.readOnly=true;
+            system.put("FontDirectory",fontManager.visibleFonts);fontManager.globalFonts.readOnly=true;globalObjects.add(fontManager.globalFonts);system.put("GlobalFontDirectory",fontManager.globalFonts);system.put("SharedFontDirectory",fontManager.globalFonts);
             system.put("statusdict",status);
             installErrors();
             var encoding=Latin1Encoding.create();
@@ -2716,7 +2365,7 @@ public final class Interpreter {
             try{run(p.executable(),depth,p);}
             catch(IllegalArgumentException ex){
                 if (debug != null && debug.profile != null)
-                    debug.profile.resources.settle(stack, currentFont, true);
+                    debug.profile.resources.settle(stack, fontManager.currentFont, true);
                 // Save the innermost snapshot before the procedure stack unwinds.
                 if(debug!=null && debug.fault!=DebugTarget.origin(ex)){
                     debug.fault=DebugTarget.origin(ex);
@@ -2729,7 +2378,7 @@ public final class Interpreter {
                     // Callers such as stopped can push a result before the next instruction.
                     if (debug.profile != null) {
                         debug.profile.leave(remaining);
-                        debug.profile.resources.settle(stack, currentFont, false);
+                        debug.profile.resources.settle(stack, fontManager.currentFont, false);
                     }
                     debug.calls.removeLast();
                     if(debug.recorder!=null)debug.recorder.leave();
@@ -2793,11 +2442,11 @@ public final class Interpreter {
         }
         @SuppressWarnings("unchecked")
         void setArray(List<?> a,int i,Object value) { writable(a);checkGlobalReference(a,value);clearNativeFonts();if(globalObject(a)) ((List<Object>)a).set(i,value);else mutations.set((List<Object>)a,i,value); }
-        private boolean globalAllocation;
-        private void allocationMode(boolean shared){
+        boolean globalAllocation;
+        void allocationMode(boolean shared){
             if(globalAllocation==shared)return;
             globalAllocation=shared;
-            system.put("FontDirectory",shared?globalFonts:visibleFonts);
+            system.put("FontDirectory",shared?fontManager.globalFonts:fontManager.visibleFonts);
             commands.invalidate("FontDirectory");
         }
         private final Set<Object> globalObjects=Collections.newSetFromMap(new IdentityHashMap<>());
@@ -2817,7 +2466,7 @@ public final class Interpreter {
             if(key instanceof String text)return text;
             throw error("typecheck");
         }
-        private Object lookupKey(Object key){
+        Object lookupKey(Object key){
             Object original=key;
             key=ExecutionOverride.data(key);
             if(key==NullValue.INSTANCE)throw error("typecheck");
@@ -2838,7 +2487,7 @@ public final class Interpreter {
             if(key instanceof String name)return new Name(name);
             return key;
         }
-        private void checkEntry(Dictionary target,Object key,Object value){
+        void checkEntry(Dictionary target,Object key,Object value){
             if(key instanceof IdentityKey identity)checkGlobalReference(target,identity.value);
             checkGlobalReference(target,value);
         }
@@ -2879,7 +2528,7 @@ public final class Interpreter {
             GStateValue(){
                 if(globalAllocation&&!canStoreGlobally(graphics.dashSource()))throw error("invalidaccess");
                 saved=graphics.snapshot();
-                font=currentFont;
+                font=fontManager.currentFont;
             }
             void replace(GraphicsState.Saved state,Dictionary selectedFont){
                 if(undoLog.active()){
@@ -2895,7 +2544,7 @@ public final class Interpreter {
                                   int threshold,int reclaim,String job,int pathItem,int lower,int upper) {}
         private UserLimits userLimits(){
             return new UserLimits(stack.limit(),maxDictStack,maxExecStack,maxLocalVm,maxGlobalVm,
-                    vmThreshold,vmReclaim,jobName,userPathItem,cacheLower,cacheUpper);
+                    vmThreshold,vmReclaim,jobName,userPathItem,fontCache.lower(),fontCache.upper());
         }
         private void restoreLimits(UserLimits saved){
             stack.limit(saved.operands());
@@ -2907,16 +2556,15 @@ public final class Interpreter {
             vmReclaim=saved.reclaim();
             jobName=saved.job();
             userPathItem=saved.pathItem();
-            cacheLower=saved.lower();
-            cacheUpper=saved.upper();
+            fontCache.thresholds(this,saved.lower(),saved.upper());
         }
-        private record VmSave(VmUndoLog.Checkpoint token,long epoch,GraphicsState.Checkpoint graphics,FontSelection font,List<FontSelection> fontStack,long units,boolean packing,boolean global,int format,UserLimits limits) {}
+        private record VmSave(VmUndoLog.Checkpoint token,long epoch,GraphicsState.Checkpoint graphics,FontManager.FontSelection font,List<FontManager.FontSelection> fontStack,long units,boolean packing,boolean global,int format,UserLimits limits) {}
         private final ArrayList<VmSave> vmSaves=new ArrayList<>();
         private void saveVm() {
             var checkpoint=graphics.checkpoint();
             var token=undoLog.save();
             saveCmapState();
-            var save=new VmSave(token,lifetime.checkpoint(),checkpoint,selection(),new ArrayList<>(savedFonts),allocatedUnits,packing,globalAllocation,objectFormat,userLimits());
+            var save=new VmSave(token,lifetime.checkpoint(),checkpoint,fontManager.selection(),new ArrayList<>(fontManager.savedFonts),allocatedUnits,packing,globalAllocation,objectFormat,userLimits());
             vmSaves.add(save);
             graphics.enterSavedState();
             push(save);
@@ -2950,8 +2598,8 @@ public final class Interpreter {
             if(glyphMetrics==null)stencils.clear();
             clearNativeFonts();clearPathCache();
             graphics.restoreCheckpoint(save.graphics());
-            restoreSelection(save.font());
-            savedFonts.clear();savedFonts.addAll(save.fontStack());
+            fontManager.restoreSelection(save.font());
+            fontManager.savedFonts.clear();fontManager.savedFonts.addAll(save.fontStack());
             lifetime.discardAfter(save.epoch(),this::discardObject);
             accountPinnedGlyphs();
             allocatedUnits=save.units();
@@ -2967,7 +2615,7 @@ public final class Interpreter {
                 throw error("limitcheck: logical VM budget");
             if(shared)globalUnits+=units;else allocatedUnits+=units;
         }
-        private <T> T allocated(T value) {
+        <T> T allocated(T value) {
             long units=32+(value instanceof PsString str?str.length():value instanceof List<?> list?8L*list.size():value instanceof Procedure p?8L*p.body().size():32);
             // Logical VM accounting uses two eight-unit references per dictionary slot.
             if(value instanceof Dictionary dictionary)units+=16L*dictionary.declaredCapacity;
@@ -2979,8 +2627,8 @@ public final class Interpreter {
             if(undoLog.active()) {tick();return lifetime.allocated(value);}
             return value;
         }
-        private final VmUndoLog undoLog=new VmUndoLog(this::tick);
-        private final VmMutations mutations=new VmMutations(undoLog);
+        final VmUndoLog undoLog=new VmUndoLog(this::tick);
+        final VmMutations mutations=new VmMutations(undoLog);
         void command(Command command,int depth) {
             String name=command.text();
             Object value=resolve(name);
@@ -3120,7 +2768,7 @@ public final class Interpreter {
             if(languageLevel==LanguageLevel.COMPATIBILITY)return finite(value);
             return PsNumbers.integerRange(value)?new PsNumbers.WholeReal(value):finite(value);
         }
-        private Object[] matrixComponents(GraphicsModel.Matrix m){
+        Object[] matrixComponents(GraphicsModel.Matrix m){
             return new Object[]{realComponent(m.a()),realComponent(m.b()),realComponent(m.c()),
                     realComponent(m.d()),realComponent(m.e()),realComponent(m.f())};
         }
@@ -3468,8 +3116,8 @@ public final class Interpreter {
         final Map<Dictionary,Type1FontProgram> nativeFonts=new IdentityHashMap<>();
         record FaceKey(int index,Map<String,Double> axes){}
         FaceKey faceKey(int index){
-            if(!currentFont.containsKey("VariationAxes"))return new FaceKey(index,Map.of());
-            if(!(currentFont.get("VariationAxes") instanceof Dictionary axes))throw error("typecheck: VariationAxes");
+            if(!fontManager.currentFont.containsKey("VariationAxes"))return new FaceKey(index,Map.of());
+            if(!(fontManager.currentFont.get("VariationAxes") instanceof Dictionary axes))throw error("typecheck: VariationAxes");
             readable(axes);if(axes.size()>32)throw error("limitcheck: VariationAxes");
             var values=new HashMap<String,Double>();
             for(var entry:axes.entrySet()){
@@ -3488,7 +3136,7 @@ public final class Interpreter {
             glyphBudget.entries=bitmapCache.entries();
         }
         void clearNativeFonts(){
-            glyphBudget.reset(cacheMax,cacheUpper);
+            glyphBudget.reset(fontCache.size(),fontCache.upper());
             accountPinnedGlyphs();
             if(!nativeFonts.isEmpty())nativeFonts.clear();
             if(!trueTypeFonts.isEmpty())trueTypeFonts.clear();
@@ -3509,14 +3157,14 @@ public final class Interpreter {
             return bytes;
         }
         Type1FontProgram nativeFont(){
-            if(!(currentFont.get("CharStrings") instanceof Dictionary chars)||hostFamilies.containsKey(chars))return null;
-            fontDependencies.add(currentFont);fontDependencies.add(chars);
-            if(currentFont.get("Private") instanceof Dictionary priv)fontDependencies.add(priv);
+            if(!(fontManager.currentFont.get("CharStrings") instanceof Dictionary chars)||fontManager.hostFamilies.containsKey(chars))return null;
+            fontDependencies.add(fontManager.currentFont);fontDependencies.add(chars);
+            if(fontManager.currentFont.get("Private") instanceof Dictionary priv)fontDependencies.add(priv);
             var cached=nativeFonts.get(chars);if(cached!=null)return cached;
             var glyphs=new HashMap<String,byte[]>();
             for(var entry:chars.entrySet()){tick();glyphs.put(encodedName(entry.getKey()),fontBytes(entry.getValue()));}
             var subrs=new ArrayList<byte[]>();int lenIV=4;
-            if(currentFont.get("Private") instanceof Dictionary priv){
+            if(fontManager.currentFont.get("Private") instanceof Dictionary priv){
                 if(priv.get("lenIV") instanceof Double n)lenIV=integer(n);
                 if(priv.get("Subrs") instanceof List<?> list)for(Object item:list){tick();subrs.add(item instanceof String||item instanceof PsString?fontBytes(item):new byte[0]);}
             }
@@ -3524,7 +3172,7 @@ public final class Interpreter {
             var program=new Type1FontProgram(glyphs,subrs,lenIV,limit,glyphBudget);nativeFonts.put(chars,program);return program;
         }
         private List<?> fontEncoding(){
-            if(!(currentFont.get("Encoding") instanceof List<?> encoding))throw error("invalidfont");
+            if(!(fontManager.currentFont.get("Encoding") instanceof List<?> encoding))throw error("invalidfont");
             return encoding;
         }
         private static Name encodedGlyph(List<?> encoding,int code){
@@ -3584,7 +3232,7 @@ public final class Interpreter {
             }
             return bitmapInit;
         }
-        private void defineBitmapFont(Dictionary font){
+        void defineBitmapFont(Dictionary font){
             if(font.definedBitmapFont)return;
             if(undoLog.active()&&!globalObject(font))undoLog.record(()->{
                 bitmapCache.discard(font);
@@ -3603,7 +3251,7 @@ public final class Interpreter {
                 if(!(pop() instanceof List<?> values))throw error("typecheck");
                 if(values.size()!=6&&values.size()!=10)throw error("rangecheck");
                 double[] metrics=numberArray(values,values.size());
-                bitmapCache.add(font,cid,metrics,source,cacheUpper,cacheMax,Math.min(maxImagePixels,maxImageSamples),this::tick);
+                bitmapCache.add(font,cid,metrics,source,fontCache.upper(),fontCache.size(),Math.min(maxImagePixels,maxImageSamples),this::tick);
             }else{
                 int last=op==Opcode.REMOVEALL?65535:parameterInt(pop(),0,65535);
                 int first=op==Opcode.REMOVEALL?0:parameterInt(pop(),0,last);
@@ -3611,7 +3259,7 @@ public final class Interpreter {
             }
             // Only ordinary glyphs are evictable under cache pressure.
             clearNativeFonts();
-            stencils.trim(cacheMax-bitmapCache.bytes());
+            stencils.trim(fontCache.size()-bitmapCache.bytes());
         }
         private CompositeChar bitmapChar(Dictionary parent,Dictionary cid,int index,int end){
             var glyph=bitmapCache.get(cid,index);
@@ -3625,10 +3273,10 @@ public final class Interpreter {
             return new CompositeChar(leaf,"A",index,end);
         }
         private void paintBitmapGlyph(int depth){
-            var glyph=currentFont.bitmapGlyph;
+            var glyph=fontManager.currentFont.bitmapGlyph;
             var origin=graphics.currentPoint();
-            var transform=matrix(currentFont.get("FontMatrix"));
-            boolean vertical=integer(currentFont.get("WMode"))==1;
+            var transform=matrix(fontManager.currentFont.get("FontMatrix"));
+            boolean vertical=integer(fontManager.currentFont.get("WMode"))==1;
             if(glyph.mask().length!=0){
                 var corner=glyph.corner(vertical);
                 var placement=graphics.matrix().concat(new GraphicsModel.Matrix(1,0,0,1,origin.x(),origin.y()))
@@ -3674,7 +3322,7 @@ public final class Interpreter {
             for(Object entry:names){
                 tick();
                 if(!(entry instanceof Name component))throw error("typecheck");
-                var font=findFont(component);
+                var font=fontManager.findFont(component);
                 readable(font);
                 if(globalAllocation&&!globalObject(font))throw error("invalidaccess");
                 children.add(font);
@@ -3831,7 +3479,7 @@ public final class Interpreter {
                     var cat=resourceCategory("CIDFont",childKey);
                     if(cat==null)cat=resourceCategory("Font",childKey);
                     if(cat!=null)desc=cat.get(childKey);
-                    else if(STANDARD_FONTS.contains(childKey))desc=standardFont(childKey);
+                    else if(FontManager.STANDARD_FONTS.contains(childKey))desc=fontManager.standardFont(childKey);
                     else throw error("undefinedresource");
                 }
                 if(!(desc instanceof Dictionary child))throw error("invalidfont");
@@ -3843,13 +3491,13 @@ public final class Interpreter {
                         if(!child.definedBitmapFont)throw error("invalidfont: unregistered bitmap CIDFont");
                     }else if(type==2&&!(child.get("sfnts") instanceof List<?>)||type!=0&&type!=2)throw error("unsupported: CIDFontType");
                 }else{
-                    int type=integer(font(child).get("FontType"));
+                    int type=integer(fontManager.font(child).get("FontType"));
                     boolean nested=type==0&&child.get("__CMapData") instanceof CMapIndex;
                     if(!nested&&type!=1&&type!=2&&type!=3&&type!=42)throw error("invalidfont: CMap base font");
                 }
                 var transform=data.transforms().get(resolved.size());
                 encoding.add((double)resolved.size());
-                resolved.add(transform==null?child:transformedFont(child,transform));
+                resolved.add(transform==null?child:fontManager.transformedFont(child,transform));
             }
             for(var range:data.ranges()){
                 tick();
@@ -3865,14 +3513,14 @@ public final class Interpreter {
                 }
             }
             var result=allocated(new Dictionary());result.put("FontType",0d);result.put("FontName",new Name(key));result.put("FMapType",9d);
-            result.put("FontMatrix",fontArray(1d,0d,0d,1d,0d,0d));
-            result.put("FDepVector",fontArray(resolved.toArray()));
-            result.put("Encoding",fontArray(encoding.toArray()));
+            result.put("FontMatrix",fontManager.fontArray(1d,0d,0d,1d,0d,0d));
+            result.put("FDepVector",fontManager.fontArray(resolved.toArray()));
+            result.put("Encoding",fontManager.fontArray(encoding.toArray()));
             result.put("WMode",(double)mode);
             result.put("CMap",cmap);
             result.put("__CMapData",new CMapIndex(data.spaces(),data.ranges(),this::tick));
-            finishBuiltInFont(result);
-            registerFont(key,result,globalObject(result));
+            fontManager.finishBuiltInFont(result);
+            fontManager.registerFont(key,result,globalObject(result));
             return result;
         }
         private CompositeChar baseFontChar(Dictionary parent,Dictionary child,CMapIndex.Code code,int depth){
@@ -3901,7 +3549,7 @@ public final class Interpreter {
         }
         private CompositeChar cmapChar(Dictionary parent,String source,int start,int depth){
             if(depth>=16)throw error("limitcheck: nested CMap");
-            if(!(parent.get("__CMapData") instanceof CMapIndex data)||!(mappingVector(parent) instanceof List<?> descendants) )throw error("invalidfont");
+            if(!(parent.get("__CMapData") instanceof CMapIndex data)||!(FontManager.mappingVector(parent) instanceof List<?> descendants) )throw error("invalidfont");
             var code=data.decode(source,start,this::tick);int index=code.cid();if(code.font()>=descendants.size()||!(descendants.get(code.font()) instanceof Dictionary cid))throw error("invalidfont");
             if(!cid.containsKey("CIDFontType"))return baseFontChar(parent,cid,code,depth);
             if(missingCid(cid,index)){
@@ -3994,13 +3642,13 @@ public final class Interpreter {
                 font.put("FontBBox",allocated(new PsArray(face.bbox().toArray())));
                 font.put("Encoding",allocated(face.encoding()));
                 for(String field:List.of("FontMatrix","FontBBox","Encoding"))makeReadonly(font.get(field));
-                finishBuiltInFont(font);
+                fontManager.finishBuiltInFont(font);
                 members.put(face.name(),font);
             }
             set.readOnly=true;
             putDictionary(category("FontSet",true,globalAllocation),key,set);
             for(var entry:members.entrySet()){
-                registerFont(entry.getKey(),entry.getValue(),globalAllocation);
+                fontManager.registerFont(entry.getKey(),entry.getValue(),globalAllocation);
             }
             clearNativeFonts();
             leave();
@@ -4055,12 +3703,12 @@ public final class Interpreter {
             return new CompositeChar(leaf,String.valueOf((char)0),index,end);
         }
         FontMetricsProvider.Glyph indexedGlyph(Name name,boolean outline){
-            if(!(currentFont.get("CharStrings") instanceof Dictionary glyphs))throw error("invalidfont");
+            if(!(fontManager.currentFont.get("CharStrings") instanceof Dictionary glyphs))throw error("invalidfont");
             Object value=glyphs.get(name.text());if(value==null)value=glyphs.get(".notdef");
             if(value==null)throw error("invalidfont");
             int glyph=integer(value);
-            fontDependencies.add(currentFont);fontDependencies.add(glyphs);
-            if(integer(currentFont.get("FontType"))==2){
+            fontDependencies.add(fontManager.currentFont);fontDependencies.add(glyphs);
+            if(integer(fontManager.currentFont.get("FontType"))==2){
                 if(glyphs.cffProgram==null)throw error("invalidfont: missing CFF program");
                 var result=glyphs.cffProgram.type2Glyph(glyph,outline,this::tick);
                 return withMetrics(name,result.advance(),result.path());
@@ -4068,8 +3716,8 @@ public final class Interpreter {
             return embeddedGlyph(glyph,outline);
         }
         FontMetricsProvider.Glyph embeddedGlyph(int glyph,boolean outline){
-            if(!(currentFont.get("sfnts") instanceof List<?> sfnts))throw error("invalidfont");
-            int faceIndex=currentFont.containsKey("FontIndex")?integer(currentFont.get("FontIndex")):0;
+            if(!(fontManager.currentFont.get("sfnts") instanceof List<?> sfnts))throw error("invalidfont");
+            int faceIndex=fontManager.currentFont.containsKey("FontIndex")?integer(fontManager.currentFont.get("FontIndex")):0;
             if(faceIndex<0||faceIndex>=128)throw error("invalidfont: font collection index");
             var faces=trueTypeFonts.computeIfAbsent(sfnts,unused->new HashMap<>());
             var selection=faceKey(faceIndex);
@@ -4088,10 +3736,10 @@ public final class Interpreter {
                 if(nativeFonts.size()+faceCount>=200){clearNativeFonts();faces=new HashMap<>();trueTypeFonts.put(sfnts,faces);}
                 faces.put(selection,face);faceCount++;
             }
-            boolean vertical=integer(currentFont.getOrDefault("WMode",0d))==1;
+            boolean vertical=integer(fontManager.currentFont.getOrDefault("WMode",0d))==1;
             int ppem=0;
             if(outline&&!vertical&&rasterDevice!=null&&fontMetrics.individualGlyphs()){
-                var m=graphics.matrix().concat(matrix(currentFont.get("FontMatrix")));
+                var m=graphics.matrix().concat(matrix(fontManager.currentFont.get("FontMatrix")));
                 double em=m.a()*rasterDevice.pixelsPerPoint();
                 if(Math.abs(m.b())+Math.abs(m.c())+Math.abs(m.a()-m.d())<1e-8
                         &&em>=1&&em<=256)ppem=(int)Math.rint(em);
@@ -4107,31 +3755,28 @@ public final class Interpreter {
             return result;
         }
         FontMetricsProvider.Glyph indexedText(String text,boolean outlines){
-            if(currentFont.containsKey("__CIDGlyph"))return embeddedGlyph(integer(currentFont.get("__CIDGlyph")),outlines);
+            if(fontManager.currentFont.containsKey("__CIDGlyph"))return embeddedGlyph(integer(fontManager.currentFont.get("__CIDGlyph")),outlines);
             return encodedIndexedText(text,outlines);
         }
         record CompositeChar(Dictionary font,String text,int code,int end,Name glyph) {
             CompositeChar(Dictionary font,String text,int code,int end){this(font,text,code,end,null);}
         }
-        int fontByte(Dictionary font,String name,int fallback){
-            int value=integer(font.getOrDefault(name,(double)fallback));if(value<0||value>255)throw error("invalidfont");return value;
-        }
         List<String> textUnits(String text){
-            if(currentFont==null)throw error("invalidfont");
-            var units=new ArrayList<String>();boolean composite=number(currentFont.get("FontType"))==0;
-            int mapping=composite?integer(currentFont.get("FMapType")):0,selector=0;
-            int esc=mapping==3?fontByte(currentFont,"EscChar",255):255,in=mapping==8?fontByte(currentFont,"ShiftIn",15):15,out=mapping==8?fontByte(currentFont,"ShiftOut",14):14;
+            if(fontManager.currentFont==null)throw error("invalidfont");
+            var units=new ArrayList<String>();boolean composite=number(fontManager.currentFont.get("FontType"))==0;
+            int mapping=composite?integer(fontManager.currentFont.get("FMapType")):0,selector=0;
+            int esc=mapping==3?fontManager.fontByte(fontManager.currentFont,"EscChar",255):255,in=mapping==8?fontManager.fontByte(fontManager.currentFont,"ShiftIn",15):15,out=mapping==8?fontManager.fontByte(fontManager.currentFont,"ShiftOut",14):14;
             if(mapping==8&&in==out)throw error("invalidfont: shift characters");
             for(int i=0;i<text.length();){
                 tick();
                 if(mapping==3&&text.charAt(i)==esc){
                     if(i+1>=text.length())throw error("rangecheck: truncated composite escape");
-                    selector=text.charAt(i+1);if(!(currentFont.get("Encoding") instanceof List<?> indices)||selector>=indices.size())throw error("rangecheck");
+                    selector=text.charAt(i+1);if(!(fontManager.currentFont.get("Encoding") instanceof List<?> indices)||selector>=indices.size())throw error("rangecheck");
                     i+=2;continue;
                 }
                 if(mapping==8&&(text.charAt(i)==in||text.charAt(i)==out)){selector=text.charAt(i++)==in?0:1;continue;}
                 boolean stateful=mapping==3||mapping==8;
-                int end=composite?compositeChar(currentFont,text,i,stateful?selector:-1).end():i+1;
+                int end=composite?compositeChar(fontManager.currentFont,text,i,stateful?selector:-1).end():i+1;
                 String unit=text.substring(i,end);
                 if(mapping==3)unit=String.valueOf((char)esc)+(char)selector+unit;
                 else if(mapping==8)unit=String.valueOf((char)(selector==0?in:out))+unit;
@@ -4140,15 +3785,15 @@ public final class Interpreter {
             return units;
         }
         int textCode(String unit){
-            int start=0;if(currentFont!=null&&number(currentFont.get("FontType"))==0){
-                int type=integer(currentFont.get("FMapType"));if(type==3)start=2;else if(type==8)start=1;
+            int start=0;if(fontManager.currentFont!=null&&number(fontManager.currentFont.get("FontType"))==0){
+                int type=integer(fontManager.currentFont.get("FMapType"));if(type==3)start=2;else if(type==8)start=1;
             }
             int code=0;for(int i=start;i<unit.length();i++)code=(code<<8)|unit.charAt(i);return code;
         }
         CompositeChar compositeChar(Dictionary parent,String unit){
             int type=integer(parent.get("FMapType"));
             if(type==3)return compositeChar(parent,unit,2,unit.charAt(1));
-            if(type==8)return compositeChar(parent,unit,1,unit.charAt(0)==fontByte(parent,"ShiftIn",15)?0:1);
+            if(type==8)return compositeChar(parent,unit,1,unit.charAt(0)==fontManager.fontByte(parent,"ShiftIn",15)?0:1);
             return compositeChar(parent,unit,0,-1);
         }
         CompositeChar compositeChar(Dictionary parent,String source,int start,int rootSelector){
@@ -4157,7 +3802,7 @@ public final class Interpreter {
             var child=parent;var combined=GraphicsModel.Matrix.identity();
             for(int level=0;number(child.get("FontType"))==0;level++){
                 tick();if(level>=16)throw error("limitcheck: composite font depth");
-                if(!(mappingVector(child) instanceof List<?> descendants)||!(child.get("Encoding") instanceof List<?> encoding))throw error("invalidfont");
+                if(!(FontManager.mappingVector(child) instanceof List<?> descendants)||!(child.get("Encoding") instanceof List<?> encoding))throw error("invalidfont");
                 int type=integer(child.get("FMapType")),code=character,selector;
                 if(level==0&&rootSelector>=0&&(type==3||type==8))selector=rootSelector;
                 else if(type==6){
@@ -4171,7 +3816,7 @@ public final class Interpreter {
                 if(selector>=encoding.size())throw error("rangecheck");
                 int index=integer(encoding.get(selector));if(index<0||index>=descendants.size())throw error("rangecheck");
                 combined=combined.concat(matrix(child.get("FontMatrix")));
-                child=font(descendants.get(index));
+                child=fontManager.font(descendants.get(index));
             }
             combined=combined.concat(matrix(child.get("FontMatrix")));
             var transformed=new Dictionary();for(var entry:child.entrySet()){tick();transformed.put(entry.getKey(),entry.getValue());}
@@ -4180,20 +3825,20 @@ public final class Interpreter {
             return new CompositeChar(transformed,String.valueOf((char)character),character,at);
         }
         private void forEachDescendant(String text,java.util.function.Consumer<CompositeChar> action){
-            var saved=selection();
-            if(rootFont==null)rootFont=currentFont;
+            var saved=fontManager.selection();
+            if(fontManager.rootFont==null)fontManager.rootFont=fontManager.currentFont;
             try{
                 for(String unit:textUnits(text)){
                     var item=compositeChar(saved.current(),unit);
-                    currentFont=item.font();
+                    fontManager.currentFont=item.font();
                     try{action.accept(item);}
-                    finally{currentFont=saved.current();}
+                    finally{fontManager.currentFont=saved.current();}
                 }
-            }finally{restoreSelection(saved);}
+            }finally{fontManager.restoreSelection(saved);}
         }
         void showText(String text,int depth) {
-                    if(currentFont==null)throw error("invalidfont");
-                    int type=integer(currentFont.get("FontType"));
+                    if(fontManager.currentFont==null)throw error("invalidfont");
+                    int type=integer(fontManager.currentFont.get("FontType"));
                     if(type==0){
                         forEachDescendant(text,item->{
                             if(item.glyph()!=null)glyphShow(item.glyph(),depth+1);
@@ -4203,11 +3848,11 @@ public final class Interpreter {
                     }
                     if (!text.isEmpty()) auditTextFont();
                     displayedText(type,text);
-                    if(currentFont.bitmapGlyph!=null){paintBitmapGlyph(depth);return;}
+                    if(fontManager.currentFont.bitmapGlyph!=null){paintBitmapGlyph(depth);return;}
                     if(type==1&&fontMetrics.individualGlyphs()&&!graphics.patternSpace()){
                         String family=type1Name(type);
                         var program=nativeFont();
-                        var transform=matrix(currentFont.get("FontMatrix"));
+                        var transform=matrix(fontManager.currentFont.get("FontMatrix"));
                         for(int i=0;i<text.length();i++){
                             tick();
                             var origin=graphics.currentPoint();
@@ -4219,7 +3864,7 @@ public final class Interpreter {
                         return;
                     }
                     if(type==2||type==42){
-                        if(fontMetrics.individualGlyphs()&&!graphics.patternSpace()&&!currentFont.containsKey("__CIDGlyph")){
+                        if(fontMetrics.individualGlyphs()&&!graphics.patternSpace()&&!fontManager.currentFont.containsKey("__CIDGlyph")){
                             var encoding=fontEncoding();
                             for(int i=0;i<text.length();i++){
                                 tick();
@@ -4234,8 +3879,8 @@ public final class Interpreter {
                     if(type==3){
                         for(int i=0;i<text.length();i++){
                             tick();int code=text.charAt(i);
-                            if(currentFont.get("BuildGlyph") instanceof Procedure builder)type3Glyph(builder,encodedGlyph(fontEncoding(),code),depth);
-                            else type3Glyph(procedure(currentFont.get("BuildChar")),(double)code,depth);
+                            if(fontManager.currentFont.get("BuildGlyph") instanceof Procedure builder)type3Glyph(builder,encodedGlyph(fontEncoding(),code),depth);
+                            else type3Glyph(procedure(fontManager.currentFont.get("BuildChar")),(double)code,depth);
                         }
                         return;
                     }
@@ -4245,12 +3890,12 @@ public final class Interpreter {
                     paintTextOutline(glyph.advance(),glyph.path(),depth);
                 }
         private String type1Name(int type){
-            if(type!=1||!currentFont.containsKey("FontName"))throw error("invalidfont");
-            String family=hostFamilies.get(currentFont.get("CharStrings"));
-            return family==null?dictionaryKey(currentFont.get("FontName")):family;
+            if(type!=1||!fontManager.currentFont.containsKey("FontName"))throw error("invalidfont");
+            String family=fontManager.hostFamilies.get(fontManager.currentFont.get("CharStrings"));
+            return family==null?dictionaryKey(fontManager.currentFont.get("FontName")):family;
         }
         private FontMetricsProvider.Glyph withMetrics(Name key,GraphicsModel.Point advance,List<GraphicsModel.Segment> path){
-            if(currentFont.get("Metrics") instanceof Dictionary metrics){
+            if(fontManager.currentFont.get("Metrics") instanceof Dictionary metrics){
                 readable(metrics);
                 Object entry=metrics.get(key.text());
                 if(PsNumbers.numeric(entry))advance=new GraphicsModel.Point(number(entry),0);
@@ -4272,7 +3917,7 @@ public final class Interpreter {
                 tick();
                 var glyph=program.glyph(key.text());
                 var result=withMetrics(key,glyph.advance(),outlines?glyph.path():List.of());
-                if(Boolean.TRUE.equals(currentFont.get("__VerticalCID"))&&result.advance().y()==0&&result.advance().x()!=0)
+                if(Boolean.TRUE.equals(fontManager.currentFont.get("__VerticalCID"))&&result.advance().y()==0&&result.advance().x()!=0)
                     throw error("invalidfont: vertical CID requires an explicit sbw displacement");
                 return result;
             }
@@ -4282,10 +3927,10 @@ public final class Interpreter {
         }
         private FontMetricsProvider.Glyph type1Text(String name,String text,boolean outlines){
             var program=nativeFont();
-            if(program!=null||currentFont.get("Metrics") instanceof Dictionary){
+            if(program!=null||fontManager.currentFont.get("Metrics") instanceof Dictionary){
                 return assembleGlyphs(text,outlines,code->type1Glyph(program,name,(char)code,outlines));
             }
-            if(currentFont.get("Encoding") instanceof List<?> codes&&hostFamilies.containsKey(currentFont.get("CharStrings"))){
+            if(fontManager.currentFont.get("Encoding") instanceof List<?> codes&&fontManager.hostFamilies.containsKey(fontManager.currentFont.get("CharStrings"))){
                 readable(codes);
                 var converted=new StringBuilder(text.length());
                 for(int i=0;i<text.length();i++){
@@ -4300,9 +3945,9 @@ public final class Interpreter {
         }
         GraphicsModel.Point textWidth(String text,int depth){return textWidth(text,null,depth);}
         private GraphicsModel.Point textWidth(String text,Name selector,int depth){
-            if(currentFont==null)throw error("invalidfont");
-            if(currentFont.bitmapGlyph!=null)return fontAdvance(currentFont.bitmapGlyph.advance(integer(currentFont.get("WMode"))==1));
-            int type=integer(currentFont.get("FontType"));
+            if(fontManager.currentFont==null)throw error("invalidfont");
+            if(fontManager.currentFont.bitmapGlyph!=null)return fontAdvance(fontManager.currentFont.bitmapGlyph.advance(integer(fontManager.currentFont.get("WMode"))==1));
+            int type=integer(fontManager.currentFont.get("FontType"));
             if(type==2||type==42){
                 var glyph=selector==null?indexedText(text,false):indexedGlyph(selector,false);
                 return fontAdvance(glyph.advance());
@@ -4317,12 +3962,12 @@ public final class Interpreter {
                 return new GraphicsModel.Point(sum[0],sum[1]);
             }
             if(type==3){
-                graphics.save();graphics.beginMeasure();var previous=currentFont;
+                graphics.save();graphics.beginMeasure();var previous=fontManager.currentFont;
                 try{
                     graphics.move(0,0);
                     if(selector==null)showText(text,depth);else glyphShow(selector,depth);
                     return graphics.currentPoint();
-                }finally{currentFont=previous;graphics.endMeasure();graphics.restore();}
+                }finally{fontManager.currentFont=previous;graphics.endMeasure();graphics.restore();}
             }
             var name=type1Name(type);
             for(int i=0;i<text.length();i++)tick();
@@ -4330,14 +3975,14 @@ public final class Interpreter {
             return fontAdvance(glyph.advance());
         }
         private GraphicsModel.Point fontAdvance(GraphicsModel.Point advance){
-            var m=matrix(currentFont.get("FontMatrix"));
+            var m=matrix(fontManager.currentFont.get("FontMatrix"));
             return new GraphicsModel.Point(finite(m.a()*advance.x()+m.c()*advance.y()),
                     finite(m.b()*advance.x()+m.d()*advance.y()));
         }
         private void charPath(String text,Name selector,boolean expand,int depth){
-            if(currentFont==null)throw error("invalidfont");
-            if(currentFont.bitmapGlyph!=null)return;
-            int type=integer(currentFont.get("FontType"));
+            if(fontManager.currentFont==null)throw error("invalidfont");
+            if(fontManager.currentFont.bitmapGlyph!=null)return;
+            int type=integer(fontManager.currentFont.get("FontType"));
             if(type==0){
                 forEachDescendant(text,item->charPath(item.text(),item.glyph(),expand,depth+1));
                 return;
@@ -4365,16 +4010,16 @@ public final class Interpreter {
             if(type==2||type==42){
                 glyph=selector==null?indexedText(text,true):indexedGlyph(selector,true);
                 origin=graphics.currentPoint();
-                m=matrix(currentFont.get("FontMatrix"));
+                m=matrix(fontManager.currentFont.get("FontMatrix"));
             }else{
                 var name=type1Name(type);
                 origin=graphics.currentPoint();
-                m=matrix(currentFont.get("FontMatrix"));
+                m=matrix(fontManager.currentFont.get("FontMatrix"));
                 glyph=selector==null?type1Text(name,text,true):type1NamedGlyph(selector,true);
             }
             boolean restricted=languageLevel==LanguageLevel.LEVEL_1;
             if(languageLevel==LanguageLevel.LEVEL_2||languageLevel==LanguageLevel.LEVEL_3){
-                String face=type==1?type1Name(type):currentFont.get("FontName") instanceof Name n?n.text():"";
+                String face=type==1?type1Name(type):fontManager.currentFont.get("FontName") instanceof Name n?n.text():"";
                 restricted=fontMetrics.protectedOutlines(face);
             }
             graphics.appendOutline(glyph.path(),new GraphicsModel.Matrix(1,0,0,1,origin.x(),origin.y()).concat(m),restricted);
@@ -4386,14 +4031,14 @@ public final class Interpreter {
         }
         // PLRM §8.2. Restore the selected font, but preserve other callback effects.
         private void invokeTextProcedure(Procedure proc,int depth,Dictionary original){
-            var previous=rootFont;
+            var previous=fontManager.rootFont;
             try{runProcedure(proc,depth+1);}
-            finally{currentFont=original;rootFont=previous;}
+            finally{fontManager.currentFont=original;fontManager.rootFont=previous;}
         }
         private void kernText(int depth){
             String text=textOperand(pop());
             var proc=controlProcedure();
-            var original=currentFont;
+            var original=fontManager.currentFont;
             if(original==null||number(original.get("FontType"))==0||original.cidLeaf)
                 throw error("invalidfont");
             graphics.requireCurrent();
@@ -4413,7 +4058,7 @@ public final class Interpreter {
         private CidCallback cidCallback;
         private String showOperand(Object operand){
             String text=textOperand(operand);
-            if(cidCallback==null||currentFont!=cidCallback.font())return text;
+            if(cidCallback==null||fontManager.currentFont!=cidCallback.font())return text;
             if(text.length()!=1||text.charAt(0)!=cidCallback.code())throw error("rangecheck");
             return cidCallback.mapped();
         }
@@ -4421,23 +4066,23 @@ public final class Interpreter {
             Object last=pop(),first=pop();
             String text=textOperand(last instanceof Procedure?first:last);
             var proc=controlProcedure(last instanceof Procedure?last:first);
-            var original=currentFont;
+            var original=fontManager.currentFont;
             if(original==null)throw error("invalidfont");
             boolean composite=number(original.get("FontType"))==0;
-            var outerRoot=rootFont;
+            var outerRoot=fontManager.rootFont;
             var outerCid=cidCallback;
-            if(rootFont==null)rootFont=original;
+            if(fontManager.rootFont==null)fontManager.rootFont=original;
             try{
                 looping(()->{
                     for(String unit:textUnits(text)){
                         tick();
                         var item=composite?compositeChar(original,unit)
                                 :new CompositeChar(original,unit,unit.charAt(0),1);
-                        currentFont=item.font();
+                        fontManager.currentFont=item.font();
                         int code=item.code();
-                        if(currentFont.cidLeaf){
+                        if(fontManager.currentFont.cidLeaf){
                             code=unit.charAt(unit.length()-1);
-                            cidCallback=new CidCallback(currentFont,code,item.text());
+                            cidCallback=new CidCallback(fontManager.currentFont,code,item.text());
                         }
                         var width=textWidth(item.text(),item.glyph(),depth+1);
                         push((double)code);
@@ -4447,13 +4092,13 @@ public final class Interpreter {
                     }
                 });
             }finally{
-                currentFont=original;
-                rootFont=outerRoot;
+                fontManager.currentFont=original;
+                fontManager.rootFont=outerRoot;
                 cidCallback=outerCid;
             }
         }
         private void ensureTextFont(){
-            if(currentFont==null&&languageLevel!=LanguageLevel.COMPATIBILITY)currentFont=activeFont();
+            if(fontManager.currentFont==null&&languageLevel!=LanguageLevel.COMPATIBILITY)fontManager.currentFont=fontManager.activeFont();
         }
         private void positionedText(Opcode op,int depth){
             Object target=pop();
@@ -4477,13 +4122,13 @@ public final class Interpreter {
             graphics.requireCurrent();
             for(String unit:textUnits(text)){
                 tick();showText(unit,depth);
-                int code=cidCallback!=null&&currentFont==cidCallback.font()?cidCallback.code():textCode(unit);
+                int code=cidCallback!=null&&fontManager.currentFont==cidCallback.font()?cidCallback.code():textCode(unit);
                 graphics.relativeMove(ax+(code==character?cx:0),ay+(code==character?cy:0));
             }
         }
         void paintTextOutline(GraphicsModel.Point advance,List<GraphicsModel.Segment> outline,int depth){
                     var origin=graphics.currentPoint();
-                    var m=matrix(currentFont.get("FontMatrix"));
+                    var m=matrix(fontManager.currentFont.get("FontMatrix"));
                     graphics.save();
                     try {
                         graphics.concat(new GraphicsModel.Matrix(1,0,0,1,origin.x(),origin.y()));
@@ -4561,7 +4206,7 @@ public final class Interpreter {
             double[] box=numberArray(d.get("BBox"),4);
             if(box[2]<=box[0]||box[3]<=box[1])throw error("rangecheck");
             double sx=Math.abs(number(d.get("XStep"))),sy=Math.abs(number(d.get("YStep")));
-            var saved=graphics.checkpoint();var savedFont=selection();var userFontStack=new ArrayList<>(savedFonts);
+            var saved=graphics.checkpoint();var savedFont=fontManager.selection();var userFontStack=new ArrayList<>(fontManager.savedFonts);
             try{
                 var bounds=graphics.pageBounds(target);if(!Double.isFinite(bounds[0]))return;
                 var clipBounds=graphics.clipBounds();bounds[0]=Math.max(bounds[0],clipBounds[0]);bounds[1]=Math.max(bounds[1],clipBounds[1]);bounds[2]=Math.min(bounds[2],clipBounds[2]);bounds[3]=Math.min(bounds[3],clipBounds[3]);
@@ -4576,14 +4221,14 @@ public final class Interpreter {
                 var tileCheckpoint=graphics.checkpoint();var proc=procedure(d.get("PaintProc"));
                 paintingPattern=true;uncoloredPattern=pattern.uncolored();
                 for(int y=0;y<(int)ny;y++)for(int x=0;x<(int)nx;x++){
-                    tick();graphics.restoreCheckpoint(tileCheckpoint);restoreSelection(savedFont);savedFonts.clear();savedFonts.addAll(userFontStack);
+                    tick();graphics.restoreCheckpoint(tileCheckpoint);fontManager.restoreSelection(savedFont,userFontStack);
                     graphics.clearPattern();
                     // The saved underlying device space retains all original components.
                     graphics.setMatrix(pattern.matrix().concat(new GraphicsModel.Matrix(1,0,0,1,(firstX+x)*sx,(firstY+y)*sy)));
                     graphics.tileClip(new double[]{box[0],box[1],box[2]-box[0],box[3]-box[1]},uncoloredPattern);
                     push(d);runProcedure(proc,depth+1);
                 }
-            }finally{paintingPattern=false;uncoloredPattern=false;graphics.restoreCheckpoint(saved);restoreSelection(savedFont);savedFonts.clear();savedFonts.addAll(userFontStack);}
+            }finally{paintingPattern=false;uncoloredPattern=false;graphics.restoreCheckpoint(saved);fontManager.restoreSelection(savedFont,userFontStack);}
         }
         void paintCurrent(GraphicsModel.Paint paint,int depth){
             if(glyphPath!=null){
@@ -4719,10 +4364,10 @@ public final class Interpreter {
         void executeForm(Dictionary form,int depth){
             if(integer(form.get("FormType"))!=1)throw error("rangecheck: form type");
             var box=numberArray(form.get("BBox"),4);if(box[2]<box[0]||box[3]<box[1])throw error("rangecheck");
-            var m=matrix(form.get("Matrix"));var saved=graphics.checkpoint();var font=selection();var fonts=new ArrayList<>(savedFonts);
+            var m=matrix(form.get("Matrix"));var saved=graphics.checkpoint();var font=fontManager.selection();var fonts=new ArrayList<>(fontManager.savedFonts);
             boolean previous=paintingPattern;
             try{graphics.concat(m);graphics.rectClip(new double[]{box[0],box[1],box[2]-box[0],box[3]-box[1]});graphics.clear();paintingPattern=true;push(form);runProcedure(procedure(form.get("PaintProc")),depth+1);}
-            finally{paintingPattern=previous;graphics.restoreCheckpoint(saved);restoreSelection(font);savedFonts.clear();savedFonts.addAll(fonts);}
+            finally{paintingPattern=previous;graphics.restoreCheckpoint(saved);fontManager.restoreSelection(font,fonts);}
         }
         void shade(Dictionary d){
             if(paintingPattern&&uncoloredPattern)throw error("invalidaccess");
@@ -5408,22 +5053,21 @@ public final class Interpreter {
             // PLRM §8.2. A save is a persistent graphics boundary. Only
             // gsave frames created inside it may be popped by grestore.
             VmSave save=vmSaves.isEmpty()?null:vmSaves.getLast();
-            if(!all&&save!=null&&savedFonts.size()>save.fontStack().size())return null;
+            if(!all&&save!=null&&fontManager.savedFonts.size()>save.fontStack().size())return null;
             return save;
         }
         private void restoreGraphics(boolean all,int depth){
             VmSave save=graphicsBoundary(all);
-            if(save==null&&savedFonts.isEmpty()&&(all||languageLevel!=LanguageLevel.COMPATIBILITY))return;
+            if(save==null&&fontManager.savedFonts.isEmpty()&&(all||languageLevel!=LanguageLevel.COMPATIBILITY))return;
             var target=save==null?graphics.restoreTarget(all):save.graphics().state();
             boolean switching=deactivateFor(target,depth);
             if(save!=null){
                 if(vmSaves.isEmpty()||vmSaves.getLast()!=save)throw error("invalidrestore");
-                graphics.restoreCheckpoint(save.graphics());restoreSelection(save.font());
-                savedFonts.clear();savedFonts.addAll(save.fontStack());
+                graphics.restoreCheckpoint(save.graphics());fontManager.restoreSelection(save.font(),save.fontStack());
             }else{
                 if(graphics.restoreTarget(all)!=target)throw error("invalidrestore");
-                do{tick();graphics.restore();restoreSelection(savedFonts.removeLast());}
-                while(all&&!savedFonts.isEmpty());
+                do{tick();graphics.restore();fontManager.restoreSelection(fontManager.savedFonts.removeLast());}
+                while(all&&!fontManager.savedFonts.isEmpty());
             }
             if(switching)reactivatePage(depth);
         }
@@ -5446,21 +5090,22 @@ public final class Interpreter {
                 case DEF, DICT, BEGIN, END, COUNTDICTSTACK, COUNTEXECSTACK, EXECSTACK, DICTSTACK,
                         CLEARDICTSTACK, CURRENTDICT -> dictionaryOperator(opcode);
                 case FONTSET_STARTDATA -> startFontSetData();
-                case FONTDIRECTORY, COMPOSEFONT, DEFINEUSERNAME, STARTDATA, BEGINCMAP, ENDCMAP, USEFONT,
+                case ROOTFONT, FONTDIRECTORY, DEFINEFONT, SCALEFONT, MAKEFONT, SETFONT, CURRENTFONT,
+                        FINDFONT, SELECTFONT, UNDEFINEFONT -> fontManager.execute(opcode,depth);
+                case COMPOSEFONT, DEFINEUSERNAME, STARTDATA, BEGINCMAP, ENDCMAP, USEFONT,
                         BEGINREARRANGEDFONT, ENDREARRANGEDFONT, BEGINUSEMATRIX, ENDUSEMATRIX,
                         USECMAP, BEGINBFCHAR, ENDBFCHAR, BEGINBFRANGE, ENDBFRANGE, BEGINCIDCHAR, BEGINCIDRANGE, BEGINCODESPACERANGE, BEGINNOTDEFCHAR,
                         BEGINNOTDEFRANGE, ENDCIDCHAR, ENDCIDRANGE, ENDNOTDEFCHAR, ENDNOTDEFRANGE,
-                        ENDCODESPACERANGE, DEFINEFONT, SCALEFONT, MAKEFONT, SETFONT, SHOW, ASHOW, WIDTHSHOW,
+                        ENDCODESPACERANGE, SHOW, ASHOW, WIDTHSHOW,
                         AWIDTHSHOW, XSHOW, YSHOW, XYSHOW, KSHOW, CSHOW, CHARPATH, STRINGWIDTH, GLYPHSHOW,
-                        SETCHARWIDTH, SETCACHEDEVICE, SETCACHEDEVICE2, CURRENTFONT, FINDFONT, SELECTFONT,
-                        UNDEFINEFONT -> fontOperator(opcode,depth);
+                        SETCHARWIDTH, SETCACHEDEVICE, SETCACHEDEVICE2 -> fontOperator(opcode,depth);
                 case SETGLOBAL, SETSHARED, CURRENTGLOBAL, CURRENTSHARED, SCHECK, GCHECK, DEFINEUSEROBJECT,
                         EXECUSEROBJECT, UNDEFINEUSEROBJECT, PRODUCT, VERSION, REVISION, SERIALNUMBER,
                         LANGUAGELEVEL, REALTIME, USERTIME, STARTJOB, ECHO, PROMPT, START, EXECUTIVE, QUIT,
                         UCACHESTATUS, SETUCACHEPARAMS, CACHESTATUS, CURRENTCACHEPARAMS, SETCACHELIMIT,
                         SETCACHEPARAMS, CURRENTUSERPARAMS, CURRENTSYSTEMPARAMS, GETUSERPARAM,
                         GETSYSTEMPARAM, SETUSERPARAMS, SETSYSTEMPARAMS, SETVMTHRESHOLD, VMRECLAIM,
-                        CURRENTDEVPARAMS, SETDEVPARAMS, FINDENCODING, ROOTFONT, VMSTATUS, CURRENTPACKING,
+                        CURRENTDEVPARAMS, SETDEVPARAMS, FINDENCODING, VMSTATUS, CURRENTPACKING,
                         SETPACKING, PACKEDARRAY, RAND, SRAND, RRAND -> parameterOperator(opcode,depth);
                 case CURRENTTRAPPARAMS -> push(currentTrapParameters());
                 case SETTRAPPARAMS -> setTrapParameters();
@@ -5850,7 +5495,6 @@ public final class Interpreter {
                 default -> { /* no implicit font selection */ }
             }
             switch(opcode){
-                case FONTDIRECTORY -> push(globalAllocation?globalFonts:visibleFonts);
                 case COMPOSEFONT -> {Object children=pop(),map=pop(),name=pop();push(composedFont(name,map,children));}
                 case DEFINEUSERNAME -> {
                     Object name=pop();int index=parameterInt(pop(),0,65535);
@@ -5885,13 +5529,6 @@ public final class Interpreter {
                 case ENDNOTDEFCHAR -> endCmapRange(Opcode.BEGINNOTDEFCHAR);
                 case ENDNOTDEFRANGE -> endCmapRange(Opcode.BEGINNOTDEFRANGE);
                 case ENDCODESPACERANGE -> endCmapRange(Opcode.BEGINCODESPACERANGE);
-                case DEFINEFONT -> defineFont();
-                case SCALEFONT, MAKEFONT -> {
-                    Object parameter=pop(),source=pop();
-                    var transform=opcode==Opcode.SCALEFONT?fontScaling(number(parameter)):matrix(parameter);
-                    push(transformedFont(fontOperand(source),transform));
-                }
-                case SETFONT -> {currentFont=fontOperand(pop());rootFont=null;}
                 case SHOW -> {
                     String text=showOperand(pop());
                     graphics.requireCurrent();
@@ -5902,8 +5539,8 @@ public final class Interpreter {
                     String text=showOperand(pop());double ax=0,ay=0;
                     if(opcode==Opcode.AWIDTHSHOW){ay=stack.popNumber();ax=stack.popNumber();}
                     int code=integer(pop());double cy=stack.popNumber(),cx=stack.popNumber();
-                    if(currentFont==null)throw error("invalidfont");
-                    if(code<0||code>65535||(code>255&&number(currentFont.get("FontType"))!=0))
+                    if(fontManager.currentFont==null)throw error("invalidfont");
+                    if(code<0||code>65535||(code>255&&number(fontManager.currentFont.get("FontType"))!=0))
                         throw error("rangecheck");
                     spacedText(text,ax,ay,code,cx,cy,depth);
                 }
@@ -5915,22 +5552,6 @@ public final class Interpreter {
                 case GLYPHSHOW -> showGlyphOperand(pop(),depth);
                 case SETCHARWIDTH -> {double y=stack.popNumber(),x=stack.popNumber();glyphWidth(x,y);}
                 case SETCACHEDEVICE,SETCACHEDEVICE2 -> cacheDevice(opcode==Opcode.SETCACHEDEVICE2);
-                case CURRENTFONT -> push(activeFont());
-                case FINDFONT -> push(findFont(pop()));
-                case SELECTFONT -> {
-                    Object transform=pop();
-                    Dictionary source=selectionSource(pop(),depth);
-                    GraphicsModel.Matrix m;
-                    if(PsNumbers.numeric(transform)) m=fontScaling(number(transform));
-                    else m=matrix(transform);
-                    currentFont=transformedFont(source,m);rootFont=null;
-                }
-                case UNDEFINEFONT -> {
-                    Object name=lookupKey(pop());
-                    clearNativeFonts();
-                    if(globalAllocation)globalFonts.remove(name);
-                    mutations.remove(fonts,name);
-                }
                 default -> throw new AssertionError(opcode);
             }
         }
@@ -5965,15 +5586,10 @@ public final class Interpreter {
                 case QUIT -> throw new QuitSignal();
                 case UCACHESTATUS -> {push(Mark.ARRAY);for(double v:new double[]{userPathBytes,userPathMax,userPathCache.size(),256,userPathItem})push(v);}
                 case SETUCACHEPARAMS -> {int n=stack.countToMark(Mark.ARRAY);if(n>1)throw error("rangecheck");if(n==1){userPathItem=parameterInt(pop(),0,limit);clearPathCache();}pop();}
-                case CACHESTATUS -> {for(double v:new double[]{glyphBudget.bytes,cacheMax,nativeFonts.size()+faceCount,200,glyphBudget.entries,5000,cacheUpper})push(v);}
-                case CURRENTCACHEPARAMS -> {push(Mark.ARRAY);push((double)cacheMax);push((double)cacheLower);push((double)cacheUpper);}
-                case SETCACHELIMIT -> {stencils.clear();cacheUpper=parameterInt(pop(),0,limit);clearNativeFonts();}
-                case SETCACHEPARAMS -> {
-                    int n=stack.countToMark(Mark.ARRAY);if(n>3)throw error("rangecheck");
-                    int[] values={cacheMax,cacheLower,cacheUpper};for(int i=2;i>=3-n;i--)values[i]=parameterInt(pop(),0,limit);pop();
-                    if(values[0]<bitmapCache.bytes())throw new BitmapFontCache.Full();
-                    stencils.clear();cacheMax=values[0];cacheLower=values[1];cacheUpper=values[2];clearNativeFonts();
-                }
+                case CACHESTATUS -> {for(double v:new double[]{glyphBudget.bytes,fontCache.size(),nativeFonts.size()+faceCount,200,glyphBudget.entries,5000,fontCache.upper()})push(v);}
+                case CURRENTCACHEPARAMS -> fontCache.current(this);
+                case SETCACHELIMIT -> fontCache.setLimit(this);
+                case SETCACHEPARAMS -> fontCache.setParameters(this,languageLevel==LanguageLevel.COMPATIBILITY);
                 case CURRENTUSERPARAMS -> push(allocated(userParams()));
                 case CURRENTSYSTEMPARAMS -> push(allocated(systemParams()));
                 case GETUSERPARAM,GETSYSTEMPARAM -> {
@@ -5983,7 +5599,7 @@ public final class Interpreter {
                 case SETSYSTEMPARAMS -> {
                     Object value=pop();if(!(value instanceof Dictionary d))throw error("typecheck");
                     readable(d);
-                    int next=cacheMax,path=userPathMax;
+                    int next=fontCache.size(),path=userPathMax;
                     for(var entry:d.entrySet()){
                         try{
                             if(entry.getKey().equals("MaxFontCache"))next=parameterInt(entry.getValue(),0,limit);
@@ -5991,8 +5607,8 @@ public final class Interpreter {
                             else throw error("invalidaccess: privileged system parameter");
                         }catch(IllegalArgumentException ex){throw new ParameterError(encodedName(entry.getKey()),ex);}
                     }
-                    if(next<bitmapCache.bytes())throw new BitmapFontCache.Full();
-                    if(cacheMax!=next){stencils.clear();cacheMax=next;clearNativeFonts();}userPathMax=path;trimPathCache(0);
+                    resizeFontCache(next);
+                    userPathMax=path;trimPathCache(0);
                 }
                 case SETVMTHRESHOLD -> vmThreshold=parameterInt(pop(),-1,Integer.MAX_VALUE);
                 case VMRECLAIM -> {
@@ -6014,7 +5630,6 @@ public final class Interpreter {
                     String key=dictionaryKey(pop());if(key.equals("ISOLatin1Encoding")||key.equals("StandardEncoding"))push(system.get(key));
                     else{var d=resourceCategory("Encoding",key);if(d==null)throw error("undefinedresource");push(d.get(key));}
                 }
-                case ROOTFONT -> push(rootFont==null?activeFont():rootFont);
                 case VMSTATUS -> {push((double)vmSaves.size());push((double)(allocatedUnits+globalUnits));push((double)Math.max(4096,64L*limit));}
                 case CURRENTPACKING -> push(packing);
                 case SETPACKING -> packing=bool(pop());
@@ -6035,7 +5650,7 @@ public final class Interpreter {
             }
         }
         private Set<String> builtInResources(String category){
-            if(category.equals("Font"))return STANDARD_FONTS;
+            if(category.equals("Font"))return FontManager.STANDARD_FONTS;
             var keys=ResourceCapabilities.named(category,dctDecoder);
             if(languageLevel!=LanguageLevel.LEVEL_2)return keys;
             var result=new HashSet<>(keys);
@@ -6219,14 +5834,14 @@ public final class Interpreter {
             }
             if(cat.equals("Font")&&opcode==Opcode.RESOURCESTATUS){
                 Object key=lookupKey(pop());
-                if(globalFonts.containsKey(key)||!globalAllocation&&fonts.containsKey(key)
+                if(fontManager.globalFonts.containsKey(key)||!globalAllocation&&fontManager.fonts.containsKey(key)
                         ||key instanceof String name&&builtInResources(cat).contains(name)){
                     push(0d);push(-1d);push(true);
                 }else push(false);
                 return;
             }
             if(cat.equals("Font")){
-                fontOperator(switch(opcode){
+                fontManager.execute(switch(opcode){
                     case DEFINERESOURCE -> Opcode.DEFINEFONT;
                     case UNDEFINERESOURCE -> Opcode.UNDEFINEFONT;
                     case FINDRESOURCE -> Opcode.FINDFONT;
@@ -6239,8 +5854,8 @@ public final class Interpreter {
                     Object value=pop();String key=resourceName(pop());
                     boolean bitmap=cat.equals("CIDFont")&&value instanceof Dictionary d&&Double.valueOf(4).equals(d.get("CIDFontType"));
                     if(bitmap&&languageLevel!=LanguageLevel.COMPATIBILITY){
-                        if(globalAllocation)checkGlobalReference(globalFonts,value);
-                        prepareFont((Dictionary)value);
+                        if(globalAllocation)checkGlobalReference(fontManager.globalFonts,value);
+                        fontManager.prepareFont((Dictionary)value);
                     }else if(bitmap){
                         var font=(Dictionary)value;
                         readable(font);
@@ -6547,7 +6162,7 @@ public final class Interpreter {
             pop();
             return items;
         }
-        private static List<?> arrayItems(Object value){
+        static List<?> arrayItems(Object value){
             if(value instanceof Procedure proc)return proc.body;
             if(value instanceof List<?> array)return array;
             throw error("typecheck");
@@ -6718,7 +6333,7 @@ public final class Interpreter {
                     Object ref=popReference();
                     if(!(ExecutionOverride.data(ref) instanceof GState g))throw error("typecheck");
                     writable(g);
-                    g.value().replace(graphics.snapshot(),currentFont);
+                    g.value().replace(graphics.snapshot(),fontManager.currentFont);
                     push(ref);
                 }
                 case SETGSTATE -> {
@@ -6727,7 +6342,7 @@ public final class Interpreter {
                     var target=g.value().saved;
                     var font=g.value().font;
                     boolean switching=deactivateFor(target,depth);
-                    graphics.apply(target);currentFont=font;
+                    graphics.apply(target);fontManager.currentFont=font;
                     if(switching)reactivatePage(depth);
                 }
                 case CLIPSAVE -> graphics.clipSave();
@@ -6769,7 +6384,7 @@ public final class Interpreter {
                 case INFILL,INEOFILL,INSTROKE -> {Object region=pop();var path=graphics.currentPath();if(opcode==Opcode.INSTROKE)path=strokeOutline(path);push(hit(path,opcode==Opcode.INEOFILL,region));}
                 case INUFILL,INUEOFILL,INUSTROKE -> {Object pathObj=pop();var path=userPath(pathObj);if(opcode==Opcode.INUSTROKE)path=strokeOutline(path);push(hit(path,opcode==Opcode.INUEOFILL,pop()));}
                 case EXECFORM -> {Object value=pop();if(!(value instanceof Dictionary d))throw error("typecheck");executeForm(d,depth);}
-                case GSAVE -> {graphics.save();savedFonts.add(selection());}
+                case GSAVE -> {graphics.save();fontManager.savedFonts.add(fontManager.selection());}
                 case GRESTORE, GRESTOREALL -> restoreGraphics(opcode==Opcode.GRESTOREALL,depth);
                 default -> throw new AssertionError(opcode);
             }

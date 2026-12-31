@@ -253,7 +253,7 @@ cliprestore	partial
 clipsave	partial
 composefont	partial
 currentblackgeneration	partial
-currentcacheparams	partial
+currentcacheparams	verified
 currentcolorrendering	partial
 currentcolorscreen	partial
 currentcolortransfer	partial
@@ -300,8 +300,8 @@ search	verified
 serialnumber	partial
 setbbox	partial
 setblackgeneration	partial
-setcachelimit	partial
-setcacheparams	partial
+setcachelimit	verified
+setcacheparams	verified
 setcolorrendering	partial
 setcolorscreen	partial
 setcolortransfer	partial
