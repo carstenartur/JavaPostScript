@@ -2984,3 +2984,13 @@ encoding.isolatin1encoding.slots	2,3	positive	true ISOLatin1Encoding 45 get /min
 encoding.isolatin1encoding.copy	2,3	positive	ISOLatin1Encoding 256 array copy dup 65 /B put 65 get /B eq ISOLatin1Encoding 65 get /A eq and
 encoding.isolatin1encoding.resource	2,3	positive	/ISOLatin1Encoding /Encoding findresource ISOLatin1Encoding eq ISOLatin1Encoding gcheck and
 encoding.isolatin1encoding.write	2,3	negative	{ ISOLatin1Encoding 65 /B put } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+fontprog.eexec.binary	1,2,3	positive	<d9d66f636e295c90b89fbac732eae3e2531c2486da5867b13a6dc042851d67d05015f4fb> eexec 42 eq
+fontprog.eexec.ascii	1,2,3	positive	(d9d66f6369289d629d482942a5cd8b450ea21085ac848292d2533efbae484c427546) eexec 42 eq
+fontprog.eexec.overlay	1,2,3	positive	countdictstack <d9d66f633cca5402f196613145c642cd623bef8a1a289a99fa95f24bfa5caf9975db24cb3db301968c960f633e05ae440cd01242> eexec exch countdictstack eq and
+fontprog.eexec.user	1,2,3	positive	<d9d66f632a4812fbae89f8a58f284e69d89a0645a3e8e559a34410e4985bb007ccf02a593bb22169b0ff436bc6761652b5dd5616> eexec jpsProbe 17 eq
+fontprog.eexec.eof	1,2,3	positive	<d9d66f633cca5402f1966133a0577768> eexec status not
+fontprog.eexec.stop	1,2,3	positive	countdictstack { <d9d66f632cac20ee55> eexec } stopped exch countdictstack eq and
+fontprog.eexec.retained	1,2,3	positive	<d9d66f633cca5402f1966133a0577768656c12dd012da3bc01af95bbce6e> eexec status not
+fontprog.eexec.type	1,2,3	negative	{ 17 eexec } stopped { clear $error /errorname get /typecheck eq $error /command get /eexec load eq and } { false } ifelse
+fontprog.eexec.access	1,2,3	negative	{ (test) noaccess eexec } stopped { clear $error /errorname get /invalidaccess eq $error /command get /eexec load eq and } { false } ifelse
+fontprog.eexec.stack	1,2,3	negative	{  eexec } stopped { clear $error /errorname get /stackunderflow eq $error /command get /eexec load eq and } { false } ifelse

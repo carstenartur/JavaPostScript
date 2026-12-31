@@ -1,0 +1,178 @@
+id	level	kind	plrm	decision	related_tests	assessment
+ProcSet.ColorRendering.GetHalftoneName	3	required	8.2	open	color.intent	Call the ProcSet directly with unnamed and custom screens.
+ProcSet.ColorRendering.GetPageDeviceName	3	required	8.2	open	color.intent	Check direct return types for explicitly named and malformed device names.
+ProcSet.ColorRendering.GetSubstituteCRD	3	required	8.2	open	chroma.findcolorrendering.fallback	Exercise substitution directly with unavailable and malformed CRD keys.
+ProcSet.FontSetInit.StartData	3	required	8.2	open	fontset.scope	Check streamed CFF byte counts, truncation and continuation after FontSetInit.
+feature.base-formats	1	required	5.8	open	register.definefont.identity	Test malformed and valid outlines separately for each required font format.
+feature.base-formats	2	required	5.8	open	register.definefont.identity	Test malformed and valid outlines separately for each required font format.
+feature.base-formats	3	required	5.8	open	register.definefont.identity	Test malformed and valid outlines separately for each required font format.
+feature.binary	2	required	3.14	open	binary.sequence,binary.truncated	Cross byte orders with shared objects and invalid offsets.
+feature.binary	3	required	3.14	open	binary.sequence,binary.truncated	Cross byte orders with shared objects and invalid offsets.
+feature.binding	1	required	3.12	open	execution.bind.nested	Check recursive binding under shadowed names and packed array access.
+feature.binding	2	required	3.12	open	execution.bind.nested	Check recursive binding under shadowed names and packed array access.
+feature.binding	3	required	3.12	open	execution.bind.nested	Check recursive binding under shadowed names and packed array access.
+feature.cache	1	required	5.5	open	cacheglyph.setcachedevice.horizontal,glyphstatus.cachestatus.arity	Stress eviction with derived identities and transformed glyphs.
+feature.cache	2	required	5.5	open	cacheglyph.setcachedevice.horizontal,glyphstatus.cachestatus.arity	Stress eviction with derived identities and transformed glyphs.
+feature.cache	3	required	5.5	open	cacheglyph.setcachedevice.horizontal,glyphstatus.cachestatus.arity	Stress eviction with derived identities and transformed glyphs.
+feature.cid	3	required	5.11	open	mapcid.code	Cross descendant selection with malformed maps and bitmap removal.
+feature.color-spaces	2	required	4.8	open	chroma.setcolorspace.reset	Check tint transforms with nested alternate spaces and out-of-range indices.
+feature.color-spaces	3	required	4.8	open	chroma.setcolorspace.reset	Check tint transforms with nested alternate spaces and out-of-range indices.
+feature.color-spaces-3	3	required	A.1	open	chroma.setcolorspace.reset	Cover DeviceN component order and extended CIE tables.
+feature.colors	1	required	4.8	open	style.setgray.low,style.setrgbcolor.range	Check clipping and restoration across changes of device color model.
+feature.colors	2	required	4.8	open	style.setgray.low,style.setrgbcolor.range	Check clipping and restoration across changes of device color model.
+feature.colors	3	required	4.8	open	style.setgray.low,style.setrgbcolor.range	Check clipping and restoration across changes of device color model.
+feature.composite	2	required	5.10	open	derive.makefont.width	Exercise split escape sequences and vertical descendants.
+feature.composite	3	required	5.10	open	derive.makefont.width,mapcid.code	Exercise split escape sequences and vertical descendants.
+feature.conversions	1	required	7.2	open	gparam.currentgray.real	Check conversion round trips including black generation where available.
+feature.conversions	2	required	7.2	open	gparam.currentgray.real,chroma.currentcmykcolor.gray	Check conversion round trips including black generation where available.
+feature.conversions	3	required	7.2	open	gparam.currentgray.real,chroma.currentcmykcolor.gray	Check conversion round trips including black generation where available.
+feature.decode-3	3	required	3.13	open	streamio.filter.odd	Cross predictors with malformed row endings and reusable streams.
+feature.encoding	1	required	5.3	open	encoding.standardencoding.shape	Exercise missing names and permitted substitutions across actual fonts.
+feature.encoding	2	required	5.3	open	encoding.standardencoding.shape,encoding.isolatin1encoding.shape	Exercise missing names and permitted substitutions across actual fonts.
+feature.encoding	3	required	5.3	open	encoding.standardencoding.shape,encoding.isolatin1encoding.shape	Exercise missing names and permitted substitutions across actual fonts.
+feature.errors	1	required	3.11	open	invoke.stopped.nested	Check nested handlers and retained operands after recovery.
+feature.errors	2	required	3.11	open	invoke.stopped.nested	Check nested handlers and retained operands after recovery.
+feature.errors	3	required	3.11	open	invoke.stopped.nested	Check nested handlers and retained operands after recovery.
+feature.execution	1	required	3.5	open	invoke.exec.int,control.exit	Trace execution stack visibility during non-local exits.
+feature.execution	2	required	3.5	open	invoke.exec.int,control.exit	Trace execution stack visibility during non-local exits.
+feature.execution	3	required	3.5	open	invoke.exec.int,control.exit	Trace execution stack visibility during non-local exits.
+feature.extended-syntax	2	required	3.2	open	fileops.token.string	Check immediate names and dictionary delimiters in nested ASCII85 input.
+feature.extended-syntax	3	required	3.2	open	fileops.token.string	Check immediate names and dictionary delimiters in nested ASCII85 input.
+feature.files	1	required	3.8	open	fileops.currentfile.type,fileops.closefile.alias	Trace alias closure and EOF during nested executable input.
+feature.files	2	required	3.8	open	fileops.currentfile.type,fileops.closefile.alias	Trace alias closure and EOF during nested executable input.
+feature.files	3	required	3.8	open	fileops.currentfile.type,fileops.closefile.alias	Trace alias closure and EOF during nested executable input.
+feature.filters-2	2	required	3.13	open	streamio.filter.odd	Check each required encoder and parameter variant against known bytes.
+feature.font-derivation	1	required	5.9	open	derive.makefont.width,derive.scalefont.width	Combine re-encoding with matrix chaining and independent mutation.
+feature.font-derivation	2	required	5.9	open	derive.makefont.width,derive.scalefont.width	Combine re-encoding with matrix chaining and independent mutation.
+feature.font-derivation	3	required	5.9	open	derive.makefont.width,derive.scalefont.width	Combine re-encoding with matrix chaining and independent mutation.
+feature.font-dict	1	required	5.2	open	register.definefont.identity	Check required fields and rejected dictionary types per font format.
+feature.font-dict	2	required	5.2	open	register.definefont.identity	Check required fields and rejected dictionary types per font format.
+feature.font-dict	3	required	5.2	open	register.definefont.identity	Check required fields and rejected dictionary types per font format.
+feature.font-programs	1	required	5.7	open	fontprog.eexec.binary,cacheglyph.setcachedevice.horizontal	Compare outlines and advances after Type 1 subroutine changes and Type 3 cache eviction.
+feature.font-programs	2	required	5.7	open	fontprog.eexec.binary,cacheglyph.setcachedevice.horizontal	Compare outlines and advances after Type 1 subroutine changes and Type 3 cache eviction.
+feature.font-programs	3	required	5.7	open	fontprog.eexec.binary,cacheglyph.setcachedevice.horizontal	Compare outlines and advances after Type 1 subroutine changes and Type 3 cache eviction.
+feature.font-types	3	required	A.1	open	register.definefont.identity	Test selector validity and cache identity per additional font type.
+feature.forms	2	required	4.7	open	pathform.execform.freeze	Verify nested resource lifetimes and restoration on failed paint.
+feature.forms	3	required	4.7	open	pathform.execform.freeze	Verify nested resource lifetimes and restoration on failed paint.
+feature.functions	3	required	3.10	open	paintops.shfill.path	Test each function family at domain edges and with invalid range arrays.
+feature.global	2	required	3.7	open	memory.setglobal.switch	Check global references surviving repeated local restore cycles.
+feature.global	3	required	3.7	open	memory.setglobal.switch	Check global references surviving repeated local restore cycles.
+feature.graphics	1	required	4.2	open	style.gsave.nest,ink.clip.empty	Compare nested clips before and after VM and graphics restoration.
+feature.graphics	2	required	4.2	open	style.gsave.nest,ink.clip.empty	Compare nested clips before and after VM and graphics restoration.
+feature.graphics	3	required	4.2	open	style.gsave.nest,ink.clip.empty	Compare nested clips before and after VM and graphics restoration.
+feature.halftone	1	required	7.4	open	halftones.setscreen.roundtrip	Verify phase and threshold output for supported screen types.
+feature.halftone	2	required	7.4	open	halftones.setscreen.roundtrip,halftones.sethalftone.one	Verify phase and threshold output for supported screen types.
+feature.halftone	3	required	7.4	open	halftones.setscreen.roundtrip,halftones.sethalftone.one	Verify phase and threshold output for supported screen types.
+feature.hardware	2	device	6.2	open	pageops.currentpagedevice.readonly	Requires a device inventory and physical tray and duplex observations.
+feature.hardware	3	device	6.2	open	pageops.currentpagedevice.readonly	Requires a device inventory and physical tray and duplex observations.
+feature.host-files	1	device	3.8	open	fileops.file.create	Check enumeration and name matching at virtual device boundaries.
+feature.host-files	2	device	3.8	open	fileops.file.create,fileops.filenameforall.match	Check enumeration and name matching at virtual device boundaries.
+feature.host-files	3	device	3.8	open	fileops.file.create,fileops.filenameforall.match	Check enumeration and name matching at virtual device boundaries.
+feature.image-dictionaries	2	required	4.10	open	rasterops.image.rows	Cross planar sources with Decode inversion and truncated planes.
+feature.image-dictionaries	3	required	4.10	open	rasterops.image.rows	Cross planar sources with Decode inversion and truncated planes.
+feature.images	1	required	4.10	open	rasterops.image.rows,rasterops.imagemask.eof	Check sub-byte row padding with nontrivial image matrices.
+feature.images	2	required	4.10	open	rasterops.image.rows,rasterops.imagemask.eof	Check sub-byte row padding with nontrivial image matrices.
+feature.images	3	required	4.10	open	rasterops.image.rows,rasterops.imagemask.eof	Check sub-byte row padding with nontrivial image matrices.
+feature.intent	3	required	7.1	open	chroma.findcolorrendering.fallback	Verify missing intents and custom fallback procedures.
+feature.inventory-review	1	required	A	open	scope.dictstack.order	Reconcile inventory and errata independently of operator test counts.
+feature.inventory-review	2	required	A	open	scope.dictstack.order	Reconcile inventory and errata independently of operator test counts.
+feature.inventory-review	3	required	A	open	scope.dictstack.order	Reconcile inventory and errata independently of operator test counts.
+feature.level-differences	1	required	A.3	open	seq.copy.stack,pageops.showpage.copies	Run paired profile cases for dictionary copy and page clearing.
+feature.level-differences	2	required	A.3	open	seq.copy.global,pageops.showpage.copies	Run paired profile cases for dictionary copy and page clearing.
+feature.level-differences	3	required	A.3	open	seq.copy.global,pageops.showpage.copies	Run paired profile cases for dictionary copy and page clearing.
+feature.limits	1	required	B	open	operand.clear.empty	Probe documented maxima and first rejected values per stack and object type.
+feature.limits	2	required	B	open	operand.clear.empty	Probe documented maxima and first rejected values per stack and object type.
+feature.limits	3	required	B	open	operand.clear.empty	Probe documented maxima and first rejected values per stack and object type.
+feature.masked-images	3	required	A.1	open	rasterops.image.rows	Check explicit masks and color keys at interpolation boundaries.
+feature.metrics	1	required	5.4	open	advance.stringwidth.normal,outline.charpath.advance-true	Compare current point and path with callback-induced font changes.
+feature.metrics	2	required	5.4	open	advance.stringwidth.normal,outline.charpath.advance-true	Compare current point and path with callback-induced font changes.
+feature.metrics	3	required	5.4	open	advance.stringwidth.normal,outline.charpath.advance-true	Compare current point and path with callback-induced font changes.
+feature.null-encode	3	required	A.1	open	streamio.filter.odd	Verify endpoint ownership, flush and close failures.
+feature.objects	1	required	3.3	open	execution.eq.names,seq.getinterval.array	Cross executable aliases and shared intervals with access reduction.
+feature.objects	2	required	3.3	open	execution.eq.names,seq.getinterval.array	Cross executable aliases and shared intervals with access reduction.
+feature.objects	3	required	3.3	open	execution.eq.names,seq.getinterval.array	Cross executable aliases and shared intervals with access reduction.
+feature.other-encoders	3	optional	A.1	open	streamio.filter.odd	Establish advertised optional encoders before byte-level verification.
+feature.output-device	3	device	6.4	open	pageops.currentpagedevice.readonly,snapshots.nulldevice.matrix	Compare reported configuration with effective output capabilities.
+feature.packed	2	required	3.3	open	seq.packedarray.empty	Cross executable conversion with protected packed-array intervals.
+feature.packed	3	required	3.3	open	seq.packedarray.empty	Cross executable conversion with protected packed-array intervals.
+feature.page-device	2	required	6.2	open	pageops.setpagedevice.box	Check policy conflicts and callback order during failed installation.
+feature.page-device	3	required	6.2	open	pageops.setpagedevice.box	Check policy conflicts and callback order during failed installation.
+feature.pages	1	required	6.1	open	pageops.showpage.copies,pageops.copypage.paint	Trace clearing and page transmission across profile-specific defaults.
+feature.pages	2	required	6.1	open	pageops.showpage.copies,pageops.copypage.state	Trace clearing and page transmission across profile-specific defaults.
+feature.pages	3	required	6.1	open	pageops.showpage.copies,pageops.copypage.state	Trace clearing and page transmission across profile-specific defaults.
+feature.painting	1	required	4.5	open	ink.stroke.empty,ink.fill.empty	Compare joins and caps at dash boundaries and adjustment thresholds.
+feature.painting	2	required	4.5	open	ink.stroke.empty,ink.fill.empty	Compare joins and caps at dash boundaries and adjustment thresholds.
+feature.painting	3	required	4.5	open	ink.stroke.empty,ink.fill.empty	Compare joins and caps at dash boundaries and adjustment thresholds.
+feature.parameters	2	required	C	open	settings.setsystemparams.unknown,settings.setuserparams.unknown	Check default values, bounds and atomic rejection across parameter groups.
+feature.parameters	3	required	C	open	settings.setsystemparams.unknown,settings.setuserparams.unknown	Check default values, bounds and atomic rejection across parameter groups.
+feature.paths	1	required	4.4	open	pathop.pathbbox.single,ink.clip.empty	Exercise winding and bounds with degenerate transformed curves.
+feature.paths	2	required	4.4	open	pathop.pathbbox.single,ink.clip.empty	Exercise winding and bounds with degenerate transformed curves.
+feature.paths	3	required	4.4	open	pathop.pathbbox.single,ink.clip.empty	Exercise winding and bounds with degenerate transformed curves.
+feature.patterns	2	required	4.9	open	paintops.makepattern.implementation	Compare clipped cell boundaries under both paint types.
+feature.patterns	3	required	4.9	open	paintops.makepattern.implementation	Compare clipped cell boundaries under both paint types.
+feature.rendering	2	required	7.1	open	chroma.setcolorrendering.select	Check gamut edges and adaptation through custom rendering dictionaries.
+feature.rendering	3	required	7.1	open	chroma.setcolorrendering.select	Check gamut edges and adaptation through custom rendering dictionaries.
+feature.resources	2	required	3.9	open	registry.findresource.shadow,registry.resourceforall.once	Follow shadowing and removal across local and global category defaults.
+feature.resources	3	required	3.9	open	registry.findresource.shadow,registry.resourceforall.once	Follow shadowing and removal across local and global category defaults.
+feature.resources-3	3	required	A.1	open	registry.resourcestatus.present	Check availability and missing instances for each Level 3 category.
+feature.scan-conversion	1	required	7.5	open	ink.stroke.empty,rasterops.image.rows	Compare half-pixel edges under clipping, adjustment and image placement.
+feature.scan-conversion	2	required	7.5	open	ink.stroke.empty,rasterops.image.rows	Compare half-pixel edges under clipping, adjustment and image placement.
+feature.scan-conversion	3	required	7.5	open	ink.stroke.empty,rasterops.image.rows	Compare half-pixel edges under clipping, adjustment and image placement.
+feature.scanner	1	required	3.2	open	fileops.token.string	Verify source positions after escaped strings and malformed numbers.
+feature.scanner	2	required	3.2	open	fileops.token.string	Verify source positions after escaped strings and malformed numbers.
+feature.scanner	3	required	3.2	open	fileops.token.string	Verify source positions after escaped strings and malformed numbers.
+feature.separations	2	device	4.8	open	halftones.setoverprint.on	Needs plate-level comparison of knockout and overprint.
+feature.separations	3	device	4.8	open	halftones.setoverprint.on	Needs plate-level comparison of knockout and overprint.
+feature.shading	3	required	4.9	open	paintops.shfill.path	Check shared patch edges and discontinuities across shading families.
+feature.stack	1	required	3.4	open	operand.clear.empty,execution.execstack.depth	Check overflow recovery during nested execution and dictionary growth.
+feature.stack	2	required	3.4	open	operand.clear.empty,execution.execstack.depth	Check overflow recovery during nested execution and dictionary growth.
+feature.stack	3	required	3.4	open	operand.clear.empty,execution.execstack.depth	Check overflow recovery during nested execution and dictionary growth.
+feature.standard-encodings	1	required	E	open	encoding.standardencoding.shape	Confirm required outlines in each font beyond Unicode name resolution.
+feature.standard-encodings	2	required	E	open	encoding.standardencoding.shape,encoding.isolatin1encoding.shape	Confirm required outlines in each font beyond Unicode name resolution.
+feature.standard-encodings	3	required	E	open	encoding.standardencoding.shape,encoding.isolatin1encoding.shape	Confirm required outlines in each font beyond Unicode name resolution.
+feature.startup	1	device	3.1	open	jobctl.executive.visible,jobctl.quit.visible	Test stream ownership across termination and the next job.
+feature.startup	2	device	3.1	open	jobctl.executive.visible,jobctl.quit.visible	Test stream ownership across termination and the next job.
+feature.startup	3	device	3.1	open	jobctl.executive.visible,jobctl.quit.visible	Test stream ownership across termination and the next job.
+feature.system-names	2	required	F	open	binary.name	Check forward and reverse system-name indices including holes.
+feature.system-names	3	required	F	open	binary.name	Check forward and reverse system-name indices including holes.
+feature.text	1	required	5.1	open	advance.show.advance,advance.stringwidth.normal	Compare positioning, advances and outlines after re-encoding.
+feature.text	2	required	5.1	open	advance.show.advance,advance.stringwidth.normal	Compare positioning, advances and outlines after re-encoding.
+feature.text	3	required	5.1	open	advance.show.advance,advance.stringwidth.normal	Compare positioning, advances and outlines after re-encoding.
+feature.transfer	1	required	7.3	open	chroma.settransfer.named	Verify sampling and clamping against device defaults.
+feature.transfer	2	required	7.3	open	chroma.settransfer.named	Verify sampling and clamping against device defaults.
+feature.transfer	3	required	7.3	open	chroma.settransfer.named	Verify sampling and clamping against device defaults.
+feature.transforms	1	required	4.3	open	affine.transform.current,affine.itransform.current	Combine singular inverses with non-default device transforms.
+feature.transforms	2	required	4.3	open	affine.transform.current,affine.itransform.current	Combine singular inverses with non-default device transforms.
+feature.transforms	3	required	4.3	open	affine.transform.current,affine.itransform.current	Combine singular inverses with non-default device transforms.
+feature.trap-interface	3	required	6.3	open	trap.restore,trap.path	Check conflicting zone order and unsupported parameter combinations.
+feature.trap-marks	3	device	6.3	open	trap.path	Requires actual device trap marks and separation measurements.
+feature.unique-id	1	required	5.6	open	register.definefont.identity	Test conflicting UniqueID and XUID across replacement and derivation.
+feature.unique-id	2	required	5.6	open	register.definefont.identity	Test conflicting UniqueID and XUID across replacement and derivation.
+feature.unique-id	3	required	5.6	open	register.definefont.identity	Test conflicting UniqueID and XUID across replacement and derivation.
+feature.user-paths	2	required	4.6	open	upaths.ufill.preserve,upaths.infill.point	Check encoded path reuse after transforms and hit testing.
+feature.user-paths	3	required	4.6	open	upaths.ufill.preserve,upaths.infill.point	Check encoded path reuse after transforms and hit testing.
+feature.vm	1	required	3.7	open	memory.save.type,memory.restore.older	Stress checkpoint lifetimes with nested aliases on all stacks.
+feature.vm	2	required	3.7	open	memory.save.type,memory.restore.older	Stress checkpoint lifetimes with nested aliases on all stacks.
+feature.vm	3	required	3.7	open	memory.save.type,memory.restore.older	Stress checkpoint lifetimes with nested aliases on all stacks.
+language.$error	1	required	8.2	open	invoke.stopped.nested	Verify dictionary fields before and after nested errors and recovery.
+language.$error	2	required	8.2	open	invoke.stopped.nested	Verify dictionary fields before and after nested errors and recovery.
+language.$error	3	required	8.2	open	invoke.stopped.nested	Verify dictionary fields before and after nested errors and recovery.
+language.GlobalFontDirectory	2	required	8.2	open	face.fontdirectory.scope,face.fontdirectory.shadow	Check global directory enumeration across local shadowing and restore.
+language.GlobalFontDirectory	3	required	8.2	open	face.fontdirectory.scope,face.fontdirectory.shadow	Check global directory enumeration across local shadowing and restore.
+language.ISOLatin1Encoding	2	required	8.2	verified	encoding.isolatin1encoding.shape	Reviewed array shape, selectors, protected access, copying and resource identity.
+language.ISOLatin1Encoding	3	required	8.2	verified	encoding.isolatin1encoding.shape	Reviewed array shape, selectors, protected access, copying and resource identity.
+language.SharedFontDirectory	2	required	8.2	open	face.fontdirectory.access	Check alias identity and visibility under both allocation modes.
+language.SharedFontDirectory	3	required	8.2	open	face.fontdirectory.access	Check alias identity and visibility under both allocation modes.
+language.StandardEncoding	1	required	8.2	verified	encoding.standardencoding.shape	Reviewed array shape, selectors, protected access and copying.
+language.StandardEncoding	2	required	8.2	verified	encoding.standardencoding.shape	Reviewed array shape, selectors, protected access and copying.
+language.StandardEncoding	3	required	8.2	verified	encoding.standardencoding.shape	Reviewed array shape, selectors, protected access and copying.
+language.UserObjects	2	required	8.2	open	objseq.defineuserobject.grow-restore	Cross table replacement with protected aliases and restore after index reuse.
+language.UserObjects	3	required	8.2	open	objseq.defineuserobject.grow-restore	Cross table replacement with protected aliases and restore after index reuse.
+language.eexec	1	required	8.2	verified	fontprog.eexec.binary	Reviewed binary and hex execution, dictionary overlay, stream lifetime and errors.
+language.eexec	2	required	8.2	verified	fontprog.eexec.binary	Reviewed binary and hex execution, dictionary overlay, stream lifetime and errors.
+language.eexec	3	required	8.2	verified	fontprog.eexec.binary	Reviewed binary and hex execution, dictionary overlay, stream lifetime and errors.
+language.errordict	1	required	8.2	open	stop.nested	Check replaceable handlers, access and dictionary defaults after restore.
+language.errordict	2	required	8.2	open	stop.nested	Check replaceable handlers, access and dictionary defaults after restore.
+language.errordict	3	required	8.2	open	stop.nested	Check replaceable handlers, access and dictionary defaults after restore.
+language.shareddict	2	required	8.2	open	scope.globaldict.middle	Check shared dictionary aliasing and write restrictions across save levels.
+language.shareddict	3	required	8.2	open	scope.globaldict.middle	Check shared dictionary aliasing and write restrictions across save levels.

@@ -98,7 +98,7 @@ final class TextOperators {
         }
     }
     private FontMetricsProvider.Glyph type1NamedGlyph(Name name,boolean outlines){
-        var program=state.nativeFont();
+        var program=state.programs.nativeFont();
         if(program==null){
             String font=type1Name(1),text=HostGlyphs.text(name.text());
             if(text==null)throw error("undefined: glyph");
@@ -248,17 +248,17 @@ final class TextOperators {
         Object value=glyphs.get(name.text());if(value==null)value=glyphs.get(".notdef");
         if(value==null)throw error("invalidfont");
         int glyph=integer(value);
-        state.fontDependencies.add(fonts.currentFont);state.fontDependencies.add(glyphs);
+        state.programs.dependOn(fonts.currentFont);state.programs.dependOn(glyphs);
         if(integer(fonts.currentFont.get("FontType"))==2){
             if(glyphs.cffProgram==null)throw error("invalidfont: missing CFF program");
             var result=glyphs.cffProgram.type2Glyph(glyph,outline,state::tick);
             return withMetrics(name,result.advance(),result.path());
         }
-        return state.embeddedGlyph(glyph,outline);
+        return state.programs.embeddedGlyph(glyph,outline);
     }
     private FontMetricsProvider.Glyph indexedText(String text,boolean outlines){
         if(fonts.currentFont.containsKey("__CIDGlyph"))
-            return state.embeddedGlyph(integer(fonts.currentFont.get("__CIDGlyph")),outlines);
+            return state.programs.embeddedGlyph(integer(fonts.currentFont.get("__CIDGlyph")),outlines);
         var encoding=fontEncoding();
         return assembleGlyphs(text,outlines,code->{
             state.tick();
@@ -392,7 +392,7 @@ final class TextOperators {
         if(fonts.currentFont.bitmapGlyph!=null){paintBitmapGlyph(depth);return;}
         if(type==1&&fontMetrics.individualGlyphs()&&!state.graphics.patternSpace()){
             String family=type1Name(type);
-            var program=state.nativeFont();
+            var program=state.programs.nativeFont();
             var transform=state.matrix(fonts.currentFont.get("FontMatrix"));
             for(int i=0;i<text.length();i++){
                 state.tick();
@@ -477,7 +477,7 @@ final class TextOperators {
         return withMetrics(key,fontMetrics.advance(family,text),outlines?fontMetrics.outline(family,text):List.of());
     }
     private FontMetricsProvider.Glyph type1Text(String name,String text,boolean outlines){
-        var program=state.nativeFont();
+        var program=state.programs.nativeFont();
         if(program!=null||fonts.currentFont.get("Metrics") instanceof Dictionary){
             return assembleGlyphs(text,outlines,code->type1Glyph(program,name,(char)code,outlines));
         }

@@ -383,3 +383,12 @@ profiles control lookup in systemdict. Internal font construction can still
 use the vectors when a name is hidden. ISO derives its own storage from
 the common Standard range. Only the host outline adapter (`HostGlyphs`)
 translates these glyph names to Unicode.
+
+### Embedded programs
+
+`FontPrograms` owns the temporary eexec input and the per-job Type 1 and
+sfnt caches. The stream layer handles source access and closure. Execution
+uses the ordinary scanner and a loop-exit boundary. Type 1 programs are
+keyed by font dictionary identity because a shared CharStrings dictionary
+can invoke distinct local subroutines. The graphics state and VM notify the
+same cache owner when a checkpoint or dependent dictionary changes.
