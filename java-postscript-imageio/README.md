@@ -205,3 +205,18 @@ java -Duser.home="$APP" -Dplugins.dir="$APP" -cp "$IJ" integration/MenuTest.java
 Maven tests use ImageJ 1.54p and TwelveMonkeys JPEG and TIFF 3.15.3.
 Neither dependency is bundled in the plugin. OpenAI Codex assisted
 with implementation, synthetic fixtures, tests and documentation.
+
+### Print device and CMYK preview
+
+Fiji print imports now pass the actual output resolution, origin and size
+to the interpreter. This affects operators such as transform, clippath and
+device-positioned text. Single pages, eager stacks and virtual replay use
+the same document-core polygon scan converter with Java2D fallback.
+
+For calibrated CMYK conversion, point the JVM property
+`-Dpostscript.previewTable=/absolute/path/grid.bin` at a local 21-point
+RGB lookup table generated with [sample-cmyk.py](../scripts/sample-cmyk.py).
+The plugin snapshots the 583,443 bytes before trusted import. An invalid
+file fails the import. Omitting the property keeps the default conversion.
+ImageIO and the isolated worker never consult that host path. No profile,
+table or substitute font is included in the plugin.

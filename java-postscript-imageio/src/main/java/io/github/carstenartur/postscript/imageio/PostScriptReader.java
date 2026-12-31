@@ -93,16 +93,25 @@ public final class PostScriptReader extends DocumentImageReader {
     @Override public int getNumImages(boolean search) throws IOException {
         if (search && seekForwardOnly) throw new IllegalStateException("Forward-only input");
         inspect();
-        if (count < 0 && search) {
-            int[] total = {0};
-            try {
-                profile.engine().renderPagesStreaming(new ByteArrayInputStream(data), page -> {
-                    if (++total[0] > profile.pages()) throw new IllegalArgumentException("Page limit");
-                });
-                count = total[0];
-            } catch (RuntimeException ex) {
-                throw new IIOException("Cannot count PostScript pages", ex);
-            }
+        if (count < 0 && search) return countPages(profile.engine());
+        return count;
+    }
+
+    int replayCount(ImportPlan plan) throws IOException {
+        inspect();
+        if (count >= 0) return count;
+        return countPages(profile.engine(metadata.bounds(), plan.dpi(), plan.width(), plan.height()));
+    }
+
+    private int countPages(io.github.carstenartur.postscript.Interpreter engine) throws IOException {
+        int[] total = {0};
+        try {
+            engine.renderPagesStreaming(new ByteArrayInputStream(data), page -> {
+                if (++total[0] > profile.pages()) throw new IllegalArgumentException("Page limit");
+            });
+            count = total[0];
+        } catch (RuntimeException ex) {
+            throw new IIOException("Cannot count PostScript pages", ex);
         }
         return count;
     }
@@ -225,7 +234,7 @@ public final class PostScriptReader extends DocumentImageReader {
             var dimensions = size(renderer, box);
             long pixels = (long) dimensions.width * dimensions.height;
             int[] seen = {0};
-            profile.engine().renderPagesStreaming(new ByteArrayInputStream(data), page -> {
+            profile.engine(box, dpi, dimensions.width, dimensions.height).renderPagesStreaming(new ByteArrayInputStream(data), page -> {
                 if (++seen[0] > profile.pages() || pixels * seen[0] > profile.pixels()) {
                     throw new IllegalArgumentException("Stack limit");
                 }
@@ -256,7 +265,8 @@ public final class PostScriptReader extends DocumentImageReader {
         processImageStarted(index);
         BufferedImage image;
         try {
-            var page = profile.engine().renderPageStreaming(new ByteArrayInputStream(data), index + 1);
+            var page = profile.engine(bounds, dpi, w, h)
+                    .renderPageStreaming(new ByteArrayInputStream(data), index + 1);
             image = renderer.render(page, bounds);
         } catch (RuntimeException e) {
             if (count < 0 && "missing page".equals(e.getMessage())) throw new IndexOutOfBoundsException(index);

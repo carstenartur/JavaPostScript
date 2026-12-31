@@ -21,7 +21,7 @@ final class ReplayStack extends VirtualStack {
     private final LinkedHashMap<Integer, ImageProcessor> cache = new LinkedHashMap<>(4, 0.75f, true);
 
     ReplayStack(PostScriptReader reader, ImportPlan plan, Color background) throws IOException {
-        super(plan.width(), plan.height(), reader.getNumImages(true), "rgb");
+        super(plan.width(), plan.height(), reader.replayCount(plan), "rgb");
         profile = reader.profile;
         if (getSize() < 1 || getSize() > profile.pages()) throw new IIOException("Invalid page count");
         program = reader.programSnapshot();
@@ -39,7 +39,8 @@ final class ReplayStack extends VirtualStack {
         var existing = cache.get(index);
         if (existing != null) return existing.duplicate();
         try {
-            var page = profile.engine().renderPageStreaming(new ByteArrayInputStream(program), index);
+            var page = profile.engine(bounds, dpi, getWidth(), getHeight())
+                    .renderPageStreaming(new ByteArrayInputStream(program), index);
             var renderer = profile.renderer(dpi);
             var result = PostScriptImporter.rgb(renderer.render(page, bounds), background);
             if (capacity > 0) {
