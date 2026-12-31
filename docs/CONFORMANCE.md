@@ -161,8 +161,10 @@ shared differential predicates.
   are partial. Level 1 protects charpath outlines from path enumeration.
   In Levels 2 and 3 the host can flag fonts through
   `FontMetricsProvider.protectedOutlines` (default false).
-- Spaced/positioned text, kerning callbacks, character callbacks, Type 3
-  encoded strings and metrics. Charpath supports filled Type 1 / host
+- [Text measurement and positioning](../conformance/text-positioning.md)
+  includes numeric arrays and encoded number strings for xshow, yshow
+  and xyshow. Kerning and character callbacks remain partial.
+  Charpath supports filled Type 1 / host
   outlines including supported nested composite mappings. Stroked fonts and
   full cache semantics remain open. Named Type 1 seac components use
   StandardEncoding and share the charstring execution budget. Type 3 setcachedevice2 supports WMode 1
@@ -180,7 +182,9 @@ shared differential predicates.
   color-space and numbered type categories. Codec availability follows the
   configured host. Named enumeration reuses the supplied scratch string.
   Local entries can shadow global entries. Global mode restricts lookup
-  and switches FontDirectory. Font resources share the font operators.
+  and switches [FontDirectory](../conformance/font-directory.md).
+  The read-only local view includes unshadowed global fonts. Font
+  resources share the font operators.
   External lookup, all resource categories and complete directory semantics
   remain outside the supported subset.
 - [Control flow](../conformance/control-flow.md) respects dynamic loop scope.

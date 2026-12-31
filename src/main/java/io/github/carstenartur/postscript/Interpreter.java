@@ -3183,11 +3183,22 @@ public final class Interpreter {
                 copyChunks(target,0,target.length,1);
             }
         }
-        // PLRM §§3.14.5 and 4.6.5. The length counts numbers, not bytes.
-        private double[] rectangleString(String bytes){
+        // PLRM §§3.14.5, 4.6.5 and 5.1.4. Snapshot numeric operands
+        // before a glyph builder can change the supplied array.
+        private double[] numericSequence(Object source,int group){
+            if(source instanceof PsString||source instanceof String)
+                return encodedNumbers(textOperand(source),group);
+            var items=arrayItems(source);
+            readable(source);
+            if(items.size()%group!=0)throw error("typecheck");
+            double[] values=new double[items.size()];
+            for(int i=0;i<values.length;i++){tick();values[i]=number(items.get(i));}
+            return values;
+        }
+        private double[] encodedNumbers(String bytes,int group){
             if(bytes.length()<4||bytes.charAt(0)!=149)throw error("typecheck");
             int rep=bytes.charAt(1),count=BinaryTokens.intAt(bytes,2,2,(rep&128)!=0);
-            if(count%4!=0)throw error("typecheck");
+            if(count%group!=0)throw error("typecheck");
             if(count>remaining)throw error("execution limit");
             if((rep&127)>49)throw error("rangecheck");
             int width=BinaryTokens.width(rep,true);
@@ -3202,15 +3213,8 @@ public final class Interpreter {
         }
         double[] rectangleOperands() {
             Object top=pop();
-            if(top instanceof PsString||top instanceof String)return rectangleString(textOperand(top));
-            if(top instanceof List<?>||top instanceof Procedure) {
-                readable(top);
-                var a=arrayItems(top);
-                if(a.size()%4!=0) throw error("typecheck");
-                double[] values=new double[a.size()];
-                for(int i=0;i<values.length;i++) {tick();values[i]=number(a.get(i));}
-                return values;
-            }
+            if(top instanceof PsString||top instanceof String||top instanceof List<?>||top instanceof Procedure)
+                return numericSequence(top,4);
             double h=number(top),w=stack.popNumber(),y=stack.popNumber(),x=stack.popNumber();
             return new double[]{x,y,w,h};
         }
@@ -4117,7 +4121,29 @@ public final class Interpreter {
             graphics.move(origin.x()+m.a()*advance.x()+m.c()*advance.y(),
                     origin.y()+m.b()*advance.x()+m.d()*advance.y());
         }
+        private void ensureTextFont(){
+            if(currentFont==null&&languageLevel!=LanguageLevel.COMPATIBILITY)currentFont=activeFont();
+        }
+        private void positionedText(Opcode op,int depth){
+            Object target=pop();
+            String text=textOperand(pop());
+            var displacements=numericSequence(target,1);
+            int stride=op==Opcode.XYSHOW?2:1;
+            var units=textUnits(text);
+            if(units.size()>displacements.length/stride)throw error("rangecheck");
+            graphics.requireCurrent();
+            int index=0;
+            for(String unit:units){
+                tick();
+                double dx=op==Opcode.YSHOW?0:displacements[index++];
+                double dy=op==Opcode.XSHOW?0:displacements[index++];
+                var origin=graphics.currentPoint();
+                showText(unit,depth);
+                graphics.move(origin.x()+dx,origin.y()+dy);
+            }
+        }
         void spacedText(String text,double ax,double ay,int character,double cx,double cy,int depth){
+            graphics.requireCurrent();
             for(String unit:textUnits(text)){
                 tick();showText(unit,depth);
                 graphics.relativeMove(ax+(textCode(unit)==character?cx:0),ay+(textCode(unit)==character?cy:0));
@@ -5484,6 +5510,10 @@ public final class Interpreter {
         }
         private void fontOperator(Opcode opcode,int depth){
             switch(opcode){
+                case SHOW,ASHOW,WIDTHSHOW,AWIDTHSHOW,XSHOW,YSHOW,XYSHOW,STRINGWIDTH -> ensureTextFont();
+                default -> { /* no implicit font selection */ }
+            }
+            switch(opcode){
                 case FONTDIRECTORY -> push(globalAllocation?globalFonts:visibleFonts);
                 case COMPOSEFONT -> {Object children=pop(),map=pop(),name=pop();push(composedFont(name,map,children));}
                 case DEFINEUSERNAME -> {
@@ -5549,23 +5579,22 @@ public final class Interpreter {
                         throw error("invalidfont");
                     currentFont=font(candidate);
                 }
-                case SHOW -> showText(textOperand(pop()),depth);
+                case SHOW -> {
+                    String text=textOperand(pop());
+                    graphics.requireCurrent();
+                    showText(text,depth);
+                }
                 case ASHOW -> {String text=textOperand(pop());double ay=stack.popNumber(),ax=stack.popNumber();spacedText(text,ax,ay,-1,0,0,depth);}
                 case WIDTHSHOW, AWIDTHSHOW -> {
                     String text=textOperand(pop());double ax=0,ay=0;
                     if(opcode==Opcode.AWIDTHSHOW){ay=stack.popNumber();ax=stack.popNumber();}
                     int code=integer(pop());double cy=stack.popNumber(),cx=stack.popNumber();
-                    if(currentFont==null)throw error("invalidfont");if(code<0||code>65535||(code>255&&number(currentFont.get("FontType"))!=0))throw error("rangecheck");spacedText(text,ax,ay,code,cx,cy,depth);
+                    if(currentFont==null)throw error("invalidfont");
+                    if(code<0||code>65535||(code>255&&number(currentFont.get("FontType"))!=0))
+                        throw error("rangecheck");
+                    spacedText(text,ax,ay,code,cx,cy,depth);
                 }
-                case XSHOW,YSHOW,XYSHOW -> {
-                    Object target=pop();String text=textOperand(pop());
-                    if(!(target instanceof List<?> array))throw error("typecheck");readable(array);int stride=opcode==Opcode.XYSHOW?2:1;
-                    var units=textUnits(text);if((long)units.size()*stride>array.size())throw error("rangecheck");
-                    for(int i=0;i<units.size();i++){
-                        tick();double dx=opcode==Opcode.YSHOW?0:number(array.get(i*stride));double dy=opcode==Opcode.XSHOW?0:number(array.get(i*stride+stride-1));
-                        var origin=graphics.currentPoint();showText(units.get(i),depth);graphics.move(origin.x()+dx,origin.y()+dy);
-                    }
-                }
+                case XSHOW,YSHOW,XYSHOW -> positionedText(opcode,depth);
                 case KSHOW -> {
                     String text=textOperand(pop());var proc=procedure(pop());
                     if(currentFont!=null&&number(currentFont.get("FontType"))==0)throw error("invalidfont");
@@ -5586,7 +5615,7 @@ public final class Interpreter {
                     });
                 }
                 case CHARPATH -> {bool(pop());charPath(textOperand(pop()));}
-                case STRINGWIDTH -> {var width=textWidth(textOperand(pop()),depth);push(width.x());push(width.y());}
+                case STRINGWIDTH -> pushCoordinates(textWidth(textOperand(pop()),depth));
                 case GLYPHSHOW -> {if(!(pop() instanceof Name n)) throw error("typecheck");glyphShow(n,depth);}
                 case SETCHARWIDTH -> {double y=stack.popNumber(),x=stack.popNumber();glyphWidth(x,y);}
                 case SETCACHEDEVICE -> {for(int i=0;i<4;i++)stack.popNumber();double y=stack.popNumber(),x=stack.popNumber();glyphWidth(x,y);glyphMetrics.cacheable=true;}

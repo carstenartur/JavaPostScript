@@ -719,5 +719,5 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
         case DeviceCMYK -> new double[]{cyan,magenta,yellow,black};
     };}
     private static double clamp(double x) {return Math.max(0,Math.min(1,x));}
-    private void requireCurrent() {if(current==null) throw new IllegalArgumentException("nocurrentpoint");}
+    void requireCurrent() {if(current==null) throw new IllegalArgumentException("nocurrentpoint");}
 }
