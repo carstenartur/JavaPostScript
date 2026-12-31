@@ -51,6 +51,27 @@ class BitmapPlacementTest {
         assertEquals(0xff000000,image.getRGB(1,5));
         assertEquals(0xffff0000,image.getRGB(5,5));
     }
+    @Test void dualMetricsReuseOnlyEligibleMasks(){
+        String dual=BITMAP.replace("8 8 setcachedevice","8 8 0 -16 4 8 setcachedevice2");
+        String show="1 2 moveto (AA) show";
+        var page=vm.render(dual+show);
+        var first=page.drawings().getFirst().raster().glyphPrototype();
+        assertNotNull(first);
+        assertSame(first,page.drawings().getLast().raster().glyphPrototype());
+        for(String program:List.of("0 setcachelimit "+dual,dual.replace("8 8 0 -16","8000 8000 0 -16"))){
+            var uncached=vm.render(program+show);
+            assertNotSame(uncached.drawings().getFirst().raster().glyphPrototype(),
+                    uncached.drawings().getLast().raster().glyphPrototype());
+        }
+    }
+
+    @Test void builderFailureRestoresColorAccessEvenWithoutCacheSpace(){
+        String invalid=BITMAP.replace("setcachedevice","setcachedevice 0 setgray");
+        var result=vm.executeObjects("0 setcachelimit "+invalid+
+                "1 2 moveto { (A) show } stopped { clear $error /errorname get /undefined eq } if 1 setgray currentgray");
+        assertEquals(List.of(true,1d),result);
+    }
+
     @Test void ordinaryMasksDoNotSnapToTextGrid(){
         var page=vm.render("1.5 2.5 translate 8 8 true [8 0 0 -8 0 8] <ffffffffffffffff> imagemask");
         assertNull(page.drawings().getFirst().raster().glyphOrigin());

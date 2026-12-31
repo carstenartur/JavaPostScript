@@ -2153,18 +2153,8 @@ public final class Interpreter {
             }
             return initialFont;
         }
-        private static final class GlyphMetrics {
-            double x,y;
-            boolean defined,cacheable;
-        }
-        GlyphMetrics glyphMetrics;
-        // Only cache single stencils declared reusable by setcachedevice. Reapply the
-        // caller's color and clip on each hit. Never share entries between jobs.
-        record StencilKey(Object code,GraphicsModel.Matrix scale,GraphicsModel.Matrix font){}
-        record Stencil(RasterImage mask,double x,double y){}
-        final Map<Dictionary,Map<StencilKey,Stencil>> stencils=new IdentityHashMap<>();
-        int stencilBytes;
-        void clearStencils(){stencils.clear();stencilBytes=0;}
+        Type3GlyphCache.Metrics glyphMetrics;
+        final Type3GlyphCache stencils=new Type3GlyphCache();
         private void paintSingleGlyph(FontMetricsProvider.Glyph glyph,int depth){
             if(!fontMetrics.individualGlyphs()||graphics.patternSpace()){
                 paintTextOutline(glyph.advance(),glyph.path(),depth);
@@ -2241,10 +2231,9 @@ public final class Interpreter {
             var origin=graphics.currentPoint();
             var fontMatrix=matrix(currentFont.get("FontMatrix"));
             var ctm=graphics.matrix();
-            var key=new StencilKey(argument,new GraphicsModel.Matrix(ctm.a(),ctm.b(),ctm.c(),ctm.d(),0,0),fontMatrix);
+            var key=Type3GlyphCache.Key.of(argument,ctm,fontMatrix,verticalFont());
             var position=ctm.apply(origin.x(),origin.y());
-            var entries=stencils.get(currentFont);
-            var cached=entries==null||glyphPath!=null?null:entries.get(key);
+            var cached=glyphPath!=null?null:stencils.find(currentFont,key);
             if(cached!=null&&!graphics.patternSpace()&&graphics.colors().transfer.isIdentity()){
                 var mask=cached.mask();
                 for(int i=0;i<mask.height();i++)tick();
@@ -2253,7 +2242,7 @@ public final class Interpreter {
                 return;
             }
             int before=graphics.drawingCount();
-            var metrics=new GlyphMetrics();
+            var metrics=new Type3GlyphCache.Metrics();
             var previousFont=currentFont;var previousRoot=rootFont;
             graphics.save();
             glyphMetrics=metrics;
@@ -2270,18 +2259,36 @@ public final class Interpreter {
                 glyphMetrics=null;currentFont=previousFont;rootFont=previousRoot;graphics.restore();
             }
             RasterImage image;
-            if(metrics.cacheable&&cached==null&&(image=graphics.markGlyphStencil(before,position))!=null){
-                long size=192L+(long)image.width()*image.height();
-                if(size<=cacheUpper&&size<=Math.min(1_000_000,cacheMax-bitmapCache.bytes())-stencilBytes){
-                    stencils.computeIfAbsent(currentFont,k->new HashMap<>()).put(key,new Stencil(image,metrics.x,metrics.y));
-                    stencilBytes+=(int)size;
-                }
+            if(metrics.cacheDevice&&cached==null&&glyphPath==null
+                    &&(image=graphics.markGlyphStencil(before,position))!=null){
+                stencils.store(currentFont,key,metrics,image,cacheUpper,cacheMax-bitmapCache.bytes());
             }
             advanceText(origin,fontMatrix,new GraphicsModel.Point(metrics.x,metrics.y));
         }
         void glyphWidth(double x,double y) {
-            if(glyphMetrics==null||glyphMetrics.defined) throw error("undefined");
-            glyphMetrics.x=x;glyphMetrics.y=y;glyphMetrics.defined=true;
+            if(glyphMetrics==null)throw error("undefined");
+            glyphMetrics.width(x,y);
+        }
+        private boolean verticalFont(){
+            return currentFont!=null&&integer(currentFont.getOrDefault("WMode",0.0))==1;
+        }
+        private void cacheDevice(boolean dual){
+            double vy=0,vx=0,w1y=0,w1x=0;
+            if(dual){
+                vy=stack.popNumber();vx=stack.popNumber();
+                w1y=stack.popNumber();w1x=stack.popNumber();
+            }
+            double top=stack.popNumber(),right=stack.popNumber();
+            double bottom=stack.popNumber(),left=stack.popNumber();
+            double w0y=stack.popNumber(),w0x=stack.popNumber();
+            if(dual&&verticalFont()){
+                glyphWidth(w1x,w1y);
+                graphics.concat(new GraphicsModel.Matrix(1,0,0,1,-vx,-vy));
+            }else glyphWidth(w0x,w0y);
+            glyphMetrics.bounds(graphics.matrix(),left,bottom,right,top);
+        }
+        private void checkGlyphPaint(){
+            if(glyphMetrics!=null&&glyphMetrics.cacheDevice)throw error("undefined");
         }
         private record FontSelection(Dictionary current,Dictionary root){}
         private FontSelection selection(){return new FontSelection(currentFont,rootFont);}
@@ -2940,7 +2947,7 @@ public final class Interpreter {
             restoreLimits(save.limits());
             undoLog.restore(save.token());
             commands.clear();
-            if(glyphMetrics==null)clearStencils();
+            if(glyphMetrics==null)stencils.clear();
             clearNativeFonts();clearPathCache();
             graphics.restoreCheckpoint(save.graphics());
             restoreSelection(save.font());
@@ -3604,7 +3611,7 @@ public final class Interpreter {
             }
             // Only ordinary glyphs are evictable under cache pressure.
             clearNativeFonts();
-            if(stencilBytes>cacheMax-bitmapCache.bytes())clearStencils();
+            stencils.trim(cacheMax-bitmapCache.bytes());
         }
         private CompositeChar bitmapChar(Dictionary parent,Dictionary cid,int index,int end){
             var glyph=bitmapCache.get(cid,index);
@@ -4527,7 +4534,7 @@ public final class Interpreter {
             }else if(paintType!=1||base!=null)throw error("rangecheck: pattern paint type");
             graphics.setPattern(new PatternPaint(d,matrix(d.get("PatternMatrix")),paintType==2));
         }
-        void checkColorChange(){if(uncoloredPattern)throw error("invalidaccess");}
+        void checkColorChange(){checkGlyphPaint();if(uncoloredPattern)throw error("invalidaccess");}
         void paintPattern(List<GraphicsModel.Segment> target,GraphicsModel.Paint paint,int depth){
             if(paintingPattern)throw error("unsupported: recursive pattern");
             var pattern=graphics.pattern();
@@ -5907,14 +5914,7 @@ public final class Interpreter {
                 case STRINGWIDTH -> pushCoordinates(textWidth(textOperand(pop()),depth));
                 case GLYPHSHOW -> showGlyphOperand(pop(),depth);
                 case SETCHARWIDTH -> {double y=stack.popNumber(),x=stack.popNumber();glyphWidth(x,y);}
-                case SETCACHEDEVICE -> {for(int i=0;i<4;i++)stack.popNumber();double y=stack.popNumber(),x=stack.popNumber();glyphWidth(x,y);glyphMetrics.cacheable=true;}
-                case SETCACHEDEVICE2 -> {
-                    double vy=stack.popNumber(),vx=stack.popNumber(),w1y=stack.popNumber(),w1x=stack.popNumber();
-                    for(int i=0;i<4;i++)stack.popNumber();double w0y=stack.popNumber(),w0x=stack.popNumber();
-                    if(currentFont!=null&&integer(currentFont.getOrDefault("WMode",0.0))==1){
-                        glyphWidth(w1x,w1y);graphics.concat(new GraphicsModel.Matrix(1,0,0,1,-vx,-vy));
-                    }else glyphWidth(w0x,w0y);
-                }
+                case SETCACHEDEVICE,SETCACHEDEVICE2 -> cacheDevice(opcode==Opcode.SETCACHEDEVICE2);
                 case CURRENTFONT -> push(activeFont());
                 case FINDFONT -> push(findFont(pop()));
                 case SELECTFONT -> {
@@ -5967,12 +5967,12 @@ public final class Interpreter {
                 case SETUCACHEPARAMS -> {int n=stack.countToMark(Mark.ARRAY);if(n>1)throw error("rangecheck");if(n==1){userPathItem=parameterInt(pop(),0,limit);clearPathCache();}pop();}
                 case CACHESTATUS -> {for(double v:new double[]{glyphBudget.bytes,cacheMax,nativeFonts.size()+faceCount,200,glyphBudget.entries,5000,cacheUpper})push(v);}
                 case CURRENTCACHEPARAMS -> {push(Mark.ARRAY);push((double)cacheMax);push((double)cacheLower);push((double)cacheUpper);}
-                case SETCACHELIMIT -> {clearStencils();cacheUpper=parameterInt(pop(),0,limit);clearNativeFonts();}
+                case SETCACHELIMIT -> {stencils.clear();cacheUpper=parameterInt(pop(),0,limit);clearNativeFonts();}
                 case SETCACHEPARAMS -> {
                     int n=stack.countToMark(Mark.ARRAY);if(n>3)throw error("rangecheck");
                     int[] values={cacheMax,cacheLower,cacheUpper};for(int i=2;i>=3-n;i--)values[i]=parameterInt(pop(),0,limit);pop();
                     if(values[0]<bitmapCache.bytes())throw new BitmapFontCache.Full();
-                    clearStencils();cacheMax=values[0];cacheLower=values[1];cacheUpper=values[2];clearNativeFonts();
+                    stencils.clear();cacheMax=values[0];cacheLower=values[1];cacheUpper=values[2];clearNativeFonts();
                 }
                 case CURRENTUSERPARAMS -> push(allocated(userParams()));
                 case CURRENTSYSTEMPARAMS -> push(allocated(systemParams()));
@@ -5992,7 +5992,7 @@ public final class Interpreter {
                         }catch(IllegalArgumentException ex){throw new ParameterError(encodedName(entry.getKey()),ex);}
                     }
                     if(next<bitmapCache.bytes())throw new BitmapFontCache.Full();
-                    if(cacheMax!=next){clearStencils();cacheMax=next;clearNativeFonts();}userPathMax=path;trimPathCache(0);
+                    if(cacheMax!=next){stencils.clear();cacheMax=next;clearNativeFonts();}userPathMax=path;trimPathCache(0);
                 }
                 case SETVMTHRESHOLD -> vmThreshold=parameterInt(pop(),-1,Integer.MAX_VALUE);
                 case VMRECLAIM -> {
@@ -7056,8 +7056,8 @@ public final class Interpreter {
                 case STROKEPATH -> graphics.replacePath(strokeOutline(graphics.currentPath()));
                 case FILL -> paintCurrent(GraphicsModel.Paint.FILL,depth);
                 case RECTCLIP -> graphics.rectClip(rectangleOperands());
-                case IMAGE -> rasterImage(RasterImage.Format.GRAY8,depth);
-                case COLORIMAGE -> colorImage(depth);
+                case IMAGE -> {checkGlyphPaint();rasterImage(RasterImage.Format.GRAY8,depth);}
+                case COLORIMAGE -> {checkGlyphPaint();colorImage(depth);}
                 case IMAGEMASK -> rasterImage(RasterImage.Format.MASK8,depth);
                 case RECTFILL -> paintRectangles(GraphicsModel.Paint.FILL,depth);
                 case RECTSTROKE -> paintRectangles(GraphicsModel.Paint.STROKE,depth);
@@ -7264,7 +7264,7 @@ public final class Interpreter {
                     stack.pushReal(h);stack.pushReal(max==0?0:delta/max);stack.pushReal(max);
                 }
                 case SETRGBCOLOR -> { checkColorChange();double b=stack.popNumber(),g=stack.popNumber(),r=stack.popNumber();graphics.rgb(r,g,b); }
-                case SETPATTERN -> selectPattern(pop());
+                case SETPATTERN -> {checkColorChange();selectPattern(pop());}
                 case SHFILL -> {Object shading=pop();if(!(shading instanceof Dictionary d))throw error("typecheck");shade(d);}
                 case MAKEPATTERN -> {
                     var transform=matrix(pop());

@@ -21,7 +21,7 @@ and language-level data.
 
 | Registered names | Partial | Unverified | Verified |
 | ---: | ---: | ---: | ---: |
-| 376 | 190 | 0 | 186 |
+| 376 | 188 | 0 | 188 |
 
 Each verified registry entry has a [review](../conformance/reviews.tsv)
 for every applicable profile. These are project assessments within the
@@ -46,8 +46,8 @@ operand forms and changes in behavior require separate tests.
 
 | Base level in §8.1 | Names | Partial | Unverified | Verified | Dictionary entries |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| 1 | 228 | 60 | 0 | 165 | 3 |
-| 2 | 108 | 86 | 0 | 20 | 2 |
+| 1 | 228 | 59 | 0 | 166 | 3 |
+| 2 | 108 | 85 | 0 | 21 | 2 |
 | 3 | 7 | 6 | 0 | 1 | 0 |
 
 `ConformanceInventoryTest` checks lookup of all 343 names in compiled and
@@ -177,7 +177,7 @@ shared differential predicates.
   [Glyph selection and outlines](../conformance/glyph-paths.md) covers rootfont, glyphshow and Type 3 charpath. Charpath also supports filled Type 1 / host
   outlines including supported nested composite mappings. Stroked native fonts and
   full cache semantics remain open. Named Type 1 seac components use
-  StandardEncoding and share the charstring execution budget. Type 3 setcachedevice2 supports WMode 1
+  StandardEncoding and share the charstring execution budget. [Type 3 cache devices](../conformance/glyph-cache.md) restrict color changes and images while allowing masks. Setcachedevice2 supports WMode 1
   advance and vertical origin displacement.
 - PDF 1.4 is an output adapter, not a PostScript operator or PDF interpreter.
   It emits path outlines, native CMYK and device-RGB raster images and masks, and native
