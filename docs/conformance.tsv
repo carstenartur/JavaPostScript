@@ -245,8 +245,8 @@ eexec	partial
 setfileposition	verified
 setflat	verified
 currentflat	verified
-=	partial
-==	partial
+=	verified
+==	verified
 anchorsearch	verified
 cachestatus	verified
 cliprestore	verified
@@ -369,9 +369,9 @@ setshared	verified
 StartData	verified
 defineusername	partial
 scheck	verified
-stack	partial
-pstack	partial
-echo	partial
-prompt	partial
+stack	verified
+pstack	verified
+echo	verified
+prompt	verified
 executive	partial
 start	partial

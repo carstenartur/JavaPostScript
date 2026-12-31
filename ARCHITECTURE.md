@@ -359,3 +359,7 @@ access check. Dictionary capacity and VM undo use the normal mutation path.
 `ParameterOperators` installs the per-job status dictionary and global
 identity strings before profile filtering. It owns the system clocks and
 reports device capabilities from the virtual file store's immutable grants.
+
+`DiagnosticOperators` centralizes plain and detailed output, stack
+inspection, echo control and prompt dispatch. It shares scalar conversion
+with cvs and sends bytes through the existing bounded virtual stream.

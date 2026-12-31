@@ -129,11 +129,6 @@ final class FileOperators {
                 String value=state.textOperand(state.pop());var v=streams.outputFile(state.pop());
                 String hex="0123456789abcdef";for(int i=0;i<value.length();i++){state.tick();int b=value.charAt(i)&255;v.write(hex.charAt(b>>>4));v.write(hex.charAt(b&15));}
             }
-            case STACK,PSTACK -> {
-                var items=state.stack.snapshot();
-                for(int j=items.size()-1;j>=0;j--){state.printValue(items.get(j),opcode==Opcode.PSTACK,0);state.printText("\n");}
-            }
-            case PRINT_VALUE,PRINT_LITERAL -> {state.printValue(state.pop(),opcode==Opcode.PRINT_LITERAL,0);state.printText("\n");}
             case DELETEFILE -> {String name=state.textOperand(state.pop());if(outer.fileSystem==null||!state.ramMounted||StreamOperators.unnamedDevice(name))throw error("invalidfileaccess");outer.fileSystem.delete(name);}
             case RENAMEFILE -> {String to=state.textOperand(state.pop()),from=state.textOperand(state.pop());if(outer.fileSystem==null||!state.ramMounted||StreamOperators.unnamedDevice(from)||StreamOperators.unnamedDevice(to))throw error("invalidfileaccess");outer.fileSystem.rename(from,to);}
             case FILENAMEFORALL -> {

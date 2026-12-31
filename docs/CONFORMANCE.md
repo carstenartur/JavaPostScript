@@ -21,7 +21,7 @@ and language-level data.
 
 | Registered names | Partial | Unverified | Verified |
 | ---: | ---: | ---: | ---: |
-| 376 | 20 | 0 | 356 |
+| 376 | 14 | 0 | 362 |
 
 Each verified registry entry has a [review](../conformance/reviews.tsv)
 for every applicable profile. These are project assessments within the
@@ -46,7 +46,7 @@ operand forms and changes in behavior require separate tests.
 
 | Base level in §8.1 | Names | Partial | Unverified | Verified | Dictionary entries |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| 1 | 228 | 9 | 0 | 216 | 3 |
+| 1 | 228 | 3 | 0 | 222 | 3 |
 | 2 | 108 | 2 | 0 | 104 | 2 |
 | 3 | 7 | 0 | 0 | 7 | 0 |
 
@@ -225,6 +225,7 @@ shared differential predicates.
   path item limit and glyph cache thresholds. Packed arrays preserve shared read-only storage and type
   under cvx, cvlit and getinterval.
 - [System identity and clocks](../conformance/system-identity.md) describe the job-local status dictionary and millisecond clock policy.
+- [Diagnostic output](../conformance/diagnostic-output.md) uses only authorized virtual stdout. Printing a stack preserves its operands.
 - [Virtual named files](../conformance/file-operators.md) support reading, writing, appending and updating
   within the [host policy](USER_GUIDE.md#virtual-files). File attributes
   belong to each reference. Aliases share position, close state and VM

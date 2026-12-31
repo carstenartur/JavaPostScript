@@ -753,6 +753,7 @@ public final class Interpreter {
         final PatternOperators patterns=new PatternOperators(this,Interpreter.this);
         final ShadingOperators shadings=new ShadingOperators(this,Interpreter.this);
         final ObjectOperators objects=new ObjectOperators(this,Interpreter.this);
+        final DiagnosticOperators diagnostics=new DiagnosticOperators(this,languageLevel);
         final ParameterOperators parameters=new ParameterOperators(this,Interpreter.this);
         final PageOperators pages=new PageOperators(this,Interpreter.this);
         final ComparisonOperators comparisons=new ComparisonOperators(this);
@@ -978,30 +979,6 @@ public final class Interpreter {
             }
             return -1;
         }
-        void printValue(Object item,boolean literal,int depth){
-            item=ExecutionOverride.data(item);
-            if(depth>32)throw error("limitcheck: print nesting");tick();readable(item);
-            switch(item){
-                case PsNumbers.WholeReal r -> printText(Double.toString(r.value()));
-                case Double n->{String v=PsNumbers.integral(n)&&n>=Integer.MIN_VALUE&&n<=Integer.MAX_VALUE?Integer.toString(n.intValue()):Double.toString(n);printText(v);}
-                case Name name->printText((literal?"/":"")+name.text());
-                case Command command->printText(command.text());
-                case Opcode op->printText(literal?"--"+op.text+"--":op.text);
-                case String str->printString(str,literal);
-                case PsString str->printString(str.toString(),literal);
-                case Boolean b->printText(b.toString());
-                case NullValue ignored->printText("null");
-                case Mark ignored->printText("-mark-");
-                case Procedure proc->{if(!literal){printText("--nostringval--");break;}printText("{");for(int i=0;i<proc.body.size();i++){if(i>0)printText(" ");printValue(proc.body.get(i),true,depth+1);}printText("}");}
-                case List<?> array->{if(!literal){printText("--nostringval--");break;}printText("[");for(int i=0;i<array.size();i++){if(i>0)printText(" ");printValue(array.get(i),true,depth+1);}printText("]");}
-                default->printText("--nostringval--");
-            }
-        }
-        void printString(String value,boolean literal){
-            if(!literal){printText(value);return;}
-            printText("(");for(int i=0;i<value.length();i++){tick();char c=value.charAt(i);if(c=='('||c==')'||c=='\\')printText("\\"+c);else if(c<32||c>126){int v=c&255;printText("\\"+(char)('0'+(v>>6))+(char)('0'+((v>>3)&7))+(char)('0'+(v&7)));}else printText(String.valueOf(c));}printText(")");
-        }
-        void printText(String text){var file=streams.stdout();for(int i=0;i<text.length();i++){tick();file.write(text.charAt(i)&255);}}
         private void readToken(Lexer.Cursor cursor,ArrayDeque<List<Object>> frames,Lexer.Token token){
             var original=cursor.literalSource(token);
             if(original==null){parseToken(frames,token);return;}
@@ -1238,11 +1215,11 @@ public final class Interpreter {
                 if(objectFormat!=0&&Boolean.TRUE.equals(errorDictionary.get("binary")))
                     objects.outputObject(streams.stdout(),List.of(new Name("Error"),name,command,false),250);
                 else{
-                    printText("Error /");
-                    printText(valueText(name));
-                    printText(" in ");
-                    printText(valueText(command));
-                    printText("\n");
+                    diagnostics.text("Error /");
+                    diagnostics.text(valueText(name));
+                    diagnostics.text(" in ");
+                    diagnostics.text(valueText(command));
+                    diagnostics.text("\n");
                 }
             }
             mutations.put(errorDictionary,"newerror",false);
@@ -1297,6 +1274,7 @@ public final class Interpreter {
                 system.put("findfont",builtInProcedure(Opcode.FINDFONT));
             system.put("true",Boolean.TRUE);system.put("false",Boolean.FALSE);system.put("null",NullValue.INSTANCE);
             parameters.installIdentity(system);
+            diagnostics.install(system);
             fontManager.visibleFonts.readOnly=true;
             system.put("FontDirectory",fontManager.visibleFonts);fontManager.globalFonts.readOnly=true;globalObjects.add(fontManager.globalFonts);system.put("GlobalFontDirectory",fontManager.globalFonts);system.put("SharedFontDirectory",fontManager.globalFonts);
             installErrors();
@@ -2065,7 +2043,8 @@ public final class Interpreter {
                 case PRODUCT, VERSION, REVISION, SERIALNUMBER, LANGUAGELEVEL, REALTIME, USERTIME, STATUSDICT,
                         CURRENTUSERPARAMS, CURRENTSYSTEMPARAMS, GETUSERPARAM, GETSYSTEMPARAM,
                         SETUSERPARAMS, SETSYSTEMPARAMS, CURRENTDEVPARAMS, SETDEVPARAMS -> parameters.execute(opcode);
-                case STARTJOB, ECHO, PROMPT, START, EXECUTIVE, QUIT,
+                case ECHO, PROMPT, STACK, PSTACK, PRINT_VALUE, PRINT_LITERAL -> diagnostics.execute(opcode);
+                case STARTJOB, START, EXECUTIVE, QUIT,
                         CACHESTATUS, CURRENTCACHEPARAMS, SETCACHELIMIT,
                         SETCACHEPARAMS, FINDENCODING, CURRENTPACKING,
                         SETPACKING, PACKEDARRAY, RAND, SRAND, RRAND -> jobOperator(opcode,depth);
@@ -2079,7 +2058,7 @@ public final class Interpreter {
                 case CLOSEFILE, CURRENTFILE, READ, READSTRING, READHEXSTRING, FILE, RUN,
                         BYTESAVAILABLE, STATUS, FILEPOSITION, SETFILEPOSITION, RESETFILE, TOKEN, READLINE,
                         WRITE, WRITESTRING, PRINT,
-                        WRITEHEXSTRING, STACK, PSTACK, PRINT_VALUE, PRINT_LITERAL, DELETEFILE,
+                        WRITEHEXSTRING, DELETEFILE,
                         RENAMEFILE, FILENAMEFORALL, FLUSHFILE, FLUSH -> files.execute(opcode,depth);
                 case SYSTEMDICT, ISOLATIN1ENCODING, GLOBALDICT, USERDICT, KNOWN, WHERE, UNDEF,
                         STORE, LOAD, DICT_OPEN, DICT_CLOSE, ARRAY_CLOSE -> lookupOperator(opcode);
@@ -2378,8 +2357,6 @@ public final class Interpreter {
         private void jobOperator(Opcode opcode,int depth){
             switch(opcode){
                 case STARTJOB -> {Object password=pop();if(!(password instanceof String||password instanceof PsString||password instanceof Double))throw error("typecheck");bool(pop());push(false);}
-                case ECHO -> streams.echo=bool(pop());
-                case PROMPT -> printText(stack.size()==0?"PS>":"PS<"+stack.size()+">");
                 case START -> {if(depth>=maxExecStack)throw error("execution nesting limit");executeValue(lookup("executive"),depth+1);}
                 case EXECUTIVE -> streams.executive(depth);
                 case QUIT -> throw new QuitSignal();
@@ -2974,7 +2951,7 @@ public final class Interpreter {
         // boundary ends this job only. Keep the legacy exception for hosts.
         private void uncaughtTransfer(String name){
             if(languageLevel==LanguageLevel.COMPATIBILITY)throw error("invalidexit");
-            if(fileSystem!=null&&fileSystem.writable("%stdout"))printText("Uncaught "+name+"\n");
+            if(fileSystem!=null&&fileSystem.writable("%stdout"))diagnostics.text("Uncaught "+name+"\n");
             throw new QuitSignal();
         }
         private void controlOperator(Opcode opcode,int depth){

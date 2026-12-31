@@ -2916,3 +2916,29 @@ sysinfo.usertime.integer	1,2,3	positive	usertime type /integertype eq
 sysinfo.usertime.elapsed	1,2,3	positive	usertime 12 {1 pop} repeat usertime exch sub 0 ge
 sysinfo.realtime.integer	2,3	positive	realtime type /integertype eq
 sysinfo.realtime.elapsed	2,3	positive	realtime 12 {1 pop} repeat realtime exch sub 0 ge
+fileops.diagnostic.equal.procedure	1,2,3	positive	/= load dup type dup /arraytype eq exch /packedarraytype eq or exch xcheck and
+fileops.diagnostic.equal.consume	1,2,3	positive	99 (hello) = count 1 eq exch 99 eq and
+fileops.diagnostic.equal.late	1,2,3	positive	/p {=} bind def /= {pop true} def 7 p
+fileops.diagnostic.equal.composite	1,2,3	positive	[1 /a (b) {dup}] = count 0 eq
+fileops.diagnostic.equal.protected	1,2,3	positive	[1 2] noaccess = count 0 eq
+fileops.diagnostic.equal.underflow	1,2,3	negative	{ = } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+fileops.diagnostic.literal.procedure	1,2,3	positive	/== load dup type dup /arraytype eq exch /packedarraytype eq or exch xcheck and
+fileops.diagnostic.literal.consume	1,2,3	positive	99 (hello) == count 1 eq exch 99 eq and
+fileops.diagnostic.literal.late	1,2,3	positive	/p {==} bind def /== {pop true} def 7 p
+fileops.diagnostic.literal.composite	1,2,3	positive	[1 /a (b) {dup}] == count 0 eq
+fileops.diagnostic.literal.protected	1,2,3	positive	[1 2] noaccess == count 0 eq
+fileops.diagnostic.literal.underflow	1,2,3	negative	{ == } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+fileops.diagnostic.stack.empty	1,2,3	positive	stack count 0 eq
+fileops.diagnostic.stack.values	1,2,3	positive	1 (a) /x stack /x eq exch (a) eq and exch 1 eq and
+fileops.diagnostic.stack.identity	1,2,3	positive	/a [1 2] def a stack a eq
+fileops.diagnostic.stack.nested	1,2,3	positive	[ (v) [1 2] ] stack length 2 eq
+fileops.diagnostic.pstack.empty	1,2,3	positive	pstack count 0 eq
+fileops.diagnostic.pstack.values	1,2,3	positive	1 (a) /x pstack /x eq exch (a) eq and exch 1 eq and
+fileops.diagnostic.pstack.identity	1,2,3	positive	/a [1 2] def a pstack a eq
+fileops.diagnostic.pstack.nested	1,2,3	positive	[ (v) [1 2] ] pstack length 2 eq
+fileops.diagnostic.echo.toggle	1,2,3	positive	false echo true echo false echo count 0 eq
+fileops.diagnostic.echo.type	1,2,3	negative	{ 1 echo } stopped { clear $error /errorname get /typecheck eq $error /command get /echo load eq and } { false } ifelse
+fileops.diagnostic.echo.underflow	1,2,3	negative	{  echo } stopped { clear $error /errorname get /stackunderflow eq $error /command get /echo load eq and } { false } ifelse
+fileops.diagnostic.prompt.procedure	1,2,3	positive	/prompt load dup type dup /arraytype eq exch /packedarraytype eq or exch xcheck and
+fileops.diagnostic.prompt.preserve	1,2,3	positive	42 prompt (\n) print 42 eq
+fileops.diagnostic.prompt.late	1,2,3	positive	/p {prompt} bind def /prompt {true} def p
