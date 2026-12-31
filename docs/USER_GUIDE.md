@@ -500,6 +500,34 @@ An explicit NumCopies from 1 to 100 overrides the legacy #copies value.
 Use /NumCopies null to resume lookup on each showpage and copypage.
 The default is one copy. Counts above 100 are rejected.
 
+Use page procedures to decorate pages or combine logical pages. This example
+adds two small marks to every emitted page. `Install` shifts the default
+origin once when the device is configured.
+
+```postscript
+<< /Install { 2 0 translate }
+   /BeginPage { pop gsave 0 1 0 setrgbcolor 0 1 5 5 rectfill grestore }
+   /EndPage { 2 ne exch pop dup {
+       gsave 1 0 0 setrgbcolor 10 11 5 5 rectfill grestore
+   } if }
+>> setpagedevice
+showpage
+```
+
+`BeginPage` receives the number of completed pages in this activation.
+`EndPage` receives that count and a reason. Return true to emit the
+page or false to retain its marks for a later page. The example returns
+false on device deactivation (reason 2). Use `showpage` explicitly to finish
+a job. At Level 2, `copypage` uses reason 1 and retains the page and count.
+At Level 3 it uses reason 0 like `showpage` and advances the count.
+
+Use `currentpagedevice` to inspect the read-only configuration. On this
+virtual device an unknown key normally causes `configurationerror`.
+For example, `<< /Tray 2 /Policies << /Tray 1 >> >> setpagedevice`
+allows an unsupported tray request to be ignored. A supplied
+`PolicyReport` procedure receives the ignored keys and policy codes.
+The device cannot select physical trays or prompt an operator.
+
 For native inks, use one JVM renderer per
 colorant. The following produces an opaque grayscale image at 300 dpi.
 

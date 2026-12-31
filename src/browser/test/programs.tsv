@@ -184,3 +184,29 @@ stop.return	1,2,3	positive	{ 7 3 add } stopped not exch 10 eq and
 file.proc	2,3	positive	[(11 23 add) 0 () /SubFileDecode filter executeonly cvx] cvx exec 34 eq
 file.live	2,3	positive	/f (10 32 add) 0 () /SubFileDecode filter def /p { /p load 6 f cvx put 0 } def p 42 eq
 file.no-proc	2,3	negative	{ [(42) 0 () /SubFileDecode filter noaccess cvx] cvx exec } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+page.query	2,3	positive	currentpagedevice /p exch def p wcheck not 0 2 p /EndPage get exec not and 0 0 p /EndPage get exec and
+page.count	2,3	positive	<< /BeginPage { /n exch def } /EndPage { /reason exch def /before exch def false } >> setpagedevice showpage showpage n 2 eq before 1 eq and reason 0 eq and
+page.copy.second	2	positive	<< /BeginPage { /n exch def } /EndPage { /r exch def pop false } >> setpagedevice 5 setlinewidth copypage currentlinewidth 5 eq n 0 eq and r 1 eq and
+page.copy.third	3	positive	<< /BeginPage { /n exch def } /EndPage { /r exch def pop false } >> setpagedevice 5 setlinewidth copypage currentlinewidth 5 eq n 1 eq and r 0 eq and
+page.install	2,3	positive	/calls 0 def << /Install { /calls calls 1 add def 8 setlinewidth } /BeginPage { pop /width currentlinewidth def } >> setpagedevice << /NumCopies 2 >> setpagedevice calls 2 eq width 1 eq and
+page.reactivate	2,3	positive	<< /BeginPage { /n exch def } /EndPage { /r exch def pop false } >> setpagedevice showpage gsave << /NumCopies 3 >> setpagedevice grestore n 0 eq r 2 eq and
+page.null	2,3	positive	gsave nulldevice currentpagedevice dup length 0 eq exch wcheck not and grestore
+page.readonly	2,3	negative	{ currentpagedevice /NumCopies 1 put } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+page.type	2,3	negative	{ << /BeginPage 4 >> setpagedevice } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+page.recursive	2,3	negative	<< /EndPage { pop pop showpage false } >> setpagedevice { showpage } stopped { clear $error /errorname get /undefined eq } { false } ifelse
+page.result	2,3	negative	<< /EndPage { pop pop 9 } >> setpagedevice { showpage } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+page.policy	2,3	positive	<< /VirtualBin 2 /Policies << /VirtualBin 1 /PolicyReport { /VirtualBin get /action exch def } >> >> setpagedevice action 1 eq currentpagedevice /VirtualBin known not and
+page.refusal	2,3	negative	{ << /Bin 3 /Policies << /Bin 0 >> >> setpagedevice } stopped { clear $error /errorname get /configurationerror eq } { false } ifelse
+page.policy-limit	2	negative	{ << /Policies << /PageSize 7 >> >> setpagedevice } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
+page.install-flat	2,3	positive	<< /Install { 7 setflat } >> setpagedevice initgraphics currentflat 7 eq
+color.cmyk-gray	2,3	positive	1 0 0 .5 setcmykcolor currentgray .2 sub abs .00001 lt
+color.cie-clipping	2,3	positive	[/CIEBasedA << /WhitePoint [1 1 1] /RangeA [10 20] >>] setcolorspace currentcolor 10 eq 30 setcolor currentcolor 20 eq and
+color.cie-logical	2,3	positive	[/CIEBasedA << /WhitePoint [1 1 1] >>] setcolorspace .5 setcolor currentgray 0 eq currentrgbcolor 0 eq exch 0 eq and exch 0 eq and and
+color.indexed-cie	2,3	positive	[/Indexed [/CIEBasedA << /WhitePoint [1 1 1] /RangeA [-2 2] /DecodeA {2 add 4 div} >>] 1 {4 mul 2 sub}] setcolorspace 1 setcolor currentcolor 1 eq currentcolorspace 1 get 0 get /CIEBasedA eq and
+color.tint-cie	2,3	positive	[/Separation /Tone [/CIEBasedA << /WhitePoint [1 1 1] >>] {dup mul}] setcolorspace .75 setcolor currentcolor .75 eq
+color.indexed-spot	3	positive	[/Indexed [/Separation /Ink /DeviceGray {1 exch sub}] 1 <00FF>] setcolorspace 1 setcolor currentcolor 1 eq currentcolorspace 1 get 1 get /Ink eq and
+color.indexed-multi	3	positive	[/Indexed [/DeviceN [/Hot /Cool] /DeviceRGB {0}] 1 <FF0000FF>] setcolorspace 1 setcolor currentcolor 1 eq currentcolorspace 1 get 1 get length 2 eq and
+color.indexed-level	2	negative	{ [/Indexed [/Separation /Ink /DeviceGray {}] 1 <FF00>] setcolorspace } stopped { clear $error /errorname get /undefined eq } { false } ifelse
+color.indexed-short	2,3	negative	{ [/Indexed /DeviceRGB 1 <000000FF00>] setcolorspace } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
+page.detail	2,3	negative	{ << /NumCopies -2 >> setpagedevice } stopped { clear $error /errorinfo get aload pop -2 eq exch /NumCopies eq and $error /errorname get /rangecheck eq and } { false } ifelse
+page.policy-detail	2,3	negative	/bad << /PolicyNotFound 4 >> def { << /Policies bad >> setpagedevice } stopped { clear $error /errorinfo get aload pop bad eq exch /Policies eq and $error /errorname get /rangecheck eq and } { false } ifelse
