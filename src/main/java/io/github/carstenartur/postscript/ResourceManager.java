@@ -195,6 +195,25 @@ final class ResourceManager {
         if(directory!=null&&directory.containsKey(key))state.removeDictionary(directory,key);
     }
 
+    Dictionary defaultRendering(){
+        if(defaultRendering==null){
+            defaultRendering=new Dictionary();
+            defaultRendering.put("ColorRenderingType",1d);
+            var pass=state.builtInProcedure(5d,1d,Opcode.ROLL,Opcode.POP,Opcode.POP,Opcode.POP,Opcode.POP);
+            var transforms=new PsArray(new Object[]{pass,pass,pass});
+            var white=new PsArray(new Object[]{.95047,1d,1.08883});
+            for(var array:List.of(transforms,white)){
+                state.globalObjects.add(array);
+                state.makeReadonly(array);
+            }
+            defaultRendering.put("WhitePoint",white);
+            defaultRendering.put("TransformPQR",transforms);
+            defaultRendering.readOnly=true;
+            state.globalObjects.add(defaultRendering);
+        }
+        return defaultRendering;
+    }
+
     private Object find(String cat,Object key){
         var directory=resourceCategory(cat,key);
         if(directory!=null)return directory.get(key);
@@ -203,18 +222,10 @@ final class ResourceManager {
             case "Encoding" -> state.system.get(name);
             case "CMap" -> state.cmaps.cmapResource(name);
             case "Category" -> implementation(name);
-            case "ColorRendering" -> {
-                if(defaultRendering==null){
-                    defaultRendering=new Dictionary();
-                    defaultRendering.put("ColorRenderingType",1d);
-                    defaultRendering.readOnly=true;
-                    state.globalObjects.add(defaultRendering);
-                }
-                yield defaultRendering;
-            }
+            case "ColorRendering" -> defaultRendering();
             case "ProcSet" -> switch(name){
                 case "Trapping" -> state.trappingProcedures();
-                case "ColorRendering" -> state.colorRenderingProcedures();
+                case "ColorRendering" -> state.colors.colorRenderingProcedures();
                 case "BitmapFontInit" -> state.cmaps.bitmapProcSet();
                 case "FontSetInit" -> state.cmaps.fontSetProcSet();
                 case "CIDInit" -> state.cmaps.cidProcSet();

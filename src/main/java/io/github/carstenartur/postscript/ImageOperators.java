@@ -1,5 +1,6 @@
 package io.github.carstenartur.postscript;
 
+import io.github.carstenartur.postscript.ColorOperators.ColorDefinition;
 import java.util.*;
 import io.github.carstenartur.postscript.Interpreter.State;
 import static io.github.carstenartur.postscript.Interpreter.State.*;
@@ -148,13 +149,13 @@ final class ImageOperators {
         var inputs=new ArrayList<java.util.function.IntSupplier>();
         for(var input:planes(sources,depth))inputs.add(input::next);
         var decoder=new ColorImageDecoder(outer.limit,outer.maxImagePixels,outer.maxImageSamples,outer.cmykTransform,state::tick);
-        var previous=state.imageFunctions;
-        state.imageFunctions=custom!=null&&custom.usesCie()?new IdentityHashMap<>():null;
+        var previous=state.colors.imageFunctions;
+        state.colors.imageFunctions=custom!=null&&custom.usesCie()?new IdentityHashMap<>():null;
         try{
             var raster=decoder.decode(components,alternate,key,alpha,width,height,bits,m,state.graphics.matrix(),inputs,multiple,
-                    decode,custom==null?null:values->state.customAlternate(custom,values),interpolate);
+                    decode,custom==null?null:values->state.colors.customAlternate(custom,values),interpolate);
             if(raster!=null&&!state.graphics.colors().noInk)state.graphics.image(raster);
-        }finally{state.imageFunctions=previous;}
+        }finally{state.colors.imageFunctions=previous;}
     }
     private void colorImage(int depth){
         int components=integer(state.pop());boolean multiple=bool(state.pop());
@@ -370,8 +371,8 @@ final class ImageOperators {
 
     void execute(Opcode opcode,int depth){
         switch(opcode){
-            case IMAGE -> {state.textOperators.checkGlyphPaint();rasterImage(RasterImage.Format.GRAY8,depth);}
-            case COLORIMAGE -> {state.textOperators.checkGlyphPaint();colorImage(depth);}
+            case IMAGE -> {state.colors.checkColorChange();rasterImage(RasterImage.Format.GRAY8,depth);}
+            case COLORIMAGE -> {state.colors.checkColorChange();colorImage(depth);}
             case IMAGEMASK -> rasterImage(RasterImage.Format.MASK8,depth);
             default -> throw new AssertionError(opcode);
         }
