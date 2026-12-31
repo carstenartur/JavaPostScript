@@ -62,7 +62,7 @@ def audit():
             raise SystemExit(f"Duplicate or invalid level assignment: {scope} {name} {level}")
         if binding == "gap" and scope.startswith("ProcSet."):
             status = "gap"
-        elif binding == "procedure" and scope == "ProcSet.ColorRendering":
+        elif binding == "procedure" and scope in {"ProcSet.ColorRendering", "ProcSet.FontSetInit"}:
             status = "procedure"
         elif binding == "dictionary" and name in DICTIONARIES:
             status = "dictionary"

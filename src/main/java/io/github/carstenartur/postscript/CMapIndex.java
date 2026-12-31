@@ -6,10 +6,15 @@ import java.util.List;
 
 /** Immutable lookup tables built once when composing a CID font. */
 final class CMapIndex {
-    // A name selects a single glyph directly. A code is the first byte in a
-    // consecutive run of selectors interpreted through a base font's Encoding.
-    record Base(int code,Interpreter.Name name) {
-        Base offset(long delta){return delta==0?this:new Base(Math.toIntExact(code+delta),null);}
+    // Preserve leading zero bytes when a selector is itself a composite code.
+    record Base(long code,int width,Interpreter.Name name) {
+        Base(Interpreter.Name name){this(-1,0,name);}
+        Base offset(long delta){return delta==0?this:new Base(code+delta,width,null);}
+        String bytes(){
+            char[] bytes=new char[width];
+            for(int i=0;i<width;i++)bytes[width-1-i]=(char)((code>>>(8*i))&255);
+            return new String(bytes);
+        }
     }
     record Range(int length,long first,long last,int cid,int font,boolean notdef,Base base) {
         Range(int length,long first,long last,int cid,int font,boolean notdef){
@@ -66,7 +71,20 @@ final class CMapIndex {
 
     private record Width(Table space,Table normal,Table fallback) {}
     private final Width[] widths=new Width[4];
+    private final List<Range> spaces;
+    List<Range> spaces(){return spaces;}
+    boolean covers(int width,long first,long last,Runnable tick){
+        Width w=widths[width-1];
+        if(w==null)return false;
+        while(first<=last){
+            var range=w.space.find(first,tick);
+            if(range==null)return false;
+            first=range.last()+1;
+        }
+        return true;
+    }
     CMapIndex(List<Range> spaces,List<Range> mappings,Runnable tick){
+        this.spaces=List.copyOf(spaces);
         for(int n=1;n<=4;n++){
             var bounds=new ArrayList<Range>();
             var normal=new ArrayList<Range>();

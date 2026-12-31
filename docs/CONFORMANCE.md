@@ -15,9 +15,9 @@ The [external checks](../integration/eps/README.md) exercise public documents.
 The [WasmTex comparison](../benchmarks/eps-interop/README.md) uses the binary
 package as an external comparator only.
 
-The [implementation inventory](conformance.tsv) matches all 366 names in
+The [implementation inventory](conformance.tsv) matches all 376 names in
 the interpreter registry, including constants and delimiters. It records
-247 as `partial` and 119 as `implemented-unverified`. Neither status
+257 as `partial` and 119 as `implemented-unverified`. Neither status
 certifies full operator semantics. The inventory also supports `missing`
 and `verified` entries.
 Verification requires documented specification semantics, operand variants,
@@ -47,17 +47,17 @@ streaming jobs after initializing UserObjects. The audit separately tracks
 five Level 2 aliases, eexec and five other registrations without a level assignment.
 Passing lookup alone gives no percentage of language conformance.
 
-Table A.1 adds 33 bindings in procedure sets. The JVM test looks up each
-available executable in its own dictionary. The same spelling can identify
+Table A.1 adds 33 bindings in procedure sets. The JVM test resolves all 33
+executables in their own dictionaries. The same spelling can identify
 different procedures, in particular StartData.
 
 | Procedure set | Available names | Known gaps |
 | --- | ---: | --- |
-| CIDInit | 19 of 23 | Rearranged fonts and per-descendant use matrices |
+| CIDInit | 23 of 23 | Nested destinations restricted to CMap composites |
 | ColorRendering | 3 of 3 | Device-specific selection and color conversion remain limited |
-| BitmapFontInit | 0 of 3 | Type 4 CIDFont bitmap cache management |
-| FontSetInit | 0 of 1 | Loading a font set through StartData |
-| Trapping | 0 of 3 | Trap parameters and zones |
+| BitmapFontInit | 3 of 3 | One-bit masks with integer extents and bounded job-local cache |
+| FontSetInit | 1 of 1 | Binary CFF1 font sets with named Type 2 glyphs |
+| Trapping | 3 of 3 | Output devices do not generate trap marks |
 
 ### Behavior covered by the new tests
 
@@ -67,16 +67,31 @@ different procedures, in particular StartData.
   Malformed string literals signal syntaxerror. The token and conversion
   operators distinguish these errors from hard host limits. A real initial
   value or increment produces real loop indices. Repeat requires an integer.
-- **Filters** (§3.13). NullEncode, ASCIIHexEncode, ASCII85Encode and
-  RunLengthEncode stream to writable strings and intervals, procedures,
-  chained filters and authorized files. Tests cover record boundaries,
-  short packets, termination, flushing, CloseTarget and errors. Supported
-  decoders can consume procedure-returned strings. Direct CCITT procedure
-  inputs, DCTEncode, CCITTFaxEncode, FlateEncode and LZWEncode are outside
-  this implementation. Allocation follows the retained source or target,
-  the SubFileDecode end marker and any retained DCT dictionary, independent
-  of the current allocation mode. A callback cannot restore past its
-  active filter.
+- **Composite fonts** (§5.11 and Adobe Technical Note 5014). Rearranged
+  fonts map code ranges to other fonts. Each descendant can have its own
+  transformation. A nested FMapType 9 destination accepts one to four bytes
+  with a depth limit of 16. BitmapFontInit adds and removes one-bit CIDFont
+  type 4 glyphs with horizontal or vertical metrics. Each cache entry costs
+  128 logical bytes plus its row-padded bitmap. Existing pages retain their
+  masks when the job removes glyphs.
+- **Font sets** (§5.8.1 and Adobe Technical Notes 5176 and 5177).
+  FontSetInit StartData reads a binary CFF1 stream with up to 16 faces and
+  65,535 glyphs in total. Tests check widths, outlines, re-encoding, lookup
+  and restore. CID-keyed and synthetic font sets, Expert encodings, stroked
+  outlines, Chameleon and the virtual font set file system remain outside
+  this path. The CIDInit procedure of the same name reads CIDFont data.
+- **Trapping** (§6.3). Programs can query and change trap parameters and
+  submit a zone. The interpreter consumes the path. Output devices expose
+  no TrappingType 1001 implementation and produce no additional marks.
+- **Filters** (§3.13). Writable strings, procedures, chained filters and
+  authorized files can receive NullEncode, ASCIIHexEncode, ASCII85Encode,
+  RunLengthEncode, LZWEncode, FlateEncode, CCITTFaxEncode and DCTEncode.
+  Tests cover packet boundaries, termination, flushing, CloseTarget and
+  errors. A callback cannot restore past its active filter. See the
+  [filter options and limits](USER_GUIDE.md#bounded-file-input-and-image-decoding).
+  The LZW decoder accepts 3–8 bit units and either code bit order at Level 3.
+  The encoder uses 8-bit units and high bits first. Level 2 excludes PNG
+  prediction and Flate. Complete predictor rows are required on close.
 - **Paths** (§§4.4, 4.6, 8.2). Pathbbox projects the device rectangle back
   into user space and returns four reals. A final unused moveto is omitted
   when the path already contains a drawn segment. Setbbox constrains

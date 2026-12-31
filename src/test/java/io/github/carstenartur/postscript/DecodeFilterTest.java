@@ -36,6 +36,21 @@ class DecodeFilterTest {
     @Test void lzwSpecialCodeAndClear(){
         assertEquals("ABABCCC",decode("<"+pack(256,65,66,258,256,67,258,257)+">","LZWDecode"));
     }
+    @Test void lzwUnitLengthsBitOrdersAndTableReset(){
+        // CLEAR, 1, 2, first dictionary code (1 2), CLEAR, max, next code (max max), EOD.
+        var high=List.of("812a87a9","8045283e51","8010a281f8a1","800414280fe141","80010282807f8281","800040502803fe0501");
+        var low=List.of("18a2789a","3008099f8c","602088e02786","c0804008fc0983","80010282807f8281","0003081008f09fc080");
+        for(int size=3;size<=8;size++){
+            int max=(1<<size)-1;
+            var expected=new String(new int[]{1,2,1,2,max,max,max},0,7);
+            for(boolean little:List.of(false,true)){
+                var bits=(little?low:high).get(size-3);
+                assertEquals(expected,decode("<"+bits+"> << /UnitLength "+size+" /LowBitFirst "+little+" >>","LZWDecode"));
+            }
+        }
+        for(var invalid:List.of("/UnitLength 2","/UnitLength 9","/UnitLength 4 /Predictor 2","/LowBitFirst 0"))
+            assertThrows(IllegalArgumentException.class,()->decode("<812a87a9> << "+invalid+" >>","LZWDecode"));
+    }
     @Test void invalidData(){
         assertThrows(IllegalArgumentException.class,()->decode("(G>)","ASCIIHexDecode"));
         assertThrows(IllegalArgumentException.class,()->decode("(!~>)","ASCII85Decode"));
