@@ -757,6 +757,8 @@ public final class Interpreter {
         final PageOperators pages=new PageOperators(this,Interpreter.this);
         final ComparisonOperators comparisons=new ComparisonOperators(this);
         final ExecutionOperators executionOperators=new ExecutionOperators(this);
+        final PathOperators paths=new PathOperators(this,languageLevel);
+        final FormOperator forms=new FormOperator(this);
         final VmOperators vmOperators=new VmOperators(this,Interpreter.this);
         final UserPathOperators userPaths=new UserPathOperators(this,Interpreter.this);
         final GraphicsStateOperators snapshots=new GraphicsStateOperators(this,Interpreter.this);
@@ -1597,6 +1599,15 @@ public final class Interpreter {
         }
         void putDictionary(Dictionary target,Object key,Object value){
             writable(target);
+            storeEntry(target,key,value);
+        }
+        // PLRM §8.2 permits this one addition even to a read-only form.
+        void initializeForm(Dictionary form){
+            if(form.get("Implementation")!=NullValue.INSTANCE)
+                storeEntry(form,"Implementation",NullValue.INSTANCE);
+            makeReadonly(form);
+        }
+        private void storeEntry(Dictionary target,Object key,Object value){
             checkEntry(target,key,value);
             if(target.size()>=target.declaredCapacity&&!target.containsKey(key)){
                 if(target.fixedCapacity)throw error("dictfull");
@@ -1901,7 +1912,6 @@ public final class Interpreter {
             if(languageLevel==LanguageLevel.COMPATIBILITY){push(x);push(y);}
             else{stack.pushReal(x);stack.pushReal(y);}
         }
-        void pushPoint(GraphicsModel.Matrix transform,GraphicsModel.Point p){pushCoordinates(transform.apply(p.x(),p.y()));}
         FontMetricsProvider.Glyph embeddedGlyph(int glyph,boolean outline){
             if(!(fontManager.currentFont.get("sfnts") instanceof List<?> sfnts))throw error("invalidfont");
             int faceIndex=fontManager.currentFont.containsKey("FontIndex")?integer(fontManager.currentFont.get("FontIndex")):0;
@@ -1972,14 +1982,6 @@ public final class Interpreter {
                 if(graphics.patternSpace())patterns.paintPattern(segments,paint,depth);
                 else graphics.rectPaint(segments,paint);
             }finally{if(pen!=null)graphics.setMatrix(original);}
-        }
-        void executeForm(Dictionary form,int depth){
-            if(integer(form.get("FormType"))!=1)throw error("rangecheck: form type");
-            var box=numberArray(form.get("BBox"),4);if(box[2]<box[0]||box[3]<box[1])throw error("rangecheck");
-            var m=matrix(form.get("Matrix"));var saved=graphics.checkpoint();var font=fontManager.selection();var fonts=new ArrayList<>(fontManager.savedFonts);
-            boolean previous=patterns.paintingPattern;
-            try{graphics.concat(m);graphics.rectClip(new double[]{box[0],box[1],box[2]-box[0],box[3]-box[1]});graphics.clear();patterns.paintingPattern=true;push(form);runProcedure(procedure(form.get("PaintProc")),depth+1);}
-            finally{patterns.paintingPattern=previous;graphics.restoreCheckpoint(saved);fontManager.restoreSelection(font,fonts);}
         }
         List<Double> boxed(double[] values){var result=new ArrayList<Double>(values.length);for(double v:values)result.add(v);return List.copyOf(result);}
         CalculatorFunction.Block calculatorBlock(Procedure procedure,int depth,int[] count){
@@ -2096,7 +2098,7 @@ public final class Interpreter {
                         STORE, LOAD, DICT_OPEN, DICT_CLOSE, ARRAY_CLOSE -> lookupOperator(opcode);
                 case STRING, ARRAY, ALOAD, ASTORE, LENGTH, MAXLENGTH, SEARCH, ANCHORSEARCH, GETINTERVAL,
                         PUTINTERVAL, GET, PUT -> compositeOperator(opcode);
-                case EXECFORM -> {Object value=pop();if(!(value instanceof Dictionary d))throw error("typecheck");executeForm(d,depth);}
+                case EXECFORM -> forms.execute(depth);
                 case SAVE, RESTORE, SETGLOBAL, SETSHARED, CURRENTGLOBAL, CURRENTSHARED,
                         SCHECK, GCHECK, SETVMTHRESHOLD, VMRECLAIM, VMSTATUS -> vmOperators.execute(opcode,depth);
                 case GSTATE, CURRENTGSTATE, SETGSTATE, CLIPSAVE, CLIPRESTORE, NULLDEVICE,
@@ -2107,10 +2109,10 @@ public final class Interpreter {
                         INFILL, INEOFILL, INSTROKE, INUFILL, INUEOFILL, INUSTROKE, UCACHESTATUS, SETUCACHEPARAMS -> userPaths.execute(opcode,depth);
                 case NEWPATH, PATHFORALL, FLATTENPATH, REVERSEPATH, SETFLAT, CURRENTFLAT, PATHBBOX,
                         CURRENTPOINT, RMOVETO, RLINETO, RCURVETO, MOVETO, LINETO, CURVETO, ARC, ARCN, ARCT,
-                        ARCTO, CLOSEPATH -> pathOperator(opcode,depth);
+                        ARCTO, CLOSEPATH, STROKEPATH -> paths.execute(opcode,depth);
                 case SHOWPAGE, COPYPAGE, ERASEPAGE, CURRENTPAGEDEVICE,
                         SETPAGEDEVICE -> pages.execute(opcode,depth);
-                case STROKE, STROKEPATH, FILL, IMAGE, COLORIMAGE, IMAGEMASK,
+                case STROKE, FILL, IMAGE, COLORIMAGE, IMAGEMASK,
                         RECTFILL, RECTSTROKE, EOFILL -> paintOperator(opcode,depth);
                 case CURRENTLINEWIDTH, CURRENTMITERLIMIT, CURRENTLINECAP, CURRENTLINEJOIN,
                         SETLINECAP, SETDASH, CURRENTDASH, SETLINEJOIN, SETMITERLIMIT, SETLINEWIDTH -> lineOperator(opcode);
@@ -2764,62 +2766,9 @@ public final class Interpreter {
                 default -> throw new AssertionError(opcode);
             }
         }
-        private void pathOperator(Opcode opcode,int depth){
-            switch(opcode){
-                case NEWPATH -> graphics.clear();
-                case PATHFORALL -> {
-                    var close=procedure(pop());var curve=procedure(pop());var line=procedure(pop());var move=procedure(pop());
-                    if(noAccessObjects.contains(move)||noAccessObjects.contains(line)
-                            ||noAccessObjects.contains(curve)||noAccessObjects.contains(close))throw error("invalidaccess");
-                    graphics.checkPathAccess();
-                    var path=graphics.normalizedPath();
-                    if(path.isEmpty())return;
-                    var inverse=graphics.inverseMatrix();
-                    looping(()->{for(var segment:path){
-                        tick();
-                        switch(segment){
-                            case GraphicsModel.Move m->{pushPoint(inverse,m.point());runProcedure(move,depth+1);}
-                            case GraphicsModel.Line l->{pushPoint(inverse,l.point());runProcedure(line,depth+1);}
-                            case GraphicsModel.Curve c->{pushPoint(inverse,c.first());pushPoint(inverse,c.second());pushPoint(inverse,c.end());runProcedure(curve,depth+1);}
-                            case GraphicsModel.Close ignored->runProcedure(close,depth+1);
-                        }
-                    }});
-                }
-                case FLATTENPATH -> graphics.flattenPath();
-                case REVERSEPATH -> graphics.reversePath();
-                case SETFLAT -> graphics.flatness(stack.popNumber());
-                case CURRENTFLAT -> stack.pushReal(graphics.flatness());
-                case PATHBBOX -> {for(double coordinate:graphics.pathBounds()) stack.pushReal(coordinate);}
-                case CURRENTPOINT -> pushCoordinates(graphics.currentPoint());
-                case RMOVETO -> {double y=stack.popNumber(),x=stack.popNumber();graphics.relativeMove(x,y);}
-                case RLINETO -> {double y=stack.popNumber(),x=stack.popNumber();graphics.relativeLine(x,y);}
-                case MOVETO -> { double y=stack.popNumber(),x=stack.popNumber(); graphics.move(x,y); }
-                case LINETO -> { double y=stack.popNumber(),x=stack.popNumber(); graphics.line(x,y); }
-                case CURVETO,RCURVETO -> {
-                    double y3=stack.popNumber(),x3=stack.popNumber(),y2=stack.popNumber(),x2=stack.popNumber(),y1=stack.popNumber(),x1=stack.popNumber();
-                    if(opcode==Opcode.RCURVETO)graphics.relativeCurve(x1,y1,x2,y2,x3,y3);
-                    else graphics.curve(x1,y1,x2,y2,x3,y3);
-                }
-                case ARC,ARCN -> {
-                    double to=stack.popNumber(),from=stack.popNumber(),radius=stack.popNumber(),y=stack.popNumber(),x=stack.popNumber();
-                    graphics.arc(x,y,radius,from,to,opcode==Opcode.ARCN,remaining);
-                }
-                case ARCT, ARCTO -> {
-                    double radius=stack.popNumber(),y2=stack.popNumber(),x2=stack.popNumber(),y1=stack.popNumber(),x1=stack.popNumber();
-                    var tangents=graphics.tangentArc(x1,y1,x2,y2,radius);
-                    if(opcode==Opcode.ARCTO)for(double value:tangents){
-                        if(languageLevel==LanguageLevel.COMPATIBILITY)push(value);
-                        else stack.pushReal(value);
-                    }
-                }
-                case CLOSEPATH -> graphics.close();
-                default -> throw new AssertionError(opcode);
-            }
-        }
         private void paintOperator(Opcode opcode,int depth){
             switch(opcode){
                 case STROKE -> paintCurrent(GraphicsModel.Paint.STROKE,depth);
-                case STROKEPATH -> graphics.replacePath(userPaths.strokeOutline(graphics.currentPath()));
                 case FILL -> paintCurrent(GraphicsModel.Paint.FILL,depth);
                 case IMAGE,COLORIMAGE,IMAGEMASK -> images.execute(opcode,depth);
                 case RECTFILL -> paintRectangles(GraphicsModel.Paint.FILL,depth);

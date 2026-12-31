@@ -89,7 +89,7 @@ fill	verified
 filter	verified
 findfont	verified
 findresource	verified
-flattenpath	partial
+flattenpath	verified
 floor	verified
 flush	verified
 flushfile	verified
@@ -164,7 +164,7 @@ resetfile	verified
 resourceforall	verified
 resourcestatus	verified
 restore	verified
-reversepath	partial
+reversepath	verified
 rlineto	verified
 rmoveto	verified
 roll	verified
@@ -208,7 +208,7 @@ store	verified
 string	verified
 stringwidth	verified
 stroke	verified
-strokepath	partial
+strokepath	verified
 sub	verified
 systemdict	verified
 token	verified
@@ -272,7 +272,7 @@ currentundercolorremoval	verified
 currentuserparams	verified
 defineuserobject	verified
 deletefile	verified
-execform	partial
+execform	verified
 execuserobject	verified
 filenameforall	verified
 findencoding	verified

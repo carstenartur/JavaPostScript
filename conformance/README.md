@@ -67,9 +67,10 @@ execution continue to apply in every mode.
 | [File and stream operators](file-operators.md) | 24 | 66 |
 | [Page output and device settings](page-devices.md) | 5 | 13 |
 | [Execution stack, binding and object comparisons](execution-objects.md) | 5 | 15 |
-| Total | 344 | 865 |
+| [Path conversion and form execution](path-forms.md) | 4 | 11 |
+| Total | 348 | 876 |
 
-The reviews cover 865 of 1,104 matrix rows within the documented host
+The reviews cover 876 of 1,104 matrix rows within the documented host
 limits. A feature group can remain open even after review of individual
 operators. Row counts do not measure the fraction of the language implemented.
 
@@ -95,9 +96,9 @@ Use a hex string for arbitrary bytes. No external fonts or files are needed.
 
 | LanguageLevel | Positive | Expected error | Graphics | Total runs per engine |
 | --- | ---: | ---: | ---: | ---: |
-| 1 | 884 | 782 | 44 | 1,710 |
-| 2 | 1,511 | 1,193 | 92 | 2,796 |
-| 3 | 1,578 | 1,250 | 115 | 2,943 |
+| 1 | 899 | 782 | 47 | 1,728 |
+| 2 | 1,532 | 1,201 | 96 | 2,829 |
+| 3 | 1,599 | 1,258 | 119 | 2,976 |
 
 A predicate must leave exactly one
 Boolean true. A negative case uses stopped and checks the expected error name.
@@ -141,7 +142,7 @@ local Ghostscript process with no display. It prints a TSV report and keeps
 differences visible. Use a trusted checkout. The command needs an installed
 `gs` and is independent of the product and its dependencies.
 
-Ghostscript 10.05.1 matched 2,689 of 2,828 Level 3 predicates. The 139
+Ghostscript 10.05.1 matched 2,716 of 2,857 Level 3 predicates. The 141
 differences fall into these groups.
 
 | Cases | What differs |
@@ -150,6 +151,7 @@ differences fall into these groups.
 | 3 | Source lifetime in reusable streams (see [filter construction](stream-filters.md)) |
 | 3 | Image source access, nonstandard component depth and unequal procedure buffers (see [image operators](image-operators.md)) |
 | 6 | Device color queries, color space access and tint, black generation and undercolor removal (see [color transformations](color-transformations.md)) |
+| 2 | Unsupported FormType and numeric PaintProc (see [forms](path-forms.md)) |
 | 1 | Nested procedure write access after restore (see [execution](execution-objects.md)) |
 | 8 | Page snapshot, policy, unsupported settings and parameter validation (see [page devices](page-devices.md)) |
 | 3 | Virtual mount, input flush and cyclic output (see [file operations](file-operators.md)) |
