@@ -70,9 +70,10 @@ execution continue to apply in every mode.
 | [Path conversion and form execution](path-forms.md) | 4 | 11 |
 | [System identity and clocks](system-identity.md) | 8 | 19 |
 | [Diagnostic output and prompt](diagnostic-output.md) | 6 | 18 |
-| Total | 362 | 913 |
+| [Standalone jobs and virtual executive](job-control.md) | 4 | 11 |
+| Total | 366 | 924 |
 
-The reviews cover 913 of 1,104 matrix rows within the documented host
+The reviews cover 924 of 1,104 matrix rows within the documented host
 limits. A feature group can remain open even after review of individual
 operators. Row counts do not measure the fraction of the language implemented.
 
@@ -98,9 +99,9 @@ Use a hex string for arbitrary bytes. No external fonts or files are needed.
 
 | LanguageLevel | Positive | Expected error | Graphics | Total runs per engine |
 | --- | ---: | ---: | ---: | ---: |
-| 1 | 930 | 786 | 47 | 1,763 |
-| 2 | 1,577 | 1,205 | 96 | 2,878 |
-| 3 | 1,644 | 1,262 | 119 | 3,025 |
+| 1 | 938 | 786 | 50 | 1,774 |
+| 2 | 1,588 | 1,210 | 99 | 2,897 |
+| 3 | 1,655 | 1,267 | 122 | 3,044 |
 
 A predicate must leave exactly one
 Boolean true. A negative case uses stopped and checks the expected error name.
@@ -144,7 +145,7 @@ local Ghostscript process with no display. It prints a TSV report and keeps
 differences visible. Use a trusted checkout. The command needs an installed
 `gs` and is independent of the product and its dependencies.
 
-Ghostscript 10.05.1 matched 2,763 of 2,906 Level 3 predicates. The 143
+Ghostscript 10.05.1 matched 2,773 of 2,922 Level 3 predicates. The 149
 differences fall into these groups.
 
 | Cases | What differs |
@@ -153,6 +154,7 @@ differences fall into these groups.
 | 3 | Source lifetime in reusable streams (see [filter construction](stream-filters.md)) |
 | 3 | Image source access, nonstandard component depth and unequal procedure buffers (see [image operators](image-operators.md)) |
 | 6 | Device color queries, color space access and tint, black generation and undercolor removal (see [color transformations](color-transformations.md)) |
+| 6 | Standalone startjob checks and start dispatch (see [jobs](job-control.md)) |
 | 1 | Redefinition of == after bind (see [diagnostic output](diagnostic-output.md)) |
 | 1 | Host-specific process color count (see [system identity](system-identity.md)) |
 | 2 | Unsupported FormType and numeric PaintProc (see [forms](path-forms.md)) |

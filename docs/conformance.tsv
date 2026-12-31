@@ -291,7 +291,7 @@ maxlength	verified
 nulldevice	verified
 printobject	verified
 product	verified
-quit	partial
+quit	verified
 realtime	verified
 renamefile	verified
 revision	verified
@@ -319,7 +319,7 @@ settransfer	verified
 setundercolorremoval	verified
 setuserparams	verified
 setvmthreshold	verified
-startjob	partial
+startjob	verified
 uappend	verified
 ucache	verified
 ueofill	verified
@@ -373,5 +373,5 @@ stack	verified
 pstack	verified
 echo	verified
 prompt	verified
-executive	partial
-start	partial
+executive	verified
+start	verified

@@ -18,6 +18,6 @@ in the virtual output store.
   to a system terminal.
 - Prompt writes and flushes PS> in explicit levels. Compatibility mode
   retains its stack count and primitive bindings. The virtual executive
-  prompts once per input stream and honors an overridden prompt. Echo
+  [prompts per statement](job-control.md) in explicit profiles and honors an overridden prompt. Echo
   applies to executive input only. Interactive line editing and terminal
   scheduling are outside this review.

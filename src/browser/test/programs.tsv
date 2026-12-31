@@ -2942,3 +2942,19 @@ fileops.diagnostic.echo.underflow	1,2,3	negative	{  echo } stopped { clear $erro
 fileops.diagnostic.prompt.procedure	1,2,3	positive	/prompt load dup type dup /arraytype eq exch /packedarraytype eq or exch xcheck and
 fileops.diagnostic.prompt.preserve	1,2,3	positive	42 prompt (\n) print 42 eq
 fileops.diagnostic.prompt.late	1,2,3	positive	/p {prompt} bind def /prompt {true} def p
+jobctl.startjob.integer	2,3	positive	77 false 10379 startjob not exch 77 eq and
+jobctl.startjob.string	2,3	positive	true (JpsProbe) startjob not
+jobctl.startjob.nested	2,3	positive	save true 42 startjob not exch restore
+jobctl.startjob.type	2,3	negative	{ true false startjob } stopped { clear $error /errorname get /typecheck eq $error /command get /startjob load eq and } { false } ifelse
+jobctl.startjob.real	2,3	negative	{ true 1.5 startjob } stopped { clear $error /errorname get /typecheck eq $error /command get /startjob load eq and } { false } ifelse
+jobctl.startjob.flag	2,3	negative	{ 0 42 startjob } stopped { clear $error /errorname get /typecheck eq $error /command get /startjob load eq and } { false } ifelse
+jobctl.startjob.access	2,3	negative	{ false (private) noaccess startjob } stopped { clear $error /errorname get /invalidaccess eq $error /command get /startjob load eq and } { false } ifelse
+jobctl.startjob.short	2,3	negative	{ false startjob } stopped { clear $error /errorname get /stackunderflow eq $error /command get /startjob load eq and } { false } ifelse
+jobctl.start.procedure	1,2,3	positive	/start load xcheck
+jobctl.start.override	1,2,3	positive	/executive {42} def start 42 eq
+jobctl.start.late	1,2,3	positive	/p {start} bind def /start {true} def p
+jobctl.executive.visible	1,2,3	positive	systemdict /executive known
+jobctl.executive.call	1,2,3	positive	/executive {1 add} def 41 start 42 eq
+jobctl.executive.scope	1,2,3	positive	1 dict begin /executive {true} def start end
+jobctl.quit.visible	1,2,3	positive	/quit load xcheck
+jobctl.quit.conditional	1,2,3	positive	false {quit} if true

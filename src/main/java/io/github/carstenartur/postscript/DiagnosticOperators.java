@@ -100,7 +100,7 @@ final class DiagnosticOperators {
 
     void execute(Opcode opcode){
         switch(opcode){
-            case ECHO -> state.streams.echo=bool(state.pop());
+            case ECHO -> state.jobs.echo=bool(state.pop());
             case PROMPT -> {
                 int n=state.stack.size();
                 text(level==LanguageLevel.COMPATIBILITY&&n!=0?"PS<"+n+">":"PS>");
