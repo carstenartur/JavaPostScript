@@ -47,9 +47,10 @@ execution continue to apply in every mode.
 | [Text measurement and positioning](text-positioning.md) | 8 | 21 |
 | [Kerning and character mapping callbacks](text-callbacks.md) | 2 | 5 |
 | [Font derivation and selection](font-derivation.md) | 3 | 8 |
-| Total | 181 | 523 |
+| [Font registration and lookup](font-registration.md) | 2 | 6 |
+| Total | 183 | 529 |
 
-The reviews cover 523 of 1,104 matrix rows within the documented host
+The reviews cover 529 of 1,104 matrix rows within the documented host
 limits. A feature group can remain open even after review of individual
 operators. Row counts do not measure the fraction of the language implemented.
 
@@ -75,9 +76,9 @@ Use a hex string for arbitrary bytes. No external fonts or files are needed.
 
 | LanguageLevel | Positive | Expected error | Graphics | Total runs per engine |
 | --- | ---: | ---: | ---: | ---: |
-| 1 | 740 | 681 | 36 | 1,457 |
-| 2 | 1,035 | 872 | 57 | 1,964 |
-| 3 | 1,053 | 879 | 63 | 1,995 |
+| 1 | 757 | 698 | 36 | 1,491 |
+| 2 | 1,061 | 888 | 57 | 2,006 |
+| 3 | 1,079 | 895 | 63 | 2,037 |
 
 A predicate must leave exactly one
 Boolean true. A negative case uses stopped and checks the expected error name.
@@ -121,11 +122,12 @@ local Ghostscript process with no display. It prints a TSV report and keeps
 differences visible. Use a trusted checkout. The command needs an installed
 `gs` and is independent of the product and its dependencies.
 
-Ghostscript 10.05.1 matched 1,896 of 1,932 Level 3 predicates. The 36
+Ghostscript 10.05.1 matched 1,936 of 1,974 Level 3 predicates. The 38
 differences fall into these groups.
 
 | Cases | What differs |
 | ---: | --- |
+| 2 | Missing FontBBox and read-only input for definefont (see [font registration](font-registration.md)) |
 | 1 | Calling a redefined findfont for an already registered selectfont key (see [font derivation](font-derivation.md)) |
 | 1 | Error name for an inaccessible procedure passed to cshow (see the [callback review](text-callbacks.md)) |
 | 1 | Sign extension on a negative right shift (see the [bitshift review](operand-logic.md)) |

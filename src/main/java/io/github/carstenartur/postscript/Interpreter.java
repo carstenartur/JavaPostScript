@@ -1993,9 +1993,144 @@ public final class Interpreter {
         }
         // PLRM §8.2, definefont. A dictionary copy inherits entries but
         // does not inherit the registration of its source.
-        private void installFontId(Dictionary font){
-            if(languageLevel==LanguageLevel.COMPATIBILITY)return;
+        private void defineFont(){
+            Object value=pop(),key=pop();
+            if(!(value instanceof Dictionary font))throw error("typecheck");
+            Object name=lookupKey(key);
+            boolean explicit=languageLevel!=LanguageLevel.COMPATIBILITY;
+            boolean shared=explicit?globalAllocation:globalObject(font);
+            if(shared)checkEntry(globalFonts,name,font);
+            if(explicit)prepareFont(font);
+            else if(!font.containsKey("FontType")||!font.containsKey("FontMatrix"))throw error("invalidfont");
+            registerFont(name,font,shared);
+            clearNativeFonts();
+            makeReadonly(font);
+            push(font);
+        }
+        private void prepareFont(Dictionary font){
             readable(font);
+            if(!font.registeredFont)validateFont(font);
+            installFontId(font);
+            if(Double.valueOf(4).equals(font.get("CIDFontType")))defineBitmapFont(font);
+        }
+        private void registerFont(Object name,Dictionary font,boolean shared){
+            if(shared){
+                // PLRM §8.2, defineresource. A new global definition supersedes
+                // the local binding. Its removal is itself subject to VM undo.
+                if(languageLevel!=LanguageLevel.COMPATIBILITY&&fonts.containsKey(name))
+                    mutations.remove(fonts,name);
+                globalFonts.put(name,font);
+            }else mutations.put(fonts,name,font);
+        }
+        private static int fontInteger(Object value){
+            if(!(value instanceof Double n)||!PsNumbers.integerRange(n))throw error("invalidfont");
+            return n.intValue();
+        }
+        private void fontVector(Object value,int size){
+            if(!(value instanceof List<?>||value instanceof Procedure))throw error("invalidfont");
+            readable(value);
+            var items=arrayItems(value);
+            if(items.size()!=size)throw error("invalidfont");
+            for(Object item:items)if(!PsNumbers.numeric(item))throw error("invalidfont");
+        }
+        private void validateFont(Dictionary font){
+            int level=languageLevel.number();
+            int required=fontInteger(font.getOrDefault("LanguageLevel",1d));
+            int mode=fontInteger(font.getOrDefault("WMode",0d));
+            if(required<1||required>level||mode<0||mode>1)throw error("invalidfont");
+            if(font.containsKey("CIDFontType")){
+                registerCidFont(font,level);
+                return;
+            }
+            int type=fontInteger(font.get("FontType"));
+            fontVector(font.get("FontMatrix"),6);
+            if(!(font.get("Encoding") instanceof List<?> encoding))throw error("invalidfont");
+            readable(encoding);
+            if(type==0){
+                if(level<2)throw error("invalidfont");
+                validateComposite(font,encoding);
+                return;
+            }
+            fontVector(font.get("FontBBox"),4);
+            switch(type){
+                case 3 -> {
+                    boolean byCode=font.get("BuildChar") instanceof Procedure;
+                    boolean byName=font.get("BuildGlyph") instanceof Procedure;
+                    if(!byCode&&(!byName||level==1))throw error("invalidfont");
+                    if(font.containsKey("BuildChar")&&!byCode||font.containsKey("BuildGlyph")&&!byName)
+                        throw error("invalidfont");
+                }
+                case 1,2,42 -> {
+                    if(type!=1&&level<3||!(font.get("CharStrings") instanceof Dictionary chars))
+                        throw error("invalidfont");
+                    if(type==42&&!(font.get("sfnts") instanceof List<?>))throw error("invalidfont");
+                    if(type==1&&!hostFamilies.containsKey(chars)&&!(font.get("Private") instanceof Dictionary))
+                        throw error("invalidfont");
+                }
+                default -> throw error("invalidfont");
+            }
+        }
+        private void validateComposite(Dictionary font,List<?> encoding){
+            int map=fontInteger(font.get("FMapType"));
+            if(!(font.get("FDepVector") instanceof List<?> children)||children.isEmpty()||encoding.isEmpty())
+                throw error("invalidfont");
+            readable(children);
+            for(Object item:children){
+                tick();
+                if(!(item instanceof Dictionary child)||!child.registeredFont&&!child.definedBitmapFont)
+                    throw error("invalidfont");
+            }
+            for(Object item:encoding){
+                tick();
+                int index=fontInteger(item);
+                if(index<0||index>=children.size())throw error("invalidfont");
+            }
+            switch(map){
+                case 2,4,5 -> { /* fixed-width mapping */ }
+                case 3 -> fontDefault(font,"EscChar",255);
+                case 6 -> {if(!(font.get("SubsVector") instanceof PsString))throw error("invalidfont");}
+                case 8 -> {
+                    int in=fontByte(font,"ShiftIn",15),out=fontByte(font,"ShiftOut",14);
+                    if(in==out)throw error("invalidfont");
+                    fontDefault(font,"ShiftIn",in);
+                    fontDefault(font,"ShiftOut",out);
+                }
+                case 9 -> {if(!(font.get("__CMapData") instanceof CMapIndex))throw error("invalidfont");}
+                default -> throw error("invalidfont");
+            }
+        }
+        private void fontDefault(Dictionary font,String name,int fallback){
+            if(!font.containsKey(name))putDictionary(font,name,(double)fallback);
+            else fontByte(font,name,fallback);
+        }
+        private void registerCidFont(Dictionary font,int level){
+            if(level<3)throw error("invalidfont");
+            int cid=fontInteger(font.get("CIDFontType"));
+            fontVector(font.get("FontBBox"),4);
+            if(cid!=0||font.containsKey("FontMatrix"))fontVector(font.get("FontMatrix"),6);
+            if(cid!=4&&(!(font.get("CIDFontName") instanceof Name)||!(font.get("CIDSystemInfo") instanceof Dictionary)))
+                throw error("invalidfont");
+            int type=switch(cid){
+                case 0 -> {
+                    if(!(font.get("FDArray") instanceof List<?>)||!font.containsKey("GlyphData"))throw error("invalidfont");
+                    yield 9;
+                }
+                case 1 -> {
+                    if(!(font.get("BuildGlyph") instanceof Procedure))throw error("invalidfont");
+                    yield 10;
+                }
+                case 2 -> {
+                    if(fontInteger(font.get("FontType"))!=42||!(font.get("sfnts") instanceof List<?>)
+                            ||!font.containsKey("CIDMap"))throw error("invalidfont");
+                    yield 11;
+                }
+                case 4 -> 32;
+                default -> throw error("invalidfont");
+            };
+            putDictionary(font,"FontType",(double)type);
+            if(!font.containsKey("FontMatrix"))putDictionary(font,"FontMatrix",fontArray(1d,0d,0d,1d,0d,0d));
+        }
+        private void installFontId(Dictionary font){
             if(languageLevel==LanguageLevel.LEVEL_1&&font.containsKey("FID"))throw error("invalidfont");
             if(font.registeredFont)return;
             putDictionary(font,"FID",new FontId());
@@ -2160,7 +2295,7 @@ public final class Interpreter {
             readOnlyObjects.add(matrix);
             result.put("FontMatrix",matrix);
             finishBuiltInFont(result);
-            if(globalObject(result))globalFonts.put(name,result);else mutations.put(fonts,name,result);
+            registerFont(name,result,globalObject(result));
             return result;
         }
         // Aliases and their standard fonts share the same dictionary. Remember
@@ -2235,7 +2370,7 @@ public final class Interpreter {
                     copy.put("FontName",new Name(name));
                     copy.put("Encoding",system.get("ISOLatin1Encoding"));
                     finishBuiltInFont(copy);
-                    mutations.put(fonts,name,copy);
+                    registerFont(name,copy,globalObject(copy));
                     return copy;
                 }
             }
@@ -2274,7 +2409,7 @@ public final class Interpreter {
         private Dictionary selectionSource(Object key,int depth){
             // PLRM §8.2: only a resource miss executes the name findfont.
             Object binding=lookup("findfont");
-            if(binding==Opcode.FINDFONT||languageLevel==LanguageLevel.COMPATIBILITY)return findFont(key);
+            if(binding==system.get("findfont")||languageLevel==LanguageLevel.COMPATIBILITY)return findFont(key);
             Object id=lookupKey(key);
             if(globalFonts.containsKey(id)||!globalAllocation&&fonts.containsKey(id))return findFont(key);
             push(key);
@@ -2350,6 +2485,8 @@ public final class Interpreter {
             graphics.profile=languageLevel;
             if(rasterDevice!=null)graphics.rasterDevice(rasterDevice);
             for(var entry:Opcode.BY_NAME.entrySet())if(!entry.getValue().procedureSetOperator())system.put(entry.getKey(),entry.getValue());
+            if(languageLevel!=LanguageLevel.COMPATIBILITY)
+                system.put("findfont",builtInProcedure(Opcode.FINDFONT));
             system.put("true",Boolean.TRUE);system.put("false",Boolean.FALSE);system.put("null",NullValue.INSTANCE);
             system.put("languagelevel",(double)languageLevel.number());
             system.put("product",systemString("JavaPostScript"));
@@ -2370,6 +2507,7 @@ public final class Interpreter {
             var encoding=Latin1Encoding.create();
             readOnlyObjects.add(encoding);
             system.put("ISOLatin1Encoding",encoding);var standard=StandardEncoding.create();readOnlyObjects.add(standard);system.put("StandardEncoding",standard);
+            globalObjects.add(encoding);globalObjects.add(standard);
             for(String paper:List.of("a4","letter")){
                 var size=paper.equals("a4")?List.of(595d,842d):List.of(612d,792d);
                 var device=new Dictionary();
@@ -3694,7 +3832,7 @@ public final class Interpreter {
             result.put("CMap",cmap);
             result.put("__CMapData",new CMapIndex(data.spaces(),data.ranges(),this::tick));
             finishBuiltInFont(result);
-            if(globalObject(result))globalFonts.put(key,result);else mutations.put(fonts,key,result);
+            registerFont(key,result,globalObject(result));
             return result;
         }
         private CompositeChar baseFontChar(Dictionary parent,Dictionary child,CMapIndex.Code code,int depth){
@@ -3819,8 +3957,7 @@ public final class Interpreter {
             set.readOnly=true;
             putDictionary(category("FontSet",true,globalAllocation),key,set);
             for(var entry:members.entrySet()){
-                if(globalAllocation)globalFonts.put(entry.getKey(),entry.getValue());
-                else mutations.put(fonts,entry.getKey(),entry.getValue());
+                registerFont(entry.getKey(),entry.getValue(),globalAllocation);
             }
             clearNativeFonts();
             leave();
@@ -5674,20 +5811,7 @@ public final class Interpreter {
                 case ENDNOTDEFCHAR -> endCmapRange(Opcode.BEGINNOTDEFCHAR);
                 case ENDNOTDEFRANGE -> endCmapRange(Opcode.BEGINNOTDEFRANGE);
                 case ENDCODESPACERANGE -> endCmapRange(Opcode.BEGINCODESPACERANGE);
-                case DEFINEFONT -> {
-                    Object value=pop(),key=pop();
-                    if(!(value instanceof Dictionary font))throw error("typecheck");
-                    if(!font.containsKey("FontType")||!font.containsKey("FontMatrix"))throw error("invalidfont");
-                    if(languageLevel==LanguageLevel.LEVEL_1||languageLevel==LanguageLevel.LEVEL_2){
-                        int type=integer(font.get("FontType"));
-                        if(type!=1&&type!=3&&!(languageLevel==LanguageLevel.LEVEL_2&&type==0))throw error("invalidfont");
-                    }
-                    Object name=lookupKey(key);
-                    if(globalObject(font))checkEntry(globalFonts,name,font);
-                    installFontId(font);
-                    if(globalObject(font))globalFonts.put(name,font);else mutations.put(fonts,name,font);
-                    clearNativeFonts();makeReadonly(font);push(font);
-                }
+                case DEFINEFONT -> defineFont();
                 case SCALEFONT, MAKEFONT -> {
                     Object parameter=pop(),source=pop();
                     var transform=opcode==Opcode.SCALEFONT?fontScaling(number(parameter)):matrix(parameter);
@@ -6026,7 +6150,15 @@ public final class Interpreter {
                 resourceLookup(opcode,cat,pop());
                 return;
             }
-            if(cat.equals("Font")&&opcode!=Opcode.RESOURCESTATUS){
+            if(cat.equals("Font")&&opcode==Opcode.RESOURCESTATUS){
+                Object key=lookupKey(pop());
+                if(globalFonts.containsKey(key)||!globalAllocation&&fonts.containsKey(key)
+                        ||key instanceof String name&&builtInResources(cat).contains(name)){
+                    push(0d);push(-1d);push(true);
+                }else push(false);
+                return;
+            }
+            if(cat.equals("Font")){
                 fontOperator(switch(opcode){
                     case DEFINERESOURCE -> Opcode.DEFINEFONT;
                     case UNDEFINERESOURCE -> Opcode.UNDEFINEFONT;
@@ -6039,7 +6171,10 @@ public final class Interpreter {
                 case DEFINERESOURCE -> {
                     Object value=pop();String key=resourceName(pop());
                     boolean bitmap=cat.equals("CIDFont")&&value instanceof Dictionary d&&Double.valueOf(4).equals(d.get("CIDFontType"));
-                    if(bitmap){
+                    if(bitmap&&languageLevel!=LanguageLevel.COMPATIBILITY){
+                        if(globalAllocation)checkGlobalReference(globalFonts,value);
+                        prepareFont((Dictionary)value);
+                    }else if(bitmap){
                         var font=(Dictionary)value;
                         readable(font);
                         if(!font.containsKey("FontMatrix"))throw error("invalidfont");
