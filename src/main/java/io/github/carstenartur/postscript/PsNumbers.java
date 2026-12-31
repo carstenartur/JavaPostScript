@@ -86,6 +86,12 @@ final class PsNumbers {
         double result=(double)value/scale;
         return negative?-result:result;
     }
+    // PLRM §8.2, round. Adding 0.5 before flooring loses bits immediately
+    // below a half and can change large values that are already integral.
+    static double round(double value) {
+        double lower=Math.floor(value);
+        return value-lower>=0.5?lower+1:lower;
+    }
     static boolean equal(double left, double right) {
         return !Double.isNaN(left) && Double.compare(left + 0.0, right + 0.0) == 0;
     }

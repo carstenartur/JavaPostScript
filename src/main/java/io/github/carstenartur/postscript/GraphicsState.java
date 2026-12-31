@@ -4,7 +4,7 @@ import java.util.*;
 import static io.github.carstenartur.postscript.GraphicsModel.*;
 
 sealed class GraphicsState permits DrawingTrace.Recorder {
-    record Saved(Matrix matrix,Color color,Space space,double cyan,double magenta,double yellow,double black,double width,double flatness,double miterLimit,int lineCap,int lineJoin,List<Double> dash,double dashOffset,Clip clip,PageDevice device,Interpreter.PatternPaint pattern,boolean patternSpace,Space patternBase,List<Segment> path,Point current,Point start,List<ClipSlot> clipSaves,PathBox declaredBounds,PathBox constraint,boolean nullDevice,boolean strokeAdjust,double smoothness,ColorSetup colors) {}
+    record Saved(Matrix matrix,Color color,Space space,double cyan,double magenta,double yellow,double black,double width,double flatness,double miterLimit,int lineCap,int lineJoin,List<Double> dash,Object dashSource,double dashOffset,Clip clip,PageDevice device,Interpreter.PatternPaint pattern,boolean patternSpace,Space patternBase,List<Segment> path,Point current,Point start,List<ClipSlot> clipSaves,PathBox declaredBounds,PathBox constraint,boolean nullDevice,boolean strokeAdjust,double smoothness,ColorSetup colors) {}
     private record ClipSlot(Clip value){}
     private final Deque<Saved> saved=new ArrayDeque<>();
     private final List<Drawing> drawings=new ArrayList<>();
@@ -24,6 +24,9 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
     private double width=1,flatness=1,miterLimit=10;
     private int lineCap,lineJoin;
     private List<Double> dash=List.of();
+    // A drawing captures numeric dash lengths. currentdash returns the source
+    // object with its own VM lifetime and access attributes (PLRM §4.2).
+    private Object dashSource;
     private double dashOffset;
     private Clip clip;
     private final List<ClipSlot> clipSaves=new ArrayList<>();
@@ -219,7 +222,7 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
     void initGraphics(){
         // PLRM §8.2 preserves the clipping stack and device-dependent state.
         clear();matrix=defaultMatrix();gray(0);width=1;miterLimit=10;
-        lineCap=0;lineJoin=0;dash=List.of();dashOffset=0;initClip();
+        lineCap=0;lineJoin=0;dash=List.of();dashSource=null;dashOffset=0;initClip();
     }
     static final class Checkpoint {
         private final Saved state;
@@ -230,7 +233,7 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
     List<Segment> savedPath(){return pathSnapshot();}
     Saved snapshot() {
         for(int i=0;i<pathSize();i++) tick.run();
-        return new Saved(matrix,color,space,cyan,magenta,yellow,black,width,flatness,miterLimit,lineCap,lineJoin,dash,dashOffset,clip,device,pattern,patternSpace,patternBase,savedPath(),current,start,List.copyOf(clipSaves),declaredBounds,constraint,nullDevice,strokeAdjust,smoothness,colors.copy());
+        return new Saved(matrix,color,space,cyan,magenta,yellow,black,width,flatness,miterLimit,lineCap,lineJoin,dash,dashSource,dashOffset,clip,device,pattern,patternSpace,patternBase,savedPath(),current,start,List.copyOf(clipSaves),declaredBounds,constraint,nullDevice,strokeAdjust,smoothness,colors.copy());
     }
     Checkpoint checkpoint() {
         for(int n=saved.size();n>0;n--) tick.run();
@@ -253,7 +256,7 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
         apply(saved.pop());
     }
     void apply(Saved s) {
-        matrix=s.matrix();color=s.color();space=s.space();cyan=s.cyan();magenta=s.magenta();yellow=s.yellow();black=s.black();width=s.width();flatness=s.flatness();miterLimit=s.miterLimit();lineCap=s.lineCap();lineJoin=s.lineJoin();dash=s.dash();dashOffset=s.dashOffset();clip=s.clip();device=s.device();pattern=s.pattern();patternSpace=s.patternSpace();patternBase=s.patternBase();clipSaves.clear();clipSaves.addAll(s.clipSaves());declaredBounds=s.declaredBounds();constraint=s.constraint();nullDevice=s.nullDevice();strokeAdjust=s.strokeAdjust();smoothness=s.smoothness();colors=s.colors().copy();
+        matrix=s.matrix();color=s.color();space=s.space();cyan=s.cyan();magenta=s.magenta();yellow=s.yellow();black=s.black();width=s.width();flatness=s.flatness();miterLimit=s.miterLimit();lineCap=s.lineCap();lineJoin=s.lineJoin();dash=s.dash();dashSource=s.dashSource();dashOffset=s.dashOffset();clip=s.clip();device=s.device();pattern=s.pattern();patternSpace=s.patternSpace();patternBase=s.patternBase();clipSaves.clear();clipSaves.addAll(s.clipSaves());declaredBounds=s.declaredBounds();constraint=s.constraint();nullDevice=s.nullDevice();strokeAdjust=s.strokeAdjust();smoothness=s.smoothness();colors=s.colors().copy();
         if(packed==null)path=new ArrayList<>(s.path());else {packed.clear();GraphicsModel.traverse(s.path(),packed);}current=s.current();start=s.start();
     }
     Matrix matrix() {return matrix;}
@@ -534,17 +537,22 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
     int lineJoin() {return lineJoin;}
     Color color() {return color;}
     void lineCap(double value) {lineCap=lineStyle(value);}
+    void dash(Object source,List<Double> values,double offset) {
+        dash(values,offset);
+        dashSource=source;
+    }
     void dash(List<Double> values,double offset) {
         double sum=0;
         for(double value:values) {if(value<0) throw new IllegalArgumentException("rangecheck");sum+=value;}
         if(!values.isEmpty()&&(sum<=0||!Double.isFinite(sum))) throw new IllegalArgumentException("rangecheck");
-        dash=List.copyOf(values);dashOffset=offset;
+        dash=List.copyOf(values);dashSource=dash;dashOffset=offset;
     }
     List<Double> dash() {return dash;}
+    Object dashSource(){return dashSource;}
     double dashOffset() {return dashOffset;}
     void lineJoin(double value) {lineJoin=lineStyle(value);}
     void miterLimit(double value) {if(value<1) throw new IllegalArgumentException("rangecheck");miterLimit=value;}
-    void width(double w) { if(w<0) throw new IllegalArgumentException("rangecheck");width=w; }
+    void width(double w) {width=Math.abs(w);}
     void clearCustomSpace(){colors.customSpace=null;colors.customComponents=List.of();colors.spot=null;colors.noInk=false;}
     void rgb(double r,double g,double b) {clearCustomSpace();clearPattern();space=Space.DeviceRGB;color=new Color(clamp(r),clamp(g),clamp(b));}
     void gray(double value){clearCustomSpace();clearPattern();space=Space.DeviceGray;double g=clamp(value);color=new Color(g,g,g);}
