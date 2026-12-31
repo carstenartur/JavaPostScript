@@ -26,6 +26,9 @@ public final class Lexer {
         return values;
     }
     static int hexDigit(int value){return (value&~255)==0?HEX[value]:-1;}
+    static IllegalArgumentException syntax(String problem, int start) {
+        return new IllegalArgumentException("syntaxerror: " + problem + " at " + start);
+    }
     private static boolean digit(char c){return c>='0'&&c<='9';}
     static boolean numberWord(String word){
         int n=word.length(),p=0;
@@ -34,7 +37,7 @@ public final class Lexer {
         if(first=='+'||first=='-')p++;
         int digits=0;
         while(p<n&&digit(word.charAt(p))){p++;digits++;}
-        if(p<n&&word.charAt(p)=='#')return !Double.isNaN(PsNumbers.parse(word));
+        if(p<n&&word.charAt(p)=='#')return PsNumbers.radixWord(word,p);
         if(p<n&&word.charAt(p)=='.'){
             p++;
             while(p<n&&digit(word.charAt(p))){p++;digits++;}
@@ -299,7 +302,7 @@ public final class Lexer {
                 while (available(i) && depth > 0) {
                     char ch = at(i++);
                     if (ch == '\\') {
-                        if (!available(i)) throw new IllegalArgumentException("unfinished escape");
+                        if (!available(i)) throw syntax("unfinished escape", start);
                         char e = at(i++);
                         if (e == '\r' || e == '\n') {
                             if (e == '\r' && available(i) && at(i) == '\n') i++;
@@ -321,7 +324,7 @@ public final class Lexer {
                         value.append('\n');
                     } else value.append(ch);
                 }
-                if (depth != 0) throw new IllegalArgumentException("unterminated string at " + start);
+                if (depth != 0) throw syntax("unterminated string", start);
                 return new Token(Kind.STRING, value.toString(), start);
             } else if (c == '/') {
                 boolean immediate=available(i)&&at(i)=='/';
@@ -331,7 +334,7 @@ public final class Lexer {
             } else if(c=='<'&&available(i)&&at(i)=='~') {
                 i++;
                 var value=new StringBuilder();
-                var decoder=new DecodeFilter.Ascii85(()->available(i)?at(i++):-1);
+                var decoder=DecodeFilter.Ascii85.literal(()->available(i)?at(i++):-1, start);
                 for(int b;(b=decoder.read())>=0;)value.append((char)b);
                 return new Token(Kind.STRING,value.toString(),start);
             } else if (c == '<' && (!available(i) || (at(i) != '<' && at(i) != '~'))) {
@@ -341,24 +344,24 @@ public final class Lexer {
                     char ch = at(i++);
                     if (space(ch)) continue;
                     int digit = hexDigit(ch);
-                    if (digit < 0) throw new IllegalArgumentException("invalid hex string at " + start);
+                    if (digit < 0) throw syntax("invalid hex string", start);
                     if (high < 0) high = digit;
                     else { value.append((char)((high << 4) | digit)); high = -1; }
                 }
-                if (!available(i)) throw new IllegalArgumentException("unterminated hex string at " + start);
+                if (!available(i)) throw syntax("unterminated hex string", start);
                 i++;
                 if (high >= 0) value.append((char)(high << 4));
                 return new Token(Kind.STRING,value.toString(),start);
             } else if (delimiter(c)) {
                 if ((c == '<' || c == '>') && available(i) && at(i) == c) i++;
+                if (c == ')' || c == '>' && i - start == 1) throw syntax("unmatched " + c, start);
                 String spelling=switch(c){
                     case '[' -> "[";
                     case ']' -> "]";
                     case '{' -> "{";
                     case '}' -> "}";
                     case '<' -> i-start==2?"<<":"<";
-                    case '>' -> i-start==2?">>":">";
-                    case ')' -> ")";
+                    case '>' -> ">>";
                     default -> slice(start,i);
                 };
                 return new Token(Kind.DELIMITER, spelling, start);

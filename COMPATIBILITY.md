@@ -13,7 +13,13 @@ error behavior, security feature or device configuration. See the [conformance
 notes](docs/CONFORMANCE.md) for verified scope and current limitations.
 
 Each execution starts with fresh interpreter state. Numeric values are stored
-as doubles with restricted integer operations. Composite values can be cyclic;
+using doubles with a signed 32-bit integer range. Radix literals are
+interpreted as 32-bit patterns. The interpreter reports LanguageLevel 3.
+By default, `copypage` retains marks for older jobs. For Level 3 page clearing,
+use `vm.withCopyPageMode(Interpreter.CopyPageMode.ERASE_LEVEL_3)`.
+Both modes preserve the graphics state. See the [level inventory](docs/CONFORMANCE.md#language-level-inventory).
+
+Composite values can be cyclic;
 host code must avoid recursive traversal without cycle detection. Files are
 denied unless a host explicitly configures a virtual named-file policy. Operation,
 allocation and input limits help bound work but are not an OS sandbox.

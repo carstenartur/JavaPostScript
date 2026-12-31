@@ -4,13 +4,16 @@ import java.util.*;
 import static io.github.carstenartur.postscript.GraphicsModel.*;
 
 sealed class GraphicsState permits DrawingTrace.Recorder {
-    record Saved(Matrix matrix,Color color,Space space,double cyan,double magenta,double yellow,double black,double width,double flatness,double miterLimit,int lineCap,int lineJoin,List<Double> dash,double dashOffset,Clip clip,PageDevice device,Interpreter.PatternPaint pattern,boolean patternSpace,Space patternBase,List<Segment> path,Point current,Point start,List<ClipSlot> clipSaves,List<Point> declaredBounds,boolean nullDevice,boolean strokeAdjust,double smoothness,ColorSetup colors) {}
+    record Saved(Matrix matrix,Color color,Space space,double cyan,double magenta,double yellow,double black,double width,double flatness,double miterLimit,int lineCap,int lineJoin,List<Double> dash,double dashOffset,Clip clip,PageDevice device,Interpreter.PatternPaint pattern,boolean patternSpace,Space patternBase,List<Segment> path,Point current,Point start,List<ClipSlot> clipSaves,PathBox declaredBounds,PathBox constraint,boolean nullDevice,boolean strokeAdjust,double smoothness,ColorSetup colors) {}
     private record ClipSlot(Clip value){}
     private final Deque<Saved> saved=new ArrayDeque<>();
     private final List<Drawing> drawings=new ArrayList<>();
     private List<Segment> path=new ArrayList<>();
     private final PackedPath.Builder packed=Boolean.getBoolean("postscript.packedPaths")?new PackedPath.Builder():null;
     private int pathSize(){return packed==null?path.size():packed.size();}
+    void checkPathLimit(int max) {
+        if(pathSize()>max)throw new IllegalArgumentException("limitcheck: user path");
+    }
     private List<Segment> pathSnapshot(){return packed==null?List.copyOf(path):packed.snapshot();}
     private void clearPath(){if(packed==null){if(path.size()>4096)path=new ArrayList<>();else path.clear();}else packed.clear();}
     private Matrix matrix=Matrix.identity();
@@ -24,7 +27,33 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
     private double dashOffset;
     private Clip clip;
     private final List<ClipSlot> clipSaves=new ArrayList<>();
-    private List<Point> declaredBounds=List.of();
+    // setbbox binds the path to device axes, including across later CTM changes.
+    private record PathBox(double left,double bottom,double right,double top) {
+        void includeIn(double[] box) {
+            includePage(box,new Point(left,bottom));
+            includePage(box,new Point(right,top));
+        }
+        PathBox union(PathBox other) {
+            if(other==null)return this;
+            return new PathBox(Math.min(left,other.left),Math.min(bottom,other.bottom),
+                    Math.max(right,other.right),Math.max(top,other.top));
+        }
+        void check(Point p) {
+            // Allow rounding at a boundary after an arc or an inverse transform.
+            double dx=16*Math.ulp(Math.max(Math.abs(left),Math.abs(right)));
+            double dy=16*Math.ulp(Math.max(Math.abs(bottom),Math.abs(top)));
+            if(p.x()<left-dx||p.x()>right+dx||p.y()<bottom-dy||p.y()>top+dy)
+                throw new IllegalArgumentException("rangecheck");
+        }
+    }
+    // A user path contributes its box to pathbbox without constraining later elements.
+    private PathBox declaredBounds,constraint;
+    void beginAppend() {
+        constraint=null;
+    }
+    void endAppend(Saved before) {
+        constraint=before.constraint();
+    }
     private boolean nullDevice,strokeAdjust=true;
     private double smoothness=.02;
     static final class ColorSetup {
@@ -94,8 +123,12 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
         }
         return box;
     }
+    private static double[] emptyBox() {
+        return new double[]{Double.POSITIVE_INFINITY,Double.POSITIVE_INFINITY,
+                Double.NEGATIVE_INFINITY,Double.NEGATIVE_INFINITY};
+    }
     double[] pageBounds(List<Segment> segments){
-        double[] b={Double.POSITIVE_INFINITY,Double.POSITIVE_INFINITY,Double.NEGATIVE_INFINITY,Double.NEGATIVE_INFINITY};
+        double[] b=emptyBox();
         for(var segment:segments){tick.run();switch(segment){
             case Move m->includePage(b,m.point());
             case Line l->includePage(b,l.point());
@@ -160,7 +193,12 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
     void finishPages(){if(pageSink!=null&&(!drawings.isEmpty()&&!copiedUnchanged||emitted==0)){emitPage();drawings.clear();}}
     private void emitCopies(int count){for(int i=0;i<count;i++){tick.run();emitPage();}}
     void showPage(int count){if(!nullDevice)emitCopies(count);erasePage();initGraphics();}
-    void copyPage(int count){if(nullDevice)return;emitCopies(count);copiedUnchanged=true;}
+    void copyPage(int count,boolean erase){
+        if(nullDevice)return;
+        emitCopies(count);
+        if(erase)erasePage();
+        else copiedUnchanged=true;
+    }
     boolean auditing() { return pageSink instanceof Interpreter.AnalysisSink; }
     Interpreter.AnalysisSink fontSink() {
         return pageSink instanceof Interpreter.AnalysisSink sink && sink.locateText()
@@ -185,7 +223,7 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
     List<Segment> savedPath(){return pathSnapshot();}
     Saved snapshot() {
         for(int i=0;i<pathSize();i++) tick.run();
-        return new Saved(matrix,color,space,cyan,magenta,yellow,black,width,flatness,miterLimit,lineCap,lineJoin,dash,dashOffset,clip,device,pattern,patternSpace,patternBase,savedPath(),current,start,List.copyOf(clipSaves),declaredBounds,nullDevice,strokeAdjust,smoothness,colors.copy());
+        return new Saved(matrix,color,space,cyan,magenta,yellow,black,width,flatness,miterLimit,lineCap,lineJoin,dash,dashOffset,clip,device,pattern,patternSpace,patternBase,savedPath(),current,start,List.copyOf(clipSaves),declaredBounds,constraint,nullDevice,strokeAdjust,smoothness,colors.copy());
     }
     Checkpoint checkpoint() {
         for(int n=saved.size();n>0;n--) tick.run();
@@ -204,7 +242,7 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
         apply(saved.pop());
     }
     void apply(Saved s) {
-        matrix=s.matrix();color=s.color();space=s.space();cyan=s.cyan();magenta=s.magenta();yellow=s.yellow();black=s.black();width=s.width();flatness=s.flatness();miterLimit=s.miterLimit();lineCap=s.lineCap();lineJoin=s.lineJoin();dash=s.dash();dashOffset=s.dashOffset();clip=s.clip();device=s.device();pattern=s.pattern();patternSpace=s.patternSpace();patternBase=s.patternBase();clipSaves.clear();clipSaves.addAll(s.clipSaves());declaredBounds=s.declaredBounds();nullDevice=s.nullDevice();strokeAdjust=s.strokeAdjust();smoothness=s.smoothness();colors=s.colors().copy();
+        matrix=s.matrix();color=s.color();space=s.space();cyan=s.cyan();magenta=s.magenta();yellow=s.yellow();black=s.black();width=s.width();flatness=s.flatness();miterLimit=s.miterLimit();lineCap=s.lineCap();lineJoin=s.lineJoin();dash=s.dash();dashOffset=s.dashOffset();clip=s.clip();device=s.device();pattern=s.pattern();patternSpace=s.patternSpace();patternBase=s.patternBase();clipSaves.clear();clipSaves.addAll(s.clipSaves());declaredBounds=s.declaredBounds();constraint=s.constraint();nullDevice=s.nullDevice();strokeAdjust=s.strokeAdjust();smoothness=s.smoothness();colors=s.colors().copy();
         if(packed==null)path=new ArrayList<>(s.path());else {packed.clear();GraphicsModel.traverse(s.path(),packed);}current=s.current();start=s.start();
     }
     Matrix matrix() {return matrix;}
@@ -230,15 +268,22 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
         }
     }
     void replacePath(List<Segment> replacement){
-        declaredBounds=List.of();clearPath();current=null;start=null;
+        declaredBounds=null;constraint=null;clearPath();current=null;start=null;
         for(var segment:replacement){
             tick.run();
             switch(segment){case Move m->{current=m.point();start=current;}case Line l->current=l.point();case Curve c->current=c.end();case Close ignored->current=start;}
         }
         if(packed==null)path=new ArrayList<>(replacement);else GraphicsModel.traverse(replacement,packed);
     }
-    void reversePath(){var box=declaredBounds;replacePath(PathOperations.reverse(pathSnapshot(),tick));declaredBounds=box;}
-    void flattenPath(){var box=declaredBounds;replacePath(PathOperations.flatten(pathSnapshot(),flatness,tick));declaredBounds=box;}
+    private void transformPath(List<Segment> replacement) {
+        var box=declaredBounds;
+        var limit=constraint;
+        replacePath(replacement);
+        declaredBounds=box;
+        constraint=limit;
+    }
+    void reversePath(){transformPath(PathOperations.reverse(pathSnapshot(),tick));}
+    void flattenPath(){transformPath(PathOperations.flatten(pathSnapshot(),flatness,tick));}
     void flatness(double value){flatness=Math.clamp(value,0.2,100);}
     double flatness(){return flatness;}
     /** Tangent points in user space; path retains its existing device coordinates. */
@@ -262,46 +307,54 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
         if(!Double.isFinite(p.x())||!Double.isFinite(p.y())) throw new IllegalArgumentException("undefinedresult");
         return p;
     }
+    private Point pathPoint(double x,double y) {
+        var p=point(x,y);
+        if(constraint!=null)constraint.check(p);
+        return p;
+    }
     void move(double x,double y) {
-        current=point(x,y);start=current;
+        current=pathPoint(x,y);start=current;
         // A moveto supersedes an empty subpath, including a previous text advance.
         if(packed!=null)packed.moveTo(current.x(),current.y());
         else if(!path.isEmpty()&&path.getLast() instanceof Move)path.set(path.size()-1,new Move(current));
         else path.add(new Move(current));
     }
-    void line(double x,double y) { requireCurrent();current=point(x,y);if(packed==null)path.add(new Line(current));else packed.line(current.x(),current.y()); }
+    void line(double x,double y) { requireCurrent();current=pathPoint(x,y);if(packed==null)path.add(new Line(current));else packed.line(current.x(),current.y()); }
     void curve(double x1,double y1,double x2,double y2,double x3,double y3) {
-        requireCurrent();var a=point(x1,y1);var b=point(x2,y2);current=point(x3,y3);
+        requireCurrent();var a=pathPoint(x1,y1);var b=pathPoint(x2,y2);current=pathPoint(x3,y3);
         if(packed==null)path.add(new Curve(a,b,current));else packed.curve(a.x(),a.y(),b.x(),b.y(),current.x(),current.y());
     }
+    /** PLRM §8.2, pathbbox. The final empty subpath is omitted at LanguageLevel 2 and later. */
     double[] pathBounds() {
-        if(pathSize()==0&&declaredBounds.isEmpty()) throw new IllegalArgumentException("nocurrentpoint");
+        var segments=packed==null?path:packed.snapshot();
+        if(segments.size()>1&&segments.getLast() instanceof Move)
+            segments=segments.subList(0,segments.size()-1);
+        return userBounds(segments,true);
+    }
+    /** An exported user path must enclose all coordinates, even a final moveto. */
+    double[] userPathBounds(List<Segment> segments) {
+        return userBounds(segments,false);
+    }
+    private double[] userBounds(List<Segment> segments,boolean snapToRaster) {
+        if(segments.isEmpty()&&declaredBounds==null)throw new IllegalArgumentException("nocurrentpoint");
+        double[] deviceBox=pageBounds(segments);
+        if(declaredBounds!=null)declaredBounds.includeIn(deviceBox);
         double det=matrix.a()*matrix.d()-matrix.b()*matrix.c();
-        if(det==0||!Double.isFinite(det)) throw new IllegalArgumentException("undefinedresult");
-        double[] bounds={Double.POSITIVE_INFINITY,Double.POSITIVE_INFINITY,Double.NEGATIVE_INFINITY,Double.NEGATIVE_INFINITY};
-        for(var segment:packed==null?path:packed.snapshot()) {
-            tick.run();
-            switch(segment) {
-                case Move m -> include(bounds,m.point(),det);
-                case Line l -> include(bounds,l.point(),det);
-                case Curve c -> {include(bounds,c.first(),det);include(bounds,c.second(),det);include(bounds,c.end(),det);}
-                case Close ignored -> { }
+        if(det==0||!Double.isFinite(det))throw new IllegalArgumentException("undefinedresult");
+        if(snapToRaster&&raster!=null){
+            double grid=256*raster.pixelsPerPoint();
+            for(int i=0;i<deviceBox.length;i++){
+                double origin=(i&1)==0?raster.x():raster.y();
+                deviceBox[i]=origin+Math.rint((deviceBox[i]-origin)*grid)/grid;
             }
         }
-        for(var p:declaredBounds)include(bounds,p,det);
-        return bounds;
-    }
-    private void include(double[] bounds,Point p,double det) {
-        if(raster!=null){
-            // pathbbox measures the retained device path before conversion to user space.
-            double grid=256*raster.pixelsPerPoint();
-            p=new Point(raster.x()+Math.rint((p.x()-raster.x())*grid)/grid,
-                    raster.y()+Math.rint((p.y()-raster.y())*grid)/grid);
+        // Under a shear or rotation, any of the four corners can be an extremum.
+        double[] bounds=emptyBox();
+        for(int x=0;x<=2;x+=2)for(int y=1;y<=3;y+=2) {
+            var corner=new Point(deviceBox[x],deviceBox[y]);
+            includePage(bounds,toUserSpace(corner,det));
         }
-        var point=toUserSpace(p,det);
-        double u=point.x(),v=point.y();
-        bounds[0]=Math.min(bounds[0],u);bounds[1]=Math.min(bounds[1],v);
-        bounds[2]=Math.max(bounds[2],u);bounds[3]=Math.max(bounds[3],v);
+        return bounds;
     }
     Point currentPoint() {
         requireCurrent();
@@ -344,7 +397,7 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
         }
     }
     void close() { if(current!=null) {if(packed==null)path.add(new Close());else packed.close();current=start;} }
-    void clear() {clearPath();current=null;start=null;declaredBounds=List.of();}
+    void clear() {clearPath();current=null;start=null;declaredBounds=null;constraint=null;}
     List<Segment> rectangles(double[] values) {
         var result=new ArrayList<Segment>();
         for(int i=0;i<values.length;i+=4) {
@@ -373,7 +426,14 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
     void smoothness(double value){smoothness=Math.clamp(value,0,1);}
     void setBounds(double x0,double y0,double x1,double y1){
         if(x0>x1||y0>y1)throw new IllegalArgumentException("rangecheck");
-        declaredBounds=List.of(point(x0,y0),point(x0,y1),point(x1,y0),point(x1,y1));
+        double[] box=emptyBox();
+        includePage(box,point(x0,y0));
+        includePage(box,point(x0,y1));
+        includePage(box,point(x1,y0));
+        includePage(box,point(x1,y1));
+        var bounds=new PathBox(box[0],box[1],box[2],box[3]);
+        constraint=bounds.union(constraint);
+        declaredBounds=bounds.union(declaredBounds);
     }
     void clip(boolean evenOdd) {clipPath(packed==null?path:packed.snapshot(),evenOdd);}
     void clipPath(List<Segment> segments,boolean evenOdd) {clipPath(segments,evenOdd,false);}

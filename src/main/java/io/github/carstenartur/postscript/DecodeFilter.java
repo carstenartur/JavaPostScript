@@ -10,10 +10,10 @@ final class DecodeFilter implements AutoCloseable {
         int read();
         @Override default void close() {}
     }
-    private final Decoder decoder;
+    private Decoder decoder;
     private final Runnable charge;
     private int next=-2;
-    private boolean closed;
+    private boolean closed,reading;
     private Runnable closeSource;
     void closeSourceWithFilter(Runnable action){closeSource=action;}
     record Options(int earlyChange,int predictor,int colors,int bits,int columns,int colorTransform){
@@ -29,7 +29,7 @@ final class DecodeFilter implements AutoCloseable {
         if(options.predictor()!=1&&(rowSamples>maxSamples||rowSamples*options.bits()>8L*maxSamples||rowSamples*options.bits()>Integer.MAX_VALUE))throw new IllegalArgumentException("limitcheck: predictor row");
         Decoder raw=switch(name){
             case "ASCIIHexDecode" -> new Hex(input);
-            case "ASCII85Decode" -> new Ascii85(input,true);
+            case "ASCII85Decode" -> Ascii85.filter(input);
             case "RunLengthDecode" -> new RunLength(input);
             case "FlateDecode" -> new Flate(input);
             case "LZWDecode" -> new Lzw(input,options.earlyChange());
@@ -68,6 +68,7 @@ final class DecodeFilter implements AutoCloseable {
     // One decoded byte of lookahead consumes the end marker at exact image boundaries.
     int peekByte(){if(closed)return -1;if(next==-2)next=advance();return next;}
     boolean isOpen(){return !closed;}
+    boolean isActive(){return reading;}
     int readByte(){
         if(closed)return -1;
         if(next==-2)next=advance();
@@ -112,15 +113,25 @@ final class DecodeFilter implements AutoCloseable {
         return 0;
     }
     private int advance(){
-        charge.run();int value=decoder.read();
+        if(reading)throw new IllegalArgumentException("invalidaccess");
+        charge.run();
+        int value;
+        reading=true;
+        try{value=decoder.read();}finally{reading=false;}
         if(value<0)close();
         return value;
     }
     @Override public void close(){
         if(closed)return;
+        if(reading)throw new IllegalArgumentException("invalidaccess");
         closed=true;
-        try{decoder.close();}
-        finally{if(closeSource!=null)closeSource.run();}
+        // A VM checkpoint may keep the closed file itself alive for restore.
+        var oldDecoder=decoder;
+        decoder=null;
+        var action=closeSource;
+        closeSource=null;
+        try{oldDecoder.close();}
+        finally{if(action!=null)action.run();}
     }
     private static IllegalArgumentException malformed(){return new IllegalArgumentException("ioerror: malformed or truncated filter data");}
     private static boolean space(int c){return c==0||c==9||c==10||c==12||c==13||c==32;}
@@ -149,27 +160,36 @@ final class DecodeFilter implements AutoCloseable {
         private long group;
         private int remaining;
         private boolean ended;
-        private final boolean boundedEof;
-        Ascii85(IntSupplier input){this(input,false);}
-        Ascii85(IntSupplier input,boolean boundedEof){this.input=input;this.boundedEof=boundedEof;}
+        // A string literal requires ~> and reports syntaxerror (PLRM §8.2).
+        // A filter can also reach the end of its source and reports ioerror.
+        private final int literalStart;
+        private Ascii85(IntSupplier input, int literalStart) {
+            this.input = input;
+            this.literalStart = literalStart;
+        }
+        static Ascii85 literal(IntSupplier input, int start) { return new Ascii85(input, start); }
+        static Ascii85 filter(IntSupplier input) { return new Ascii85(input, -1); }
+        private IllegalArgumentException badEncoding() {
+            return literalStart < 0 ? malformed() : Lexer.syntax("invalid ASCII85 string", literalStart);
+        }
         public int read(){
             if(remaining==0){
                 if(ended)return -1;
                 long value=0;int n=0;
                 while(n<5){
                     int c=nonSpace(input);
-                    if(c=='~'||boundedEof&&c<0){
-                        if((c=='~'&&required(input)!='>')||n==1)throw malformed();
+                    if(c=='~'||literalStart<0&&c<0){
+                        if((c=='~'&&input.getAsInt()!='>')||n==1)throw badEncoding();
                         ended=true;if(n==0)return -1;
                         remaining=n-1;
                         while(n++<5)value=value*85+84;
                         break;
                     }
                     if(c=='z'&&n==0){group=0;remaining=4;return emit();}
-                    if(c<'!'||c>'u')throw malformed();
+                    if(c<'!'||c>'u')throw badEncoding();
                     value=value*85+c-'!';n++;
                 }
-                if(value>0xffffffffL)throw malformed();
+                if(value>0xffffffffL)throw badEncoding();
                 group=value;if(!ended)remaining=4;
             }
             return emit();

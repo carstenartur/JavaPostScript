@@ -13,7 +13,7 @@ class ResourceAndErrorTest {
     @Test void resourceSaveAndGlob(){
         assertEquals(List.of(false,7.0),i.executeObjects("/s save def /temp 5 /ProcSet defineresource pop s restore /temp /ProcSet resourcestatus /base 7 /ProcSet defineresource pop /base /ProcSet findresource"));
         assertEquals(List.of(new Interpreter.Name("a1"),new Interpreter.Name("a2")),i.executeObjects(
-                "/a1 1 /ProcSet defineresource pop /a2 2 /ProcSet defineresource pop /b 3 /ProcSet defineresource pop (a?) {} 20 string /ProcSet resourceforall"));
+                "/a1 1 /ProcSet defineresource pop /a2 2 /ProcSet defineresource pop /b 3 /ProcSet defineresource pop (a?) {cvn} 20 string /ProcSet resourceforall"));
     }
     @Test void stoppedAndErrorDictionary(){
         assertEquals(List.of(1.0,true,7.0,false),i.executeObjects("{1 stop 2} stopped {3 4 add} stopped"));
