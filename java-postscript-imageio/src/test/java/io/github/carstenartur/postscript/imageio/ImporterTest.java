@@ -75,4 +75,38 @@ class ImporterTest {
         assertEquals(72_000_000L, PostScriptImporter.plan(path, 600, 2).stackBytes());
         assertThrows(IIOException.class, () -> PostScriptImporter.plan(path, 1200, 2));
     }
+
+    @Test void virtualStackOwnsSourceAndDefendsCachedPixels(@TempDir Path temp) throws IOException {
+        var path = Files.writeString(temp.resolve("stack.ps"), PS.replace("%%Pages: 2\n", ""));
+        var pages = PostScriptImporter.open(path, 72, 0, true, java.awt.Color.WHITE);
+        Files.delete(path);
+        assertTrue(pages.getStack().isVirtual());
+        assertEquals(2, pages.getStackSize());
+        var second = pages.getStack().getProcessor(2);
+        assertEquals(255, second.getPixel(5, 5) & 0xffffff);
+        second.set(5, 5, 0);
+        assertEquals(255, pages.getStack().getProcessor(2).getPixel(5, 5) & 0xffffff);
+        assertTrue(pages.getInfoProperty().contains("Virtual true"));
+    }
+
+    @Test void transparentCoverageAndCustomBackground(@TempDir Path temp) throws IOException {
+        var file = Files.writeString(temp.resolve("coverage.eps"), EPS);
+        var image = PostScriptImporter.open(file, 72, 1, false, java.awt.Color.GREEN);
+        assertEquals(0x00ff00, image.getStack().getProcessor(1).getPixel(300, 30) & 0xffffff);
+        var rgba = ChannelsImporter.open(file, 1, 0, 72);
+        assertEquals("Alpha", rgba.getStack().getSliceLabel(4));
+        assertEquals(255, rgba.getStack().getProcessor(4).get(10, 30));
+        assertEquals(0, rgba.getStack().getProcessor(4).get(300, 30));
+        assertEquals(1.0/72, rgba.getCalibration().pixelWidth);
+    }
+
+    @Test void nativeImagePreservesSamples(@TempDir Path temp) throws IOException {
+        var path = Files.writeString(temp.resolve("native.ps"), "%!PS\n72 36 scale\n"
+                + "2 1 8 [2 0 0 -1 0 1] {<4080>} image showpage\n");
+        var image = ChannelsImporter.open(path, 1, 1, 600);
+        assertEquals(2, image.getWidth());
+        assertEquals(1, image.getHeight());
+        assertArrayEquals(new byte[]{64, -128}, (byte[]) image.getStack().getPixels(1));
+        assertThrows(IIOException.class, () -> ChannelsImporter.open(path, 1, 2, 72));
+    }
 }

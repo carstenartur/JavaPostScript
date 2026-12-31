@@ -24,7 +24,7 @@ public final class PostScriptImporter implements PlugIn {
             var file = Path.of(path);
             ImagePlus image = withReader(file, reader -> {
                 var plan = ImportDialog.choose(reader);
-                return plan == null ? null : render(file, reader, plan);
+                return plan == null ? null : render(file, reader, plan.plan(), plan.virtual(), plan.background());
             });
             if (image != null) image.show();
         } catch (IOException | IllegalArgumentException ex) {
@@ -44,15 +44,20 @@ public final class PostScriptImporter implements PlugIn {
 
     /** Use a one-based page number for a single page or zero for all pages. */
     public static ImagePlus open(Path path, int dpi, int page) throws IOException {
-        return withReader(path, reader -> render(path, reader, ImportPlan.inspect(reader, dpi, page)));
+        return open(path, dpi, page, false, Color.WHITE);
+    }
+
+    public static ImagePlus open(Path path, int dpi, int page, boolean virtual, Color background) throws IOException {
+        return withReader(path, reader -> render(path, reader, ImportPlan.inspect(reader, dpi, page, virtual),
+                virtual && page == 0, background));
     }
 
     @FunctionalInterface
-    private interface Operation<T> {
+    interface Operation<T> {
         T apply(PostScriptReader reader) throws IOException;
     }
 
-    private static <T> T withReader(Path path, Operation<T> operation) throws IOException {
+    static <T> T withReader(Path path, Operation<T> operation) throws IOException {
         var reader = new PostScriptReader(new PostScriptReaderSpi());
         try (var stream = new FileImageInputStream(path.toFile())) {
             reader.setInput(stream);
@@ -62,20 +67,10 @@ public final class PostScriptImporter implements PlugIn {
         }
     }
 
-    private static ImagePlus render(Path path, PostScriptReader reader, ImportPlan plan) throws IOException {
-        var stack = new ImageStack();
-        if (plan.page() == 0) {
-            reader.visitPages(plan.dpi(), page -> stack.addSlice("Page " + (stack.getSize() + 1), rgb(page)));
-        } else {
-            var param = reader.getDefaultReadParam();
-            param.setDpi(plan.dpi());
-            try {
-                var image = reader.read(plan.page() - 1, param);
-                stack.addSlice("Page " + plan.page(), rgb(image));
-            } catch (IndexOutOfBoundsException ex) {
-                throw new IIOException("Missing page " + plan.page(), ex);
-            }
-        }
+    private static ImagePlus render(Path path, PostScriptReader reader, ImportPlan plan,
+            boolean virtual, Color background) throws IOException {
+        if (background.getAlpha() != 255) throw new IIOException("Use PS channels for alpha");
+        var stack = virtual ? new ReplayStack(reader, plan, background) : eager(reader, plan, background);
         var result = new ImagePlus(path.getFileName().toString(), stack);
         var calibration = result.getCalibration();
         calibration.setUnit("inch");
@@ -83,17 +78,37 @@ public final class PostScriptImporter implements PlugIn {
         var meta = reader.getImageMetadata(0);
         result.setProperty("Info", (meta.isEps() ? "EPS" : "PostScript") + " at " + plan.dpi() + " dpi\n"
                 + (plan.page() == 0 ? "All pages (" + stack.getSize() + ")" : "Page " + plan.page())
-                + "\nSource bounds in points " + meta.bounds());
+                + "\nSource bounds in points " + meta.bounds()
+                + "\nPixels " + plan.width() + " x " + plan.height() + "\nVirtual " + virtual
+                + "\nRGB bytes per page " + plan.bytesPerPage()
+                + "\nBackground " + String.format(java.util.Locale.ROOT, "#%06X", background.getRGB() & 0xffffff));
         return result;
+    }
+
+    private static ImageStack eager(PostScriptReader reader, ImportPlan plan, Color background) throws IOException {
+        var stack = new ImageStack();
+        if (plan.page() == 0) {
+            reader.visitPages(plan.dpi(), page -> stack.addSlice("Page " + (stack.getSize() + 1), rgb(page, background)));
+        } else {
+            var param = reader.getDefaultReadParam();
+            param.setDpi(plan.dpi());
+            try {
+                var image = reader.read(plan.page() - 1, param);
+                stack.addSlice("Page " + plan.page(), rgb(image, background));
+            } catch (IndexOutOfBoundsException ex) {
+                throw new IIOException("Missing page " + plan.page(), ex);
+            }
+        }
+        return stack;
     }
 
     // Both reader paths supply a fresh, packed TYPE_INT_ARGB surface. Flatten
     // it in place and transfer its pixels to ImageJ without a second full raster.
-    private static ColorProcessor rgb(BufferedImage page) {
+    static ColorProcessor rgb(BufferedImage page, Color background) {
         var graphics = page.createGraphics();
         try {
             graphics.setComposite(AlphaComposite.DstOver);
-            graphics.setColor(Color.WHITE);
+            graphics.setColor(background);
             graphics.fillRect(0, 0, page.getWidth(), page.getHeight());
         } finally {
             graphics.dispose();

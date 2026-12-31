@@ -19,6 +19,17 @@ public class MenuTest {
           || selected.getCalibration().pixelWidth!=1.0/144 || selected.getCalibration().pixelHeight!=1.0/144
           || (selected.getProcessor().getPixel(10,10) & 0xffffff)!=0xff) throw new AssertionError(selected);
       System.out.println("PASS "+selected);
+      selected.close();
+      IJ.run(cmd, "open=[" + args[0] + "] resolution=144 page=0 virtual background=00FF00");
+      ImagePlus lazy = WindowManager.getCurrentImage();
+      if (lazy == null || !lazy.getStack().isVirtual() || lazy.getStackSize()!=2
+          || !lazy.getInfoProperty().contains("#00FF00")) throw new AssertionError("Virtual stack");
+      lazy.close();
+      IJ.run("Trusted PS channels...", "open=[" + args[0] + "] resolution=144 page=2 image=0");
+      ImagePlus channels = WindowManager.getCurrentImage();
+      if (channels == null || channels.getStackSize()!=4
+          || channels.getStack().getProcessor(4).get(5, 5)!=255) throw new AssertionError("Alpha");
+      channels.close();
       System.exit(0);
     } catch (Throwable t) { t.printStackTrace(); System.exit(1); }
   }

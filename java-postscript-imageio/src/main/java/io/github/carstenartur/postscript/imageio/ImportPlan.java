@@ -10,6 +10,10 @@ import javax.imageio.IIOException;
  */
 public record ImportPlan(int dpi, int page, int width, int height, int documentPages) {
     static ImportPlan inspect(PostScriptReader reader, int dpi, int page) throws IOException {
+        return inspect(reader, dpi, page, false);
+    }
+
+    static ImportPlan inspect(PostScriptReader reader, int dpi, int page, boolean virtual) throws IOException {
         var param = reader.getDefaultReadParam();
         param.setDpi(dpi);
         int count = reader.getNumImages(false);
@@ -18,7 +22,7 @@ public record ImportPlan(int dpi, int page, int width, int height, int documentP
         if (page < 0 || page > last) throw new IllegalArgumentException("Expected 0 or a page from 1 to " + last);
         var size = reader.pageSize(param);
         var plan = new ImportPlan(dpi, page, size.width, size.height, count);
-        if (plan.stackBytes() > PostScriptReader.PIXELS * Integer.BYTES) {
+        if (!virtual && plan.stackBytes() > PostScriptReader.PIXELS * Integer.BYTES) {
             throw new IIOException("Stack too large. Select one page or lower the resolution.");
         }
         return plan;
