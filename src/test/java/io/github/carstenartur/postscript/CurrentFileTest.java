@@ -8,5 +8,5 @@ class CurrentFileTest {
  @Test void eof(){assertEquals(List.of(false),i.executeStreaming("currentfile read"));}
  @Test void procedure(){assertEquals(List.of(90.0,true,7.0),i.executeStreaming("/r {currentfile read} def r Z 7"));}
  @Test void type(){assertEquals(List.of(new Interpreter.Name("filetype")),i.executeStreaming("currentfile type"));}
- @Test void compiledRejected(){assertThrows(IllegalArgumentException.class,()->i.executeObjects("currentfile"));}
+ @Test void compiledHasNoFile(){assertEquals(List.of(false),i.executeObjects("currentfile status"));}
 }

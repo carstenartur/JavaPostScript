@@ -63,11 +63,11 @@ different procedures, in particular StartData.
 
 ### Behavior covered by the new tests
 
-- **Access attributes** (§§3.3.2 and 8.2). For arrays, procedures and
-  strings, readonly, executeonly and noaccess restrict the returned
+- **Access attributes** (§§3.3.2 and 8.2). For arrays, procedures,
+  strings and files, readonly, executeonly and noaccess restrict the returned
   reference. Other references keep their rights and share the same data.
   Dictionaries share their access state. Executable conversion preserves
-  restrictions. File access attributes remain incomplete.
+  restrictions. An executable file can run with read access disabled.
 - **Numbers and control flow** (PLRM §§3.2, 8.2). Radix literals in bases
   2 through 36 use all 32 bits. A decimal integer outside the signed range
   can become a real. Out-of-range radix patterns signal limitcheck.
@@ -171,13 +171,16 @@ shared differential predicates.
   and switches FontDirectory. Font resources share the font operators.
   External lookup, all resource categories and complete directory semantics
   remain outside the supported subset.
-- Stop/stopped handles explicit stop and a subset of language errors.
-  The standard errordict entries are executable. A custom handler can
-  delegate to the saved default. Stack recording defaults to true and can
-  be disabled through $error. Recorded arrays participate in VM restore.
-  The execution stack models active procedures. Complete continuations,
-  host diagnostics and all printer-specific errors remain unsupported.
-  Hard interpreter limits cannot be caught.
+- `stopped` catches explicit `stop` and supported language errors. A custom
+  handler can recover a nested error or delegate to the saved default.
+  The default handler records local stack snapshots. Levels 2 and 3 allow
+  disabling them via `$error /recordstacks` and report offending parameters
+  for supported parameter dictionaries via `errorinfo`. Overflow at a
+  recoverable job-selected operand limit preserves the previous stack as
+  an array. Hard interpreter limits remain in force. The execution stack
+  models active procedures. Complete continuations and printer-specific
+  errors remain open. Explicit `handleerror` can report text or binary to
+  host-authorized virtual stdout. The host controls job termination.
 - VM status reports bounded logical allocations, not JVM heap usage or full
   PostScript GC accounting. The job-local Park–Miller generator retains
   its state across restore. The packing, global allocation and binary format
@@ -185,13 +188,14 @@ shared differential predicates.
   and memory limits, VM thresholds, reclamation mode, JobName, the user
   path item limit and glyph cache thresholds. Packed arrays preserve shared read-only storage and type
   under cvx, cvlit and getinterval.
-- Virtual named read/write/append files, run, readline, token, status and
-  flushing are host-allowlisted and memory-bounded. No implicit OS filesystem,
-  unrestricted standard device handling, full filter file-position/reset or external
-  resource policy. File names, glob enumeration, rename/delete, stdout and hex writes
-  use the same host-authorized virtual namespace; input files cannot be changed. Virtual reads and writes support seek/position within the
-  current extent (append remains append-only); output is committed
-  at explicit flush/close.
+- Virtual named files support reading, writing, appending and updating
+  within the [host policy](USER_GUIDE.md#virtual-files). File attributes
+  belong to each reference. Aliases share position, close state and VM
+  lifetime. Executable filters and named files can supply `currentfile`.
+  With no active file, `currentfile` yields an invalid literal file.
+  A string executes in the context of its enclosing file. Use streaming
+  execution for inline data. Full filter positioning, standard devices,
+  external resources and concurrent update semantics remain open.
 - Page device PageDeviceName, PageSize, PageOffset, NumCopies, Duplex, Tumble and Orientation (0–3), including multi-page PDF using explicit
   device sizes, nullable NumCopies with #copies fallback on showpage and copypage, rotated physical pages and initmatrix, other keys and device
   policies are rejected. Clippath uses an

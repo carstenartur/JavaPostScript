@@ -39,11 +39,11 @@ Use a hex string for arbitrary bytes. No external fonts or files are needed.
 
 | LanguageLevel | Positive | Expected error | Graphics | Total runs per engine |
 | --- | ---: | ---: | ---: | ---: |
-| 1 | 47 | 24 | 6 | 77 |
-| 2 | 87 | 35 | 10 | 132 |
-| 3 | 100 | 42 | 13 | 155 |
+| 1 | 49 | 29 | 6 | 84 |
+| 2 | 98 | 52 | 10 | 160 |
+| 3 | 112 | 59 | 13 | 184 |
 
-These counts describe the initial suite. A predicate must leave exactly one
+A predicate must leave exactly one
 Boolean true. A negative case uses stopped and checks the expected error name.
 An unrelated exception fails the test. Graphics cases specify interior pixels
 as x,y,AARRGGBB on a transparent 20 × 20 page, counting from the upper left.
@@ -84,13 +84,17 @@ local Ghostscript process with no display. It prints a TSV report and keeps
 differences visible. Use a trusted checkout. The command needs an installed
 `gs` and is independent of the product and its dependencies.
 
-The initial comparison with Ghostscript 10.05.1 matched 127 of 142 predicates.
-Six cases require the Trapping procedure set and five use rearranged fonts.
-The reference process did not provide the required behavior in these cases.
-Two more differences concern LZW unit sizes and packing (PLRM Table 3.17).
-The last two probe the project's error policy for an incomplete Flate row
-and zero fax columns. These are compatibility findings. The PLRM and the
-applicable device contract determine the expected behavior.
+Ghostscript 10.05.1 matched 152 of 171 Level 3 predicates. Six cases
+require the Trapping procedure set and five use rearranged fonts. The
+reference process did not provide the required behavior in these cases.
+Two differences concern LZW unit sizes and packing (PLRM Table 3.17).
+Two probe the project's error policy for an incomplete Flate row and
+zero fax columns. The remaining four cover parameter key and value
+reporting in `$error /errorinfo` (PLRM §3.11) and overflow at a small
+`MaxOpStack` setting (Appendix C.3). The reference process did not return
+the expected arrays or enforce the requested eight-element limit in
+these probes. Compare behavior against the specification and device
+contract before changing a test.
 
 ## Release decision
 

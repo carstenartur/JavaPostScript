@@ -243,6 +243,33 @@ The fallback streams filter-None data through zlib level 1. Compression
 time and size depend on the document, and identical pixels can yield
 different bytes. Other image types use ImageIO quality 0.9 for FAST. BALANCED uses 0.75, COMPACT 0.0, and UNCOMPRESSED 1.0. Compression quality controls encoding effort, not pixel fidelity. Java applications can use `PngOutput.write(image, path, profile)`. Faster profiles may produce larger files. See [benchmark guidance](../PERFORMANCE.md).
 
+## Virtual files
+
+Pass a `VirtualFileSystem` to the interpreter with an explicit input map,
+a set of writable names and a byte limit. Names never resolve to host paths.
+Inputs are copied. Any writing mode requires an allowed output name.
+A committed output takes precedence over a same-named input. The special
+channels `%stdin`, `%lineedit` and `%statementedit` accept only `r`.
+`%stdout` and `%stderr` accept only `w` and require explicit authorization.
+
+| Mode | Initial content | Position and operations |
+| --- | --- | --- |
+| `r` or `r+` | Existing file required | Start at zero, read only or read and overwrite |
+| `w` or `w+` | Empty | Write only or read and overwrite |
+| `a` or `a+` | Existing content or empty | Start at the end, always append writes, allow reads with `a+` |
+
+Use `setfileposition` within the current extent. It flushes pending writes
+before seeking. Call `flushfile` or `closefile` before collecting output
+with `VirtualFileSystem.output`. On an output file `resetfile` discards
+writes since the last flush. Copies of the file object share a position.
+Restricting one reference with `readonly`, `executeonly` or `noaccess`
+leaves the other references unchanged.
+
+In explicit language profiles, reading past the end closes a named input.
+Compatibility mode keeps its legacy rewind behavior for named inputs.
+A Level 3 `ReusableStreamDecode` stream stays open at end of data and
+rewinds on `resetfile`. No physical file, printer or terminal is required.
+
 ## Bounded file input and image decoding
 
 `EpsReader.readStreaming(Path)` inspects textual DSC in a first pass and interprets
@@ -349,10 +376,6 @@ read/write/token operators, page devices, clippath, tiling patterns and shfill.
 See [the limitations and
 verification inventory](CONFORMANCE.md).
 
-- Virtual files: construct a `VirtualFileSystem` with an explicit input map and
-  output-name allowlist, and pass it to the interpreter. Names do not resolve
-  to host paths. Output is bounded; explicitly close or flush an output file
-  before reading it from the host.
 - Composite Type 0 FMapType 2/4/5 (nested) and root 3/8 and host-decoded Type 42 TrueType outlines
   support show, stringwidth and filled charpath, including nested descendants
   in these mappings. A portable unhinted provider handles glyf, OpenType CFF1 and CFF2 outlines and
