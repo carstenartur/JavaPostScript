@@ -30,7 +30,15 @@ public final class PostScriptReader extends DocumentImageReader {
     private PostScriptMetadata metadata;
     private int count = -1;
 
-    final ImportProfile profile;
+    ImportProfile profile;
+    private Viewport printArea;
+
+    void printArea(Viewport area) { printArea = area; }
+
+    Viewport printArea() throws IOException {
+        inspect();
+        return printArea == null ? metadata.bounds() : printArea;
+    }
 
     PostScriptReader(PostScriptReaderSpi origin) { this(origin, ImportProfile.IMAGE_IO); }
 
@@ -44,6 +52,7 @@ public final class PostScriptReader extends DocumentImageReader {
         data = null;
         preview = EmbeddedPreview.NONE;
         metadata = null;
+        printArea = null;
         count = -1;
     }
 
@@ -100,7 +109,7 @@ public final class PostScriptReader extends DocumentImageReader {
     int replayCount(ImportPlan plan) throws IOException {
         inspect();
         if (count >= 0) return count;
-        return countPages(profile.engine(metadata.bounds(), plan.dpi(), plan.width(), plan.height()));
+        return countPages(profile.engine(printArea(), plan.dpi(), plan.width(), plan.height()));
     }
 
     private int countPages(io.github.carstenartur.postscript.Interpreter engine) throws IOException {
@@ -146,7 +155,7 @@ public final class PostScriptReader extends DocumentImageReader {
 
     // Same outward rounding and raster limits as read(), without running PostScript.
     Dimension pageSize(PostScriptReadParam param) throws IOException {
-        return size(profile.renderer(param.getDpi()), getImageMetadata(0).bounds());
+        return size(profile.renderer(param.getDpi()), printArea());
     }
 
     @Override public int getWidth(int index) throws IOException {
@@ -229,7 +238,7 @@ public final class PostScriptReader extends DocumentImageReader {
     void visitPages(int dpi, java.util.function.Consumer<BufferedImage> sink) throws IOException {
         inspect();
         var renderer = profile.renderer(dpi);
-        var box = metadata.bounds();
+        var box = printArea();
         try {
             var dimensions = size(renderer, box);
             long pixels = (long) dimensions.width * dimensions.height;
@@ -254,7 +263,7 @@ public final class PostScriptReader extends DocumentImageReader {
         clearAbortRequest();
         int dpi = resolution(param);
         var renderer = profile.renderer(dpi);
-        var bounds = metadata.bounds();
+        var bounds = printArea();
         var dimensions = size(renderer, bounds);
         int w = dimensions.width, h = dimensions.height;
         if (param == null) param = getDefaultReadParam();

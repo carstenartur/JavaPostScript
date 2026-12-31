@@ -101,7 +101,86 @@ Java 21, relocates project classes under jpsfiji, uses the host ImageJ
 API and omits global ImageIO service registration. No Ghostscript,
 Bio-Formats, JRE, Docker or third-party fonts are distributed in this JAR.
 
-## Reference comparison
+## Print proof at 600 dpi
+
+The Fiji importer now passes the actual device origin, resolution and pixel
+dimensions to the interpreter. It uses document-core's polygon rasterizer
+with Java2D fallback. No reference images are needed at import time.
+
+For a **trusted** file choose **File › Import › Large trusted PostScript
+or EPS...**, page 1, resolution 600, white background. Use the same fonts
+and CMYK conversion as the printing environment.
+
+* Leave **Viewport** empty for the document bounds. To reproduce a known
+  print area, enter four numbers in points, separated by spaces. The order
+  is lower-left x, lower-left y, width, height. These are dimensions,
+  not the upper-right coordinates. The area controls the device before
+  execution. Image › Show Info records both the source and selected area.
+* Leave **CMYK** empty for the default conversion or select a local
+  21-point CMYK-to-sRGB table. The JVM property `postscript.previewTable`
+  supplies its default path. The file is read once per import. A virtual
+  stack retains the same conversion when a page is replayed.
+
+For the comparison we used installed URW Base 35 fonts and the local
+table from the earlier browser run. With Pillow installed, the following
+command recreated that table from the local test profiles. Substitute
+your own profile directory. Neither the profiles nor the table or fonts
+are bundled with the MIT plugin.
+
+```sh
+python3 scripts/sample-cmyk.py "$ICC/default_cmyk.icc" "$ICC/srgb.icc" grid.bin --grid 21
+sha256sum grid.bin
+```
+
+The test table had SHA-256
+`9ca11fd57dde77add8c0b4f9033c6f6206a1f26df4f6951596f03295b0bdced7`.
+Other fonts and profiles can change the result.
+
+```javascript
+run("Large trusted PostScript or EPS...", "open=[/data/job.ps] resolution=600 page=1 viewport=[203 311 205 170] cmyk=[/data/grid.bin]");
+```
+
+## Current reference comparison
+
+We tested the same 1,250 SHA-256 verified files, first page only, on white.
+A pass requires nonblank output, mean absolute RGB error at most 2% of full
+scale and summed absolute error at most 20% of reference ink. The original
+Ghostscript RGB references were used at their original sizes.
+
+| 600 dpi run | Opened | Same dimensions | Both thresholds | Exact |
+|---|---:|---:|---:|---:|
+| Published #289 including #290 | 1,250 | 1,249 | 1,160 | 332 |
+| Print device, manifest areas, default CMYK | 1,250 | 1,250 | 1,196 | 316 |
+| Print device, automatic bounds, sampled CMYK | 1,250 | 1,249 | 1,249 | 316 |
+| Print device, manifest areas, sampled CMYK | 1,250 | 1,250 | 1,250 | 316 |
+
+All 89 formerly out-of-tolerance pairs now pass. Device and rendering
+changes including the #291 color fix recovered 35 of those cases. The
+matched color conversion recovered the remaining 54. All previous passes
+still pass, although fewer images match byte for byte. The largest errors
+in the last row were 1.24% of full scale and 12.40% of reference ink.
+
+Only case 222 has different automatic bounds. The original manifest uses
+the box of an embedded EPS in a 21-page document. The explicit viewport
+in the macro above reproduces this crop. Automatic mode keeps the full
+Letter page. Case 821 exercises a copied default color rendering dictionary
+and a CIEBasedABC image. The test in PrintDeviceTest reproduces the #290
+regression with synthetic artwork.
+
+[Per-file measurements](proof.tsv) record point coordinates, output size,
+absolute RGB error before the change, error with default and sampled CMYK,
+and reference ink. A dash denotes incompatible dimensions. No image
+alignment, scaling or fixture-specific rendering rules are used.
+
+To reproduce, use the Compare.java instructions below with `-Xmx610m`,
+`-DskipBio=true -Dlarge=true -DmanifestViewport=true` and
+`-Dpostscript.previewTable=/absolute/path/grid.bin`. Omit the viewport
+flag to use automatic bounds. Omit the table property for the default
+conversion. The three workers used one active CPU each. Check the
+result rows with `python3 fiji/score.py part0.tsv part1.tsv part2.tsv`.
+
+## Historical comparison before print device integration
+
 
 We checked the same 1,250 SHA-256 verified inputs at 600 dpi on white,
 first page only. All counts below use the original Ghostscript reference
@@ -121,7 +200,7 @@ too far, 140 used a different HiRes box, 22 used fractional bounds and
 3 fell back to Letter (a deferred box, a blank header line and the nested
 logo described below).
 
-Standard import now stops at 12 raster, 3 step, 2 input and 1 shading
+In the earlier run, standard import stopped at 12 raster, 3 step, 2 input and 1 shading
 limits. The large command recovers those 18 cases. The only remaining
 geometry difference is case 222. The reference takes a 205 × 170 point
 box from a nested EPS logo in a 21-page document. Fiji keeps the outer

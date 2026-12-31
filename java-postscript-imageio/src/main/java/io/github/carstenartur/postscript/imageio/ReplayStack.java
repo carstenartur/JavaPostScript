@@ -25,7 +25,7 @@ final class ReplayStack extends VirtualStack {
         profile = reader.profile;
         if (getSize() < 1 || getSize() > profile.pages()) throw new IIOException("Invalid page count");
         program = reader.programSnapshot();
-        bounds = reader.getImageMetadata(0).bounds();
+        bounds = reader.printArea();
         this.background = background;
         dpi = plan.dpi();
         capacity = (int) Math.min(3, 64L * 1024 * 1024 / plan.bytesPerPage());
