@@ -7,12 +7,20 @@ Each line below identifies the level-specific work still preventing a
 | Requirement | Levels | Remaining verification |
 | --- | --- | --- |
 | inventory-review | 1, 2, 3 | Independent human review of the reference and applicable corrections |
-| scan-conversion | 2, 3 | A compound path under a nonuniform transform can need several different adjusted widths. |
-| font-types | 3 | Check additional font selectors and the remaining font formats. |
-| base-formats | 3 | Expert encodings and unsupported Chameleon programs |
+| font-types | 3 | Type 14 names can be rejected, but the interpreter cannot construct a usable Chameleon face. |
+| base-formats | 3 | A working Type 14 master and descriptor reader needs a documented format and valid test data. |
 
-The [raster tests](raster-clip.md) reproduce the Level 1 fill and clip
-boundary behavior. [Font traversal](font-traversal.md) covers mixed
+The two font rows refer to the same unsupported format in different
+parts of the specification. The [PLRM §5.8.1](https://www.adobe.com/jp/print/postscript/pdfs/PLRM.pdf#page=356)
+describes the master and descriptor relationship but explicitly leaves
+their representation undocumented. The virtual machine does not
+advertise Type 14. Rejecting invalid input alone cannot verify it.
+No external implementation or proprietary master has been imported.
+The separate [CFF1 Expert encoding and charset tests](font-interactions.md)
+exercise named and encoded glyphs on original, synthetic font sets.
+
+The [raster tests](raster-clip.md) check fill and clip boundaries and
+Level 2 and 3 stroke adjustment. [Font traversal](font-traversal.md) covers mixed
 mappings and CID-keyed CFF font sets. The [filter tests](filter-parameters.md)
 and [device screens](halftones.md) cover the previously open decoder
 and threshold cases. Each report records its implementation limits.

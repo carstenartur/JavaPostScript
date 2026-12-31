@@ -81,10 +81,10 @@ execution continue to apply in every mode.
 
 ## Behavior across bindings
 
-Of 1,104 matrix rows, 1,094 are verified within the documented host
-limits. Three device rows are unavailable. [Seven remain open](remaining.md).
+Of 1,104 matrix rows, 1,096 are verified within the documented host
+limits. Three device rows are unavailable. [Five remain open](remaining.md).
 Compared with the 169 open rows after the encoding and eexec review,
-159 now have positive verification and three have a device assessment.
+161 now have positive verification and three have a device assessment.
 These counts measure review decisions, not a fraction of the language
 implemented.
 
@@ -92,10 +92,10 @@ implemented.
 | --- | ---: |
 | [Execution, VM, binary input, files and parameters](runtime-boundaries.md) | 53 |
 | [Filter and decoder parameters](filter-parameters.md) | 2 |
-| [Paths, graphics, images, functions and shading](graphics-features.md) and [raster clips](raster-clip.md) | 35 |
+| [Paths, graphics, images, functions and shading](graphics-features.md) and [raster clips](raster-clip.md) | 37 |
 | [Font interactions](font-interactions.md), [builders](font-builders.md), [encodings](font-repertoire.md) and [descendant selection](font-traversal.md) | 32 |
 | [Devices, color pipeline](output-pipeline.md) and [screens](halftones.md) | 19 |
-| Total | 141 |
+| Total | 143 |
 
 The last column of the matrix and [reviews.tsv](reviews.tsv) links each
 verified binding to a comma-separated list of shared test IDs. The audit
@@ -120,8 +120,8 @@ Use a hex string for arbitrary bytes. No external fonts or files are needed.
 | LanguageLevel | Positive | Expected error | Graphics | Total runs per engine |
 | --- | ---: | ---: | ---: | ---: |
 | 1 | 1,019 | 822 | 68 | 1,909 |
-| 2 | 1,790 | 1,325 | 133 | 3,248 |
-| 3 | 1,940 | 1,445 | 194 | 3,579 |
+| 2 | 1,794 | 1,325 | 135 | 3,254 |
+| 3 | 1,950 | 1,445 | 197 | 3,592 |
 
 A predicate must leave exactly one
 Boolean true. A negative case uses stopped and checks the expected error name.
@@ -165,9 +165,9 @@ local Ghostscript process with no display. It prints a TSV report and keeps
 differences visible. Use a trusted checkout. The command needs an installed
 `gs` and is independent of the product and its dependencies.
 
-Ghostscript 10.05.1 matched 3,077 of 3,385 Level 3 predicates.
+Ghostscript 10.05.1 matched 3,087 of 3,395 Level 3 predicates.
 The earlier 2,958 predicates retained their results, including 163
-differences. Of 427 new predicates, 282 matched. The remaining 145
+differences. Of 437 new predicates, 292 matched. The remaining 145
 differences appear in the first eight rows below. Two earlier readline
 cases needed separate local comparisons after a timeout. Both matched.
 

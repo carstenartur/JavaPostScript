@@ -42,7 +42,9 @@ final class PatternOperators {
         if(paint==GraphicsModel.Paint.STROKE){
             if(outer.clipResolver==null)throw error("unsupported: pattern stroke requires outline provider");
             var stroke=state.graphics.pathDrawing(target,paint);
-            target=outer.clipResolver.stroke(stroke,Math.min(outer.limit,100000));paint=GraphicsModel.Paint.FILL;
+            target=stroke.paint()==GraphicsModel.Paint.FILL?stroke.path()
+                    :outer.clipResolver.stroke(stroke,Math.min(outer.limit,100000));
+            paint=GraphicsModel.Paint.FILL;
         }
         if(target.isEmpty())return;
         var d=pattern.definition();

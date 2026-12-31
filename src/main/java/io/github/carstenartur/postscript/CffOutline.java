@@ -183,30 +183,9 @@ final class CffOutline {
         return new String(data,start,end-start,java.nio.charset.StandardCharsets.US_ASCII);
     }
 
-    // ISOAdobe SIDs begin with the defined entries of StandardEncoding in code order.
-    private static final List<String> ISO_ADOBE=isoAdobe();
-    private static List<String> isoAdobe(){
-        var names=new ArrayList<String>();
-        names.add(".notdef");
-        for(var value:StandardEncoding.create()){
-            String name=((Interpreter.Name)value).text();
-            if(!name.equals(".notdef"))names.add(name);
-        }
-        var latin=Latin1Encoding.create();
-        for(int code:new int[]{185,172,181,0,208,189,177,222,188,247,166,176,254,190,178,174,45,240,215,179,169})
-            names.add(code==0?"trademark":((Interpreter.Name)latin.get(code)).text());
-        var accents=new java.util.TreeSet<String>();
-        for(int code=192;code<256;code++){
-            String name=((Interpreter.Name)latin.get(code)).text();
-            if(!names.contains(name))accents.add(name);
-        }
-        accents.addAll(List.of("Scaron","scaron","Ydieresis","Zcaron","zcaron"));
-        names.addAll(accents);
-        return List.copyOf(names);
-    }
     private String glyphName(int sid,Index strings){
-        if(sid<ISO_ADOBE.size())return ISO_ADOBE.get(sid);
-        if(sid<391||sid>64999)throw invalid();
+        if(sid<0||sid>64999)throw invalid();
+        if(sid<391)return CffStandardStrings.name(sid);
         return identifier(strings,sid-391);
     }
 
@@ -233,11 +212,11 @@ final class CffOutline {
     private List<String> charset(int at,Index strings,Runnable tick){
         var names=new ArrayList<String>();
         names.add(".notdef");
-        if(at==0){
-            if(chars.size()>ISO_ADOBE.size())throw invalid();
-            return ISO_ADOBE.subList(0,chars.size());
+        if(at>=0&&at<=2){
+            var predefined=CffStandardStrings.charset(at);
+            if(chars.size()>predefined.size())throw invalid();
+            return predefined.subList(0,chars.size());
         }
-        if(at<3)throw invalid(); // Expert charsets are unsupported.
         int format=u(at++);
         if(format>2)throw invalid();
         while(names.size()<chars.size()){
@@ -256,7 +235,7 @@ final class CffOutline {
 
     private PsArray encoding(int at,List<String> names,Index strings){
         if(at==0)return StandardEncoding.create();
-        if(at<2)throw invalid();
+        if(at==1)return CffStandardStrings.expertEncoding();
         int flags=u(at++),format=flags&127,count=u(at++),gid=1;
         if(format>1)throw invalid();
         Object[] codes=new Object[256];

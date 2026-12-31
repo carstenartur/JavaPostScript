@@ -100,7 +100,9 @@ different procedures, in particular StartData.
   65,535 glyphs in total. Tests check widths, outlines, re-encoding, lookup
   and restore. [CID-keyed CFF1](../conformance/font-traversal.md) supports
   horizontal widths, sparse CID charsets and FDSelect 0 and 3.
-  Synthetic font sets, Expert encodings, stroked
+  [Predefined CFF1 charsets](../conformance/font-interactions.md) include
+  ISOAdobe, Expert and ExpertSubset. ExpertEncoding is selected by a
+  separate Top DICT operand. Synthetic font sets, stroked
   outlines, Chameleon and the virtual font set file system remain outside
   this path. The CIDInit procedure of the same name reads CIDFont data.
 - [Trapping and overprint](../conformance/separations.md) (§§4.8.5, 6.3).

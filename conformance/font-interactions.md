@@ -67,12 +67,41 @@ The test IDs are shared across the JVM, JavaScript and Wasm GC suites.
 * **Composite fonts and CID.** See [composite and CID traversal](font-traversal.md)
   for mixed mappings, bitmap substitution and compact CID resources.
 
+## Predefined CFF1 charsets and encodings
+
+The source of the numeric assignments is Adobe Technical Note
+[5176, The Compact Font Format Specification](https://adobe-type-tools.github.io/font-tech-notes/pdfs/5176.CFF.pdf),
+4 December 2003, §§10, 12 and 13 and appendices A–C. The implementation
+generates the standard names from the existing Latin repertoire, digit,
+letter and accent families and individual identifiers. It builds Expert
+order from SID ranges and reused Latin identifiers. ExpertSubset preserves
+that order while omitting groups of glyphs. ExpertEncoding places the full
+Expert order in the defined byte positions. No third-party implementation,
+font or mapping asset is included.
+
+A development check compared all 391 generated standard identifiers, the
+165 Expert and 86 ExpertSubset positions following .notdef, and the 256
+ExpertEncoding slots to those assignments. The JVM tests exercise the
+maximum prefix length for each predefined charset and reject an extra
+glyph. CID-keyed fonts still require an explicit CID charset.
+
+The fonttree expert probes use a project-authored pair of CFF1 faces.
+To build the fixture, write the names Tri and Alt, two Top DICTs with
+charset operands 1 and 2, both with encoding 1, empty string and global
+subroutine indexes and a shared Private DICT with widths 300 and 100.
+The three charstrings are two empty endchar descriptions and the original
+triangle from FontSetInitTest with width delta 400. Glyph index two is
+exclamsmall for Tri and dollaroldstyle for Alt. At size 10, switching
+faces on byte 33 yields advances 5, 3 and 5. Name selection, charpath and
+sampled pixels check that the outline follows the selected face.
+
+Ghostscript 10.05.1 agreed on all six new Expert predicates.
+
 ## Outstanding format and device checks
 
 * **Level 3 base formats and font types.** CFF and Type 42 have positive
-  and malformed tests. Coverage of Expert encodings
-  and additional cache selectors remains incomplete. The PLRM describes
-  Chameleon as undocumented. Type 14 is not advertised.
+  and malformed tests. The PLRM describes the Chameleon format as
+  undocumented. Type 14 is not advertised.
 
 ## Independent comparison
 

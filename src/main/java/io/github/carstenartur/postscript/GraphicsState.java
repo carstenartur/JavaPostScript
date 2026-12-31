@@ -632,6 +632,12 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
             if(fitted!=null){
                 segments=fitted.path();
                 penWidth=fitted.width();
+            }else if(StrokeAdjustment.compoundPen(segments,matrix)){
+                // Split dashes in the original metric, then expand once.
+                // All renderers and geometry queries consume the same fill.
+                var request=new Drawing(segments,paint,paintColor(),width,matrix,miterLimit,lineCap,lineJoin,dash,dashOffset);
+                segments=new PortableStroke(request,100000,raster,tick).outline();
+                paint=Paint.FILL;
             }
         }
         return new Drawing(segments,paint,paintColor(),penWidth,matrix,miterLimit,lineCap,lineJoin,dash,dashOffset,

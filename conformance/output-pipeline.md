@@ -137,7 +137,7 @@ coverage membership because the preview modes can differ in alpha at
 the line ends. A separate case overlays a stroke on the clipped image
 and checks both switch settings at Levels 2 and 3.
 
-## Evidence still required
+## Device limits and further coverage
 
 - [Ordinary screens](halftones.md) cover the Level 1 interface and
   types 1–5 on the plate renderer. High-precision screens
@@ -147,4 +147,5 @@ and checks both switch settings at Levels 2 and 3.
   Native clipping remains a fallback on highly complex paths. Exact
   agreement with all antialiased fill and stroke boundaries is open.
   [Stroke adjustment](graphics-features.md) now supports oblique segments
-  and cubic paths with circular pens. Nonuniform pens on compound paths still need review.
+  and cubic paths with circular pens. The [affine pen checks](raster-clip.md#nonuniform-pens)
+  exercise compound paths under a nonuniform transform.
