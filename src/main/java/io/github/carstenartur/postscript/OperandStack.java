@@ -1,5 +1,7 @@
 package io.github.carstenartur.postscript;
 
+import io.github.carstenartur.postscript.Interpreter.ExecutionOverride;
+
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -64,8 +66,9 @@ final class OperandStack {
     boolean realAtDepth(int depth){
         require(depth+1);
         int i=size-1-depth;
-        return references[i] instanceof PsNumbers.WholeReal
-                ||references[i]==null&&!PsNumbers.integerRange(numbers[i]);
+        if(references[i]==null)return !PsNumbers.integerRange(numbers[i]);
+        Object value=ExecutionOverride.data(references[i]);
+        return value instanceof PsNumbers.WholeReal||value instanceof Double d&&!PsNumbers.integerRange(d);
     }
     void pushReal(double value){
         if(PsNumbers.integerRange(value))push(new PsNumbers.WholeReal(value));
@@ -73,12 +76,11 @@ final class OperandStack {
     }
     double popNumber() {
         require(1);
-        if(references[size-1] instanceof PsNumbers.WholeReal real){
-            references[--size]=null;
-            return real.value();
-        }
-        if(references[size-1]!=null) throw new IllegalArgumentException("typecheck");
-        return numbers[--size];
+        if(references[size-1]==null)return numbers[--size];
+        Object value=ExecutionOverride.data(references[size-1]);
+        if(value instanceof PsNumbers.WholeReal real){discard();return real.value();}
+        if(value instanceof Double number){discard();return number;}
+        throw new IllegalArgumentException("typecheck");
     }
     void discard() {require(1);references[--size]=null;}
     void duplicate() {
@@ -119,7 +121,7 @@ final class OperandStack {
         }
     }
     int countToMark(Object mark) {
-        for(int i=size-1;i>=0;i--) if(references[i]==mark) return size-1-i;
+        for(int i=size-1;i>=0;i--) if(ExecutionOverride.data(references[i])==mark) return size-1-i;
         throw new IllegalArgumentException("unmatchedmark");
     }
     void clear() {Arrays.fill(references,0,size,null);size=0;}

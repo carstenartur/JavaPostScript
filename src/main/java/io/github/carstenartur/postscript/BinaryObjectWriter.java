@@ -23,12 +23,15 @@ final class BinaryObjectWriter {
         var groups=new ArrayList<List<Slice>>();
         var names=new java.util.HashMap<String,Integer>();
         for(int i=0;i<objects.size();i++){
-            tick.run();Object value=objects.get(i);readable.accept(value);
+            tick.run();
+            Object ref=objects.get(i),value=ExecutionOverride.data(ref);
+            readable.accept(value);
             int type,length=0,data=0;String bytes=null;List<?> array=null;
             switch(value){
                 case NullValue ignored->type=0;
                 case Double number->{if(Double.compare(number,Math.rint(number))==0&&number>=Integer.MIN_VALUE&&number<=Integer.MAX_VALUE){type=1;data=number.intValue();}
                     else{type=2;float n=number.floatValue();if(!Float.isFinite(n))throw error("rangecheck");data=Float.floatToIntBits(n);}}
+                case PsNumbers.WholeReal real->{type=2;data=Float.floatToIntBits((float)real.value());}
                 case Boolean b->{type=4;data=b?1:0;}
                 case Name n->{type=3;bytes=n.text();}
                 case Command c->{type=131;bytes=c.text();}
@@ -48,6 +51,9 @@ final class BinaryObjectWriter {
                 case Mark ignored->type=10;
                 default->throw error("typecheck");
             }
+            // PLRM §3.14.2. The high bit belongs to this occurrence.
+            // Immediately evaluated names use the looked-up object's attributes.
+            if(ref instanceof ExecutionOverride&&type!=6)type|=128;
             if(array!=null){
                 length=array.size();Integer prior=offsets.get(value);
                 if(prior!=null){records.add(new BinaryRecord(type,0,length,prior));continue;}

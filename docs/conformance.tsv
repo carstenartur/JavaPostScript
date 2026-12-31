@@ -55,13 +55,13 @@ currentpagedevice	partial
 currentpoint	implemented-unverified
 currentrgbcolor	implemented-unverified
 curveto	implemented-unverified
-cvi	partial
-cvlit	partial
+cvi	verified
+cvlit	verified
 cvn	verified
-cvr	partial
-cvrs	partial
-cvs	partial
-cvx	partial
+cvr	verified
+cvrs	verified
+cvs	verified
+cvx	verified
 def	verified
 defaultmatrix	verified
 definefont	partial
@@ -149,7 +149,7 @@ pop	verified
 print	partial
 put	verified
 putinterval	verified
-rand	partial
+rand	verified
 rcheck	verified
 rcurveto	implemented-unverified
 read	partial
@@ -170,7 +170,7 @@ rmoveto	implemented-unverified
 roll	verified
 rotate	verified
 round	verified
-rrand	partial
+rrand	verified
 run	partial
 save	partial
 scale	verified
@@ -200,7 +200,7 @@ show	partial
 showpage	partial
 sin	verified
 sqrt	verified
-srand	partial
+srand	verified
 status	partial
 stop	partial
 stopped	partial
@@ -216,7 +216,7 @@ transform	verified
 translate	verified
 true	verified
 truncate	verified
-type	partial
+type	verified
 undef	verified
 undefinefont	implemented-unverified
 undefineresource	partial
@@ -227,7 +227,7 @@ where	verified
 widthshow	partial
 write	partial
 writestring	partial
-xcheck	partial
+xcheck	verified
 xor	verified
 xshow	partial
 xyshow	partial

@@ -38,9 +38,10 @@ execution continue to apply in every mode.
 | [Arrays and strings](arrays-strings.md) | 14 | 39 |
 | [Dictionaries, access and enumeration](dictionaries-access.md) | 28 | 80 |
 | [Coordinate systems and matrices](transformations.md) | 16 | 48 |
-| Total | 112 | 326 |
+| [Types, conversions and random numbers](conversions.md) | 11 | 33 |
+| Total | 123 | 359 |
 
-The reviews cover 326 of 1,104 matrix rows within the documented host
+The reviews cover 359 of 1,104 matrix rows within the documented host
 limits. A feature group can remain open even after review of individual
 operators. Row counts do not measure the fraction of the language implemented.
 
@@ -66,9 +67,9 @@ Use a hex string for arbitrary bytes. No external fonts or files are needed.
 
 | LanguageLevel | Positive | Expected error | Graphics | Total runs per engine |
 | --- | ---: | ---: | ---: | ---: |
-| 1 | 335 | 426 | 10 | 771 |
-| 2 | 464 | 501 | 17 | 982 |
-| 3 | 482 | 508 | 21 | 1,011 |
+| 1 | 427 | 474 | 10 | 911 |
+| 2 | 572 | 554 | 17 | 1,143 |
+| 3 | 590 | 561 | 21 | 1,172 |
 
 A predicate must leave exactly one
 Boolean true. A negative case uses stopped and checks the expected error name.
@@ -112,7 +113,7 @@ local Ghostscript process with no display. It prints a TSV report and keeps
 differences visible. Use a trusted checkout. The command needs an installed
 `gs` and is independent of the product and its dependencies.
 
-Ghostscript 10.05.1 matched 960 of 990 Level 3 predicates. The 30
+Ghostscript 10.05.1 matched 1,117 of 1,151 Level 3 predicates. The 34
 differences fall into these groups.
 
 | Cases | What differs |
@@ -121,6 +122,9 @@ differences fall into these groups.
 | 1 | Smoothness after initgraphics (see the [graphics review](numbers-graphics.md)) |
 | 1 | Empty read-only procedure passed to astore (see the [array review](arrays-strings.md)) |
 | 3 | Inaccessible string keys for load and get, and null as a get key (see the [dictionary review](dictionaries-access.md)) |
+| 1 | Executable bit of an integer stored in a packed array (see the [attribute review](conversions.md)) |
+| 2 | Offending command for a truncated binary token in cvi and cvr |
+| 1 | Error name for a nonnumeric source operand of cvrs |
 | 6 | Trapping procedure set availability |
 | 5 | Rearranged font support and error behavior |
 | 2 | LZW unit sizes and packing (PLRM Table 3.17) |
