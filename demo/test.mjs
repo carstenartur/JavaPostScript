@@ -1,3 +1,4 @@
+import {testConformance} from '../src/browser/test/conformance.mjs';
 import {testPress} from './press-view.test.mjs';
 import {testForms} from './form-view.test.mjs';
 import {testJobComparison} from './compare-job.test.mjs';
@@ -16,6 +17,7 @@ try {
   const page = await browser.newPage();
   page.on('pageerror', e => console.error(e.message));
   await page.goto(process.argv[2]);
+  await testConformance(page);
   const check = async () => {
     await page.waitForFunction(() => !document.querySelector('#status').textContent.includes('…'));
     const message = await page.locator('#status').innerText();

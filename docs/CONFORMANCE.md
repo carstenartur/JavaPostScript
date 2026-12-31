@@ -23,6 +23,8 @@ and `verified` entries.
 Verification requires documented specification semantics, operand variants,
 error conditions, boundary cases and differential tests where applicable.
 The inventory test prevents registered names from silently escaping tracking.
+The [version 1.0 matrix and shared programs](../conformance/README.md)
+track level-specific requirements and test results separately.
 
 Full Level 3 claims require an independently reviewed complete reference inventory,
 language and graphics semantics, font/image/filter support, resource and VM
@@ -61,6 +63,11 @@ different procedures, in particular StartData.
 
 ### Behavior covered by the new tests
 
+- **Access attributes** (§§3.3.2 and 8.2). For arrays, procedures and
+  strings, readonly, executeonly and noaccess restrict the returned
+  reference. Other references keep their rights and share the same data.
+  Dictionaries share their access state. Executable conversion preserves
+  restrictions. File access attributes remain incomplete.
 - **Numbers and control flow** (PLRM §§3.2, 8.2). Radix literals in bases
   2 through 36 use all 32 bits. A decimal integer outside the signed range
   can become a real. Out-of-range radix patterns signal limitcheck.

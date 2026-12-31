@@ -29,6 +29,69 @@ must be reported accurately. A host that lacks a trapping engine still
 needs the applicable language interface. Host restrictions on files and
 execution continue to apply in every mode.
 
+## Shared tests
+
+The [language programs](../src/browser/test/programs.tsv) and
+[graphics programs](../src/browser/test/graphics.tsv) are original MIT
+fixtures. Each line contains a unique test ID, its applicable levels,
+the expected result and the source. Keep programs on one ASCII line.
+Use a hex string for arbitrary bytes. No external fonts or files are needed.
+
+| LanguageLevel | Positive | Expected error | Graphics | Total runs per engine |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 47 | 24 | 6 | 77 |
+| 2 | 87 | 35 | 10 | 132 |
+| 3 | 100 | 42 | 13 | 155 |
+
+These counts describe the initial suite. A predicate must leave exactly one
+Boolean true. A negative case uses stopped and checks the expected error name.
+An unrelated exception fails the test. Graphics cases specify interior pixels
+as x,y,AARRGGBB on a transparent 20 × 20 page, counting from the upper left.
+They cover winding rules, transforms, clipping, color, masks, image decoding,
+form bounds, tile repetition and axial shading. They do not measure edge
+coverage or overall document accuracy.
+
+### Run locally and in CI
+
+- `mvn -B -Dtest=ConformanceProgramsTest,ConformanceGraphicsTest,LanguageLevelTest,ConformanceInventoryTest test`
+  exercises compiled and streaming JVM execution, portable SVG and Java2D.
+  The normal CI and quality builds include the suite.
+- Run the [browser preview](../.github/workflows/pages.yml) with the commands
+  below. It runs on pull requests and main changes involving the interpreter,
+  browser source, shared programs or demo. The preview loads the current
+  JavaScript and Wasm GC builds through the debug loader in an isolated
+  Chromium worker. Playwright supplies the test worker. Nothing is added
+  to the published site. Each engine must produce the success mark for
+  exactly one true result. Chromium decodes the SVG for pixel assertions.
+  The runner also checks name visibility and procedure-set ownership against
+  [the level inventory](../docs/language-levels.tsv).
+
+```sh
+mvn -B -Pbrowser -DskipTests package
+bash demo/build.sh
+npm ci --prefix browser --ignore-scripts
+browser/node_modules/.bin/playwright install chromium
+python3 -m http.server 8362 --bind 127.0.0.1 --directory demo/site &
+server=$!
+trap 'kill "$server"' EXIT
+node demo/test.mjs http://127.0.0.1:8362/
+```
+
+### Compare an external implementation
+
+`python3 conformance/compare.py` runs each Level 3 predicate in a separate
+local Ghostscript process with no display. It prints a TSV report and keeps
+differences visible. Use a trusted checkout. The command needs an installed
+`gs` and is independent of the product and its dependencies.
+
+The initial comparison with Ghostscript 10.05.1 matched 127 of 142 predicates.
+Six cases require the Trapping procedure set and five use rearranged fonts.
+The reference process did not provide the required behavior in these cases.
+Two more differences concern LZW unit sizes and packing (PLRM Table 3.17).
+The last two probe the project's error policy for an incomplete Flate row
+and zero fax columns. These are compatibility findings. The PLRM and the
+applicable device contract determine the expected behavior.
+
 ## Release decision
 
 - Run `python3 scripts/audit-plrm.py --require-1-0` to check readiness.

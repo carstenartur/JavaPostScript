@@ -46,6 +46,8 @@ run `mvn -B -Pghostscript -Dit.test=NumericDifferentialIT,ErrorDifferentialIT,De
 Some decoder checks need an explicit `-Dpostscript.testCmykProfile=/path/to/default_cmyk.icc`.
 The [corpus guide](corpus/README.md) lists additional generators. For JavaScript
 or Wasm changes follow the [Chromium test instructions](browser/README.md).
+The [shared conformance suite](conformance/README.md#shared-tests) checks
+the same level-specific programs on the JVM and in the browser preview.
 The [distribution guide](docs/PUBLICATION.md) covers packaging and notices.
 
 For a new operator update the registry, docs/conformance.tsv and a focused

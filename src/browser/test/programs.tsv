@@ -1,0 +1,157 @@
+id	levels	kind	program
+number.radix	1,2,3	positive	16#3f 8#17 sub 2#11 idiv 16 eq
+stack.roll	1,2,3	positive	4 7 11 3 1 roll 7 eq exch 4 eq and exch 11 eq and
+stack.mark	1,2,3	positive	9 mark 4 5 counttomark 2 eq { cleartomark 9 eq } { clear false } ifelse
+control.loop	1,2,3	positive	0 1 1 6 { add } for 21 eq
+control.exit	1,2,3	positive	1 { 2 mul dup 15 gt { exit } if } loop 16 eq
+control.bind	1,2,3	positive	/sum { add } bind def /add { sub } def 8 3 sum 11 eq 8 3 add 5 eq and
+control.scope	1,2,3	positive	/n 6 def 1 dict begin /n 11 def n end n sub 5 eq
+object.interval	1,2,3	positive	/s (wxyz) def s 1 2 getinterval 0 65 put s (wAyz) eq
+object.search	1,2,3	positive	(abcdef) (cd) search { (ab) eq exch (cd) eq and exch (ef) eq and } { pop false } ifelse
+object.restore	1,2,3	positive	/v [1 2 3] def /checkpoint save def v 1 90 put checkpoint restore v 1 get 2 eq
+matrix.inverse	1,2,3	positive	5 7 [2 0 0 3 1 2] transform [2 0 0 3 1 2] itransform 7 sub abs .0001 lt exch 5 sub abs .0001 lt and
+path.relative	1,2,3	positive	newpath 2 3 moveto 5 4 rlineto currentpoint 7 eq exch 7 eq and newpath
+graphics.restore	1,2,3	positive	3 setlinewidth gsave 9 setlinewidth grestore currentlinewidth 3 eq
+errors.type	1,2,3	negative	{ 13 false mul } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+errors.stack	1,2,3	negative	{ exch } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+errors.range	1,2,3	negative	{ (abc) 3 get } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
+errors.access	1,2,3	negative	{ 3 array readonly 0 1 put } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+errors.division	1,2,3	negative	{ 7 0 div } stopped { clear $error /errorname get /undefinedresult eq } { false } ifelse
+errors.point	1,2,3	negative	{ newpath currentpoint } stopped { clear $error /errorname get /nocurrentpoint eq } { false } ifelse
+profile.first	1	positive	systemdict /languagelevel known not countdictstack 2 eq and
+profile.second	2	positive	languagelevel 2 eq countdictstack 3 eq and
+profile.third	3	positive	languagelevel 3 eq systemdict /shfill known and
+dictionary.legacy	1	positive	1 dict dup /k 4 put readonly 3 dict copy wcheck not
+dictionary.copy	2,3	positive	1 dict dup /k 4 put readonly 3 dict copy wcheck
+dictionary.grow	2,3	positive	1 dict dup /k 5 put dup /j 7 put length 2 eq
+dictionary.capacity	1	negative	{ 1 dict dup /k 5 put /j 7 put } stopped { clear $error /errorname get /dictfull eq } { false } ifelse
+token.legacy	1	positive	/s <28515C6E5229> def s token pop exch pop dup length 4 eq exch 0 67 put s 1 get 67 eq and
+token.modern	2,3	positive	/s <28515C6E5229> def s token pop exch pop dup length 3 eq exch 0 67 put s 1 get 81 eq and
+token.asciilegacy	1	negative	{ (<~z~>) token } stopped { clear $error /errorname get /syntaxerror eq } { false } ifelse
+token.ascii	2,3	positive	<< /v <~z~> >> /v get <00000000> eq
+token.immediate	2,3	positive	/v 19 def /p { //v } def /v 25 def p 19 eq
+profile.nofilter	1	negative	{ () /ASCIIHexDecode filter } stopped { clear $error /errorname get /undefined eq } { false } ifelse
+profile.noclip	1,2	negative	{ clipsave } stopped { clear $error /errorname get /undefined eq } { false } ifelse
+profile.override	1,2	positive	/p { clipsave } bind def /clipsave { 18 } def p 18 eq
+profile.clip	3	positive	clipsave newpath 1 2 moveto 3 4 lineto cliprestore currentpoint 4 eq exch 3 eq and newpath
+profile.noflate	2	negative	{ 32 string /FlateEncode filter } stopped { clear $error /errorname get /undefined eq } { false } ifelse
+profile.nocid	2	negative	{ /CIDInit /ProcSet findresource } stopped { clear $error /errorname get /undefinedresource eq } { false } ifelse
+profile.resources	2	positive	/FlateDecode /Filter resourcestatus not /Trapping /ProcSet resourcestatus not and
+profile.filters	3	positive	/FlateEncode /Filter resourcestatus { pop pop true } { false } ifelse
+filter.asciihex	2,3	positive	/s 5 string def s /ASCIIHexEncode filter dup <f90d> writestring closefile s (F90D>) eq
+filter.ascii	2,3	positive	/s 8 string def s /ASCII85Encode filter dup <00000000> writestring closefile s 0 3 getinterval (z~>) eq
+filter.runlength	2,3	positive	/s 8 string def s 0 /RunLengthEncode filter dup (QQQQ) writestring closefile s 0 3 getinterval <fd5180> eq
+lzw.empty	2,3	positive	/s 8 string def s /LZWEncode filter closefile s 0 3 getinterval <804040> eq
+lzw.pairs	2,3	positive	/s 8 string def s /LZWEncode filter dup (AAA) writestring closefile s 0 5 getinterval <8010605010> eq
+lzw.packed	2,3	positive	/raw <39b81ce4> def /p << /Predictor 2 /Columns 4 /Colors 2 /BitsPerComponent 2 /EarlyChange 0 >> def /s 32 string def s p /LZWEncode filter dup raw writestring closefile s p /LZWDecode filter 5 string readstring not exch raw eq and
+lzw.width	2,3	positive	/raw 256 string def 0 1 255 { dup raw exch 3 -1 roll put } for /s 400 string def s /LZWEncode filter dup raw writestring closefile s /LZWDecode filter 257 string readstring not exch raw eq and
+lzw.change	2,3	negative	{ 16 string << /EarlyChange 2 >> /LZWEncode filter } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
+lzw.units	3	negative	{ 16 string << /UnitLength 5 >> /LZWEncode filter } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
+flate.adaptive	3	positive	/raw <3031323330313233> def /s 80 string def /p << /Columns 4 /Predictor 15 >> def /f s p /FlateEncode filter def f raw writestring f flushfile f flushfile f closefile s p /FlateDecode filter 9 string readstring not exch raw eq and
+flate.chain	3	positive	/s 96 string def /a s /ASCIIHexEncode filter def a << /Effort 9 /CloseTarget true >> /FlateEncode filter dup (peach) writestring closefile a status not s /ASCIIHexDecode filter /FlateDecode filter 6 string readstring not exch (peach) eq and and
+flate.effort	3	negative	{ 32 string << /Effort 12 >> /FlateEncode filter } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
+flate.row	3	negative	{ 32 string << /Predictor 14 /Columns 2 >> /FlateEncode filter dup 7 write closefile } stopped { clear $error /errorname get /ioerror eq } { false } ifelse
+trap.scope	3	positive	systemdict /settrapzone known not /Trapping /ProcSet findresource begin /settrapparams load xcheck currenttrapparams /Enabled get not and end and
+trap.restore	3	positive	/Trapping /ProcSet findresource begin << /Enabled true /TrapWidth .5 >> settrapparams save << /Enabled false /TrapWidth .125 >> settrapparams restore currenttrapparams dup /Enabled get exch /TrapWidth get .5 eq and end
+trap.nested	3	positive	/Trapping /ProcSet findresource begin << /ColorantZoneDetails << /Orange << /StepLimit .25 >> >> >> settrapparams currenttrapparams /ColorantZoneDetails get /Orange get /StepLimit .75 put currenttrapparams /ColorantZoneDetails get /Orange get /StepLimit get .25 eq end
+trap.rejected	3	negative	/Trapping /ProcSet findresource begin << /Enabled true >> settrapparams { << /Enabled false /StepLimit 0 >> settrapparams } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse currenttrapparams /Enabled get and end
+trap.type	3	negative	/Trapping /ProcSet findresource begin { << /ImageResolution true >> settrapparams } stopped { clear $error /errorname get /typecheck eq } { false } ifelse end
+trap.path	3	negative	/Trapping /ProcSet findresource begin newpath 3 5 moveto 9 10 lineto 4 8 lineto closepath settrapzone { currentpoint } stopped { clear $error /errorname get /nocurrentpoint eq } { false } ifelse end
+color.intent	3	positive	/ColorRendering /ProcSet findresource begin GetPageDeviceName /none eq GetHalftoneName /none eq and end /Proof findcolorrendering not exch /DefaultColorRendering eq and and
+color.type	3	negative	{ 123 findcolorrendering } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+fontset.scope	3	positive	systemdict /StartData known not /FontSetInit /ProcSet findresource /StartData get /CIDInit /ProcSet findresource /StartData get ne and
+bitmap.width	3	positive	/CIDInit /ProcSet findresource begin 14 dict begin begincmap /CMapName /LocalBook def /CMapType 1 def /CIDSystemInfo << /Registry (Paper) /Ordering (Base) /Supplement 0 >> def /WMode 0 def 1 begincodespacerange <0000> <000f> endcodespacerange 1 begincidrange <0000> <000f> 0 endcidrange endcmap /LocalBook currentdict /CMap defineresource pop end end /Paper << /CIDFontType 4 /CIDFontName /Paper /CIDSystemInfo << /Registry (Paper) /Ordering (Base) /Supplement 0 >> /CIDFontVersion 1.0 /CIDCount 16 /FontMatrix [1 0 0 1 0 0] /FontBBox [0 0 5 5] >> /CIDFont defineresource /f exch def /BitmapFontInit /ProcSet findresource begin [4 0 0 0 2 2] <80c0> 7 f addglyph end /Page /LocalBook [/Paper] composefont setfont <00070007> stringwidth 0 eq exch 8 eq and
+bitmap.vertical	3	positive	/CIDInit /ProcSet findresource begin 14 dict begin begincmap /CMapName /LocalBook def /CMapType 1 def /CIDSystemInfo << /Registry (Paper) /Ordering (Base) /Supplement 0 >> def /WMode 1 def 1 begincodespacerange <0000> <000f> endcodespacerange 1 begincidrange <0000> <000f> 0 endcidrange endcmap /LocalBook currentdict /CMap defineresource pop end end /Paper << /CIDFontType 4 /CIDFontName /Paper /CIDSystemInfo << /Registry (Paper) /Ordering (Base) /Supplement 0 >> /CIDFontVersion 1.0 /CIDCount 16 /FontMatrix [1 0 0 1 0 0] /FontBBox [0 0 5 5] >> /CIDFont defineresource /f exch def /BitmapFontInit /ProcSet findresource begin [2 0 0 0 2 2 0 -7 1 2] <40c0> 5 f addglyph end /Page /LocalBook [/Paper] composefont setfont <0005> stringwidth -7 eq exch 0 eq and
+bitmap.remove	3	positive	/CIDInit /ProcSet findresource begin 14 dict begin begincmap /CMapName /LocalBook def /CMapType 1 def /CIDSystemInfo << /Registry (Paper) /Ordering (Base) /Supplement 0 >> def /WMode 0 def 1 begincodespacerange <0000> <000f> endcodespacerange 1 begincidrange <0000> <000f> 0 endcidrange endcmap /LocalBook currentdict /CMap defineresource pop end end /Paper << /CIDFontType 4 /CIDFontName /Paper /CIDSystemInfo << /Registry (Paper) /Ordering (Base) /Supplement 0 >> /CIDFontVersion 1.0 /CIDCount 16 /FontMatrix [1 0 0 1 0 0] /FontBBox [0 0 5 5] >> /CIDFont defineresource /f exch def /BitmapFontInit /ProcSet findresource begin [1 0 0 0 0 0] <> 0 f addglyph [4 0 0 0 2 2] <80c0> 7 f addglyph 7 7 f removeglyphs end /Page /LocalBook [/Paper] composefont setfont <0007> stringwidth 0 eq exch 1 eq and
+bitmap.missing	3	negative	/CIDInit /ProcSet findresource begin 14 dict begin begincmap /CMapName /LocalBook def /CMapType 1 def /CIDSystemInfo << /Registry (Paper) /Ordering (Base) /Supplement 0 >> def /WMode 0 def 1 begincodespacerange <0000> <000f> endcodespacerange 1 begincidrange <0000> <000f> 0 endcidrange endcmap /LocalBook currentdict /CMap defineresource pop end end /Paper << /CIDFontType 4 /CIDFontName /Paper /CIDSystemInfo << /Registry (Paper) /Ordering (Base) /Supplement 0 >> /CIDFontVersion 1.0 /CIDCount 16 /FontMatrix [1 0 0 1 0 0] /FontBBox [0 0 5 5] >> /CIDFont defineresource /f exch def /BitmapFontInit /ProcSet findresource begin [4 0 0 0 2 2] <80c0> 7 f addglyph f removeall end /Page /LocalBook [/Paper] composefont setfont { <0007> stringwidth } stopped { clear $error /errorname get /invalidfont eq } { false } ifelse
+bitmap.short	3	negative	/CIDInit /ProcSet findresource begin 14 dict begin begincmap /CMapName /LocalBook def /CMapType 1 def /CIDSystemInfo << /Registry (Paper) /Ordering (Base) /Supplement 0 >> def /WMode 0 def 1 begincodespacerange <0000> <000f> endcodespacerange 1 begincidrange <0000> <000f> 0 endcidrange endcmap /LocalBook currentdict /CMap defineresource pop end end /Paper << /CIDFontType 4 /CIDFontName /Paper /CIDSystemInfo << /Registry (Paper) /Ordering (Base) /Supplement 0 >> /CIDFontVersion 1.0 /CIDCount 16 /FontMatrix [1 0 0 1 0 0] /FontBBox [0 0 5 5] >> /CIDFont defineresource /f exch def /BitmapFontInit /ProcSet findresource begin { [3 0 0 0 2 2] <80> 7 f addglyph } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse end
+rearranged.named	3	positive	/E 256 array def E 65 /P put E 66 /Q put /Ink << /FontType 3 /FontMatrix [1 0 0 1 0 0] /FontBBox [0 0 1 1] /Encoding E /BuildGlyph { exch pop /P eq { 2 } { 5 } ifelse 0 setcharwidth } >> definefont pop /CIDInit /ProcSet findresource begin /Book [/Ink /Ink] beginrearrangedfont 1 usefont 1 beginbfchar <43> /Q endbfchar endrearrangedfont end /Book findfont setfont (AC) stringwidth 0 eq exch 7 eq and
+rearranged.matrix	3	positive	/E 256 array def E 65 /P put E 66 /Q put /Ink << /FontType 3 /FontMatrix [1 0 0 1 0 0] /FontBBox [0 0 1 1] /Encoding E /BuildGlyph { exch pop /P eq { 2 } { 5 } ifelse 0 setcharwidth } >> definefont pop /CIDInit /ProcSet findresource begin /Book [/Ink /Ink] beginrearrangedfont 1 beginusematrix [0 1 -1 0 0 0] endusematrix 1 usefont 1 beginbfrange <43> <44> <41> endbfrange endrearrangedfont end /Book findfont setfont (ACD) stringwidth 7 eq exch 2 eq and
+rearranged.unpaired	3	negative	/CIDInit /ProcSet findresource begin { endrearrangedfont } stopped { clear $error /errorname get /syntaxerror eq } { false } ifelse end
+rearranged.component	3	negative	/E 256 array def E 65 /P put E 66 /Q put /Ink << /FontType 3 /FontMatrix [1 0 0 1 0 0] /FontBBox [0 0 1 1] /Encoding E /BuildGlyph { exch pop /P eq { 2 } { 5 } ifelse 0 setcharwidth } >> definefont pop /CIDInit /ProcSet findresource begin /Book [/Ink /Ink] beginrearrangedfont { 2 usefont } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse end
+rearranged.count	3	negative	/CIDInit /ProcSet findresource begin { /Book [/Ink] beginrearrangedfont } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse end
+lzw.palette	3	positive	<18a2789a> << /UnitLength 3 /LowBitFirst true >> /LZWDecode filter 8 string readstring not exch <01020102070707> eq and
+lzw.palette-limit	2	negative	{ () << /UnitLength 3 >> /LZWDecode filter } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
+lzw.png-limit	2	negative	{ 30 string << /Predictor 12 >> /LZWEncode filter } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
+fax.group4	2,3	positive	/s 4 string def /f s << /Columns 8 /K -1 >> /CCITTFaxEncode filter def f <FFFF> writestring f closefile s <c0040040> eq
+fax.mixed	2,3	positive	/s 80 string def /p << /K 2 /Columns 8 /EndOfLine true >> def s p /CCITTFaxEncode filter dup <f0000fa5> writestring closefile s p /CCITTFaxDecode filter 5 string readstring not exch <f0000fa5> eq and
+fax.columns	2,3	negative	{ 32 string << /Columns 0 >> /CCITTFaxEncode filter } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
+dct.gray	2,3	positive	/s 1024 string def s << /Columns 1 /Rows 1 /Colors 1 >> /DCTEncode filter dup 128 write closefile s 0 2 getinterval <ffd8> eq s /DCTDecode filter read { 128 eq } { false } ifelse and
+dct.components	2,3	negative	{ 1024 string << /Columns 1 /Rows 1 /Colors 5 >> /DCTEncode filter } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
+vm.nested	1,2,3	positive	/d 1 dict def d /v 20 put save d /v 30 put save d /v 40 put restore d /v get 30 eq exch restore d /v get 20 eq and
+vm.interval	1,2,3	positive	/s (water) def save s 1 3 getinterval exch restore (ate) eq
+vm.young	1,2,3	negative	{ save 3 array exch restore } stopped { clear $error /errorname get /invalidrestore eq } { false } ifelse
+vm.global	2,3	positive	false setglobal 1 array gcheck not true setglobal 1 array gcheck and false setglobal currentglobal not and
+vm.localreference	2,3	negative	{ true setglobal 1 array false setglobal 0 1 dict put } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+access.readonly	1,2,3	positive	[4 8] readonly dup wcheck not exch dup rcheck exch 1 get 8 eq and and
+access.executeonly	1,2,3	positive	/p { 14 } executeonly def /p load rcheck not p 14 eq and
+access.noaccess	1,2,3	negative	{ (private) noaccess 0 get } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+type.numeric	1,2,3	positive	3 type /integertype eq 3.0 type /realtype eq and 3 3.0 eq and
+type.executable	1,2,3	positive	(81) cvx dup xcheck exch exec 81 eq and /n cvx type /nametype eq and
+type.atomic	1,2,3	positive	null type /nulltype eq true type /booleantype eq and /add load type /operatortype eq and
+array.overlap	1,2,3	positive	/v [3 5 7 9] def v 1 v 0 3 getinterval putinterval v 2 get 5 eq v 3 get 7 eq and
+array.ordered	1,2,3	positive	9 4 2 3 array astore aload pop sub sub 7 eq
+array.packed	2,3	positive	5 6 2 packedarray dup type /packedarraytype eq exch dup wcheck not exch 1 get 6 eq and and
+array.interval	1,2,3	negative	{ [3 2 1] 2 2 getinterval } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
+bind.nested	1,2,3	positive	/offset 1 def /p { true { offset 2 mul } if } bind def /mul { add } def /offset 8 def p 16 eq
+bind.invalid	1,2,3	negative	{ (print) bind } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+file.byte	2,3	positive	(currentfile read K) 0 () /SubFileDecode filter cvx exec { 75 eq } { false } ifelse
+file.hex	2,3	positive	(currentfile 2 string readhexstring 61 62) 0 () /SubFileDecode filter cvx exec { (ab) eq } { pop false } ifelse
+binary.signed	2,3	positive	1 setobjectformat <86FFEE871200> cvx exec add 0 eq
+binary.name	2,3	positive	1 setobjectformat <9101> cvx exec dup /add eq exch xcheck not and
+binary.operator	2,3	positive	2 setobjectformat 11 8 <9201> cvx exec 19 eq
+binary.sequence	2,3	positive	/s 12 string def 1 setobjectformat /f s /NullEncode filter def f -712 0 writeobject f closefile s cvx exec -712 eq
+binary.truncated	2,3	negative	{ 1 setobjectformat <8401> token } stopped { clear $error /errorname get /syntaxerror eq } { false } ifelse
+binary.format	2,3	negative	{ 5 setobjectformat } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
+resource.lookup	2,3	positive	/PageHelpers << /twice { 2 mul } >> /ProcSet defineresource pop /PageHelpers /ProcSet findresource begin 17 twice 34 eq end /PageHelpers /ProcSet undefineresource /PageHelpers /ProcSet resourcestatus not and
+resource.restore	2,3	positive	save /ProofTools << /revision 4 >> /ProcSet defineresource pop restore /ProofTools /ProcSet resourcestatus not
+resource.missing	2,3	negative	{ /NoSuchTools /ProcSet findresource } stopped { clear $error /errorname get /undefinedresource eq } { false } ifelse
+parameters.restore	2,3	positive	currentuserparams /VMThreshold get save << /VMThreshold 3211 >> setuserparams currentuserparams /VMThreshold get 3211 eq exch restore exch currentuserparams /VMThreshold get eq and
+parameters.copy	2,3	positive	currentuserparams dup /VMThreshold get exch /VMThreshold 19 put currentuserparams /VMThreshold get eq
+parameters.threshold	2,3	negative	{ << /VMThreshold -7 >> setuserparams } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
+userobject.procedure	2,3	positive	4 { dup mul } defineuserobject 7 4 execuserobject 49 eq
+userobject.restore	2,3	positive	1 (sun) defineuserobject save 1 (moon) defineuserobject restore 1 execuserobject (sun) eq
+userobject.remove	2,3	positive	3 48 defineuserobject 3 undefineuserobject UserObjects 3 get null eq
+userobject.negative	2,3	negative	{ -1 (x) defineuserobject } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
+font.advance	1,2,3	positive	/Tile 6 dict dup begin /FontType 3 def /FontMatrix [1 0 0 1 0 0] def /FontBBox [0 0 3 4] def /Encoding 256 array def /BuildChar { exch pop 64 sub 0 setcharwidth } def end definefont 2 scalefont setfont (ABC) stringwidth 0 eq exch 12 eq and
+font.rotate	1,2,3	positive	/Slant 6 dict dup begin /FontType 3 def /FontMatrix [2 0 0 1 1 2] def /FontBBox [0 0 3 4] def /Encoding 256 array def /BuildChar { pop pop 3 0 setcharwidth } def end definefont [0 1 -1 0 5 7] makefont setfont (E) stringwidth 6 eq exch 0 eq and
+font.select	2,3	positive	/Foot << /FontType 3 /FontMatrix [1 0 0 1 0 0] /FontBBox [0 0 2 3] /Encoding 256 array /BuildChar { pop pop 1 0 setcharwidth } >> definefont pop /Foot 5 selectfont currentfont rootfont eq (xyz) stringwidth pop 15 eq and
+font.metrics	1,2,3	negative	{ 1 0 setcharwidth } stopped { clear $error /errorname get /undefined eq } { false } ifelse
+font.missingtype	1,2,3	negative	{ /Missing 1 dict definefont } stopped { clear $error /errorname get /invalidfont eq } { false } ifelse
+userpath.bounds	2,3	positive	newpath { 1 3 8 12 setbbox 1 3 moveto 7 0 rlineto 0 9 rlineto closepath } uappend pathbbox 12 eq exch 8 eq and exch 3 eq and exch 1 eq and newpath
+userpath.contains	2,3	positive	/tri { 0 0 10 10 setbbox 0 0 moveto 10 0 lineto 0 10 lineto closepath } def 2 2 /tri load inufill 8 8 /tri load inufill not and
+userpath.winding	2,3	positive	/p { 0 0 8 8 setbbox 0 0 moveto 8 0 lineto 0 8 lineto closepath 0 0 moveto 8 0 lineto 0 8 lineto closepath } def 1 1 /p load inufill 1 1 /p load inueofill not and
+userpath.capture	2,3	positive	newpath 2 4 moveto 3 1 rlineto false upath newpath uappend currentpoint 5 eq exch 5 eq and newpath
+userpath.stroke	2,3	positive	2 setlinewidth 5 2 { 0 0 10 5 setbbox 1 2 moveto 8 2 lineto } inustroke
+userpath.operator	2,3	negative	{ { 0 0 9 9 setbbox 1 1 moveto 3 3 add } uappend } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+color.clip	1,2,3	positive	-1 .25 4 setrgbcolor currentrgbcolor 1 eq exch .25 eq and exch 0 eq and
+color.hue	1,2,3	positive	.5 1 .75 sethsbcolor currentrgbcolor .75 eq exch .75 eq and exch 0 eq and
+color.saved	1,2,3	positive	.625 setgray gsave 1 0 0 setrgbcolor grestore currentgray .625 eq
+color.palette	2,3	positive	[/Indexed /DeviceRGB 1 <ffffff00ff00>] setcolorspace 1 setcolor currentcolor 1 eq currentrgbcolor 0 eq exch 1 eq and exch 0 eq and and
+color.process	2,3	positive	/DeviceCMYK setcolorspace .25 0 .5 .75 setcolor currentcolor .75 eq exch .5 eq and exch 0 eq and exch .25 eq and
+color.badcomponent	1,2,3	negative	{ 1 false 0 setrgbcolor } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+screen.frequency	1,2,3	positive	53 17 { pop } setscreen currentscreen pop 17 eq exch 53 eq and
+screen.restore	1,2,3	positive	48 11 { pop } setscreen gsave 65 21 { exch pop } setscreen grestore currentscreen pop 11 eq exch 48 eq and
+screen.dictionary	2,3	positive	<< /HalftoneType 1 /Frequency 60 /Angle 33 /SpotFunction { pop } >> sethalftone currenthalftone dup /Frequency get 60 eq exch /Angle get 33 eq and
+screen.transfer	1,2,3	positive	gsave { 1 exch sub } settransfer .25 currenttransfer exec .75 eq grestore
+screen.invalid	1,2,3	negative	{ -7 0 { pop } setscreen } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
+graphics.dash	1,2,3	positive	[2 5 3] 1 setdash currentdash 1 eq exch dup length 3 eq exch 1 get 5 eq and and
+graphics.lines	1,2,3	positive	1 setlinecap 2 setlinejoin 4 setmiterlimit currentlinecap 1 eq currentlinejoin 2 eq and currentmiterlimit 4 eq and
+graphics.snapshot	2,3	positive	2 setlinewidth true setstrokeadjust /old gstate def 5 setlinewidth false setstrokeadjust old setgstate currentstrokeadjust currentlinewidth 2 eq and
+graphics.singular	1,2,3	negative	{ [1 2 2 4 0 0] matrix invertmatrix } stopped { clear $error /errorname get /undefinedresult eq } { false } ifelse
+graphics.emptydash	1,2,3	negative	{ [0 0] 0 setdash } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
+path.close	1,2,3	positive	newpath 3 7 moveto 8 3 lineto 1 1 lineto closepath currentpoint 7 eq exch 3 eq and newpath
+path.segments	1,2,3	positive	newpath 2 3 moveto 4 0 rlineto 1 2 2 3 3 0 rcurveto closepath 0 { pop pop 1 add } { pop pop 2 add } { 6 { pop } repeat 4 add } { 8 add } pathforall 15 eq newpath
+path.emptybox	1,2,3	negative	{ newpath pathbbox } stopped { clear $error /errorname get /nocurrentpoint eq } { false } ifelse
+access.array-alias	1,2,3	positive	/a [4 8] def /b a readonly def a 0 2 put a wcheck b wcheck not and a b eq and b 0 get 2 eq and
+access.dict-alias	1,2,3	positive	/d 2 dict def d readonly pop d wcheck not
+access.string-alias	1,2,3	positive	/a (a) def /b a readonly def a 0 98 put b (b) eq b wcheck not and a wcheck and
+access.execution	1,2,3	positive	/p { 42 } def /q /p load executeonly def /p load rcheck /q load rcheck not and q 42 eq and
+access.noaccess-alias	1,2,3	positive	/s (ink) def s noaccess rcheck not s rcheck and
+access.execute-string	1,2,3	positive	(17 2 add) executeonly cvx dup rcheck not exch exec 19 eq and
+access.execute-array	1,2,3	positive	[9] executeonly cvx dup rcheck not exch exec 9 eq and
+access.execute-packed	2,3	positive	9 1 packedarray executeonly cvx dup rcheck not exch exec 9 eq and
+access.restore	1,2,3	positive	/a [4] def save a readonly exch restore wcheck not a wcheck and
+access.reduce	1,2,3	negative	{ (ink) noaccess readonly } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+access.execute-read	1,2,3	negative	{ { 42 } executeonly cvlit 0 get } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+access.block-exec	1,2,3	negative	{ true { 1 } noaccess if } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
