@@ -176,8 +176,8 @@ save	partial
 scale	verified
 scalefont	verified
 selectfont	verified
-setcachedevice	partial
-setcachedevice2	partial
+setcachedevice	verified
+setcachedevice2	verified
 setcharwidth	verified
 setcmykcolor	partial
 setcolor	partial

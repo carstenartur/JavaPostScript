@@ -230,3 +230,8 @@ src/browser/test exercise all three runtimes.
 The interpreter owns job state. During composite text traversal it selects a
 descendant temporarily and restores the current and root fonts together.
 GlyphPath collects Type 3 path marks independently of the output renderer.
+
+Type3GlyphCache owns the per-job stencil index, transformed size estimates
+and storage limits. The interpreter reads PostScript operands and applies the
+writing-mode origin. A cache entry contains only the mask and advance.
+GraphicsState supplies the current color and clip on each replay.
