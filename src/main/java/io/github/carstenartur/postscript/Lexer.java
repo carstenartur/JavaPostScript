@@ -54,9 +54,12 @@ public final class Lexer {
     }
     public static List<Token> scan(String source, int maxTokens) {return scan(source,maxTokens,1_000_000);}
     static List<Token> scan(String source,int maxTokens,int maxSourceChars){
+        return scan(source,maxTokens,maxSourceChars,LanguageLevel.COMPATIBILITY);
+    }
+    static List<Token> scan(String source,int maxTokens,int maxSourceChars,LanguageLevel level){
         var cursor=new Cursor(source,maxTokens,maxSourceChars);
         List<Token> result=new ArrayList<>();
-        for(Token token; (token=cursor.next())!=null;) result.add(token);
+        for(Token token; (token=cursor.next(level!=LanguageLevel.LEVEL_1,level))!=null;) result.add(token);
         return List.copyOf(result);
     }
     private static final class KnownSpellings {
@@ -78,6 +81,13 @@ public final class Lexer {
     /** Incremental scanner with a shared raw input position. */
     public static final class Cursor {
         private final String source;
+        // A Level 1 executable string retains its bytes for parenthesized
+        // tokens. File-backed scans always use the normal escape rules.
+        private PsString literalSource;
+        Cursor literalsFrom(PsString value){literalSource=value;return this;}
+        PsString literalSource(Token token){
+            return literalSource!=null&&token.kind()==Kind.STRING&&at(token.offset())=='('?literalSource:null;
+        }
         private final IntSupplier filtered;
         private final InputStream stream;
         private final int maxSourceChars;
@@ -284,7 +294,8 @@ public final class Lexer {
             i=end;return new Token(Kind.BINARY,slice(start,end),start);
         }
         public Token next(){return next(true);}
-        Token next(boolean binaryEnabled){
+        Token next(boolean binaryEnabled){return next(binaryEnabled,LanguageLevel.COMPATIBILITY);}
+        Token next(boolean binaryEnabled,LanguageLevel level){
         compact();
         while (available(i)) {
             char c = at(i);
@@ -295,13 +306,16 @@ public final class Lexer {
             }
             if (count++ >= maxTokens) throw new IllegalArgumentException("token limit");
             int start = i++;
+            if(level==LanguageLevel.LEVEL_1&&c=='<'&&available(i)&&(at(i)=='~'||at(i)=='<'))
+                throw syntax("Level 2 string or dictionary syntax",start);
+            if(level==LanguageLevel.LEVEL_1&&c=='>')throw syntax("unmatched >",start);
             if (binaryEnabled&&BinaryTokens.binary(c))return binaryToken(c,start);
             if (c == '(') {
                 int depth = 1;
                 StringBuilder value = new StringBuilder();
                 while (available(i) && depth > 0) {
                     char ch = at(i++);
-                    if (ch == '\\') {
+                    if (literalSource==null && ch == '\\') {
                         if (!available(i)) throw syntax("unfinished escape", start);
                         char e = at(i++);
                         if (e == '\r' || e == '\n') {
@@ -319,7 +333,7 @@ public final class Lexer {
                         });
                     } else if (ch == '(') { depth++; value.append(ch); }
                     else if (ch == ')') { if (--depth > 0) value.append(ch); }
-                    else if (ch == '\r') {
+                    else if (literalSource==null && ch == '\r') {
                         if (available(i) && at(i) == '\n') i++;
                         value.append('\n');
                     } else value.append(ch);
@@ -327,7 +341,7 @@ public final class Lexer {
                 if (depth != 0) throw syntax("unterminated string", start);
                 return new Token(Kind.STRING, value.toString(), start);
             } else if (c == '/') {
-                boolean immediate=available(i)&&at(i)=='/';
+                boolean immediate=level!=LanguageLevel.LEVEL_1&&available(i)&&at(i)=='/';
                 if(immediate)i++;
                 while (available(i) && !space(at(i)) && !delimiter(at(i))&&(!binaryEnabled||!BinaryTokens.binary(at(i)))) i++;
                 return new Token(immediate?Kind.IMMEDIATE_NAME:Kind.LITERAL_NAME, slice(start+(immediate?2:1),i), start);

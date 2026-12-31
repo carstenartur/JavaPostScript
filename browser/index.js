@@ -15,16 +15,20 @@ function args(source, options = {}) {
   const table = options.cmykTable;
   return [sourceText(source), budget, x, y, width, height, payload, ...colorTable(table), sampling === 'nearest'];
 }
-function invoke(fn, source, options) {
+function invoke(engine, source, options) {
   const parameters = args(source, options);
-  try { return fn(...parameters); }
+  const level = options?.languageLevel;
+  if (level !== undefined && ![1, 2, 3].includes(level)) throw new RangeError('Invalid PostScript language level');
+  try {
+    return level === undefined ? engine.renderSvg(...parameters) : engine.renderSvgAtLevel(...parameters, level);
+  }
   catch (cause) {
     // Normalize runtime-specific wrapped Java exceptions without exposing implementation internals.
     throw new Error(cause?.message || String(cause) || 'PostScript execution failed', { cause });
   }
 }
 export function renderSvg(source, options) {
-  return invoke(javaScript.renderSvg, source, options);
+  return invoke(javaScript, source, options);
 }
 /** Inspect without executing PostScript. Byte views borrow the caller's buffer. */
 export function inspectEps(source) {
@@ -49,7 +53,7 @@ export async function createWasmRenderer(wasmSource) {
   const engine = await loadWasm(wasmSource);
   return Object.freeze({
     openRasterDocument(source, options) { return open(engine.exports, source, options); },
-    renderSvg(source, options) { return invoke(engine.exports.renderSvg, source, options); },
+    renderSvg(source, options) { return invoke(engine.exports, source, options); },
     convertEpsToPdf(source, {budget=1_000_000,fonts}={}) { return convert(engine.exports,source,budget,fonts); }
   });
 }
