@@ -611,3 +611,217 @@ bytes.cvn.wrongtype	1,2,3	negative	{ [] noaccess cvn } stopped { clear $error /e
 bytes.cvn.invalid	1,2,3	negative	{ (word) noaccess cvn } stopped { clear $error /errorname get /invalidaccess eq $error /command get /cvn load eq and } { false } ifelse
 bytes.cvn.executeonly	1,2,3	negative	{ (word) executeonly cvn } stopped { clear $error /errorname get /invalidaccess eq $error /command get /cvn load eq and } { false } ifelse
 bytes.cvn.missing	1,2,3	negative	{  cvn } stopped { clear $error /errorname get /stackunderflow eq $error /command get /cvn load eq and } { false } ifelse
+scope.dict.empty	1,2,3	positive	0 dict dup type /dicttype eq exch length 0 eq and
+scope.dict.fresh	1,2,3	positive	2 dict 2 dict ne
+scope.dict.vm	2,3	positive	false setglobal 1 dict gcheck not true setglobal 1 dict gcheck and false setglobal
+scope.dict.growth	2,3	positive	0 dict dup /k 1 put dup /j 2 put length 2 eq
+scope.dict.fixed	1	negative	{ 0 dict /k 1 put } stopped { clear $error /errorname get /dictfull eq } { false } ifelse
+scope.dict.negative	1,2,3	negative	{ -1 dict } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
+scope.dict.type	1,2,3	negative	{ 1.0 dict } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+scope.maxlength.initial	1,2,3	positive	3 dict dup maxlength 3 eq exch length 0 eq and
+scope.maxlength.retained	2,3	positive	/d 1 dict def d /k 1 put d /j 2 put d maxlength d /k undef dup 2 ge exch d maxlength eq and
+scope.maxlength.fixed	1	positive	1 dict dup /k 1 put dup /k 2 put maxlength 1 eq
+scope.maxlength.type	1,2,3	negative	{ [1] maxlength } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+scope.maxlength.restricted	1,2,3	negative	{ 1 dict noaccess maxlength } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+scope.open.mark	2,3	positive	<< mark eq
+scope.open.nearest	2,3	positive	mark 4 << 1 2 counttomark 2 eq 4 1 roll cleartomark exch 4 eq and exch mark eq and
+scope.close.empty	2,3	positive	mark >> length 0 eq
+scope.close.entries	2,3	positive	<< /a 9 (b) << 1 7 >> >> dup (a) get 9 eq exch /b get 1 get 7 eq and
+scope.close.duplicate	2,3	positive	<< /k 3 /k 5 >> dup maxlength 2 eq exch /k get 3 eq and
+scope.close.vm	2,3	positive	true setglobal << /z 5 >> gcheck false setglobal
+scope.close.odd	2,3	negative	{ << /a 4 /b >> } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
+scope.close.mark	2,3	negative	{ 1 2 >> } stopped { clear $error /errorname get /unmatchedmark eq } { false } ifelse
+scope.close.null	2,3	negative	{ << null 2 >> } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+scope.close.local	2,3	negative	{ /local [1] def true setglobal << /x local >> } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+scope.close.key	2,3	negative	{ /local [1] def true setglobal << local 3 >> } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+scope.begin.shadow	1,2,3	positive	/x 3 def 1 dict begin /x 7 def x end x sub 4 eq
+scope.begin.shared	1,2,3	positive	/d 1 dict def d begin /x 3 def d begin /x 5 def end x end 5 eq
+scope.begin.read	1,2,3	positive	1 dict dup /x 4 put readonly begin x end 4 eq
+scope.begin.restricted	1,2,3	negative	{ 1 dict noaccess begin } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+scope.begin.type	1,2,3	negative	{ [] begin } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+scope.end.repeated	1,2,3	positive	userdict begin end currentdict userdict eq
+scope.end.base	1,2,3	negative	{ end } stopped { clear $error /errorname get /dictstackunderflow eq } { false } ifelse
+scope.countdictstack.base	1	positive	countdictstack 2 eq
+scope.countdictstack.modern	2,3	positive	countdictstack 3 eq
+scope.countdictstack.delta	1,2,3	positive	countdictstack 0 dict begin 0 dict begin countdictstack end end exch sub 2 eq
+scope.cleardictstack.empty	1,2,3	positive	cleardictstack currentdict userdict eq
+scope.cleardictstack.shadow	1,2,3	positive	/x 9 def countdictstack 1 dict begin /x 2 def x pop userdict begin cleardictstack countdictstack eq x 9 eq and
+scope.currentdict.identity	1,2,3	positive	/d 1 dict def d begin currentdict end d eq
+scope.currentdict.live	1,2,3	positive	1 dict begin currentdict /z 14 put z end 14 eq
+scope.dictstack.order	1,2,3	positive	1 dict begin countdictstack array dictstack dup 0 get systemdict eq exch countdictstack 1 sub get currentdict eq and end
+scope.dictstack.prefix	1,2,3	positive	/a 12 array def a 11 91 put a dictstack dup length countdictstack eq exch 0 17 put a 0 get 17 eq and a 11 get 91 eq and
+scope.dictstack.executable	1,2,3	positive	/a 12 array def a cvx dictstack dup xcheck exch length countdictstack eq and a 0 get systemdict eq and
+scope.dictstack.small	1,2,3	negative	{ 1 array dictstack } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
+scope.dictstack.restricted	1,2,3	negative	{ 8 array readonly dictstack } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+scope.dictstack.type	1,2,3	negative	{ (12345) dictstack } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+scope.dictstack.global	2,3	negative	{ true setglobal 8 array false setglobal dictstack } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+scope.systemdict.bottom	1,2,3	positive	countdictstack array dictstack 0 get systemdict eq systemdict wcheck not and
+scope.systemdict.binding	1,2,3	positive	systemdict /systemdict get systemdict eq systemdict /dup get /dup load eq and
+scope.userdict.binding	1,2,3	positive	currentdict userdict eq userdict wcheck and
+scope.userdict.shadow	1,2,3	positive	/u9 11 def 1 dict begin /u9 22 def userdict /u9 get 11 eq end
+scope.globaldict.middle	2,3	positive	countdictstack array dictstack 1 get globaldict eq globaldict gcheck and
+scope.globaldict.shadow	2,3	positive	globaldict /u9 41 put /u9 42 def u9 42 eq globaldict /u9 get 41 eq and
+scope.def.replace	1,2,3	positive	1 dict begin /x 1 def /x 2 def x 2 eq currentdict length 1 eq and end
+scope.def.string	1,2,3	positive	/k (abc) def k 7 def k 0 90 put abc 7 eq currentdict k known not and
+scope.def.executable	1,2,3	positive	/q cvx 43 def /q load 43 eq
+scope.def.numeric	1,2,3	positive	3 dict begin 0 1 def -0.0 2 def true 3 def 1 4 def currentdict length 3 eq 0.0 load 2 eq and true load 3 eq and 1.0 load 4 eq and end
+scope.def.composite	1,2,3	positive	/key [12] def key 7 def key 0 key put key readonly load 7 eq [12] where { pop false } { true } ifelse and
+scope.def.interval	1,2,3	positive	/k [11 22 33] def k 1 2 getinterval 9 def k 1 2 getinterval cvx load 9 eq currentdict k known not and
+scope.def.dict	1,2,3	positive	/d 1 dict def d d d put d readonly 17 def d load 17 eq currentdict 1 dict known not and
+scope.def.operator	1,2,3	positive	/dup load 21 def /dup load load 21 eq
+scope.def.mark	1,2,3	positive	mark 71 def mark load 71 eq
+scope.def.procedure	1,2,3	positive	/p { 3 neg } def /p load 93 def /p load cvlit load 93 eq
+scope.def.null	1,2,3	negative	{ null 4 def } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+scope.def.access	1,2,3	negative	{ 1 dict readonly begin /k 4 def } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+scope.def.full	1	negative	{ 1 dict begin /x 4 def /y 5 def } stopped { clear $error /errorname get /dictfull eq } { false } ifelse
+scope.def.global	2,3	negative	{ globaldict begin /k [3] def } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+scope.def.localkey	2,3	negative	{ globaldict begin [3] 5 def } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+scope.known.nullvalue	1,2,3	positive	1 dict dup /k null put dup (k) known exch /j known not and
+scope.known.alias	1,2,3	positive	/k [1] def /d 1 dict def d k 3 put d k noaccess known d [1] known not and
+scope.known.type	1,2,3	negative	{ 3 /z known } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+scope.known.null	1,2,3	negative	{ 1 dict null known } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+scope.known.access	1,2,3	negative	{ 1 dict noaccess /x known } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+scope.known.key	1,2,3	negative	{ 1 dict (k) noaccess known } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+scope.load.literal	1,2,3	positive	/p { 5 } def /p load dup xcheck exch exec 5 eq and
+scope.load.nearest	1,2,3	positive	/z 2 def 1 dict begin /z 6 def (z) load end /z load sub 4 eq
+scope.load.nullvalue	1,2,3	positive	/z null def /z load null eq
+scope.load.unknown	1,2,3	negative	{ /missingKey9 load } stopped { clear $error /errorname get /undefined eq } { false } ifelse
+scope.load.null	1,2,3	negative	{ null load } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+scope.load.key	1,2,3	negative	{ (x) noaccess load } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+scope.where.missing	1,2,3	positive	/missingKey9 where not
+scope.where.nearest	1,2,3	positive	/x 1 def 1 dict begin /x 2 def (x) where { currentdict eq } { false } ifelse end
+scope.where.null	1,2,3	negative	{ null where } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+scope.where.key	1,2,3	negative	{ (x) noaccess where } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+scope.store.existing	1,2,3	positive	/x 1 def 1 dict begin /x 2 store currentdict /x known not end x 2 eq and
+scope.store.new	1,2,3	positive	1 dict begin /newKey9 22 store currentdict (newKey9) get 22 eq end
+scope.store.nearest	1,2,3	positive	/x 1 def 1 dict begin /x 2 def 0 dict begin (x) 3 store end x end x sub 2 eq
+scope.store.restore	1,2,3	positive	/x 3 def x pop save /x 5 store x 5 eq exch restore x 3 eq and
+scope.store.null	1,2,3	negative	{ null 4 store } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+scope.store.full	1	negative	{ 0 dict begin /missingKey9 4 store } stopped { clear $error /errorname get /dictfull eq } { false } ifelse
+scope.store.readonly	1,2,3	negative	{ /add 5 store } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+scope.store.global	2,3	negative	{ globaldict begin /z [1] store } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+scope.undef.absent	2,3	positive	1 dict dup /k undef length 0 eq
+scope.undef.present	2,3	positive	/k 3 def k pop currentdict (k) undef currentdict /k known not
+scope.undef.restore	2,3	positive	/k 9 def save currentdict /k undef restore k 9 eq
+scope.undef.composite	2,3	positive	/k [1] def k 4 def save currentdict k readonly undef currentdict k known not exch restore k load 4 eq and
+scope.undef.type	2,3	negative	{ 1 /k undef } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+scope.undef.access	2,3	negative	{ 1 dict readonly /k undef } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+scope.undef.null	2,3	negative	{ 1 dict null undef } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+scope.dict.short	1,2,3	negative	{ dict } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+scope.maxlength.short	1,2,3	negative	{ maxlength } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+scope.begin.short	1,2,3	negative	{ begin } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+scope.dictstack.short	1,2,3	negative	{ dictstack } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+scope.load.short	1,2,3	negative	{ load } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+scope.where.short	1,2,3	negative	{ where } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+scope.store.short	1,2,3	negative	{ store } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+scope.known.short	1,2,3	negative	{ known } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+scope.def.short	1,2,3	negative	{ def } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+scope.undef.short	2,3	negative	{ undef } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+rights.rcheck.missing	1,2,3	negative	{ rcheck } stopped { clear $error /errorname get /stackunderflow eq $error /command get /rcheck load eq and } { false } ifelse
+rights.rcheck.type	1,2,3	negative	{ /tag rcheck } stopped { clear $error /errorname get /typecheck eq $error /command get /rcheck load eq and } { false } ifelse
+rights.wcheck.missing	1,2,3	negative	{ wcheck } stopped { clear $error /errorname get /stackunderflow eq $error /command get /wcheck load eq and } { false } ifelse
+rights.wcheck.type	1,2,3	negative	{ /tag wcheck } stopped { clear $error /errorname get /typecheck eq $error /command get /wcheck load eq and } { false } ifelse
+rights.readonly.missing	1,2,3	negative	{ readonly } stopped { clear $error /errorname get /stackunderflow eq $error /command get /readonly load eq and } { false } ifelse
+rights.readonly.type	1,2,3	negative	{ /tag readonly } stopped { clear $error /errorname get /typecheck eq $error /command get /readonly load eq and } { false } ifelse
+rights.executeonly.missing	1,2,3	negative	{ executeonly } stopped { clear $error /errorname get /stackunderflow eq $error /command get /executeonly load eq and } { false } ifelse
+rights.executeonly.type	1,2,3	negative	{ /tag executeonly } stopped { clear $error /errorname get /typecheck eq $error /command get /executeonly load eq and } { false } ifelse
+rights.noaccess.missing	1,2,3	negative	{ noaccess } stopped { clear $error /errorname get /stackunderflow eq $error /command get /noaccess load eq and } { false } ifelse
+rights.noaccess.type	1,2,3	negative	{ /tag noaccess } stopped { clear $error /errorname get /typecheck eq $error /command get /noaccess load eq and } { false } ifelse
+rights.rcheck.ordinary	1,2,3	positive	[] rcheck (abc) rcheck and 1 dict rcheck and { 1 } rcheck and
+rights.rcheck.restricted	1,2,3	positive	[2] readonly rcheck (3) executeonly rcheck not and {} noaccess rcheck not and 1 dict noaccess rcheck not and
+rights.rcheck.input	1,2,3	positive	currentfile rcheck currentfile executeonly rcheck not and currentfile noaccess rcheck not and
+rights.rcheck.packed	2,3	positive	1 2 2 packedarray dup rcheck exch executeonly rcheck not and
+rights.rcheck.filters	2,3	positive	(AB>) /ASCIIHexDecode filter rcheck 4 string /NullEncode filter rcheck not and
+rights.rcheck.gstate	2,3	positive	gstate dup rcheck exch readonly rcheck and gstate noaccess rcheck not and
+rights.wcheck.ordinary	1,2,3	positive	[] wcheck (abc) wcheck and 1 dict wcheck and { 1 } wcheck and
+rights.wcheck.restricted	1,2,3	positive	[2] readonly wcheck not (3) executeonly wcheck not and {} noaccess wcheck not and 1 dict noaccess wcheck not and
+rights.wcheck.input	1,2,3	positive	currentfile wcheck not currentfile executeonly wcheck not and currentfile noaccess wcheck not and
+rights.wcheck.packed	2,3	positive	1 2 2 packedarray dup wcheck not exch executeonly wcheck not and
+rights.wcheck.filters	2,3	positive	(AB>) /ASCIIHexDecode filter wcheck not 4 string /NullEncode filter wcheck and
+rights.wcheck.gstate	2,3	positive	gstate dup wcheck exch readonly wcheck not and gstate noaccess wcheck not and
+rights.readonly.alias	1,2,3	positive	/a [4 8] def /view a readonly readonly def a 0 7 put a view eq a wcheck and view rcheck and view wcheck not and view 0 get 7 eq and
+rights.readonly.string	1,2,3	positive	/s (ink) def /v s readonly def s 0 112 put v (pnk) eq v wcheck not and s wcheck and
+rights.readonly.dict	1,2,3	positive	/d 1 dict def /e d def save d readonly readonly pop e rcheck e wcheck not and exch restore e wcheck and
+rights.readonly.exec	1,2,3	positive	{5} readonly dup xcheck exch exec 5 eq and (7) cvx readonly exec 7 eq and
+rights.readonly.file	1,2,3	positive	currentfile readonly dup rcheck exch wcheck not and
+rights.readonly.packed	2,3	positive	4 1 packedarray readonly dup type /packedarraytype eq exch cvx exec 4 eq and
+rights.readonly.gstate	2,3	positive	/g gstate def /v g readonly def 5 setlinewidth g currentgstate pop 9 setlinewidth v setgstate currentlinewidth 5 eq g v eq and g wcheck and v wcheck not and
+rights.readonly.write	1,2,3	negative	{ [8] readonly 0 3 put } stopped { clear $error /errorname get /invalidaccess eq $error /command get /put load eq and } { false } ifelse
+rights.readonly.raise	1,2,3	negative	{ (code) executeonly readonly } stopped { clear $error /errorname get /invalidaccess eq $error /command get /readonly load eq and } { false } ifelse
+rights.readonly.denied	1,2,3	negative	{ 1 dict noaccess readonly } stopped { clear $error /errorname get /invalidaccess eq $error /command get /readonly load eq and } { false } ifelse
+rights.readonly.output	2,3	negative	{ 1 string /NullEncode filter readonly } stopped { clear $error /errorname get /invalidaccess eq $error /command get /readonly load eq and } { false } ifelse
+rights.executeonly.array	1,2,3	positive	/a [11] def /v a readonly executeonly executeonly def a 0 14 put v xcheck not v rcheck not and v wcheck not and v cvx exec 14 eq and
+rights.executeonly.procedure	1,2,3	positive	/p {21} def /q /p load executeonly def /p load 0 22 put /p load rcheck /q load xcheck and /q load rcheck not and q 22 eq and
+rights.executeonly.string	1,2,3	positive	(3 5 mul) cvx executeonly dup xcheck exch dup rcheck not exch exec 15 eq and and
+rights.executeonly.file	1,2,3	positive	currentfile executeonly dup rcheck not exch wcheck not and currentfile rcheck and
+rights.executeonly.filter	2,3	positive	/f (12) 0 () /SubFileDecode filter def f readonly executeonly executeonly cvx exec 12 eq
+rights.executeonly.packed	2,3	positive	3 1 packedarray executeonly dup type /packedarraytype eq exch cvx exec 3 eq and
+rights.executeonly.raise	1,2,3	negative	{ [8] noaccess executeonly } stopped { clear $error /errorname get /invalidaccess eq $error /command get /executeonly load eq and } { false } ifelse
+rights.executeonly.dict	1,2,3	negative	{ 1 dict executeonly } stopped { clear $error /errorname get /typecheck eq $error /command get /executeonly load eq and } { false } ifelse
+rights.executeonly.dict-denied	1,2,3	negative	{ 1 dict noaccess executeonly } stopped { clear $error /errorname get /typecheck eq $error /command get /executeonly load eq and } { false } ifelse
+rights.executeonly.output	2,3	negative	{ 1 string /NullEncode filter executeonly } stopped { clear $error /errorname get /invalidaccess eq $error /command get /executeonly load eq and } { false } ifelse
+rights.executeonly.read	1,2,3	negative	{ (abc) executeonly 0 get } stopped { clear $error /errorname get /invalidaccess eq $error /command get /get load eq and } { false } ifelse
+rights.noaccess.array	1,2,3	positive	/a [15] def /v a readonly noaccess def a v eq v rcheck not and v wcheck not and a wcheck and
+rights.noaccess.string	1,2,3	positive	/s (abc) def s noaccess noaccess rcheck not s wcheck and s (abc) eq and
+rights.noaccess.procedure	1,2,3	positive	{ 3 } executeonly noaccess dup xcheck exch rcheck not and
+rights.noaccess.dict	1,2,3	positive	/d 1 dict def /e d def save d noaccess noaccess pop e rcheck not e wcheck not and exch restore e wcheck and
+rights.noaccess.file	1,2,3	positive	currentfile noaccess dup rcheck not exch wcheck not and currentfile rcheck and
+rights.noaccess.packed	2,3	positive	12 1 packedarray noaccess dup type /packedarraytype eq exch rcheck not and
+rights.noaccess.gstate	2,3	positive	/g gstate def /v g noaccess def g v eq g rcheck and g wcheck and v rcheck not and
+rights.noaccess.readonly-dict	1,2,3	negative	{ 1 dict readonly noaccess } stopped { clear $error /errorname get /invalidaccess eq $error /command get /noaccess load eq and } { false } ifelse
+rights.noaccess.exec	1,2,3	negative	{ [7] noaccess cvx exec } stopped { clear $error /errorname get /invalidaccess eq $error /command get /exec load eq and } { false } ifelse
+rights.noaccess.get	1,2,3	negative	{ (a) noaccess 0 get } stopped { clear $error /errorname get /invalidaccess eq $error /command get /get load eq and } { false } ifelse
+rights.noaccess.output	2,3	negative	{ 4 string /NullEncode filter noaccess 12 write } stopped { clear $error /errorname get /invalidaccess eq $error /command get /write load eq and } { false } ifelse
+rights.wcheck.version	1,2,3	positive	version dup rcheck exch wcheck not and
+rights.wcheck.product	2,3	positive	product dup rcheck exch wcheck not and product gcheck and version gcheck and
+rights.readonly.product	2,3	negative	{ product 0 42 put } stopped { clear $error /errorname get /invalidaccess eq $error /command get /put load eq and } { false } ifelse
+entries.get.keys	1,2,3	positive	/k [1] def /d 3 dict def d k 3 put d (n) null put d 7 11 put d k readonly get 3 eq d /n get null eq and d 7.0 get 11 eq and
+entries.get.references	1,2,3	positive	/d 1 dict def /s (xyz) def d /p s put d /p get 0 90 put s (Zyz) eq d /p get s eq and
+entries.get.proc	1,2,3	positive	{ 1 add } 1 get dup type /nametype eq exch xcheck and
+entries.get.packed	2,3	positive	/v 1 4 2 packedarray def v 1 get 4 eq v 0 get 1 eq and
+entries.get.undefined	1,2,3	negative	{ 1 dict /x get } stopped { clear $error /errorname get /undefined eq } { clear false } ifelse
+entries.get.identity	1,2,3	negative	{ 1 dict dup [1] null put [1] get } stopped { clear $error /errorname get /undefined eq } { clear false } ifelse
+entries.get.key	1,2,3	negative	{ 1 dict (x) noaccess get } stopped { clear $error /errorname get /invalidaccess eq } { clear false } ifelse
+entries.get.locked	1,2,3	negative	{ 1 dict noaccess /x get } stopped { clear $error /errorname get /invalidaccess eq } { clear false } ifelse
+entries.get.null	1,2,3	negative	{ 1 dict null get } stopped { clear $error /errorname get /typecheck eq } { clear false } ifelse
+entries.get.proc-read	1,2,3	negative	{ { 7 } executeonly 0 get } stopped { clear $error /errorname get /invalidaccess eq } { clear false } ifelse
+entries.put.update	1,2,3	positive	1 dict dup /p 5 put dup (p) 7 put dup length 1 eq exch /p get 7 eq and
+entries.put.rollback	1,2,3	positive	/d 1 dict def d /n 3 put save d /n 7 put d /n get 7 eq exch restore d /n get 3 eq and
+entries.put.values	1,2,3	positive	/a 2 array def a 0 null put a 1 { 7 } put a 0 get null eq a 1 get exec 7 eq and
+entries.put.octet	1,2,3	positive	/s 2 string def s 1 255 put s 0 0 put s <00ff> eq
+entries.put.grow	2,3	positive	0 dict dup 1 31 put dup 2 32 put length 2 eq
+entries.put.full	1	negative	{ 0 dict /n 1 put } stopped { clear $error /errorname get /dictfull eq } { clear false } ifelse
+entries.put.packed	2,3	negative	{ 1 1 packedarray 0 4 put } stopped { clear $error /errorname get /invalidaccess eq } { clear false } ifelse
+entries.put.key	1,2,3	negative	{ 1 dict null 5 put } stopped { clear $error /errorname get /typecheck eq } { clear false } ifelse
+entries.put.dict	1,2,3	negative	{ 1 dict noaccess /k 9 put } stopped { clear $error /errorname get /invalidaccess eq } { clear false } ifelse
+entries.put.proc	1,2,3	negative	{ { 1 } readonly 0 5 put } stopped { clear $error /errorname get /invalidaccess eq } { clear false } ifelse
+entries.put.low	1,2,3	negative	{ (x) 0 -1 put } stopped { clear $error /errorname get /rangecheck eq } { clear false } ifelse
+entries.put.fraction	1,2,3	negative	{ [8] 0.0 0 put } stopped { clear $error /errorname get /typecheck eq } { clear false } ifelse
+entries.put.global-key	2,3	negative	{ globaldict [1] 8 put } stopped { clear $error /errorname get /invalidaccess eq } { clear false } ifelse
+entries.put.global-value	2,3	negative	{ globaldict /k [] put } stopped { clear $error /errorname get /invalidaccess eq } { clear false } ifelse
+entries.forall.empty	1,2,3	positive	0 [] {1 add} forall () {1 add} forall 0 dict {2 add} forall 0 eq
+entries.forall.pairs	1,2,3	positive	0 2 dict dup /x 9 put dup /y 8 put { exch type /nametype eq {add} {pop pop -1} ifelse } forall 17 eq
+entries.forall.real	1,2,3	positive	1 dict dup 2.0 9 put { pop type /realtype eq } forall
+entries.forall.mutation	2,3	positive	/d << /x 3 /y 4 /z 5 >> def 0 d { pop pop 1 add d /x undef d /y undef d /z undef } forall 1 eq
+entries.forall.exit	1,2,3	positive	0 2 dict dup true 9 put dup false 7 put { pop pop 1 add exit } forall 1 eq
+entries.forall.late	1,2,3	positive	/s (abc) def s { s 1 90 put } forall 99 eq exch 90 eq and exch 97 eq and
+entries.forall.proc-access	1,2,3	positive	0 [4 8] { add } executeonly forall 12 eq
+entries.forall.wrong	1,2,3	negative	{ true {} forall } stopped { clear $error /errorname get /typecheck eq } { clear false } ifelse
+entries.forall.dict	1,2,3	negative	{ 0 dict noaccess {} forall } stopped { clear $error /errorname get /invalidaccess eq } { clear false } ifelse
+entries.forall.string	1,2,3	negative	{ (x) executeonly {} forall } stopped { clear $error /errorname get /invalidaccess eq } { clear false } ifelse
+entries.copy.identity	1,2,3	positive	/a [(a)] def /b a 1 array copy def b a ne b 0 get 0 98 put a 0 get (b) eq and
+entries.copy.prefix	1,2,3	positive	/d (abcdef) def (xy) d copy dup length 2 eq exch 0 90 put d (Zycdef) eq and
+entries.copy.protection	1	positive	1 dict dup /x 3 put readonly 2 dict copy dup wcheck not exch /x get 3 eq and
+entries.copy.expand	2,3	positive	/d 1 dict def d /q 7 put 2 dict dup /k 3 put dup /p 9 put readonly d copy dup wcheck exch d eq and d length 3 eq and d /q get 7 eq and
+entries.copy.gstate	2,3	positive	4 setlinewidth /g gstate def 9 setlinewidth /h gstate def g h copy h eq h setgstate currentlinewidth 4 eq and
+entries.copy.keys	1,2,3	positive	/k [1] def 1 dict dup k 19 put 1 dict copy k get 19 eq
+entries.copy.nonempty	1	negative	{ 1 dict 1 dict dup /x 3 put copy } stopped { clear $error /errorname get /rangecheck eq } { clear false } ifelse
+entries.copy.too-small	1	negative	{ 1 dict dup /x 3 put 0 dict copy } stopped { clear $error /errorname get /rangecheck eq } { clear false } ifelse
+entries.copy.locked	1,2,3	negative	{ 0 dict 1 dict readonly copy } stopped { clear $error /errorname get /invalidaccess eq } { clear false } ifelse
+entries.copy.packed-dest	2,3	negative	{ [1] 4 1 packedarray copy } stopped { clear $error /errorname get /typecheck eq } { clear false } ifelse
+entries.copy.bad-source	1,2,3	negative	{ (x) [] copy } stopped { clear $error /errorname get /typecheck eq } { clear false } ifelse
+entries.copy.bad-length	1,2,3	negative	{ (xyz) (ab) copy } stopped { clear $error /errorname get /rangecheck eq } { clear false } ifelse
+entries.copy.global-dict	2,3	negative	{ 1 dict dup /q [] put globaldict copy } stopped { clear $error /errorname get /invalidaccess eq } { clear false } ifelse
+entries.copy.gstate-access	2,3	negative	{ gstate gstate readonly copy } stopped { clear $error /errorname get /invalidaccess eq } { clear false } ifelse
+entries.copy.packed-proc	2,3	negative	true setpacking { [1] {4} copy } stopped { clear $error /errorname get /typecheck eq } { clear false } ifelse false setpacking
+entries.forall.retained	1,2,3	positive	1 dict dup 0.0 8 put dup 0 7 put { 7 eq exch type /realtype eq and } forall

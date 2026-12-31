@@ -158,7 +158,37 @@ public final class Interpreter {
             }
         }
     }
-    private static class Dictionary extends HashMap<String,Object> {
+    // PLRM §3.3.9. Composite keys compare by identity, independently of access
+    // and executable attributes. Never hash the content of a mutable or cyclic key.
+    private static final class IdentityKey {
+        final Object value;
+        private final Object storage;
+        private final int offset,length;
+        IdentityKey(Object value){
+            this.value=value;
+            PsArray array=State.arrayCells(value);
+            if(array==null){
+                storage=value instanceof State.GState g?g.value():FileView.stream(value);
+                offset=0;length=-1;
+            }else{
+                length=array.size();offset=length==0?0:array.storageOffset();
+                storage=length==0?PsArray.class:array.storageIdentity();
+            }
+        }
+        @Override public int hashCode(){return (System.identityHashCode(storage)*31+offset)*31+length;}
+        @Override public boolean equals(Object other){
+            return other instanceof IdentityKey key&&storage==key.storage&&offset==key.offset&&length==key.length;
+        }
+    }
+    // Numerically equal integer and real keys share a slot. Keep the key
+    // created on first insertion so forall can return its original type.
+    private record NumericKey(Object original) {
+        @Override public int hashCode(){return Double.hashCode(number(original)+0d);}
+        @Override public boolean equals(Object other){
+            return other instanceof NumericKey key&&PsNumbers.equal(number(original),number(key.original));
+        }
+    }
+    private static class Dictionary extends HashMap<Object,Object> {
         private static final long serialVersionUID = 1L;
         private transient CommandCache commands;
         // Analysis metadata for a scaled font, never a PostScript dictionary entry.
@@ -168,7 +198,7 @@ public final class Interpreter {
         // Kept with the CharStrings dictionary so scaled and re-encoded copies
         // share the program without exposing host objects as PostScript values.
         private transient CffOutline cffProgram;
-        @Override public Object put(String key,Object value){
+        @Override public Object put(Object key,Object value){
             if(commands!=null)commands.invalidate(key);
             return super.put(key,value);
         }
@@ -177,7 +207,7 @@ public final class Interpreter {
             return super.remove(key);
         }
         boolean fixedCapacity;
-        final int declaredCapacity;
+        int declaredCapacity;
         Dictionary(){super();declaredCapacity=0;}
         Dictionary(int expectedSize){super(Math.min(4096,(int)Math.ceil(expectedSize/0.75)));declaredCapacity=expectedSize;}
         int maximumLength(){return Math.max(declaredCapacity,size());}
@@ -211,7 +241,7 @@ public final class Interpreter {
             return new GraphicsModel.Matrix(pixelsPerPoint,0,0,-pixelsPerPoint,-x*pixelsPerPoint,height+y*pixelsPerPoint);
         }
     }
-    record PatternPaint(Map<String,Object> definition,GraphicsModel.Matrix matrix,boolean uncolored) {}
+    record PatternPaint(Map<?,Object> definition,GraphicsModel.Matrix matrix,boolean uncolored) {}
     public Interpreter(int limit) {this(limit,(name,text)->{throw error("unsupported font metrics: "+name);});}
     public Interpreter(int limit,FontMetricsProvider fontMetrics) {this(limit,fontMetrics,1_000_000,limit,limit);}
     public Interpreter(int limit,FontMetricsProvider fontMetrics,int maxSourceChars,int maxImageSamples,int maxImagePixels) {
@@ -746,7 +776,8 @@ public final class Interpreter {
                         entries.add("<restricted>");
                     }else{
                         for(var entry:dict.entrySet())
-                            entries.add(entry.getKey()+" = "+describe(entry.getValue()));
+                            entries.add((entry.getKey() instanceof String name?name:describe(keyObject(entry.getKey())))
+                                    +" = "+describe(entry.getValue()));
                         Collections.sort(entries);
                     }
                     String name=dict==system?"systemdict":dict==global?"globaldict":dict==user?"userdict":"dict";
@@ -1078,8 +1109,10 @@ public final class Interpreter {
         }
         private Object fileView(Object value,FileView.Access access,boolean executable){
             if(access.ordinal()<FileView.accessOf(value).ordinal())throw error("invalidaccess");
-            if(access==FileView.Access.READ_ONLY&&!FileView.readable(value))throw error("invalidaccess");
             Object source=FileView.stream(value);
+            // PLRM §3.8.2. An output-only stream cannot supply program bytes either.
+            if((access==FileView.Access.READ_ONLY||access==FileView.Access.EXECUTE_ONLY)
+                    &&!FileView.readable(source))throw error("invalidaccess");
             if(access==FileView.Access.NORMAL&&!executable)return source;
             return lifetime.view(new FileView(source,access,executable),source);
         }
@@ -1484,7 +1517,7 @@ public final class Interpreter {
             if(name.text().equals("ReusableStreamDecode")){
                 if(source instanceof Dictionary params){
                     readable(params);
-                    for(String k:params.keySet())if(!k.equals("Filter")&&!k.equals("DecodeParms"))
+                    for(Object k:params.keySet())if(!k.equals("Filter")&&!k.equals("DecodeParms"))
                         throw error("rangecheck: unsupported reusable stream parameter");
                     source=pop();
                     Object spec=params.get("Filter"),options=params.get("DecodeParms");
@@ -1521,7 +1554,7 @@ public final class Interpreter {
                 if(name.text().equals("DCTDecode"))retained=params;
                 readable(params);boolean compression=name.text().equals("LZWDecode")||name.text().equals("FlateDecode");
                 for(var entry:params.entrySet()){
-                    tick();String key=entry.getKey();
+                    tick();String key=encodedName(entry.getKey());
                     if(key.equals("CloseSource"))continue;
                     if(name.text().equals("LZWDecode")){
                         if(key.equals("UnitLength")){unitLength=integer(entry.getValue());continue;}
@@ -1629,7 +1662,7 @@ public final class Interpreter {
             long local=maxLocalVm,shared=maxGlobalVm;String name=jobName;int pathItem=userPathItem;
             for(var entry:d.entrySet()){
                 tick();var value=entry.getValue();
-                try{switch(entry.getKey()){
+                try{switch(encodedName(entry.getKey())){
                     case "MaxOpStack"->op=parameterInt(value,Math.max(1,stack.size()),limit);
                     case "MaxDictStack"->dict=parameterInt(value,dictionaries.size(),128);
                     case "MaxExecStack"->exec=parameterInt(value,Math.max(1,executionFrames.size()+1),128);
@@ -1641,7 +1674,7 @@ public final class Interpreter {
                     case "MaxPatternItem"->parameterInt(value,0,0);
                     case "MaxUPathItem"->pathItem=parameterInt(value,0,limit);
                     default->throw error("rangecheck: unknown user parameter "+entry.getKey());
-                }}catch(IllegalArgumentException ex){throw new ParameterError(entry.getKey(),ex);}
+                }}catch(IllegalArgumentException ex){throw new ParameterError(encodedName(entry.getKey()),ex);}
             }
             stack.limit(op);maxDictStack=dict;maxExecStack=exec;maxLocalVm=local;maxGlobalVm=shared;vmThreshold=threshold;vmReclaim=reclaim;jobName=name;if(pathItem!=userPathItem){userPathItem=pathItem;clearPathCache();}
         }
@@ -1659,7 +1692,7 @@ public final class Interpreter {
         private static final class HandlerDictionary extends Dictionary {
             private static final long serialVersionUID=1L;
             private boolean dirty=true,defaults;
-            @Override public Object put(String key,Object value){dirty=true;return super.put(key,value);}
+            @Override public Object put(Object key,Object value){dirty=true;return super.put(key,value);}
             @Override public Object remove(Object key){dirty=true;return super.remove(key);}
             boolean custom(String key) {
                 Object value=get(key);
@@ -1668,8 +1701,8 @@ public final class Interpreter {
             boolean usesDefaults(){
                 if(dirty){
                     defaults=true;
-                    for(String key:keySet()){
-                        if(!"handleerror".equals(key)&&custom(key)){defaults=false;break;}
+                    for(Object item:keySet()){
+                        if(item instanceof String key&&!"handleerror".equals(key)&&custom(key)){defaults=false;break;}
                     }
                     dirty=false;
                 }
@@ -1711,6 +1744,20 @@ public final class Interpreter {
                     return;
                 }
                 stack.clear();for(Object value:before)push(value);
+                if(name.equals("dictstackoverflow")){
+                    // PLRM §8.2, dictstackoverflow. The handler runs in the base environment.
+                    boolean wasGlobal=globalAllocation;
+                    allocationMode(false);
+                    try{
+                        var snapshot=allocated(new PsArray(dictionaries.toArray()));
+                        clearDictionaryStack();
+                        if(stack.size()>=stack.limit()){
+                            stackOverflow(before,op,depth);
+                            return;
+                        }
+                        push(snapshot);
+                    }finally{allocationMode(wasGlobal);}
+                }
                 ParameterDetail detail=null;
                 if(ex instanceof ParameterError fault&&!before.isEmpty()&&before.getLast() instanceof Dictionary params)
                     detail=new ParameterDetail(fault.key,params.getOrDefault(fault.key,NullValue.INSTANCE));
@@ -1852,7 +1899,7 @@ public final class Interpreter {
             if(initialFont==null){
                 initialFont=new Dictionary();
                 initialFont.put("FontType",3d);
-                initialFont.put("FontName","");
+                initialFont.put("FontName",systemString(""));
                 initialFont.put("PaintType",0d);
                 initialFont.put("FontMatrix",List.of(1d,0d,0d,1d,0d,0d));
                 initialFont.put("FontBBox",new Procedure(List.of(0d,0d,0d,0d)));
@@ -2076,9 +2123,10 @@ public final class Interpreter {
                         localFontKeys.getOrDefault(dictionary,globalFontKeys.get(dictionary));
                 return font(value);
             }
-            String name=operandKey(key);
+            Object id=operandKey(key);
+            Object value=globalAllocation?globalFonts.get(id):fonts.getOrDefault(id,globalFonts.get(id));
+            if(!(id instanceof String name))return font(value);
             if (substitutions != null) substitutions.remove(name);
-            Object value=globalAllocation?globalFonts.get(name):fonts.getOrDefault(name,globalFonts.get(name));
             if(value==null&&name.endsWith("-ISOLatin1")){
                 String family=name.substring(0,name.length()-"-ISOLatin1".length());
                 if(STANDARD_FONTS.contains(family)){
@@ -2133,6 +2181,14 @@ public final class Interpreter {
             makeReadonly(array);
             return array;
         }
+        // Built-in strings have standard string views and live in global VM.
+        private PsString systemString(String text){
+            var value=new PsString(text.length());
+            for(int i=0;i<text.length();i++)value.set(i,text.charAt(i));
+            readOnlyObjects.add(value);
+            globalObjects.add(value);
+            return value;
+        }
         State(){this(null);}
         State(java.util.function.Consumer<GraphicsModel.Page> sink) {this(sink,false);}
         State(java.util.function.Consumer<GraphicsModel.Page> sink,boolean inspect) {
@@ -2144,13 +2200,10 @@ public final class Interpreter {
             for(var entry:Opcode.BY_NAME.entrySet())if(!entry.getValue().procedureSetOperator())system.put(entry.getKey(),entry.getValue());
             system.put("true",Boolean.TRUE);system.put("false",Boolean.FALSE);system.put("null",NullValue.INSTANCE);
             system.put("languagelevel",(double)languageLevel.number());
-            system.put("product","JavaPostScript");
+            system.put("product",systemString("JavaPostScript"));
             system.put("revision",0.0);
-            var numericVersion=new PsString(3);
-            numericVersion.set(0,'0');numericVersion.set(1,'.');numericVersion.set(2,'1');
-            readOnlyObjects.add(numericVersion);
-            system.put("version",numericVersion);
-            system.put("productversion","0.1.0-alpha.6");
+            system.put("version",systemString("0.1"));
+            system.put("productversion",systemString("0.1.0-alpha.6"));
             status.put("product",system.get("product"));
             status.put("version",system.get("version"));
             // Legacy image prologs query this procedure before selecting RGB planes.
@@ -2182,7 +2235,7 @@ public final class Interpreter {
             readOnlyObjects.add(startProcedure);system.put("start",startProcedure);
             system.put("systemdict",system);system.put("globaldict",global);system.put("shareddict",global);
             system.put("userdict",user);
-            if(languageLevel!=LanguageLevel.COMPATIBILITY)system.keySet().removeIf(name->!languageLevel.exposes(name));
+            if(languageLevel!=LanguageLevel.COMPATIBILITY)system.keySet().removeIf(name->!languageLevel.exposes(encodedName(name)));
             system.readOnly=true;
             global.commands=commands;
             user.commands=commands;
@@ -2190,9 +2243,10 @@ public final class Interpreter {
             if(languageLevel!=LanguageLevel.LEVEL_1)dictionaries.add(global);
             dictionaries.add(user);
         }
-        Dictionary containing(String name) {
+        Dictionary containing(Object name) {
             for(int i=dictionaries.size()-1;i>=0;i--) {
                 var dictionary=dictionaries.get(i);
+                readable(dictionary);
                 if(dictionary.containsKey(name)) return dictionary;
             }
             return null;
@@ -2425,40 +2479,86 @@ public final class Interpreter {
             if(globalObject(target)&&!canStoreGlobally(value))throw error("invalidaccess");
         }
         String dictionaryKey(Object key){if(key instanceof Name n)return n.text();if(key instanceof String s){readable(s);return s;}if(key instanceof PsString s){readable(s);return s.toString();}throw error("typecheck");}
-        // PostScript names are byte strings. Keep numeric keys outside that domain.
-        String operandKey(Object key){
-            if(key instanceof PsNumbers.WholeReal r)key=r.value();
-            if(key instanceof Double n)return "\u0100"+Double.toString(n==0?0d:n);
-            if(key instanceof Boolean b)return b?"\u0102":"\u0103";
-            String text=dictionaryKey(key);
-            return !text.isEmpty()&&text.charAt(0)>255?"\u0101"+text:text;
+        private Object operandKey(Object key){
+            if(PsNumbers.numeric(key))return new NumericKey(key);
+            if(key instanceof Boolean)return key;
+            return dictionaryKey(key);
         }
-        Object keyObject(String key){
-            if(!key.isEmpty())switch(key.charAt(0)){
-                case '\u0100':return Double.valueOf(key.substring(1));
-                case '\u0101':return new Name(key.substring(1));
-                case '\u0102':return true;
-                case '\u0103':return false;
-                default:break;
+        private static String encodedName(Object key){
+            if(key instanceof String text)return text;
+            throw error("typecheck");
+        }
+        private Object lookupKey(Object key){
+            if(key==NullValue.INSTANCE)throw error("typecheck");
+            if(key instanceof Command command)key=new Name(command.text());
+            if(key instanceof PsString||key instanceof String){
+                readable(key);
+                int length=key instanceof PsString str?str.length():((String)key).length();
+                if(length>remaining)throw error("execution limit");
+                remaining-=length;
             }
-            return new Name(key);
+            if(key instanceof Name||key instanceof String||key instanceof PsString||
+                    key instanceof Boolean||PsNumbers.numeric(key))return operandKey(key);
+            return new IdentityKey(key);
         }
-        void putDictionary(Dictionary target,String key,Object value){
-            writable(target);
-            if(target.fixedCapacity&&target.size()>=target.declaredCapacity&&!target.containsKey(key))throw error("dictfull");
+        private Object keyObject(Object key){
+            if(key instanceof IdentityKey identity)return identity.value;
+            if(key instanceof NumericKey numeric)return numeric.original();
+            if(key instanceof String name)return new Name(name);
+            return key;
+        }
+        private void checkEntry(Dictionary target,Object key,Object value){
+            if(key instanceof IdentityKey identity)checkGlobalReference(target,identity.value);
             checkGlobalReference(target,value);
+        }
+        void putDictionary(Dictionary target,Object key,Object value){
+            writable(target);
+            checkEntry(target,key,value);
+            if(target.size()>=target.declaredCapacity&&!target.containsKey(key)){
+                if(target.fixedCapacity)throw error("dictfull");
+                // Growth survives undef. Restoring a local save restores capacity too.
+                int old=target.declaredCapacity;
+                int next=target.size()+Math.max(1,target.size()/2);
+                reserveVm(16L*(next-old),globalObject(target));
+                if(undoLog.active()&&!globalObject(target))undoLog.record(()->target.declaredCapacity=old);
+                target.declaredCapacity=next;
+            }
             invalidateFontDictionary(target);
             if(globalObject(target))target.put(key,value);else mutations.put(target,key,value);
         }
-        void removeDictionary(Dictionary target,String key){writable(target);invalidateFontDictionary(target);if(globalObject(target)) target.remove(key);else mutations.remove(target,key);}
-        private final PsArray solidDash=new PsArray(new Object[0]);
-        private final class GState {
-            GraphicsState.Saved saved;Dictionary font;
-            GState(){
-                if(globalAllocation&&!canStoreGlobally(graphics.dashSource()))throw error("invalidaccess");
-                saved=graphics.snapshot();font=currentFont;
+        void removeDictionary(Dictionary target,Object key){
+            writable(target);invalidateFontDictionary(target);
+            if(globalObject(target)){target.remove(key);return;}
+            if(undoLog.active()&&(key instanceof IdentityKey||key instanceof NumericKey)&&target.containsKey(key)){
+                // The caller may have supplied a restricted alias or a different
+                // numeric type. Restore the original key for later enumeration.
+                for(Object stored:target.keySet()){
+                    tick();
+                    if(key.equals(stored)){key=stored;break;}
+                }
             }
-            void update(){var previous=saved;var oldFont=font;if(undoLog.active())undoLog.record(()->{saved=previous;font=oldFont;});saved=graphics.snapshot();font=currentFont;}
+            mutations.remove(target,key);
+        }
+        private final PsArray solidDash=new PsArray(new Object[0]);
+        // The reference carries access attributes. Equality and mutations use the shared value.
+        private record GState(GStateValue value) {}
+        private final class GStateValue {
+            GraphicsState.Saved saved;
+            Dictionary font;
+            GStateValue(){
+                if(globalAllocation&&!canStoreGlobally(graphics.dashSource()))throw error("invalidaccess");
+                saved=graphics.snapshot();
+                font=currentFont;
+            }
+            void replace(GraphicsState.Saved state,Dictionary selectedFont){
+                if(undoLog.active()){
+                    var previous=saved;
+                    var oldFont=font;
+                    undoLog.record(()->{saved=previous;font=oldFont;});
+                }
+                saved=state;
+                font=selectedFont;
+            }
         }
         private record UserLimits(int operands,int dictionaries,int execution,long local,long global,
                                   int threshold,int reclaim,String job,int pathItem,int lower,int upper) {}
@@ -2530,10 +2630,16 @@ public final class Interpreter {
             if(switching)reactivatePage(depth);
         }
         private final VmObjectLifetime lifetime=new VmObjectLifetime();
+        private void reserveVm(long units,boolean shared){
+            if(units>hardVm-allocatedUnits-globalUnits||units>(shared?maxGlobalVm-globalUnits:maxLocalVm-allocatedUnits))
+                throw error("limitcheck: logical VM budget");
+            if(shared)globalUnits+=units;else allocatedUnits+=units;
+        }
         private <T> T allocated(T value) {
             long units=32+(value instanceof PsString str?str.length():value instanceof List<?> list?8L*list.size():value instanceof Procedure p?8L*p.body().size():32);
-            if(units>hardVm-allocatedUnits-globalUnits||units>(globalAllocation?maxGlobalVm-globalUnits:maxLocalVm-allocatedUnits))throw error("limitcheck: logical VM budget");
-            if(globalAllocation)globalUnits+=units;else allocatedUnits+=units;
+            // Logical VM accounting uses two eight-unit references per dictionary slot.
+            if(value instanceof Dictionary dictionary)units+=16L*dictionary.declaredCapacity;
+            reserveVm(units,globalAllocation);
             if(globalAllocation) {
                 if(!(value instanceof PsArray||value instanceof PackedArray||value instanceof PsString||value instanceof Dictionary||value instanceof Procedure)) throw error("unsupported: global VM allocation");
                 tick();globalObjects.add(value);return value;
@@ -2605,6 +2711,7 @@ public final class Interpreter {
                 for(int n=0;n<text.length();n++){tick();alias.set(n,text.charAt(n)&255);}
                 return viewOf(text,alias);
             }
+            if(value instanceof GState g)return viewOf(g,new GState(g.value()));
             if(value instanceof Procedure proc)return executableView(proc,proc.sharedCells());
             if(value instanceof List<?> list)return viewOf(list,list.subList(0,list.size()));
             throw error("typecheck");
@@ -2984,8 +3091,8 @@ public final class Interpreter {
             readable(axes);if(axes.size()>32)throw error("limitcheck: VariationAxes");
             var values=new HashMap<String,Double>();
             for(var entry:axes.entrySet()){
-                tick();if(entry.getKey().length()!=4)throw error("invalidfont: axis tag");
-                values.put(entry.getKey(),number(entry.getValue()));
+                tick();if(!(entry.getKey() instanceof String key)||key.length()!=4)throw error("invalidfont: axis tag");
+                values.put(key,number(entry.getValue()));
             }
             return new FaceKey(index,Map.copyOf(values));
         }
@@ -3025,7 +3132,7 @@ public final class Interpreter {
             if(currentFont.get("Private") instanceof Dictionary priv)fontDependencies.add(priv);
             var cached=nativeFonts.get(chars);if(cached!=null)return cached;
             var glyphs=new HashMap<String,byte[]>();
-            for(var entry:chars.entrySet()){tick();glyphs.put(entry.getKey(),fontBytes(entry.getValue()));}
+            for(var entry:chars.entrySet()){tick();glyphs.put(encodedName(entry.getKey()),fontBytes(entry.getValue()));}
             var subrs=new ArrayList<byte[]>();int lenIV=4;
             if(currentFont.get("Private") instanceof Dictionary priv){
                 if(priv.get("lenIV") instanceof Double n)lenIV=integer(n);
@@ -3922,7 +4029,7 @@ public final class Interpreter {
                 target=clipResolver.stroke(stroke,Math.min(limit,100000));paint=GraphicsModel.Paint.FILL;
             }
             if(target.isEmpty())return;
-            Map<String,Object> d=pattern.definition();
+            var d=pattern.definition();
             if(integer(d.get("PatternType"))==2){
                 var checkpoint=graphics.checkpoint();
                 try{
@@ -4928,7 +5035,9 @@ public final class Interpreter {
                         stack.copy(count);
                     }else{
                         Object source=pop();
-                        if(!composite(target))throw error("typecheck");
+                        // PLRM §8.2 copy permits packed arrays only as sources.
+                        if(!composite(target)||target instanceof PackedArray||
+                                target instanceof Procedure proc&&proc.packed)throw error("typecheck");
                         readable(source);writable(target);
                         if(target instanceof Procedure||target instanceof List<?>){
                             int count=copyArray(source,target,0);
@@ -4941,8 +5050,10 @@ public final class Interpreter {
                         }
                         else if(target instanceof Dictionary to&&source instanceof Dictionary from){
                             if(languageLevel==LanguageLevel.LEVEL_1){
-                                if(!to.isEmpty())throw error("rangecheck");
-                                if(to.maximumLength()<from.size())throw error("dictfull");
+                                if(!to.isEmpty()||to.maximumLength()<from.size())throw error("rangecheck");
+                            }
+                            if(globalObject(to))for(var entry:from.entrySet()){
+                                tick();checkEntry(to,entry.getKey(),entry.getValue());
                             }
                             for(var entry:from.entrySet()){tick();putDictionary(to,entry.getKey(),entry.getValue());}
                             if(languageLevel==LanguageLevel.LEVEL_1&&!isWritable(from))makeReadonly(to);
@@ -4958,7 +5069,10 @@ public final class Interpreter {
                                 push(prefix(to,value.length()));
                             }
                         }
-                        else if(target instanceof GState to&&source instanceof GState from){var old=to.saved;var oldFont=to.font;if(undoLog.active())undoLog.record(()->{to.saved=old;to.font=oldFont;});to.saved=from.saved;to.font=from.font;push(to);}
+                        else if(target instanceof GState to&&source instanceof GState from){
+                            to.value().replace(from.value().saved,from.value().font);
+                            push(to);
+                        }
                         else throw error("typecheck");
                     }
                 }
@@ -5117,11 +5231,31 @@ public final class Interpreter {
             }
         }
         private int baseDictionaryCount(){return languageLevel==LanguageLevel.LEVEL_1?2:3;}
+        private void clearDictionaryStack(){
+            while(dictionaries.size()>baseDictionaryCount()){tick();leave();}
+        }
+        private void copyDictionaryStack(Object target){
+            int n=dictionaries.size();
+            if(!(target instanceof Procedure||target instanceof List<?>))throw error("typecheck");
+            writable(target);
+            int length=target instanceof Procedure p?p.body.size():((List<?>)target).size();
+            if(length<n)throw error("rangecheck");
+            // Reject a global destination before writing the permanent dictionaries.
+            for(Dictionary dictionary:dictionaries)checkGlobalReference(target,dictionary);
+            if(target instanceof Procedure proc){
+                for(int i=0;i<n;i++){tick();writeProcedure(proc,i,dictionaries.get(i));}
+                push(n==length?proc:executableView(proc,proc.sharedCells().subList(0,n)));
+            }else{
+                var array=(List<?>)target;
+                for(int i=0;i<n;i++){tick();setArray(array,i,dictionaries.get(i));}
+                push(n==length?array:arrayView(array,0,n));
+            }
+        }
         private void dictionaryOperator(Opcode opcode){
             switch(opcode){
                 case DEF -> {
                     Object operand=pop();
-                    String key=operandKey(pop());
+                    Object key=lookupKey(pop());
                     dictionaries.getLast().writable();
                     putDictionary(dictionaries.getLast(),key,operand);
                 }
@@ -5149,21 +5283,8 @@ public final class Interpreter {
                     for(int i=0;i<n;i++){tick();setArray(a,i,executionFrames.get(i));}
                     push(a.size()==n?a:arrayView(a,0,n));
                 }
-                case DICTSTACK -> {
-                    Object target=pop();
-                    if(!(target instanceof List<?> a)) throw error("typecheck");
-                    if(!isWritable(a)) throw error("invalidaccess");
-                    int n=dictionaries.size();
-                    if(a.size()<n) throw error("rangecheck");
-                    for(int i=0;i<n;i++) {tick();setArray(a,i,dictionaries.get(i));}
-                    if(a.size()==n) push(a);else {
-                        // A subList preserves writes to the original backing array.
-                        push(arrayView(a,0,n));
-                    }
-                }
-                case CLEARDICTSTACK -> {
-                    for(int n=dictionaries.size()-baseDictionaryCount();n>0;n--){tick();leave();}
-                }
+                case DICTSTACK -> copyDictionaryStack(pop());
+                case CLEARDICTSTACK -> clearDictionaryStack();
                 case CURRENTDICT -> push(dictionaries.getLast());
                 default -> throw new AssertionError(opcode);
             }
@@ -5219,7 +5340,7 @@ public final class Interpreter {
                             globalFontKeys.put(dictionary,font);
                         }else mutations.put(localFontKeys,dictionary,font);
                     }else{
-                        String name=operandKey(key);
+                        Object name=operandKey(key);
                         if(globalObject(font))globalFonts.put(name,font);else mutations.put(fonts,name,font);
                     }
                     clearNativeFonts();makeReadonly(font);push(font);
@@ -5294,7 +5415,7 @@ public final class Interpreter {
                         if(globalAllocation)globalFontKeys.remove(dictionary);
                         mutations.remove(localFontKeys,dictionary);
                     }else{
-                        String name=operandKey(key);
+                        Object name=operandKey(key);
                         if(globalAllocation)globalFonts.remove(name);
                         mutations.remove(fonts,name);
                     }
@@ -5357,7 +5478,7 @@ public final class Interpreter {
                             if(entry.getKey().equals("MaxFontCache"))next=parameterInt(entry.getValue(),0,limit);
                             else if(entry.getKey().equals("MaxUPathCache"))path=parameterInt(entry.getValue(),0,limit);
                             else throw error("invalidaccess: privileged system parameter");
-                        }catch(IllegalArgumentException ex){throw new ParameterError(entry.getKey(),ex);}
+                        }catch(IllegalArgumentException ex){throw new ParameterError(encodedName(entry.getKey()),ex);}
                     }
                     if(next<bitmapCache.bytes())throw new BitmapFontCache.Full();
                     if(cacheMax!=next){clearStencils();cacheMax=next;clearNativeFonts();}userPathMax=path;trimPathCache(0);
@@ -5374,7 +5495,7 @@ public final class Interpreter {
                         try{
                             if(dev.equals("%ram%")&&entry.getKey().equals("Mounted"))mounted=bool(entry.getValue());
                             else throw error("invalidaccess: device parameter");
-                        }catch(IllegalArgumentException ex){throw new ParameterError(entry.getKey(),ex);}
+                        }catch(IllegalArgumentException ex){throw new ParameterError(encodedName(entry.getKey()),ex);}
                     }
                     ramMounted=mounted;
                 }
@@ -5473,7 +5594,7 @@ public final class Interpreter {
             var zones=allocated(new Dictionary());
             for(var entry:source.entrySet()){
                 tick();
-                String key=entry.getKey();
+                String key=encodedName(entry.getKey());
                 if(!key.isEmpty()&&key.charAt(0)>255)throw error("typecheck");
                 var channel=trapDictionary(entry.getValue());
                 var copy=allocated(new Dictionary());
@@ -5521,8 +5642,8 @@ public final class Interpreter {
             try{
                 var next=allocated(new Dictionary());
                 next.putAll(previous);
-                for(String key:previous.keySet()){
-                    tick();
+                for(Object raw:previous.keySet()){
+                    tick();String key=encodedName(raw);
                     if(request.containsKey(key))next.put(key,trapValue(key,request.get(key)));
                 }
                 if(undoLog.active())undoLog.record(()->trapSettings=previous);
@@ -5555,10 +5676,10 @@ public final class Interpreter {
             }
             var keys=new TreeSet<>(builtInResources(category));
             var shared=category(category,false,true);
-            if(shared!=null)keys.addAll(shared.keySet());
+            if(shared!=null)for(Object key:shared.keySet())keys.add(encodedName(key));
             if(!globalAllocation){
                 var local=category(category,false,false);
-                if(local!=null)keys.addAll(local.keySet());
+                if(local!=null)for(Object key:local.keySet())keys.add(encodedName(key));
             }
             // PLRM §8.2: each string result is a view of the same caller-owned buffer.
             looping(()->{
@@ -5838,39 +5959,43 @@ public final class Interpreter {
                 case KNOWN -> {
                     Object key=pop(),target=pop();
                     if(!(target instanceof Dictionary d)) throw error("typecheck");
-                    readable(d);push(d.containsKey(operandKey(key)));
+                    readable(d);push(d.containsKey(lookupKey(key)));
                 }
                 case WHERE -> {
-                    String name=operandKey(pop());
+                    Object name=lookupKey(pop());
                     var d=containing(name);
                     if(d!=null) {push(d);push(true);} else push(false);
                 }
                 case UNDEF -> {
                     Object key=pop(),target=pop();
                     if(!(target instanceof Dictionary d)) throw error("typecheck");
-                    d.writable();removeDictionary(d,operandKey(key));
+                    d.writable();removeDictionary(d,lookupKey(key));
                 }
                 case STORE -> {
                     Object value=pop();
-                    String name=operandKey(pop());
+                    Object name=lookupKey(pop());
                     var d=containing(name);
                     var target=d==null?dictionaries.getLast():d;
                     target.writable();putDictionary(target,name,value);
                 }
                 case LOAD -> {
-                    String name=operandKey(pop());
-                    Object found=lookup(name);
-                    if (found==null) throw error("undefined: "+name);
-                    push(found);
+                    Object name=lookupKey(pop());
+                    var dictionary=containing(name);
+                    if(dictionary==null)throw error("undefined: "+name);
+                    push(dictionary.get(name));
                 }
                 case DICT_OPEN -> push(Mark.ARRAY);
                 case DICT_CLOSE -> {
                     var items=popMarkedItems();
                     if(items.size()%2!=0) throw error("rangecheck");
-                    var dictionary=allocated(new Dictionary());
-                    for(int i=items.size()-1;i>=1;i-=2) {
-                        String key=operandKey(items.get(i));
-                        checkGlobalReference(dictionary,items.get(i-1));dictionary.put(key,items.get(i-1));
+                    var dictionary=allocated(new Dictionary(items.size()/2));
+                    // PLRM §8.2 models >> as repeated def from the top of the stack.
+                    boolean legacy=languageLevel==LanguageLevel.COMPATIBILITY;
+                    for(int i=0;i<items.size();i+=2) {
+                        int index=legacy?items.size()-1-i:i+1;
+                        Object key=lookupKey(items.get(index)),value=items.get(index-1);
+                        checkEntry(dictionary,key,value);
+                        dictionary.put(key,value);
                     }
                     push(dictionary);
                 }
@@ -6028,7 +6153,7 @@ public final class Interpreter {
                         if (i>=a.size()) throw error("rangecheck");
                         push(a.get(i));
                     } else if (target instanceof Dictionary d) {
-                        String name=operandKey(key);
+                        Object name=lookupKey(key);
                         if (!d.containsKey(name)) throw error("undefined: "+name);
                         push(d.get(name));
                     } else throw error("typecheck");
@@ -6043,7 +6168,7 @@ public final class Interpreter {
                         writable(p);int index=size(key);if(index>=p.body.size())throw error("rangecheck");
                         writeProcedure(p,index,item);
                     }
-                    else if (target instanceof Dictionary d) {d.writable();putDictionary(d,operandKey(key),item);}
+                    else if (target instanceof Dictionary d) {d.writable();putDictionary(d,lookupKey(key),item);}
                     else if(target instanceof PsString s) {int i=size(key),b=integer(item);if(i>=s.length()||b<0||b>255) throw error("rangecheck");writable(s);clearNativeFonts();s.set(i,b);}
                     else if (target instanceof List<?> a) {
                         int i=size(key);
@@ -6058,13 +6183,18 @@ public final class Interpreter {
             switch(opcode){
                 case SAVE -> saveVm();
                 case RESTORE -> restoreVm(pop(),depth);
-                case GSTATE -> push(allocated(new GState()));
-                case CURRENTGSTATE -> {Object value=pop();if(!(value instanceof GState g))throw error("typecheck");writable(g);g.update();push(g);}
+                case GSTATE -> push(allocated(new GState(new GStateValue())));
+                case CURRENTGSTATE -> {
+                    if(!(pop() instanceof GState g))throw error("typecheck");
+                    writable(g);
+                    g.value().replace(graphics.snapshot(),currentFont);
+                    push(g);
+                }
                 case SETGSTATE -> {
                     if(!(pop() instanceof GState g))throw error("typecheck");
                     readable(g);
-                    var target=g.saved;
-                    var font=g.font;
+                    var target=g.value().saved;
+                    var font=g.value().font;
                     boolean switching=deactivateFor(target,depth);
                     graphics.apply(target);currentFont=font;
                     if(switching)reactivatePage(depth);
@@ -6233,8 +6363,7 @@ public final class Interpreter {
             var report=prior.report();
             for(var entry:changes.entrySet()){
                 tick();
-                String key=entry.getKey();
-                if(!(keyObject(key) instanceof Name))throw error("typecheck");
+                String key=encodedName(entry.getKey());
                 if(key.equals("PolicyReport"))report=pageParameter(entry.getValue());
                 else{
                     int max=key.equals("PageSize")?(languageLevel.number()==3?7:6):2;
@@ -6273,10 +6402,9 @@ public final class Interpreter {
             var end=prior.endPage();
             for(var entry:request.entrySet()){
                 tick();
-                String key=entry.getKey();
+                String key=encodedName(entry.getKey());
                 Object value=entry.getValue();
                 try{
-                    if(!(keyObject(key) instanceof Name))throw error("typecheck");
                     switch(key){
                         case "Install" -> install=pageParameter(value);
                         case "BeginPage" -> begin=pageParameter(value);
@@ -6701,7 +6829,7 @@ public final class Interpreter {
                     Object value=pop();
                     if(isFile(value)){push(fileView(value,FileView.Access.READ_ONLY,FileView.executable(value)));break;}
                     readable(value);
-                    if(value instanceof Dictionary||value instanceof GState){
+                    if(value instanceof Dictionary){
                         makeReadonly(value);push(value);
                     }else{
                         Object alias=accessReference(value);
@@ -6711,7 +6839,9 @@ public final class Interpreter {
                 case NOACCESS -> {
                     Object value=pop();
                     if(isFile(value)){push(fileView(value,FileView.Access.NONE,FileView.executable(value)));break;}
-                    if(value instanceof Dictionary||value instanceof GState){
+                    if(value instanceof Dictionary dict){
+                        // PLRM §8.2 noaccess. Every reference to a dictionary would be affected.
+                        if(dict.readOnly)throw error("invalidaccess");
                         if(!noAccessObjects.contains(value)&&undoLog.active()&&!globalObject(value))
                             undoLog.record(()->noAccessObjects.remove(value));
                         noAccessObjects.add(value);push(value);
@@ -6723,6 +6853,7 @@ public final class Interpreter {
                 case EXECUTEONLY -> {
                     Object value=pop();
                     if(isFile(value)){push(fileView(value,FileView.Access.EXECUTE_ONLY,FileView.executable(value)));break;}
+                    if(value instanceof Dictionary||value instanceof GState)throw error("typecheck");
                     if(noAccessObjects.contains(value))throw error("invalidaccess");
                     Object alias=accessReference(value);
                     executeOnlyObjects.add(alias);push(alias);
@@ -6817,9 +6948,9 @@ public final class Interpreter {
                         } else if(target instanceof String s) {
                             for(int i=0;i<s.length();i++) {tick();push((double)s.charAt(i));runProcedure(p,depth+1);}
                         } else if(target instanceof Dictionary d) {
-                            var keys=new ArrayList<String>();
-                            for(String key:d.keySet()) {tick();keys.add(key);}
-                            for(String key:keys) {
+                            var keys=new ArrayList<Object>();
+                            for(Object key:d.keySet()) {tick();keys.add(key);}
+                            for(Object key:keys) {
                                 tick();Object value=d.get(key);
                                 if(value!=null) {push(keyObject(key));push(value);runProcedure(p,depth+1);}
                             }
