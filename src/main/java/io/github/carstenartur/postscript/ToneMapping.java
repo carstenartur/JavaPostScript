@@ -1,6 +1,8 @@
 package io.github.carstenartur.postscript;
 
 import java.util.List;
+import java.util.Map;
+import java.util.ArrayList;
 import static io.github.carstenartur.postscript.GraphicsModel.*;
 
 /** Sampled contone transfer mapping, evaluated at installation and immutable thereafter. */
@@ -13,11 +15,65 @@ final class ToneMapping {
     static ToneMapping identity(){return new ToneMapping(new Interpreter.Procedure(List.of()),new double[]{0,1},true);}
     static ToneMapping zero(){return new ToneMapping(Interpreter.zeroToneProcedure(),new double[]{0,0},true);}
     double value(double input){double scaled=Math.clamp(input,0,1)*(table.length-1);int i=(int)scaled;double f=scaled-i;return table[i]*(1-f)+table[Math.min(i+1,table.length-1)]*f;}
-    /** Null entries inherit the current settransfer/setcolortransfer procedure. */
-    record ScreenTransfer(ToneMapping red,ToneMapping green,ToneMapping blue,ToneMapping gray){
+    /** A named component without an override inherits the user curve.
+     * An absent component inherits the Default component (PLRM §§7.3, 7.4.6). */
+    static final class ScreenTransfer {
+        private static final String[] PROCESS={"Cyan","Magenta","Yellow","Black"};
+        private final ToneMapping fallback;
+        private final Map<String,ToneMapping> overrides;
+        ScreenTransfer(ToneMapping fallback,Map<String,ToneMapping> overrides){
+            this.fallback=fallback;
+            // Keep explicit null entries, which suppress the fallback.
+            this.overrides=new java.util.HashMap<>(overrides);
+        }
+        private ToneMapping curve(String name,ToneMapping user){
+            ToneMapping chosen=overrides.getOrDefault(name,fallback);
+            return chosen==null?user:chosen;
+        }
         Transfer apply(Transfer base){
-            return new Transfer(red==null?base.red:red,green==null?base.green:green,
-                    blue==null?base.blue:blue,gray==null?base.gray:gray);
+            return new Transfer(curve("Red",base.red),curve("Green",base.green),
+                    curve("Blue",base.blue),curve("Gray",base.gray));
+        }
+        private ToneMapping component(String name,Transfer base){
+            return curve(name,switch(name){
+                case "Cyan" -> base.red;
+                case "Magenta" -> base.green;
+                case "Yellow" -> base.blue;
+                case "Black" -> base.gray;
+                default -> null;
+            });
+        }
+        private static double tint(double value,ToneMapping mapping){
+            // A subtractive component enters its transfer in additive form.
+            if(mapping==null||mapping.builtin)return value;
+            return 1-Math.clamp(mapping.value(1-value),0,1);
+        }
+        Ink ink(Ink source,Transfer user){
+            var spot=source.spot();
+            if(spot!=null){
+                var values=new ArrayList<Double>(spot.names().size());
+                for(int i=0;i<spot.names().size();i++)
+                    values.add(tint(spot.tints().get(i),component(spot.names().get(i),user)));
+                var adjusted=new Spot(spot.names(),values,spot.alternate(),spot.transform(),spot.separation());
+                return new Ink(0,0,0,0,source.mode(),source.overprint(),adjusted);
+            }
+            return new Ink(tint(source.cyan(),component("Cyan",user)),
+                    tint(source.magenta(),component("Magenta",user)),
+                    tint(source.yellow(),component("Yellow",user)),
+                    tint(source.black(),component("Black",user)),source.mode(),source.overprint(),null);
+        }
+        RasterImage raster(RasterImage image,Transfer user){
+            byte[] data=null;
+            for(int i=0;i<PROCESS.length;i++){
+                var mapping=component(PROCESS[i],user);
+                if(mapping==null||Transfer.identity(mapping))continue;
+                if(data==null)data=image.samples();
+                for(int j=i;j<data.length;j+=4)
+                    data[j]=(byte)Math.round(255*tint((data[j]&255)/255.,mapping));
+            }
+            if(data==null)return image;
+            return RasterImage.takeOwnership(image.width(),image.height(),image.format(),data,image.imageToPage(),
+                    (long)image.width()*image.height()).withInterpolation(image.interpolate());
         }
     }
 

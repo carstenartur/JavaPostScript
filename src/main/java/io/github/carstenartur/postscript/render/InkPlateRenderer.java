@@ -79,7 +79,12 @@ public final class InkPlateRenderer implements PageRenderer<BufferedImage> {
             int alpha=pixel>>>24;
             if(screen!=null){
                 int pos=(y%screen.height())*screen.width()+x%screen.width();
-                density=density>0&&density>=screen.values().charAt(pos)?255:0;
+                int threshold=screen.values().charAt(pos);
+                // PLRM §7.4.5. Threshold zero behaves as one. A gray
+                // sample equal to the threshold remains paper.
+                boolean ink=screen.grayLevels()?(pixel&255)<Math.max(1,threshold)
+                        :density>0&&density>=threshold;
+                density=ink?255:0;
             }
             int paper=result==null?255:result.getRGB(x,y)&255;
             int value=((255-density)*alpha+paper*(255-alpha)+127)/255;

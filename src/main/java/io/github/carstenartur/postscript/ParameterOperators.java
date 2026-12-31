@@ -76,6 +76,7 @@ final class ParameterOperators {
         var d=new Dictionary();
         d.put("MaxFontItem",(double)state.fontCache.upper());
         d.put("MinFontCompress",(double)state.fontCache.lower());
+        if(outer.languageLevel!=LanguageLevel.COMPATIBILITY)d.put("AccurateScreens",state.halftones.accurateScreens);
         if(outer.languageLevel==LanguageLevel.LEVEL_3)d.put("IdiomRecognition",state.idiomRecognition);
         d.put("MaxOpStack",(double)state.stack.limit());
         d.put("MaxDictStack",(double)state.maxDictStack);
@@ -104,6 +105,7 @@ final class ParameterOperators {
     private void setUserParameters(Dictionary d){
         int low=state.fontCache.lower(),high=state.fontCache.upper();
         boolean idioms=state.idiomRecognition;
+        boolean accurate=state.halftones.accurateScreens;
         int op=state.stack.limit(),dict=state.maxDictStack,exec=state.maxExecStack,threshold=state.vmThreshold,reclaim=state.vmReclaim;
         long local=state.maxLocalVm,shared=state.maxGlobalVm;String name=state.jobName;int pathItem=state.userPaths.userPathItem;
         for(var entry:d.entrySet()){
@@ -112,6 +114,7 @@ final class ParameterOperators {
             try{switch(key){
                 case "MaxFontItem"->high=bounded(value,0,outer.limit);
                 case "MinFontCompress"->low=bounded(value,0,outer.limit);
+                case "AccurateScreens"->{if(outer.languageLevel!=LanguageLevel.COMPATIBILITY)accurate=bool(value);}
                 case "IdiomRecognition"->{if(outer.languageLevel==LanguageLevel.LEVEL_3)idioms=bool(value);}
                 case "MaxOpStack"->op=bounded(value,Math.max(1,state.stack.size()),outer.limit);
                 case "MaxDictStack"->dict=bounded(value,state.dictionaries.size(),128);
@@ -128,6 +131,7 @@ final class ParameterOperators {
         }
         state.fontCache.thresholds(state,low,high);
         state.idiomRecognition=idioms;
+        state.halftones.accurateScreens=accurate;
         state.stack.limit(op);
         state.maxDictStack=dict;
         state.maxExecStack=exec;

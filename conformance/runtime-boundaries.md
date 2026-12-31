@@ -102,5 +102,5 @@ Colors and BitsPerComponent. With prediction enabled, the parameters
 must be valid. Level 2 rejects PNG prediction and nondefault LZW packing.
 The compatibility profile retains legacy parameter checking. The Level 3
 reusable stream tests include truncated rows and invalid selector bytes.
-DCT decoding with external tables and additional parameter dictionaries
-still needs work. The mandatory filter rows remain open.
+The [filter review](filter-parameters.md) covers external DCT tables,
+two-component baseline scans and malformed dictionaries.

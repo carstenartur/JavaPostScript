@@ -77,8 +77,13 @@ final class CMapOperators {
         // Only ordinary glyphs are evictable under cache pressure.
         state.clearNativeFonts();
     }
+    // A CMap usematrix transforms the placement, not the identity under
+    // which addglyph and removeglyphs maintain the source bitmap.
+    private BitmapFontCache.Glyph bitmapGlyph(Dictionary font,int cid){
+        return bitmapCache.get(font.originalFont==null?font:font.originalFont,cid);
+    }
     private CompositeChar bitmapChar(Dictionary parent,Dictionary cid,int index,int end){
-        var glyph=bitmapCache.get(cid,index);
+        var glyph=bitmapGlyph(cid,index);
         if(glyph==null)throw error("invalidfont: missing bitmap CID 0");
         var leaf=new Dictionary();
         leaf.put("FontType",32d);
@@ -353,10 +358,8 @@ final class CMapOperators {
         if(integer(child.get("FontType"))==0){
             if(target==null||target.name()!=null)throw error("invalidfont: composite target");
             // Decode only the replacement bytes, never borrow from the outer show string.
-            var nested=integer(leaf.get("FMapType"))==9
-                    ?cmapChar(leaf,target.bytes(),0,depth+1)
-                    :state.textOperators.mapping.resolve(leaf,new CompositeMapping.Unit(target.bytes(),List.of()));
-            if(nested.end()!=target.width())throw error("rangecheck: composite target");
+            leaf.originalFont=child.originalFont;
+            var nested=state.textOperators.mapping.replacement(leaf,target.bytes(),depth+1);
             return new CompositeChar(nested.font(),nested.text(),nested.code(),code.end(),nested.glyph());
         }
         if(target==null||target.name()!=null){
@@ -393,12 +396,13 @@ final class CMapOperators {
 
     boolean missingCid(Dictionary font,int cid){
         int type=integer(font.get("CIDFontType"));
-        if(type==4)return bitmapCache.get(font,cid)==null;
+        if(type==4)return bitmapGlyph(font,cid)==null;
         if(type==1)return false;
         int count=integer(font.get("CIDCount"));
         if(count<=0)throw error("invalidfont: CIDCount");
         if(cid>=count)return true;
         if(type!=0)return false;
+        if(font.cffProgram!=null)return !font.cffProgram.cidFace().glyphs().containsKey(cid);
         if(font.containsKey("GlyphDirectory"))return directoryEntry(font,cid)==null;
         var glyph=slice(font,state.textOperand(font.get("GlyphData")),cid,integer(font.get("FDBytes")));
         return glyph.first()==glyph.last();
@@ -500,6 +504,18 @@ final class CMapOperators {
     }
     CompositeChar cidType0Char(Dictionary parent,Dictionary cid,int index,int end){
         boolean vertical=integer(parent.getOrDefault("WMode",0d))==1;
+        if(cid.cffProgram!=null){
+            if(vertical)throw error("invalidfont: vertical CID metrics unavailable");
+            var glyph=cid.cffProgram.cidFace().glyphs().get(index);
+            if(glyph==null)throw error("invalidfont: missing CID 0");
+            var leaf=new Dictionary();
+            leaf.put("FontType",2d);
+            leaf.put("__CIDGlyph",glyph.doubleValue());
+            leaf.cffProgram=cid.cffProgram;
+            leaf.cidLeaf=true;
+            finishCidFont(leaf,cidMatrix(parent,cid));
+            return new CompositeChar(leaf,"A",index,end);
+        }
         if(!(cid.get("FDArray") instanceof List<?> dictionaries)||dictionaries.isEmpty())throw error("invalidfont: FDArray");
         int fd=integer(cid.get("FDBytes"));
         if(fd<0||fd>4)throw error("invalidfont: FDBytes");

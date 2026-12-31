@@ -316,9 +316,12 @@ buffer /LZWDecode filter 4 string readstring pop (ink) eq
   The existing host path for bounded Group 4 strips uses explicit Rows.
 - `DCTEncode` writes 8-bit baseline sequential JPEG with one to four
   components. Supply Columns, Rows and Colors. Sampling factors, QFactor,
-  quantization and Huffman tables can be supplied. The portable decoder
-  supports one, three or four components. Lossy output can differ between
-  encoders even at the same QFactor.
+  quantization and Huffman tables can be supplied. The portable DCTDecode filter
+  accepts one to four components for baseline images. Two-component scans
+  yield raw interleaved pairs. A dictionary can supply missing quantization
+  and Huffman tables. Embedded tables take precedence. See the
+  [filter review](../conformance/filter-parameters.md) for limits.
+  Lossy output can differ between encoders even at the same QFactor.
 
 `image` and `imagemask`
 accept ImageType 1 dictionaries; `colorimage` supports interleaved or per-channel

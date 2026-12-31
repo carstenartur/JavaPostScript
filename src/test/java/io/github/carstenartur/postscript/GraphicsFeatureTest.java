@@ -141,6 +141,20 @@ class GraphicsFeatureTest {
         }
     }
 
+    @Test void aNonuniformPenFitsTheDeviceNormalAndPreservesTheCurrentWidth(){
+        for(int level=2;level<=3;level++){
+            var vm=raster(level);
+            String prefix="true setstrokeadjust 2 3 scale .21 setlinewidth 1 1 moveto ";
+            var h=vm.render(prefix+"4 1 lineto stroke").drawings().getFirst();
+            var v=vm.renderStreaming(prefix+"1 4 lineto stroke").drawings().getFirst();
+            assertEquals(1d/6,h.lineWidth(),1e-10);
+            assertEquals(1d/4,v.lineWidth(),1e-10);
+            var d=vm.render(prefix+"4 3 lineto stroke").drawings().getFirst();
+            assertEquals(1,d.lineWidth()*Math.sqrt(6.5)*2,1e-10);
+            assertEquals(List.of(.21),vm.execute(prefix+"4 3 lineto stroke currentlinewidth"));
+        }
+    }
+
     @Test void scalarMeshAppliesTheTintAfterInterpolation(){
         var vm=new Interpreter(100000).withLanguageLevel(LanguageLevel.LEVEL_3);
         String mesh="""

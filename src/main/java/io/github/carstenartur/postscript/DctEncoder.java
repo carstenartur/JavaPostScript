@@ -112,6 +112,12 @@ final class DctEncoder implements EncodeFilter.Encoder {
             if(pos!=data.length||pos==16)throw badTable();
         }
     }
+    static void validateCodes(int[][] codes,int colors){
+        if(codes.length!=0){
+            tables(codes,colors,false);
+            tables(codes,colors,true);
+        }
+    }
     private static Table[] tables(int[][] codes,int colors,boolean ac){
         var result=new Table[colors];
         int[] fallback=codes.length==0?defaults(ac):null;

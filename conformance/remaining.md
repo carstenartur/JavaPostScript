@@ -7,14 +7,15 @@ Each line below identifies the level-specific work still preventing a
 | Requirement | Levels | Remaining verification |
 | --- | --- | --- |
 | inventory-review | 1, 2, 3 | Independent human review of the reference and applicable corrections |
-| scan-conversion | 1, 2, 3 | Reconcile half-pixel clip and fill boundaries. Check nonuniform pens at Levels 2 and 3. |
-| halftone | 2, 3 | Deferred high-precision screens and file-backed Level 3 thresholds |
-| composite | 2, 3 | Complete nested selection and escape handling with vertical and mixed descendants |
-| cid | 3 | Additional mappings and CID-keyed CFF font sets |
-| font-types | 3 | Additional font types, selectors and cache identity |
+| scan-conversion | 2, 3 | A compound path under a nonuniform transform can need several different adjusted widths. |
+| font-types | 3 | Check additional font selectors and the remaining font formats. |
 | base-formats | 3 | Expert encodings and unsupported Chameleon programs |
-| filters-2 | 2 | Additional DCT input parameter and table variants |
-| decode-3 | 3 | Abbreviated DCT input and malformed parameter combinations |
+
+The [raster tests](raster-clip.md) reproduce the Level 1 fill and clip
+boundary behavior. [Font traversal](font-traversal.md) covers mixed
+mappings and CID-keyed CFF font sets. The [filter tests](filter-parameters.md)
+and [device screens](halftones.md) cover the previously open decoder
+and threshold cases. Each report records its implementation limits.
 
 The [font](font-interactions.md), [device](output-pipeline.md),
 [graphics](graphics-features.md) and [runtime](runtime-boundaries.md)

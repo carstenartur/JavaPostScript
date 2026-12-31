@@ -47,6 +47,22 @@ final class DecodeFilter implements AutoCloseable {
     DecodeFilter(IntSupplier source,Runnable charge,int count,String marker){
         this.charge=charge;decoder=new SubFile(()->{charge.run();return source.getAsInt();},charge,count,marker);
     }
+    private static final class Circular implements Decoder {
+        final String data;
+        int next;
+        Circular(String data){this.data=data;}
+        @Override public int read(){
+            if(next==data.length())next=0;
+            return data.charAt(next++);
+        }
+    }
+    DecodeFilter(String data,Runnable charge){
+        this.charge=charge;
+        decoder=new Circular(data);
+    }
+    String originalThresholds(int size){
+        return decoder instanceof Circular c&&c.data.length()==size?c.data:null;
+    }
     private static final class SubFile implements Decoder {
         final IntSupplier input;final Runnable charge;final String marker;final int[] prefix;
         final java.util.ArrayDeque<Integer> ready=new java.util.ArrayDeque<>();

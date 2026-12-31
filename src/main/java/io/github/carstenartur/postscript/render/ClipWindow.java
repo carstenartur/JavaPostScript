@@ -2,8 +2,8 @@ package io.github.carstenartur.postscript.render;
 
 import io.github.carstenartur.postscript.GraphicsModel.*;
 
-/** Binary device clip. Each convex contour contributes one half-open interval
- * at the row centre. Validate the entire chain before enabling direct writes. */
+/** Binary device clip. Explicit profiles cover each intersected pixel.
+ * Compatibility contours sample row centres. Validate the whole chain before writing. */
 final class ClipWindow extends io.github.carstenartur.document.desktop.PolygonRasterizer.Window {
     private static final int DEPTH=8;
     private final double[] x=new double[4*DEPTH],y=new double[4*DEPTH];
@@ -23,6 +23,16 @@ final class ClipWindow extends io.github.carstenartur.document.desktop.PolygonRa
         for(var c=clip;c!=null;c=c.parent()){
             if(++levels>DEPTH||c.stencilTile()||!intersect(c,scale,tx,ty))return false;
         }
+        return true;
+    }
+
+    /** Reuse the direct writer's rectangular windows for Java2D images and vectors. */
+    boolean installRectangles(java.awt.Graphics2D graphics,Clip clip,int width,int height){
+        var m=graphics.getTransform();
+        if(!set(clip,width,height,m.getScaleX(),m.getTranslateX(),m.getTranslateY())||depth!=0)return false;
+        graphics.setTransform(new java.awt.geom.AffineTransform());
+        try{graphics.clipRect(min,top,Math.max(0,max-min),Math.max(0,bottom-top));}
+        finally{graphics.setTransform(m);}
         return true;
     }
 
@@ -65,6 +75,14 @@ final class ClipWindow extends io.github.carstenartur.document.desktop.PolygonRa
             sign=turn;
             lo=Math.min(lo,x[i]);hi=Math.max(hi,x[i]);
             a=Math.min(a,y[i]);b=Math.max(b,y[i]);
+        }
+        if(c.pixelCoverage()){
+            // A covered rectangle has the same span on every touched row.
+            // Nonrectangular coverage is handled by the device clip adapter.
+            if(!rectangle)return false;
+            top=Math.max(top,(int)Math.floor(a));bottom=Math.min(bottom,(int)Math.ceil(b));
+            min=Math.max(min,(int)Math.floor(lo));max=Math.min(max,(int)Math.ceil(hi));
+            return true;
         }
         top=Math.max(top,pixel(a));bottom=Math.min(bottom,pixel(b));
         min=Math.max(min,pixel(lo));max=Math.min(max,pixel(hi));

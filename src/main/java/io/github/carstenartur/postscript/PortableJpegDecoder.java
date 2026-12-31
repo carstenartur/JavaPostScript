@@ -26,6 +26,7 @@ public final class PortableJpegDecoder implements DctDecoder, FaxDecoder {
     }
 
     @Override public byte[] decode(byte[] jpeg,int width,int height,int components,int colorTransform) {
+        if(components==2)return TwoComponentJpeg.decode(jpeg,width,height,colorTransform,memory);
         return decoder.decode(jpeg,width,height,components,colorTransform);
     }
 }

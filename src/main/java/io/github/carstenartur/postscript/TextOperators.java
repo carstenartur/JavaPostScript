@@ -281,17 +281,21 @@ final class TextOperators {
         Object value=glyphs.get(name.text());if(value==null)value=glyphs.get(".notdef");
         if(value==null)throw error("invalidfont");
         int glyph=integer(value);
-        state.programs.dependOn(fonts.currentFont);state.programs.dependOn(glyphs);
         if(integer(fonts.currentFont.get("FontType"))==2){
             if(glyphs.cffProgram==null)throw error("invalidfont: missing CFF program");
-            var result=glyphs.cffProgram.type2Glyph(glyph,outline,state::tick);
+            var result=state.programs.cffGlyph(glyphs.cffProgram,glyph,outline);
             return withMetrics(name,result.advance(),result.path());
         }
+        state.programs.dependOn(fonts.currentFont);state.programs.dependOn(glyphs);
         return state.programs.embeddedGlyph(glyph,outline);
     }
     private FontMetricsProvider.Glyph indexedText(String text,boolean outlines){
-        if(fonts.currentFont.containsKey("__CIDGlyph"))
-            return state.programs.embeddedGlyph(integer(fonts.currentFont.get("__CIDGlyph")),outlines);
+        if(fonts.currentFont.containsKey("__CIDGlyph")){
+            int glyph=integer(fonts.currentFont.get("__CIDGlyph"));
+            if(fonts.currentFont.cffProgram!=null)
+                return state.programs.cffGlyph(fonts.currentFont.cffProgram,glyph,outlines);
+            return state.programs.embeddedGlyph(glyph,outlines);
+        }
         var encoding=fontEncoding();
         return assembleGlyphs(text,outlines,code->{
             state.tick();

@@ -389,6 +389,7 @@ final class FontManager {
             for(var entry:source.entrySet()) {state.tick();result.put(entry.getKey(),entry.getValue());}
             result.put("FontMatrix",fontArray(state.matrixComponents(m)));
             result.bitmapGlyph=source.bitmapGlyph;
+            result.cffProgram=source.cffProgram;
             if(languageLevel!=LanguageLevel.COMPATIBILITY)recordDerivation(source,result,transform,m,depth);
             result.registeredFont=source.registeredFont;
             result.cidLeaf=source.cidLeaf;

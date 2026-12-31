@@ -18,11 +18,14 @@ final class HalftoneOperators {
     private static final List<String> CHANNELS=List.of("Red","Green","Blue","Gray");
     private final State state;
     private final Interpreter outer;
+    private final FileHalftone files;
     private Screen initial;
+    boolean accurateScreens;
 
     HalftoneOperators(State state,Interpreter outer){
         this.state=state;
         this.outer=outer;
+        this.files=new FileHalftone(state,outer.limit);
     }
 
     private boolean explicit(){return outer.languageLevel!=LanguageLevel.COMPATIBILITY;}
@@ -53,67 +56,82 @@ final class HalftoneOperators {
             state.stack.popNumber();
         }
     }
-    private Threshold spot(Screen screen,Dictionary d){
+    private boolean accurate(Dictionary d){
+        return d==null?accurateScreens:d.containsKey("AccurateScreens")&&bool(d.get("AccurateScreens"));
+    }
+    private ScreenPattern spot(Screen screen,Dictionary d,boolean accurate){
         double dpi=outer.rasterDevice==null?72:72*outer.rasterDevice.pixelsPerPoint();
-        var cell=SpotScreen.quantize(screen,dpi);
-        if(d!=null&&d.containsKey("AccurateScreens"))bool(d.get("AccurateScreens"));
-        var result=cell.build(state,screen);
+        var cell=SpotScreen.quantize(screen,dpi,accurate);
+        var result=accurate?ScreenPattern.deferred(()->cell.build(state,screen)):ScreenPattern.fixed(cell.build(state,screen));
         if(d!=null){
             if(d.containsKey("ActualFrequency"))state.putDictionary(d,"ActualFrequency",cell.frequency(dpi));
             if(d.containsKey("ActualAngle"))state.putDictionary(d,"ActualAngle",cell.angle());
         }
         return result;
     }
-    private Threshold spots(List<Screen> screens,Dictionary d){
-        if(screens.size()==1)return spot(screens.getFirst(),d);
-        var plates=new LinkedHashMap<String,Threshold>();
-        plates.put("Cyan",spot(screens.get(0),null));
-        plates.put("Magenta",spot(screens.get(1),null));
-        plates.put("Yellow",spot(screens.get(2),null));
-        var base=spot(screens.get(3),null);
-        return new Threshold(base.width(),base.height(),base.values(),plates);
+    private ScreenPattern spots(List<Screen> screens,Dictionary d){
+        boolean precise=accurate(d);
+        if(screens.size()==1)return spot(screens.getFirst(),d,precise);
+        var plates=new LinkedHashMap<String,ScreenPattern>();
+        plates.put("Cyan",spot(screens.get(0),null,precise));
+        plates.put("Magenta",spot(screens.get(1),null,precise));
+        plates.put("Yellow",spot(screens.get(2),null,precise));
+        var base=spot(screens.get(3),null,precise);
+        return ScreenPattern.combine(base,plates);
     }
-    private Threshold threshold(Dictionary d,String prefix){
+    private ScreenPattern threshold(Dictionary d,String prefix){
         int w=state.parameterInt(required(d,prefix+"Width"),1,65535);
         int h=state.parameterInt(required(d,prefix+"Height"),1,65535);
         String data=state.textOperand(required(d,prefix+"Thresholds"));
         if((long)w*h!=data.length()||data.length()>outer.limit)throw error("rangecheck: threshold dimensions");
-        return new Threshold(w,h,data);
+        return ScreenPattern.fixed(explicit()?Threshold.gray(w,h,data):new Threshold(w,h,data));
     }
-    private Threshold component(Object value){
+    private boolean fileType(int type){
+        return outer.languageLevel==LanguageLevel.LEVEL_3&&(type==6||type==10||type==16);
+    }
+    private FileHalftone.Installation component(Object value){
         if(!(value instanceof Dictionary d))throw error("typecheck");
         state.readable(d);
         int type=integer(required(d,"HalftoneType"));
-        if(type==3)return threshold(d,"");
+        if(fileType(type))return files.install(d,type);
+        if(type==3)return new FileHalftone.Installation(d,threshold(d,""));
         if(type!=1)throw error("rangecheck: halftone component");
         var s=channel(d,"");
-        return explicit()?spot(s,d):null;
+        return new FileHalftone.Installation(d,explicit()?spot(s,d,accurate(d)):null);
     }
-    private Threshold plates(Dictionary d,int type){
-        var plates=new LinkedHashMap<String,Threshold>();
-        Threshold base;
+    private FileHalftone.Installation plates(Dictionary d,int type){
+        Dictionary installed=d;
+        var plates=new LinkedHashMap<String,ScreenPattern>();
+        ScreenPattern base;
         if(type==4){
             base=threshold(d,"Gray");
             plates.put("Cyan",threshold(d,"Red"));
             plates.put("Magenta",threshold(d,"Green"));
             plates.put("Yellow",threshold(d,"Blue"));
         }else{
-            base=component(required(d,"Default"));
+            Object original=required(d,"Default");
+            var fallback=component(original);
+            base=fallback.pattern();
+            if(original!=fallback.dictionary()){
+                installed=files.copy(d);
+                installed.put("Default",fallback.dictionary());
+            }
             // A spot callback can change the operand dictionary.
             for(Object key:new ArrayList<>(d.keySet())){
                 state.tick();
-                if(!(key instanceof String name)||name.equals("Default")||name.equals("HalftoneType")
-                        ||name.equals("HalftoneName")||name.equals("Type"))continue;
+                if(!(key instanceof String name)||!componentName(name))continue;
                 Object value=d.get(name);
-                plates.put(name,component(value));
-                // The preview samples RGB and Gray in overrides(). Validate
-                // every supplied native or spot curve on installation too.
-                if(explicit()&&!CHANNELS.contains(name))transfer(value);
+                var item=component(value);
+                if(item.dictionary()!=value){
+                    if(installed==d)installed=files.copy(d);
+                    installed.put(name,item.dictionary());
+                }
+                plates.put(name,item.pattern());
             }
         }
         // Compatibility mode leaves procedure screens continuous tone.
-        if(base==null||plates.containsValue(null))return null;
-        return new Threshold(base.width(),base.height(),base.values(),plates);
+        var pattern=base==null||plates.containsValue(null)?null:ScreenPattern.combine(base,plates);
+        return new FileHalftone.Installation(installed,pattern);
     }
     private ToneMapping transfer(Object value){
         if(!(value instanceof Dictionary d))throw error("typecheck");
@@ -122,42 +140,50 @@ final class HalftoneOperators {
         return state.colors.tone(state.controlProcedure(d.get("TransferFunction")),false);
     }
 
-    // Types 2 and 4 have no TransferFunction. In a type 5 composite, a
-    // named screen replaces Default even when it has no override itself.
+    private static boolean componentName(String name){
+        return switch(name){
+            case "Default","HalftoneType","HalftoneName","Type" -> false;
+            default -> true;
+        };
+    }
     private ToneMapping.ScreenTransfer overrides(Dictionary d,int type){
-        if(!explicit()||type==2||type==4)return null;
-        if(type!=5){
-            var curve=transfer(d);
-            return curve==null?null:new ToneMapping.ScreenTransfer(curve,curve,curve,curve);
-        }
-        var fallback=transfer(required(d,"Default"));
-        var curves=new ToneMapping[4];
-        for(int i=0;i<curves.length;i++){
-            String name=CHANNELS.get(i);
-            curves[i]=d.containsKey(name)?transfer(d.get(name)):fallback;
-        }
-        return new ToneMapping.ScreenTransfer(curves[0],curves[1],curves[2],curves[3]);
+        if(!explicit())return null;
+        var curves=new LinkedHashMap<String,ToneMapping>();
+        ToneMapping fallback=null;
+        if(type==5){
+            fallback=transfer(required(d,"Default"));
+            for(Object key:new ArrayList<>(d.keySet())){
+                state.tick();
+                if(key instanceof String name&&componentName(name))curves.put(name,transfer(d.get(name)));
+            }
+        }else if(type!=2&&type!=4)fallback=transfer(d);
+        return new ToneMapping.ScreenTransfer(fallback,curves);
     }
 
-    private void install(Dictionary d,List<Screen> screens,Threshold threshold,ToneMapping.ScreenTransfer overrides){
+    private void install(Dictionary d,List<Screen> screens,ScreenPattern threshold,ToneMapping.ScreenTransfer overrides){
         var color=state.graphics.colors();
         color.halftone=d;
         color.screens=List.copyOf(screens);
-        color.threshold=threshold;
+        color.screenPattern=threshold;
         color.screenTransfer(overrides);
     }
     private void setHalftone(Dictionary d){
         state.readable(d);
-        int type=state.parameterInt(required(d,"HalftoneType"),1,5);
+        int type=integer(required(d,"HalftoneType"));
+        if(!fileType(type)&&(type<1||type>5))throw error("rangecheck: halftone type");
         if(outer.languageLevel==LanguageLevel.LEVEL_3&&d.containsKey("HalftoneName"))
             state.dictionaryKey(d.get("HalftoneName"));
         var screens=new ArrayList<Screen>();
-        Threshold threshold=null;
+        ScreenPattern threshold=null;
         switch(type){
             case 1 -> screens.add(channel(d,""));
             case 2 -> {for(String prefix:CHANNELS)screens.add(channel(d,prefix));}
             case 3 -> threshold=threshold(d,"");
-            case 4,5 -> threshold=plates(d,type);
+            case 4,5,6,10,16 -> {
+                var installed=type<=5?plates(d,type):files.install(d,type);
+                d=installed.dictionary();
+                threshold=installed.pattern();
+            }
             default -> throw new AssertionError(type);
         }
         if(explicit()&&!screens.isEmpty())threshold=spots(screens,d);
@@ -192,7 +218,8 @@ final class HalftoneOperators {
             Collections.reverse(screens);
         }
         if(!explicit()&&!four)compatibilitySample(screens.getFirst());
-        install(null,screens,explicit()?spots(screens,null):null,null);
+        install(null,screens,explicit()?spots(screens,null):null,
+                explicit()?new ToneMapping.ScreenTransfer(null,java.util.Map.of()):null);
     }
     private List<Screen> screens(){
         var selected=state.graphics.colors().screens;
