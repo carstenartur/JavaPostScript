@@ -1,6 +1,7 @@
 package io.github.carstenartur.postscript.imageio;
 
 import ij.gui.GenericDialog;
+import io.github.carstenartur.postscript.render.Viewport;
 import java.awt.Label;
 import java.io.IOException;
 import java.util.Locale;
@@ -29,12 +30,17 @@ final class ImportDialog {
         dialog.addNumericField("Page (0 for all)", reader.profile.large() ? 1 : 0, 0);
         dialog.addCheckbox("Virtual stack", false);
         dialog.addStringField("Background (RRGGBB)", "FFFFFF", 8);
+        dialog.addStringField("Viewport (x y width height in points, blank for DSC)", "", 24);
+        dialog.addFileField("CMYK table (optional)", System.getProperty("postscript.previewTable", ""), 30);
         dialog.addMessage("For transparency use the separate PS channels command.");
         dialog.addMessage("Estimated RGB pixel storage");
         var options = new ImportDialog(reader, (Label) dialog.getMessage());
-        options.update(72, reader.profile.large() ? 1 : 0, false);
-        dialog.addDialogListener((fields, event) ->
-                options.update(fields.getNextNumber(), fields.getNextNumber(), fields.getNextBoolean()));
+        options.update(72, reader.profile.large() ? 1 : 0, false, "");
+        dialog.addDialogListener((fields, event) -> {
+            fields.getNextString(); // background
+            return options.update(fields.getNextNumber(), fields.getNextNumber(), fields.getNextBoolean(),
+                    fields.getNextString());
+        });
         dialog.showDialog();
         if (dialog.wasCanceled()) return null;
         if (options.selection == null) throw new IIOException(options.status.getText());
@@ -44,16 +50,26 @@ final class ImportDialog {
         boolean virtual = dialog.getNextBoolean();
         String rgb = dialog.getNextString().trim();
         if (!rgb.matches("[0-9a-fA-F]{6}")) throw new IIOException("Use six hexadecimal digits");
-        if (!options.update(dpi, page, virtual)) throw new IIOException(options.status.getText());
+        if (!options.update(dpi, page, virtual, dialog.getNextString())) throw new IIOException(options.status.getText());
+        reader.profile = ImportProfile.trusted(reader.profile.large(), dialog.getNextString());
         return new Selection(options.selection, virtual && page == 0, new java.awt.Color(Integer.parseInt(rgb, 16)));
     }
 
-    private boolean update(double dpi, double page, boolean virtual) {
+    static Viewport area(String text) {
+        if (text.isBlank()) return null;
+        String[] parts = text.trim().split("\\s+");
+        if (parts.length != 4) throw new IllegalArgumentException("Expected x y width height in points");
+        return new Viewport(Double.parseDouble(parts[0]), Double.parseDouble(parts[1]),
+                Double.parseDouble(parts[2]), Double.parseDouble(parts[3]));
+    }
+
+    private boolean update(double dpi, double page, boolean virtual, String viewport) {
         selection = null;
         try {
             if (dpi != (int) dpi || page != (int) page) {
                 throw new IllegalArgumentException("Enter whole numbers for resolution and page.");
             }
+            reader.printArea(area(viewport));
             selection = ImportPlan.inspect(reader, (int) dpi, (int) page, virtual);
             long bytes = virtual ? -1 : selection.stackBytes();
             status.setText(String.format(Locale.ROOT, "%d x %d pixels    ~%.2f MiB %s",

@@ -1,5 +1,6 @@
 package io.github.carstenartur.postscript.imageio;
 
+import io.github.carstenartur.postscript.render.Viewport;
 import ij.IJ;
 import ij.ImagePlus;
 import ij.ImageStack;
@@ -23,7 +24,7 @@ public final class PostScriptImporter implements PlugIn {
         if (path == null) return;
         try {
             var file = Path.of(path);
-            ImagePlus image = withReader(file, large, reader -> {
+            ImagePlus image = withReader(file, ImportProfile.trusted(large, ""), reader -> {
                 var plan = ImportDialog.choose(reader);
                 return plan == null ? null : render(file, reader, plan.plan(), plan.virtual(), plan.background());
             });
@@ -55,9 +56,16 @@ public final class PostScriptImporter implements PlugIn {
 
     /** Explicitly opt into the larger resource budget for one trusted page. */
     public static ImagePlus openLarge(Path path, int dpi, int page) throws IOException {
+        return openLarge(path, dpi, page, null);
+    }
+
+    /** Explicit area in PostScript points (lower-left x, y, width, height). Null uses DSC. */
+    public static ImagePlus openLarge(Path path, int dpi, int page, Viewport area) throws IOException {
         if (page < 1) throw new IllegalArgumentException("Select one page");
-        return withReader(path, true, reader -> render(path, reader, ImportPlan.inspect(reader, dpi, page),
-                false, Color.WHITE));
+        return withReader(path, ImportProfile.trusted(true), reader -> {
+            reader.printArea(area);
+            return render(path, reader, ImportPlan.inspect(reader, dpi, page), false, Color.WHITE);
+        });
     }
 
     @FunctionalInterface
@@ -66,11 +74,11 @@ public final class PostScriptImporter implements PlugIn {
     }
 
     static <T> T withReader(Path path, Operation<T> operation) throws IOException {
-        return withReader(path, false, operation);
+        return withReader(path, ImportProfile.trusted(false), operation);
     }
 
-    private static <T> T withReader(Path path, boolean large, Operation<T> operation) throws IOException {
-        var reader = new PostScriptReader(new PostScriptReaderSpi(), ImportProfile.trusted(large));
+    private static <T> T withReader(Path path, ImportProfile profile, Operation<T> operation) throws IOException {
+        var reader = new PostScriptReader(new PostScriptReaderSpi(), profile);
         try (var stream = new FileImageInputStream(path.toFile())) {
             reader.setInput(stream);
             return operation.apply(reader);
@@ -93,6 +101,7 @@ public final class PostScriptImporter implements PlugIn {
                 + "\nCMYK " + (reader.profile.colors() == null ? "default" : "sampled 21-point table")
                 + "\nLarge import " + reader.profile.large()
                 + "\nSource bounds in points " + meta.bounds()
+                + "\nPrint area in points " + reader.printArea()
                 + "\nPixels " + plan.width() + " x " + plan.height() + "\nVirtual " + virtual
                 + "\nRGB bytes per page " + plan.bytesPerPage()
                 + "\nBackground " + String.format(java.util.Locale.ROOT, "#%06X", background.getRGB() & 0xffffff));

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 import com.github.luben.zstd.ZstdInputStream;
 import io.github.carstenartur.postscript.imageio.PostScriptImporter;
+import io.github.carstenartur.postscript.render.Viewport;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.TimeUnit;
@@ -17,7 +18,10 @@ public class Compare {
             String bio = Boolean.getBoolean("skipBio") ? "-" : probe(file);
             String result;
             try {
-                var image = Boolean.getBoolean("large") ? PostScriptImporter.openLarge(file, 600, 1)
+                Viewport area = Boolean.getBoolean("manifestViewport")
+                        ? new Viewport(Integer.parseInt(row[2]), Integer.parseInt(row[3]),
+                                Integer.parseInt(row[4]), Integer.parseInt(row[5])) : null;
+                var image = Boolean.getBoolean("large") ? PostScriptImporter.openLarge(file, 600, 1, area)
                         : PostScriptImporter.open(file, 600, 1);
                 result = image.getWidth() + "x" + image.getHeight();
                 if (image.getWidth() == w && image.getHeight() == h) {
@@ -25,19 +29,22 @@ public class Compare {
                     try (var in = new ZstdInputStream(Files.newInputStream(path))) {
                         var pixels = (int[]) image.getStack().getPixels(1);
                         byte[] rgb = new byte[3*w];
-                        long error = 0, ink = 0;
+                        long error = 0, ink = 0, mass = 0;
                         for (int y = 0; y < h; y++) {
                             if (in.readNBytes(rgb,0,rgb.length) != rgb.length) throw new java.io.EOFException();
                             for (int x = 0, j = 0; x < w; x++) {
                                 int p = pixels[y*w+x];
                                 for (int k = 16; k >= 0; k -= 8) {
                                     int value = rgb[j++] & 255;
-                                    error += Math.abs((p >>> k & 255) - value);
+                                    int channel = p >>> k & 255;
+                                    error += Math.abs(channel - value);
+                                    mass += 255 - channel;
                                     ink += 255 - value;
                                 }
                             }
                         }
                         if (in.read() != -1) throw new java.io.IOException("Long reference");
+                        if (mass == 0) throw new java.io.IOException("Blank output");
                         result += "\t" + error + "\t" + ink;
                     }
                 }
