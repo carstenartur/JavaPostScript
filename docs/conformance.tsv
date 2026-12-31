@@ -26,7 +26,7 @@ clear	verified
 cleardictstack	verified
 cleartomark	verified
 clip	verified
-clippath	partial
+clippath	verified
 closefile	partial
 closepath	verified
 colorimage	verified
@@ -103,7 +103,7 @@ getinterval	verified
 globaldict	verified
 glyphshow	verified
 grestore	verified
-grestoreall	partial
+grestoreall	verified
 gsave	verified
 gt	verified
 idiv	verified
@@ -113,8 +113,8 @@ ifelse	verified
 image	verified
 imagemask	verified
 index	verified
-initclip	partial
-initgraphics	partial
+initclip	verified
+initgraphics	verified
 initmatrix	verified
 invertmatrix	verified
 itransform	verified
@@ -249,8 +249,8 @@ currentflat	verified
 ==	partial
 anchorsearch	verified
 cachestatus	verified
-cliprestore	partial
-clipsave	partial
+cliprestore	verified
+clipsave	verified
 composefont	verified
 currentblackgeneration	verified
 currentcacheparams	verified
@@ -258,7 +258,7 @@ currentcolorrendering	verified
 currentcolorscreen	verified
 currentcolortransfer	verified
 currentdevparams	partial
-currentgstate	partial
+currentgstate	verified
 currenthalftone	verified
 currentobjectformat	partial
 currentoverprint	verified
@@ -278,7 +278,7 @@ filenameforall	partial
 findencoding	verified
 getsystemparam	partial
 getuserparam	partial
-gstate	partial
+gstate	verified
 identmatrix	verified
 ineofill	partial
 infill	partial
@@ -288,7 +288,7 @@ inufill	partial
 inustroke	partial
 languagelevel	partial
 maxlength	verified
-nulldevice	partial
+nulldevice	verified
 printobject	partial
 product	partial
 quit	partial
@@ -306,14 +306,14 @@ setcolorrendering	verified
 setcolorscreen	verified
 setcolortransfer	verified
 setdevparams	partial
-setgstate	partial
+setgstate	verified
 sethalftone	verified
 setobjectformat	partial
 setoverprint	verified
 setoverprintmode	partial
 setscreen	verified
-setsmoothness	partial
-setstrokeadjust	partial
+setsmoothness	verified
+setstrokeadjust	verified
 setsystemparams	partial
 settransfer	verified
 setundercolorremoval	verified

@@ -40,7 +40,7 @@ class OutputExtensionsTest {
         assertEquals(0,screened.getRGB(0,0)&255);assertEquals(255,screened.getRGB(1,0)&255);
         assertThrows(IllegalArgumentException.class,()->cyan.render(i.render("0 0 2 2 rectfill"),view));
     }
-    @Test void namedAndDefaultThresholdsSurvivePlateAndPdfOutput(){
+    @Test void platesUseNamedThresholdsWhileCompositePdfUsesTheFallback(){
         var view=new Viewport(0,0,4,2);
         var page=i.render("""
                 << /HalftoneType 5
@@ -51,9 +51,10 @@ class OutputExtensionsTest {
         assertEquals(0,new InkPlateRenderer("Cyan",1,100).render(page,view).getRGB(1,1)&255);
         assertEquals(255,new InkPlateRenderer("Magenta",1,100).render(page,view).getRGB(1,1)&255);
         String pdf=new String(new PdfRenderer().render(page,view),StandardCharsets.ISO_8859_1);
-        assertTrue(pdf.contains("/HalftoneType 5 /Default "));
-        assertTrue(pdf.contains("/Cyan "));
-        assertEquals(2,pdf.split("/HalftoneType 6",-1).length-1);
+        assertFalse(pdf.contains("/HalftoneType 5"));
+        assertEquals(1,pdf.split("/HalftoneType 6",-1).length-1);
+        assertTrue(pdf.contains("stream\n\u00c0\nendstream"));
+        assertTrue(pdf.contains("0.5 0.5 0 0 k"));
     }
     @Test void invalidCallbackPreservesPreviousScreen(){
         var vm=i.withLanguageLevel(LanguageLevel.LEVEL_3);

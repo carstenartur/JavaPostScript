@@ -12,6 +12,36 @@ class GraphicsParameterSemanticsTest {
         assertEquals(List.of(expected),vm.executeStreaming(program),program);
     }
 
+    @Test void globalSnapshotRejectsLocalReferencesBeforeChangingItsCell(){
+        for(int level=2;level<=3;level++){
+            for(String setup:List.of("[3] 0 setdash","{} settransfer","60 0 {pop} setscreen",
+                    "[/Indexed /DeviceGray 1 <00ff>] setcolorspace")){
+                both(level,"true setglobal 4 setlinewidth /g gstate def false setglobal 8 setlinewidth "+
+                        setup+" {g currentgstate} stopped {clear $error /errorname get} if "+
+                        "g setgstate currentlinewidth",new Interpreter.Name("invalidaccess"),4d);
+            }
+            both(level,"true setglobal /g gstate def false setglobal save "+
+                    "5 setlinewidth g currentgstate pop restore g setgstate currentlinewidth",5d);
+        }
+    }
+
+    @Test void nullDeviceRemovesRasterScalingAndOffset(){
+        var device=new Interpreter.RasterDevice(10,20,2,100,80);
+        var raster=new Interpreter(100000,new PortableTrueType(),1000000,1000000,1000000,
+                null,null,null,null,Interpreter.MaskSampling.HONOR_HINT,device);
+        String program="""
+                gsave nulldevice 3 5 transform 3 5 matrix defaultmatrix transform
+                [2 0 0 3 1 4] setmatrix 2 2 transform
+                initmatrix clippath currentpoint grestore 10 20 transform
+                """;
+        var expected=List.of(3d,5d,3d,5d,5d,10d,0d,0d,0d,80d);
+        for(int level=1;level<=3;level++){
+            var vm=raster.withLanguageLevel(LanguageLevel.of(level));
+            assertEquals(expected,vm.executeObjects(program));
+            assertEquals(expected,vm.executeStreaming(program));
+        }
+    }
+
     @Test void errorLeavesThePreviousStateUsable(){
         for(int level=1;level<=3;level++){
             both(level,"""

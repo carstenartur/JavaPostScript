@@ -21,7 +21,7 @@ and language-level data.
 
 | Registered names | Partial | Unverified | Verified |
 | ---: | ---: | ---: | ---: |
-| 376 | 117 | 0 | 259 |
+| 376 | 105 | 0 | 271 |
 
 Each verified registry entry has a [review](../conformance/reviews.tsv)
 for every applicable profile. These are project assessments within the
@@ -46,9 +46,9 @@ operand forms and changes in behavior require separate tests.
 
 | Base level in §8.1 | Names | Partial | Unverified | Verified | Dictionary entries |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| 1 | 228 | 49 | 0 | 176 | 3 |
-| 2 | 108 | 53 | 0 | 53 | 2 |
-| 3 | 7 | 3 | 0 | 4 | 0 |
+| 1 | 228 | 44 | 0 | 181 | 3 |
+| 2 | 108 | 49 | 0 | 57 | 2 |
+| 3 | 7 | 0 | 0 | 7 | 0 |
 
 `ConformanceInventoryTest` checks lookup of all 343 names in compiled and
 streaming jobs after initializing UserObjects. The audit separately tracks
@@ -249,6 +249,9 @@ shared differential predicates.
   butt/round/square caps and dash patterns, with curve/round approximations.
   Hairline strokepath uses a nominal 1-point device width; normal SVG strokes
   use a one-pixel non-scaling stroke, Java2D uses its zero-width device stroke.
+- [Graphics state objects](../conformance/graphics-snapshots.md) capture the current and root
+  fonts, clip stack and path. Global destinations reject local references.
+  The null device has an identity default matrix and a point clip.
 - Colored/uncolored tiling-pattern fills, binary pattern image masks and
   pattern strokes with desktop or portable stroke providers.
   [Pattern and shading reviews](../conformance/patterns-shading.md) cover creation-time state,
@@ -408,7 +411,8 @@ Level 3 compliance.
   and reclaim invalidate caches. They do not measure JVM heap usage.
 - [Screen and overprint operators](../conformance/halftones.md) support halftone types 1–5.
   Type 3 thresholds become PDF Type 6. Type 4 and all-threshold Type 5
-  screens retain individual plate thresholds in PDF and InkPlateRenderer.
+  screens retain individual plate thresholds in InkPlateRenderer.
+  Composite PDF uses the gray or default threshold for all components.
   Physical output depends on the viewer and printer. The preview stays contone.
 - ImageType 3 supports independent bilinear sampling of mask and color
   within the image budget. Ghostscript can retain a hard edge at 72 dpi.

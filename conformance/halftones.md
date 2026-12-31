@@ -14,10 +14,14 @@ halftones probes. These cover eight operators and 18 level-specific rows.
   stack effect and the signed unit interval. The interpreter bounds sampling
   to a 64 by 64 cell. Procedure screens remain continuous tone on output.
 - Types 3 and 4 and threshold-only type 5 dictionaries preserve thresholds
-  for native plates and PDF. Type 4 maps red, green, blue and gray to cyan,
+  for native plates. Type 4 maps red, green, blue and gray to cyan,
   magenta, yellow and the fallback. InkPlateRenderer uses the named screen
   or the fallback. OutputExtensionsTest checks opposing plate decisions for
-  identical tints, a PDF type 5 dictionary and overprint versus knockout.
+  identical tints, native CMYK and overprint versus knockout.
+  Composite PDF uses the fallback threshold as a single type 6 stream.
+  Ghostscript 10.05.1 failed to render a type 5 PDF dictionary containing
+  multiple type 6 streams in the independent round-trip test. Per-plate
+  screening is available through InkPlateRenderer.
 - Physical screen angles, mixed spot/threshold output, transfer overrides
   inside halftones and file-backed or proprietary types are outside this review.
   The portable composite preview remains continuous tone. Overprint mode

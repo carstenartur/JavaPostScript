@@ -1,6 +1,7 @@
 package io.github.carstenartur.postscript;
 
 import java.util.*;
+import io.github.carstenartur.postscript.GraphicsStateOperators.GState;
 import java.io.InputStream;
 import java.util.function.DoubleBinaryOperator;
 
@@ -182,7 +183,7 @@ public final class Interpreter {
             if(value instanceof Boolean b)value=b?Boolean.TRUE:Boolean.FALSE;
             PsArray array=State.arrayCells(value);
             if(array==null){
-                storage=value instanceof State.GState g?g.value():FileView.stream(value);
+                storage=value instanceof GState g?g.value():FileView.stream(value);
                 offset=0;length=-1;
             }else{
                 length=array.size();offset=length==0?0:array.storageOffset();
@@ -750,6 +751,7 @@ public final class Interpreter {
         final Dictionary errorDictionary=new Dictionary();
         final PatternOperators patterns=new PatternOperators(this,Interpreter.this);
         final ShadingOperators shadings=new ShadingOperators(this,Interpreter.this);
+        final GraphicsStateOperators snapshots=new GraphicsStateOperators(this,Interpreter.this);
         final HalftoneOperators halftones=new HalftoneOperators(this,Interpreter.this);
         final ColorOperators colors=new ColorOperators(this,Interpreter.this);
         final ImageOperators images=new ImageOperators(this,Interpreter.this);
@@ -1665,7 +1667,7 @@ public final class Interpreter {
             o=FileView.stream(o);
             return o==global||o==system||globalObjects.contains(o);
         }
-        private boolean canStoreGlobally(Object value){
+        boolean canStoreGlobally(Object value){
             value=ExecutionOverride.data(value);
             return !(composite(value)||streams.isFile(value))||globalObject(value);
         }
@@ -1732,25 +1734,6 @@ public final class Interpreter {
         }
         private final PsArray solidDash=new PsArray(new Object[0]);
         // The reference carries access attributes. Equality and mutations use the shared value.
-        private record GState(GStateValue value) {}
-        private final class GStateValue {
-            GraphicsState.Saved saved;
-            Dictionary font;
-            GStateValue(){
-                if(globalAllocation&&!canStoreGlobally(graphics.dashSource()))throw error("invalidaccess");
-                saved=graphics.snapshot();
-                font=fontManager.currentFont;
-            }
-            void replace(GraphicsState.Saved state,Dictionary selectedFont){
-                if(undoLog.active()){
-                    var previous=saved;
-                    var oldFont=font;
-                    undoLog.record(()->{saved=previous;font=oldFont;});
-                }
-                saved=state;
-                font=selectedFont;
-            }
-        }
         private record UserLimits(int operands,int dictionaries,int execution,long local,long global,
                                   int threshold,int reclaim,String job,int pathItem,int lower,int upper) {}
         private UserLimits userLimits(){
@@ -1829,7 +1812,7 @@ public final class Interpreter {
             if(value instanceof Dictionary dictionary)units+=16L*dictionary.declaredCapacity;
             reserveVm(units,shared);
             if(shared) {
-                if(!(value instanceof PsArray||value instanceof PackedArray||value instanceof PsString||value instanceof Dictionary||value instanceof Procedure)) throw error("unsupported: global VM allocation");
+                if(!(value instanceof PsArray||value instanceof PackedArray||value instanceof PsString||value instanceof Dictionary||value instanceof Procedure||value instanceof GState)) throw error("unsupported: global VM allocation");
                 tick();globalObjects.add(value);return value;
             }
             if(undoLog.active()) {tick();return lifetime.allocated(value);}
@@ -2359,7 +2342,11 @@ public final class Interpreter {
             if(!all&&save!=null&&fontManager.savedFonts.size()>save.fontStack().size())return null;
             return save;
         }
-        private void restoreGraphics(boolean all,int depth){
+        GraphicsState.Saved savedClipBoundary(){
+            var boundary=graphicsBoundary(false);
+            return boundary==null?null:boundary.graphics().state();
+        }
+        void restoreGraphics(boolean all,int depth){
             VmSave save=graphicsBoundary(all);
             if(save==null&&fontManager.savedFonts.isEmpty()&&(all||languageLevel!=LanguageLevel.COMPATIBILITY))return;
             var target=save==null?graphics.restoreTarget(all):save.graphics().state();
@@ -2431,16 +2418,20 @@ public final class Interpreter {
                         STORE, LOAD, DICT_OPEN, DICT_CLOSE, ARRAY_CLOSE -> lookupOperator(opcode);
                 case STRING, ARRAY, ALOAD, ASTORE, LENGTH, MAXLENGTH, SEARCH, ANCHORSEARCH, GETINTERVAL,
                         PUTINTERVAL, GET, PUT -> compositeOperator(opcode);
-                case SAVE, RESTORE, GSTATE, CURRENTGSTATE, SETGSTATE, CLIPSAVE, CLIPRESTORE, NULLDEVICE,
-                        SETBBOX, CURRENTSTROKEADJUST, SETSTROKEADJUST, CURRENTSMOOTHNESS, SETSMOOTHNESS,
-                        UCACHE, UPATH, UAPPEND, UFILL, UEOFILL, USTROKE, USTROKEPATH, INFILL, INEOFILL,
-                        INSTROKE, INUFILL, INUEOFILL, INUSTROKE, EXECFORM, GSAVE, GRESTORE, GRESTOREALL -> graphicsStateOperator(opcode,depth);
+                case SAVE -> saveVm();
+                case RESTORE -> restoreVm(pop(),depth);
+                case GSTATE, CURRENTGSTATE, SETGSTATE, CLIPSAVE, CLIPRESTORE, NULLDEVICE,
+                        CURRENTSTROKEADJUST, SETSTROKEADJUST, CURRENTSMOOTHNESS, SETSMOOTHNESS,
+                        GSAVE, GRESTORE, GRESTOREALL, INITCLIP, CLIPPATH, INITGRAPHICS, RECTCLIP,
+                        CLIP, EOCLIP -> snapshots.execute(opcode,depth);
+                case SETBBOX, UCACHE, UPATH, UAPPEND, UFILL, UEOFILL, USTROKE, USTROKEPATH,
+                        INFILL, INEOFILL, INSTROKE, INUFILL, INUEOFILL, INUSTROKE, EXECFORM -> userPathOperator(opcode,depth);
                 case NEWPATH, PATHFORALL, FLATTENPATH, REVERSEPATH, SETFLAT, CURRENTFLAT, PATHBBOX,
                         CURRENTPOINT, RMOVETO, RLINETO, RCURVETO, MOVETO, LINETO, CURVETO, ARC, ARCN, ARCT,
                         ARCTO, CLOSEPATH -> pathOperator(opcode,depth);
-                case SHOWPAGE, COPYPAGE, ERASEPAGE, INITCLIP, CLIPPATH, INITGRAPHICS, CURRENTPAGEDEVICE,
-                        SETPAGEDEVICE, STROKE, STROKEPATH, FILL, RECTCLIP, IMAGE, COLORIMAGE, IMAGEMASK,
-                        RECTFILL, RECTSTROKE, CLIP, EOCLIP, EOFILL -> pageOperator(opcode,depth);
+                case SHOWPAGE, COPYPAGE, ERASEPAGE, CURRENTPAGEDEVICE,
+                        SETPAGEDEVICE, STROKE, STROKEPATH, FILL, IMAGE, COLORIMAGE, IMAGEMASK,
+                        RECTFILL, RECTSTROKE, EOFILL -> pageOperator(opcode,depth);
                 case CURRENTLINEWIDTH, CURRENTMITERLIMIT, CURRENTLINECAP, CURRENTLINEJOIN,
                         SETLINECAP, SETDASH, CURRENTDASH, SETLINEJOIN, SETMITERLIMIT, SETLINEWIDTH -> lineOperator(opcode);
                 case SETOVERPRINT, CURRENTOVERPRINT, SETOVERPRINTMODE, CURRENTOVERPRINTMODE,
@@ -2566,7 +2557,7 @@ public final class Interpreter {
                             }
                         }
                         else if(target instanceof GState to&&source instanceof GState from){
-                            to.value().replace(from.value().saved,from.value().font);
+                            snapshots.copy(from,to);
                             push(result);
                         }
                         else throw error("typecheck");
@@ -3232,38 +3223,9 @@ public final class Interpreter {
                 default -> throw new AssertionError(opcode);
             }
         }
-        private void graphicsStateOperator(Opcode opcode,int depth){
+        private void userPathOperator(Opcode opcode,int depth){
             switch(opcode){
-                case SAVE -> saveVm();
-                case RESTORE -> restoreVm(pop(),depth);
-                case GSTATE -> push(allocated(new GState(new GStateValue())));
-                case CURRENTGSTATE -> {
-                    Object ref=popReference();
-                    if(!(ExecutionOverride.data(ref) instanceof GState g))throw error("typecheck");
-                    writable(g);
-                    g.value().replace(graphics.snapshot(),fontManager.currentFont);
-                    push(ref);
-                }
-                case SETGSTATE -> {
-                    if(!(pop() instanceof GState g))throw error("typecheck");
-                    readable(g);
-                    var target=g.value().saved;
-                    var font=g.value().font;
-                    boolean switching=deactivateFor(target,depth);
-                    graphics.apply(target);fontManager.currentFont=font;
-                    if(switching)reactivatePage(depth);
-                }
-                case CLIPSAVE -> graphics.clipSave();
-                case CLIPRESTORE -> {
-                    var boundary=graphicsBoundary(false);
-                    graphics.clipRestore(boundary==null?null:boundary.graphics().state());
-                }
-                case NULLDEVICE -> {if(textOperators.buildingGlyph()||patterns.paintingPattern)throw error("invalidaccess");graphics.nullDevice();}
                 case SETBBOX -> {double y1=stack.popNumber(),x1=stack.popNumber(),y0=stack.popNumber(),x0=stack.popNumber();graphics.setBounds(x0,y0,x1,y1);}
-                case CURRENTSTROKEADJUST -> push(graphics.strokeAdjust());
-                case SETSTROKEADJUST -> graphics.strokeAdjust(bool(pop()));
-                case CURRENTSMOOTHNESS -> stack.pushReal(graphics.smoothness());
-                case SETSMOOTHNESS -> graphics.smoothness(stack.popNumber());
                 case UCACHE -> { /* optional caching hint; no cached geometry required */ }
                 case UPATH -> push(exportUserPath(bool(pop())));
                 case UAPPEND -> {
@@ -3292,8 +3254,6 @@ public final class Interpreter {
                 case INFILL,INEOFILL,INSTROKE -> {Object region=pop();var path=graphics.currentPath();if(opcode==Opcode.INSTROKE)path=strokeOutline(path);push(hit(path,opcode==Opcode.INEOFILL,region));}
                 case INUFILL,INUEOFILL,INUSTROKE -> {Object pathObj=pop();var path=userPath(pathObj);if(opcode==Opcode.INUSTROKE)path=strokeOutline(path);push(hit(path,opcode==Opcode.INUEOFILL,pop()));}
                 case EXECFORM -> {Object value=pop();if(!(value instanceof Dictionary d))throw error("typecheck");executeForm(d,depth);}
-                case GSAVE -> {graphics.save();fontManager.savedFonts.add(fontManager.selection());}
-                case GRESTORE, GRESTOREALL -> restoreGraphics(opcode==Opcode.GRESTOREALL,depth);
                 default -> throw new AssertionError(opcode);
             }
         }
@@ -3381,10 +3341,7 @@ public final class Interpreter {
         }
         private void outputPage(boolean copy,int depth){
             pageOperationAllowed();
-            if(!graphics.hasPageDevice()){
-                if(!copy)graphics.initGraphics();
-                return;
-            }
+            if(!graphics.hasPageDevice())return;
             boolean legacyCopy=copy&&languageLevel.number()<3;
             if(endPage(legacyCopy?1:0,depth)){
                 graphics.emitCopies(outputCopies());
@@ -3398,14 +3355,14 @@ public final class Interpreter {
         private void deactivatePage(int depth){
             if(endPage(2,depth))graphics.emitCopies(outputCopies());
         }
-        private boolean deactivateFor(GraphicsState.Saved target,int depth){
+        boolean deactivateFor(GraphicsState.Saved target,int depth){
             if(inPageProcedure&&target.device()!=graphics.device())throw error("undefined");
             if(target.nullDevice()||!graphics.hasPageDevice()||target.device()==graphics.device())return false;
             pageOperationAllowed();
             deactivatePage(depth);
             return true;
         }
-        private void reactivatePage(int depth){
+        void reactivatePage(int depth){
             graphics.erasePage();
             pageCount=0;
             beginPage(depth);
@@ -3570,20 +3527,14 @@ public final class Interpreter {
                     if(textOperators.buildingGlyph()||patterns.paintingPattern)throw error("invalidaccess");
                     if(graphics.hasPageDevice())graphics.erasePage();
                 }
-                case INITCLIP -> graphics.initClip();
-                case CLIPPATH -> graphics.clipPathOutline(clipResolver,limit);
-                case INITGRAPHICS -> graphics.initGraphics();
                 case CURRENTPAGEDEVICE -> push(currentPageDevice());
                 case SETPAGEDEVICE -> setPageDevice(depth);
                 case STROKE -> paintCurrent(GraphicsModel.Paint.STROKE,depth);
                 case STROKEPATH -> graphics.replacePath(strokeOutline(graphics.currentPath()));
                 case FILL -> paintCurrent(GraphicsModel.Paint.FILL,depth);
-                case RECTCLIP -> graphics.rectClip(rectangleOperands());
                 case IMAGE,COLORIMAGE,IMAGEMASK -> images.execute(opcode,depth);
                 case RECTFILL -> paintRectangles(GraphicsModel.Paint.FILL,depth);
                 case RECTSTROKE -> paintRectangles(GraphicsModel.Paint.STROKE,depth);
-                case CLIP -> graphics.clip(false);
-                case EOCLIP -> graphics.clip(true);
                 case EOFILL -> paintCurrent(GraphicsModel.Paint.EVEN_ODD_FILL,depth);
                 default -> throw new AssertionError(opcode);
             }
@@ -3622,7 +3573,7 @@ public final class Interpreter {
             }
         }
         private GraphicsModel.Matrix toDevice(GraphicsModel.Matrix page){
-            return rasterDevice==null?page:rasterDevice.transform().concat(page);
+            return rasterDevice==null||!graphics.hasPageDevice()?page:rasterDevice.transform().concat(page);
         }
         // Device prologs often round currentmatrix translations to whole pixels.
         // Resolve half-pixel ties in device precision, retaining the double CTM
@@ -3630,7 +3581,7 @@ public final class Interpreter {
         private GraphicsModel.Matrix currentDeviceMatrix(){
             var m=graphics.matrix();
             var t=toDevice(m);
-            if(rasterDevice==null||m.b()!=0||m.c()!=0||m.a()==0||m.d()==0)return t;
+            if(rasterDevice==null||!graphics.hasPageDevice()||m.b()!=0||m.c()!=0||m.a()==0||m.d()==0)return t;
             // For a coarse grid retain whole-point translations, allowing
             // a few rounding units from repeated matrix products. Subpixel
             // prologs still need their device-space tie breaking.
@@ -3675,7 +3626,7 @@ public final class Interpreter {
                 case INITMATRIX -> graphics.setMatrix(graphics.defaultMatrix());
                 case SETMATRIX -> {
                     var requested=matrix(pop());
-                    graphics.setMatrix(rasterDevice==null?requested:rasterDevice.transform().inverse().concat(requested));
+                    graphics.setMatrix(rasterDevice==null||!graphics.hasPageDevice()?requested:rasterDevice.transform().inverse().concat(requested));
                 }
                 case TRANSFORM,DTRANSFORM,ITRANSFORM,IDTRANSFORM -> {
                     Object last=pop();

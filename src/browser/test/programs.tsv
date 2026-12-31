@@ -2410,3 +2410,54 @@ halftones.setoverprint.type	2,3	negative	{ 1 setoverprint } stopped { clear $err
 halftones.setoverprint.empty	2,3	negative	{ setoverprint } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
 halftones.currentoverprint.initial	2,3	positive	currentoverprint not
 halftones.currentoverprint.save	2,3	positive	true setoverprint gsave false setoverprint grestore currentoverprint
+snapshots.gstate.local	2,3	positive	gstate dup type /gstatetype eq exch gcheck not and
+snapshots.gstate.global	2,3	positive	true setglobal gstate false setglobal gcheck
+snapshots.gstate.dash	2,3	positive	true setglobal [3 5] 1 setdash gstate false setglobal gcheck
+snapshots.gstate.identity	2,3	positive	gstate gstate ne
+snapshots.gstate.local-dash	2,3	negative	{ [2 5] 1 setdash true setglobal gstate } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+snapshots.gstate.local-transfer	2,3	negative	{ {} settransfer true setglobal gstate } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+snapshots.gstate.local-screen	2,3	negative	{ 60 0 {pop} setscreen true setglobal gstate } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+snapshots.gstate.local-halftone	2,3	negative	{ << /HalftoneType 3 /Width 1 /Height 1 /Thresholds <7F> >> sethalftone true setglobal gstate } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+snapshots.gstate.local-color	2,3	negative	{ [/Indexed /DeviceGray 1 <00FF>] setcolorspace true setglobal gstate } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+snapshots.currentgstate.identity	2,3	positive	gstate dup currentgstate eq
+snapshots.currentgstate.copy	2,3	positive	/g gstate def 5 setlinewidth g currentgstate pop 7 setlinewidth g setgstate currentlinewidth 5 eq
+snapshots.currentgstate.restore	2,3	positive	/g gstate def save 5 setlinewidth g currentgstate pop restore g setgstate currentlinewidth 1 eq
+snapshots.currentgstate.global	2,3	positive	true setglobal /g gstate def false setglobal 4 setlinewidth g currentgstate pop 8 setlinewidth g setgstate currentlinewidth 4 eq
+snapshots.currentgstate.rejected	2,3	negative	{ true setglobal /g gstate def false setglobal [3] 1 setdash g currentgstate } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+snapshots.currentgstate.copy-access	2,3	negative	{ true setglobal /g gstate def false setglobal [2] 0 setdash gstate g copy } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+snapshots.currentgstate.readonly	2,3	negative	{ gstate readonly currentgstate } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+snapshots.currentgstate.type	2,3	negative	{ 1 currentgstate } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+snapshots.setgstate.empty	2,3	negative	{ setgstate } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+snapshots.setgstate.access	2,3	negative	{ gstate noaccess setgstate } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+snapshots.setgstate.type	2,3	negative	{ false setgstate } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+snapshots.setgstate.path	2,3	positive	1 2 moveto 3 4 lineto gstate newpath setgstate currentpoint 4 eq exch 3 eq and newpath
+snapshots.setgstate.matrix	2,3	positive	matrix setmatrix 5 7 translate gstate initmatrix setgstate 0 0 transform 7 eq exch 5 eq and initmatrix
+snapshots.setgstate.copy	2,3	positive	/g gstate def 2 setlinewidth gstate g copy pop 4 setlinewidth g setgstate currentlinewidth 2 eq
+snapshots.setgstate.clip	2,3	positive	0 0 10 10 rectclip gstate 0 0 4 4 rectclip setgstate clippath pathbbox 10 eq exch 10 eq and exch 0 eq and exch 0 eq and initgraphics
+snapshots.setgstate.color	2,3	positive	true setoverprint gstate false setoverprint setgstate currentoverprint
+snapshots.setgstate.stroke-adjust	2,3	positive	false setstrokeadjust gstate true setstrokeadjust setgstate currentstrokeadjust not
+snapshots.setstrokeadjust.reset	2,3	positive	false setstrokeadjust initgraphics currentstrokeadjust not
+snapshots.setsmoothness.reset	3	positive	.5 setsmoothness initgraphics currentsmoothness .5 eq
+snapshots.setsmoothness.snapshot	3	positive	.75 setsmoothness gstate 0 setsmoothness setgstate currentsmoothness .75 eq
+snapshots.grestoreall.empty	1,2,3	positive	4 setlinewidth grestoreall currentlinewidth 4 eq
+snapshots.grestoreall.multiple	1,2,3	positive	2 setlinewidth gsave 3 setlinewidth gsave 4 setlinewidth grestoreall currentlinewidth 2 eq
+snapshots.grestoreall.save	1,2,3	positive	3 setlinewidth save /s exch def 4 setlinewidth gsave 5 setlinewidth grestoreall currentlinewidth 3 eq s restore
+snapshots.initgraphics.line	1,2,3	positive	7 setlinewidth 2 setlinejoin 2 setlinecap 5 setmiterlimit initgraphics currentlinewidth 1 eq currentlinejoin 0 eq and currentlinecap 0 eq and currentmiterlimit 10 eq and
+snapshots.initgraphics.color	1,2,3	positive	.75 setgray [2 3] 1 setdash initgraphics currentdash 0 eq exch length 0 eq and currentgray 0 eq and
+snapshots.initgraphics.point	1,2,3	negative	{ 1 2 moveto initgraphics currentpoint } stopped { clear $error /errorname get /nocurrentpoint eq } { false } ifelse
+snapshots.initgraphics.keep	1,2,3	positive	3 setflat initgraphics currentflat 3 eq
+snapshots.nulldevice.matrix	1,2,3	positive	gsave 3 7 translate nulldevice 2 4 transform 4 eq exch 2 eq and grestore
+snapshots.nulldevice.point	1,2,3	positive	gsave nulldevice clippath currentpoint 0 eq exch 0 eq and grestore
+snapshots.nulldevice.page	1,2,3	positive	gsave nulldevice 7 setlinewidth showpage copypage currentlinewidth 7 eq grestore
+snapshots.nulldevice.setmatrix	1,2,3	positive	gsave nulldevice [2 0 0 3 1 4] setmatrix 2 2 transform 10 eq exch 5 eq and grestore
+snapshots.clippath.bbox	1,2,3	positive	newpath 2 3 moveto 10 3 lineto 10 15 lineto 2 15 lineto closepath clip newpath clippath pathbbox 15 eq exch 10 eq and exch 3 eq and exch 2 eq and initgraphics
+snapshots.clippath.intersection	2,3	positive	0 0 10 10 rectclip 5 5 9 9 rectclip clippath pathbbox 10 eq exch 10 eq and exch 5 eq and exch 5 eq and initgraphics
+snapshots.clippath.eo	1,2,3	positive	newpath 2 3 moveto 10 3 lineto 10 15 lineto 2 15 lineto closepath eoclip newpath clippath pathbbox 15 eq exch 10 eq and exch 3 eq and exch 2 eq and initgraphics
+snapshots.initclip.path	1,2,3	positive	newpath 2 3 moveto 10 3 lineto 10 15 lineto 2 15 lineto closepath clip newpath 3 2 moveto initclip currentpoint 2 eq exch 3 eq and newpath
+snapshots.initclip.keep	1,2,3	positive	2 setlinewidth .5 setgray initclip currentgray .5 eq currentlinewidth 2 eq and
+snapshots.clipsave.stack	3	positive	newpath 2 3 moveto 10 3 lineto 10 15 lineto 2 15 lineto closepath clip newpath clipsave initclip clipsave 1 1 2 2 rectclip cliprestore cliprestore clippath pathbbox 15 eq exch 10 eq and exch 3 eq and exch 2 eq and initgraphics
+snapshots.clipsave.init	3	positive	newpath 2 3 moveto 10 3 lineto 10 15 lineto 2 15 lineto closepath clip newpath clipsave initgraphics cliprestore clippath pathbbox 15 eq exch 10 eq and exch 3 eq and exch 2 eq and initgraphics
+snapshots.clipsave.object	3	positive	newpath 2 3 moveto 10 3 lineto 10 15 lineto 2 15 lineto closepath clip newpath clipsave initclip gstate cliprestore setgstate cliprestore clippath pathbbox 15 eq exch 10 eq and exch 3 eq and exch 2 eq and initgraphics
+snapshots.cliprestore.empty	3	positive	newpath 2 3 moveto 10 3 lineto 10 15 lineto 2 15 lineto closepath clip newpath cliprestore clippath pathbbox 15 eq exch 10 eq and exch 3 eq and exch 2 eq and initgraphics
+snapshots.cliprestore.borrow	3	positive	newpath 2 3 moveto 10 3 lineto 10 15 lineto 2 15 lineto closepath clip newpath gsave initclip cliprestore clippath pathbbox 15 eq exch 10 eq and exch 3 eq and exch 2 eq and initgraphics grestore initclip
+snapshots.cliprestore.state	3	positive	clipsave 7 setlinewidth 1 2 moveto cliprestore currentpoint 2 eq exch 1 eq and currentlinewidth 7 eq and newpath

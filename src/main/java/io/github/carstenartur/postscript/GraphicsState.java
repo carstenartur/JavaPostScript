@@ -95,6 +95,7 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
     private Interpreter.RasterDevice raster;
     void rasterDevice(Interpreter.RasterDevice value){raster=value;}
     Matrix defaultMatrix(){
+        if(nullDevice)return Matrix.identity();
         if(device.installedMatrix()!=null)return device.installedMatrix();
         return raster==null?device.defaultMatrix():new Matrix(1,0,0,1,raster.x(),raster.y()).concat(device.defaultMatrix());
     }
@@ -118,6 +119,7 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
     void clearPattern(){pattern=null;patternSpace=false;patternBase=null;}
     Clip clip(){return clip;}
     List<Segment> devicePath(){
+        if(nullDevice)return List.of(new Move(new Point(0,0)));
         var size=device.physicalPageSize();
         double x=raster==null?0:raster.x(),y=raster==null?0:raster.y();
         double right=raster==null?size.width():x+raster.width()/raster.pixelsPerPoint();
@@ -126,7 +128,7 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
     }
     void clipPathOutline(ClipPathResolver resolver,int limit){
         List<Segment> result;
-        if(clip==null)result=devicePath();
+        if(clip==null||nullDevice)result=devicePath();
         else if(resolver!=null){
             for(var c=clip;c!=null;c=c.parent())for(int n=c.path().size();n>0;n--)tick.run();
             result=resolver.resolve(clip,devicePath(),Math.min(limit,4096));
@@ -228,7 +230,10 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
     void erasePage(){
         if (pageSink instanceof Interpreter.AnalysisSink sink) sink.erased();
         drawings.clear();runs.clear();runStarts.clear();units=0;unmapped=false;atPageBoundary=false;}
-    void initClip(){protectedClip=false;clip=device.media()==null?null:new Clip(devicePath(),false,null);}
+    void initClip(){
+        protectedClip=false;
+        clip=!nullDevice&&device.media()==null?null:new Clip(devicePath(),false,null);
+    }
     void initGraphics(){
         // PLRM §8.2 preserves the clipping stack and device-dependent state.
         clear();matrix=defaultMatrix();gray(0);width=1;miterLimit=10;
