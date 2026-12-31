@@ -29,6 +29,13 @@ class NestedColorSpaceTest {
         var failure=assertThrows(IllegalArgumentException.class,()->vm.executeStreaming(source));
         assertTrue(failure.getMessage().startsWith(error),failure::getMessage);
     }
+    @Test void copyingThePreviewDefaultKeepsCieConversion(){
+        String setup="currentcolorrendering 8 dict copy dup /MatrixPQR [1 0 0 0 1 0 0 0 1] put setcolorrendering ";
+        String mark=CIE+" setcolorspace .2 setcolor "+RECT;
+        assertEquals(compat.render(mark).drawings().getFirst().color(),
+                compat.render(setup+mark).drawings().getFirst().color());
+        both(three,"currentcolorrendering /WhitePoint known",true);
+    }
     @Test void indexedDeviceNRetainsNativeInkAndExposesOnlyIndex(){
         String space="[/Indexed "+DUO+" 1 <FF0000FF>] setcolorspace ";
         both(three,space+"gsave .75 setcolor currentcolor currentrgbcolor grestore currentcolor",1d,0d,1d,0d,0d);

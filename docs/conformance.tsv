@@ -129,7 +129,7 @@ log	verified
 loop	verified
 lt	verified
 makefont	verified
-makepattern	partial
+makepattern	verified
 mark	verified
 matrix	verified
 mod	verified
@@ -193,9 +193,9 @@ setmatrix	verified
 setmiterlimit	verified
 setpacking	verified
 setpagedevice	partial
-setpattern	partial
+setpattern	verified
 setrgbcolor	verified
-shfill	partial
+shfill	verified
 show	verified
 showpage	partial
 sin	verified

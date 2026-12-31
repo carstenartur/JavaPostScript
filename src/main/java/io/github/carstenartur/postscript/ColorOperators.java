@@ -27,7 +27,7 @@ final class ColorOperators {
 
     void checkColorChange(){
         state.textOperators.checkGlyphPaint();
-        if(state.uncoloredPattern)throw error(explicit()?"undefined":"invalidaccess");
+        if(state.patterns.uncoloredPattern)throw error(explicit()?"undefined":"invalidaccess");
     }
 
     // Sample PostScript callbacks through the job's execution stack so that
@@ -639,8 +639,8 @@ final class ColorOperators {
                     break;
                 }
                 boolean pattern=state.graphics.patternSpace();
-                if(pattern&&state.graphics.pattern()==null)throw error("undefinedresult");
-                if(!pattern||state.graphics.patternBase()!=null)switch(state.graphics.space()){
+                if(pattern&&state.graphics.pattern()==null){if(!explicit())throw error("undefinedresult");state.push(NullValue.INSTANCE);break;}
+                if(!pattern||state.graphics.pattern().uncolored())switch(state.graphics.space()){
                     case DeviceGray -> state.stack.pushReal(state.graphics.gray());
                     case DeviceRGB -> {var c=state.graphics.color();state.stack.pushReal(c.red());state.stack.pushReal(c.green());state.stack.pushReal(c.blue());}
                     case DeviceCMYK -> {for(double component:state.graphics.cmyk())state.stack.pushReal(component);}
@@ -649,7 +649,7 @@ final class ColorOperators {
             }
             case SETCOLOR -> {
                 checkColorChange();if(state.graphics.colors().customSpace instanceof ColorDefinition d){var values=new double[d.inputs()];for(int j=values.length-1;j>=0;j--)values[j]=state.stack.popNumber();setCustomColor(d,values);break;}
-                if(state.graphics.patternSpace()){state.selectPattern(state.pop());break;}
+                if(state.graphics.patternSpace()){state.patterns.selectPattern(state.pop());break;}
                 popDeviceColor(state.graphics.space());
             }
             case SETCMYKCOLOR -> {checkColorChange();double k=state.stack.popNumber(),y=state.stack.popNumber(),m=state.stack.popNumber(),c=state.stack.popNumber();state.graphics.cmyk(c,m,y,k);}

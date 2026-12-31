@@ -241,6 +241,19 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
         Saved state(){return state;}
     }
     List<Segment> savedPath(){return pathSnapshot();}
+    // Tile geometry and clipping belong to the destination, not the prototype.
+    Saved patternSnapshot() {
+        return new Saved(matrix,color,space,cyan,magenta,yellow,black,width,flatness,miterLimit,lineCap,lineJoin,dash,dashSource,dashOffset,null,device,null,false,null,List.of(),null,null,List.of(),null,null,nullDevice,strokeAdjust,smoothness,colors.copy(),false,false);
+    }
+    void beginTile(Saved creation,boolean stencil){
+        var targetColors=colors;var targetClip=clip;var targetDevice=device;boolean muted=nullDevice,restricted=protectedClip;
+        var base=color;var baseSpace=space;double c=cyan,m=magenta,y=yellow,k=black;
+        apply(creation);
+        clip=targetClip;device=targetDevice;nullDevice=muted;protectedClip=restricted;
+        if(stencil){
+            colors=targetColors;color=base;space=baseSpace;cyan=c;magenta=m;yellow=y;black=k;
+        }
+    }
     Saved snapshot() {
         for(int i=0;i<pathSize();i++) tick.run();
         return new Saved(matrix,color,space,cyan,magenta,yellow,black,width,flatness,miterLimit,lineCap,lineJoin,dash,dashSource,dashOffset,clip,device,pattern,patternSpace,patternBase,savedPath(),current,start,List.copyOf(clipSaves),declaredBounds,constraint,nullDevice,strokeAdjust,smoothness,colors.copy(),protectedPath,protectedClip);

@@ -21,7 +21,7 @@ and language-level data.
 
 | Registered names | Partial | Unverified | Verified |
 | ---: | ---: | ---: | ---: |
-| 376 | 128 | 0 | 248 |
+| 376 | 125 | 0 | 251 |
 
 Each verified registry entry has a [review](../conformance/reviews.tsv)
 for every applicable profile. These are project assessments within the
@@ -47,8 +47,8 @@ operand forms and changes in behavior require separate tests.
 | Base level in §8.1 | Names | Partial | Unverified | Verified | Dictionary entries |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | 1 | 228 | 51 | 0 | 174 | 3 |
-| 2 | 108 | 61 | 0 | 45 | 2 |
-| 3 | 7 | 4 | 0 | 3 | 0 |
+| 2 | 108 | 59 | 0 | 47 | 2 |
+| 3 | 7 | 3 | 0 | 4 | 0 |
 
 `ConformanceInventoryTest` checks lookup of all 343 names in compiled and
 streaming jobs after initializing UserObjects. The audit separately tracks
@@ -251,6 +251,9 @@ shared differential predicates.
   use a one-pixel non-scaling stroke, Java2D uses its zero-width device stroke.
 - Colored/uncolored tiling-pattern fills, binary pattern image masks and
   pattern strokes with desktop or portable stroke providers.
+  [Pattern and shading reviews](../conformance/patterns-shading.md) cover creation-time state,
+  clipping of shading backgrounds and bounded alternate-color sampling for
+  axial and radial gradients in supported CIE, Separation and DeviceN spaces.
   Gray/RGB/CMYK Type 1 function-based, Type 2 axial, Type 3 radial, Type 4/5
   triangle meshes and Type 6/7 Coons/tensor patches use native PDF shadings.
   Java2D/SVG use bounded analytic function/triangle rasterization and bounded
