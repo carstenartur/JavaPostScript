@@ -1619,7 +1619,7 @@ public final class Interpreter {
             return d;
         }
 
-        private static final Set<String> CATCHABLE=Set.of("dictfull","typecheck","rangecheck","stackunderflow","stackoverflow","undefined","undefinedresult","invalidaccess","invalidrestore","invalidfont","invalidexit","nocurrentpoint","unmatchedmark","syntaxerror","ioerror","undefinedfilename","invalidfileaccess","undefinedresource","dictstackunderflow","dictstackoverflow");
+        private static final Set<String> CATCHABLE=Set.of("configurationerror","dictfull","typecheck","rangecheck","stackunderflow","stackoverflow","undefined","undefinedresult","invalidaccess","invalidrestore","invalidfont","invalidexit","nocurrentpoint","unmatchedmark","syntaxerror","ioerror","undefinedfilename","invalidfileaccess","undefinedresource","dictstackunderflow","dictstackoverflow");
         // A handler can be obtained from errordict, saved and invoked by a replacement.
         // Keep its identity separate from the revision of the dictionary holding it.
         private static final class HandlerDictionary extends Dictionary {
@@ -2447,8 +2447,7 @@ public final class Interpreter {
             vmSaves.add(save);
             push(save);
         }
-        private void restoreVm(Object value) {
-            if(!(value instanceof VmSave save)) throw error("typecheck");
+        private int validateRestore(VmSave save) {
             int index=vmSaves.indexOf(save);
             if(index<0) throw error("invalidrestore");
             if(stack.size()>save.limits().operands()||dictionaries.size()>save.limits().dictionaries())
@@ -2462,6 +2461,15 @@ public final class Interpreter {
                 if(decoder.isActive()&&lifetime.newerThan(save.epoch(),decoder))throw error("invalidrestore");
             for(var encoder:encoders)
                 if(encoder.isActive()&&lifetime.newerThan(save.epoch(),encoder))throw error("invalidrestore");
+            return index;
+        }
+        private void restoreVm(Object value,int depth) {
+            if(!(value instanceof VmSave save))throw error("typecheck");
+            int index=validateRestore(save);
+            boolean switching=deactivateFor(save.graphics().state(),depth);
+            // EndPage can alter the operand and dictionary stacks. Validate
+            // all live roots again before discarding any local VM objects.
+            if(switching)index=validateRestore(save);
             restoreLimits(save.limits());
             undoLog.restore(save.token());
             commands.clear();
@@ -2477,6 +2485,7 @@ public final class Interpreter {
             allocationMode(save.global());
             objectFormat=save.format();
             vmSaves.subList(index,vmSaves.size()).clear();
+            if(switching)reactivatePage(depth);
         }
         private final VmObjectLifetime lifetime=new VmObjectLifetime();
         private <T> T allocated(T value) {
@@ -2712,7 +2721,7 @@ public final class Interpreter {
             for(var source:sources)inputs.add(new ImageInput(source,depth)::next);
             var decoder=new ColorImageDecoder(limit,maxImagePixels,maxImageSamples,cmykTransform,this::tick);
             var previous=imageFunctions;
-            imageFunctions=custom!=null&&custom.cie()!=null?new IdentityHashMap<>():null;
+            imageFunctions=custom!=null&&custom.usesCie()?new IdentityHashMap<>():null;
             try{
                 var raster=decoder.decode(components,alternate,key,alpha,width,height,bits,m,graphics.matrix(),inputs,multiple,
                         decode,custom==null?null:values->customAlternate(custom,values),interpolate);
@@ -4376,55 +4385,124 @@ public final class Interpreter {
             return new CalculatorFunction.Block(instructions);
         }
         double[] numberArray(Object value,int length){if(!(value instanceof List<?> list)||list.size()!=length)throw error("typecheck");readable(list);double[] result=new double[length];for(int j=0;j<length;j++)result[j]=number(list.get(j));return result;}
-        record ColorDefinition(List<?> source,String type,String alternate,int inputs,int high,double[] lookup,CalculatorFunction transform,Dictionary cie){}
+        record Tint(List<String> inks,CalculatorFunction function){}
+        record ColorDefinition(List<?> source,String type,String alternate,int inputs,int high,double[] lookup,
+                               Tint tint,Dictionary cie,ColorDefinition base){
+            boolean usesCie(){return cie!=null||base!=null&&base.usesCie();}
+            boolean deviceEquivalent(){
+                if(base!=null)return base.deviceEquivalent();
+                return cie==null&&(tint==null||!tint.inks().contains("All")&&!tint.inks().contains("None"));
+            }
+        }
         int colorComponents(String name){return switch(name){case "DeviceGray"->1;case "DeviceRGB"->3;case "DeviceCMYK"->4;default->throw error("rangecheck: alternate color space");};}
         String colorName(Object value){if(!(value instanceof Name n))throw error("typecheck: color space");return n.text();}
         String deviceName(Object value){
             if(value instanceof List<?> array&&array.size()==1){readable(array);value=array.getFirst();}
             return colorName(value);
         }
-        private double[] indexedPalette(Procedure proc,int high,int components){
-            readable(proc);
-            int depth=executionFrames.size()+1;
-            var palette=new double[(high+1)*components];
-            for(int index=0;index<=high;index++){
-                tick();int before=stack.size();
-                push((double)index);runProcedure(proc,depth);
-                if(stack.size()!=before+components)throw error("rangecheck: palette components");
-                for(int i=components-1;i>=0;i--)palette[index*components+i]=Math.clamp(stack.popNumber(),0,1);
-            }
-            return palette;
+        // PLRM §4.8.4. A nested space is either an Indexed base or a tint's
+        // alternative. Validate the family before descending so even a cyclic
+        // PostScript array cannot recurse beyond Indexed -> tint -> CIE.
+        private ColorDefinition nestedColor(Object value,boolean indexed){
+            if(!(value instanceof List<?> array))return null;
+            readable(array);
+            if(array.size()<=1)return null;
+            String name=colorName(array.getFirst());
+            if(indexed&&(name.equals("Separation")||name.equals("DeviceN"))){
+                if(languageLevel==LanguageLevel.LEVEL_2)throw error("undefined: Indexed base");
+            }else if(!CIE_SPACES.contains(name))throw error("rangecheck: nested color space");
+            return customColor(array);
         }
-        private double[] indexedPalette(Object value,int high,int components){
-            if(value instanceof Procedure proc)return indexedPalette(proc,high,components);
-            String bytes=textOperand(value);
+        private static final Set<String> CIE_SPACES=Set.of("CIEBasedA","CIEBasedABC","CIEBasedDEF","CIEBasedDEFG");
+
+        private double[] indexedPalette(Object lookup,int high,int components,boolean cie){
             int length=(high+1)*components;
-            if(bytes.length()<length)throw error("rangecheck: color lookup");
+            if(lookup instanceof Procedure proc){
+                readable(proc);
+                int depth=executionFrames.size()+1;
+                var palette=new double[length];
+                for(int index=0;index<=high;index++){
+                    tick();int before=stack.size();
+                    push((double)index);runProcedure(proc,depth);
+                    if(stack.size()!=before+components)throw error("rangecheck: palette components");
+                    for(int i=components-1;i>=0;i--){
+                        double value=stack.popNumber();
+                        // CIE coordinates can be signed or larger than one.
+                        palette[index*components+i]=cie?value:Math.clamp(value,0,1);
+                    }
+                }
+                return palette;
+            }
+            String bytes=textOperand(lookup);
+            if(bytes.length()<length||languageLevel!=LanguageLevel.COMPATIBILITY&&bytes.length()!=length)
+                throw error("rangecheck: color lookup");
             var palette=new double[length];
             for(int i=0;i<length;i++){tick();palette[i]=(bytes.charAt(i)&255)/255d;}
             return palette;
+        }
+
+        private ColorDefinition tintSpace(List<?> a,String type){
+            boolean separation=type.equals("Separation");
+            if(a.size()!=4&&(separation||a.size()!=5))throw error("rangecheck");
+            List<?> names;
+            if(separation)names=List.of(a.get(1));
+            else if(a.get(1) instanceof List<?> list){readable(list);names=list;}
+            else throw error("typecheck: colorant names");
+            if(names.isEmpty()||names.size()>32)throw error("rangecheck: colorant count");
+            var inks=new ArrayList<String>();
+            for(Object entry:names){
+                var name=dictionaryKey(entry);
+                if(inks.contains(name))throw error("rangecheck: duplicate colorant");
+                if(!separation&&languageLevel!=LanguageLevel.COMPATIBILITY&&(name.equals("All")||name.equals("None")))
+                    throw error("rangecheck: DeviceN colorant");
+                inks.add(name);
+            }
+            CalculatorFunction.Block block;
+            String alternate;
+            ColorDefinition base=null;
+            if(separation&&(inks.contains("All")||inks.contains("None"))){
+                // Registration marks use the complement of the tint on a
+                // composite display. Neither special name uses the caller's
+                // alternate or executes the supplied tint procedure.
+                alternate="DeviceGray";
+                block=new CalculatorFunction.Block(List.of(new CalculatorFunction.Literal(1),
+                        CalculatorFunction.Operator.EXCH,CalculatorFunction.Operator.SUB));
+            }else{
+                base=nestedColor(a.get(2),false);
+                alternate=base==null?deviceName(a.get(2)):base.alternate();
+                block=calculatorBlock(procedure(a.get(3)),0,new int[]{0},false,new HashMap<>());
+            }
+            int outputs=base==null?colorComponents(alternate):base.inputs();
+            var domain=new ArrayList<Double>();
+            var range=new ArrayList<Double>();
+            for(int j=0;j<names.size();j++){domain.add(0d);domain.add(1d);}
+            for(int j=0;j<outputs;j++){
+                // The selected CIE space applies its own RangeA/ABC/DEF/DEFG.
+                range.add(base==null?0d:-Double.MAX_VALUE);
+                range.add(base==null?1d:Double.MAX_VALUE);
+            }
+            var tint=new Tint(List.copyOf(inks),new CalculatorFunction(domain,range,block));
+            return new ColorDefinition(List.copyOf(a),type,alternate,names.size(),0,null,tint,null,base);
         }
         ColorDefinition customColor(List<?> a){
             String type=colorName(a.getFirst());
             if(!languageLevel.resource("ColorSpaceFamily",type))throw error("rangecheck");
             if(type.equals("Indexed")){
-                if(a.size()!=4)throw error("rangecheck");String alt=deviceName(a.get(1));int n=colorComponents(alt),high=parameterInt(a.get(2),0,4095);
-                var lookup=indexedPalette(a.get(3),high,n);
-                return new ColorDefinition(List.copyOf(a),type,alt,1,high,lookup,null,null);
+                if(a.size()!=4)throw error("rangecheck");
+                var base=nestedColor(a.get(1),true);
+                String alt=base==null?deviceName(a.get(1)):base.alternate();
+                int n=base==null?colorComponents(alt):base.inputs();
+                int high=parameterInt(a.get(2),0,4095);
+                var lookup=indexedPalette(a.get(3),high,n,base!=null&&base.cie()!=null);
+                return new ColorDefinition(List.copyOf(a),type,alt,1,high,lookup,null,null,base);
             }
-            if(type.equals("Separation")||type.equals("DeviceN")){
-                if(a.size()!=4&&!(type.equals("DeviceN")&&a.size()==5))throw error("rangecheck");
-                List<?> names=type.equals("Separation")?List.of(a.get(1)):a.get(1) instanceof List<?> list?list:List.of();
-                if(names.isEmpty()||names.size()>32)throw error("rangecheck: colorant count");var unique=new HashSet<String>();
-                for(Object name:names)if(!unique.add(dictionaryKey(name)))throw error("rangecheck: duplicate colorant");
-                String alt=deviceName(a.get(2));int outputs=colorComponents(alt);var domain=new ArrayList<Double>();var range=new ArrayList<Double>();
-                for(int j=0;j<names.size();j++){domain.add(0d);domain.add(1d);}for(int j=0;j<outputs;j++){range.add(0d);range.add(1d);}
-                var function=new CalculatorFunction(domain,range,calculatorBlock(procedure(a.get(3)),0,new int[]{0},false,new HashMap<>()));
-                return new ColorDefinition(List.copyOf(a),type,alt,names.size(),0,null,function,null);
-            }
-            if(Set.of("CIEBasedA","CIEBasedABC","CIEBasedDEF","CIEBasedDEFG").contains(type)){
+            if(type.equals("Separation")||type.equals("DeviceN"))return tintSpace(a,type);
+            if(CIE_SPACES.contains(type)){
                 if(a.size()!=2||!(a.get(1) instanceof Dictionary d))throw error("typecheck: CIE color");
-                readable(d);return new ColorDefinition(List.copyOf(a),type,"DeviceRGB",type.equals("CIEBasedA")?1:type.equals("CIEBasedDEFG")?4:3,0,null,null,d);
+                readable(d);
+                if(d.containsKey("BlackPoint"))blackPoint(d);
+                int count=type.equals("CIEBasedA")?1:type.equals("CIEBasedDEFG")?4:3;
+                return new ColorDefinition(List.copyOf(a),type,"DeviceRGB",count,0,null,null,d,null);
             }
             throw error("rangecheck: unsupported color space");
         }
@@ -4456,6 +4534,7 @@ public final class Interpreter {
             if(raw!=null&&procedures.size()!=value.length)throw error("rangecheck: CIE decode");
             var out=new double[value.length];
             for(int j=0;j<out.length;j++){tick();double low=range[2*j],high=range[2*j+1];if(low>high)throw error("rangecheck");double x=Math.clamp(value[j],low,high);
+                value[j]=x; // currentcolor reports the clipped input, before decoding.
                 if(raw!=null){
                     var proc=procedure(procedures.get(j));
                     var cache=imageFunctions==null?null:imageFunctions.get(proc);
@@ -4503,21 +4582,63 @@ public final class Interpreter {
             }
             return values;
         }
-        double[] renderCie(double[] xyz,double[] white,Dictionary source,Dictionary d){
+        private double[] blackPoint(Dictionary d){
+            if(!d.containsKey("BlackPoint"))return new double[3];
+            double[] black=numberArray(d.get("BlackPoint"),3);
+            for(double value:black)if(value<0)throw error("rangecheck: CIE black point");
+            return black;
+        }
+        private double[] whitePoint(Dictionary d){
+            double[] white=numberArray(d.get("WhitePoint"),3);
+            if(white[0]<=0||white[1]!=1||white[2]<=0)throw error("rangecheck: CIE white point");
+            return white;
+        }
+        private void installColorRendering(Object operand){
+            checkColorChange();
+            if(!(operand instanceof Dictionary d))throw error("typecheck");
             readable(d);
-            double[] identity={1,0,0,0,1,0,0,0,1},unit={0,1,0,1,0,1};
-            CalculatorFunction.Block[] transforms=null;
+            if(integer(d.get("ColorRenderingType"))!=1)throw error("rangecheck");
+            if(d.containsKey("WhitePoint"))whitePoint(d);
+            if(d.containsKey("BlackPoint"))blackPoint(d);
             if(d.containsKey("TransformPQR")){
                 if(!(d.get("TransformPQR") instanceof List<?> list)||list.size()!=3)
                     throw error("rangecheck: TransformPQR");
                 readable(list);
-                transforms=new CalculatorFunction.Block[3];
-                for(int j=0;j<3;j++)transforms[j]=calculatorBlock(procedure(list.get(j)),0,new int[]{0},true);
+                for(Object value:list)procedure(value);
             }
-            xyz=ColorAdaptation.apply(xyz,white,source.containsKey("BlackPoint")?numberArray(source.get("BlackPoint"),3):new double[3],
-                    numberArray(d.get("WhitePoint"),3),d.containsKey("BlackPoint")?numberArray(d.get("BlackPoint"),3):new double[3],
-                    d.containsKey("MatrixPQR")?numberArray(d.get("MatrixPQR"),9):identity,
-                    d.containsKey("RangePQR")?numberArray(d.get("RangePQR"),6):unit,transforms);
+            var state=graphics.colors();
+            Object old=state.rendering;
+            state.rendering=d;
+            // Rendering is cached with the current color. Recompute it when
+            // the CRD changes, preserving the original index or tint.
+            if(state.customSpace instanceof ColorDefinition space&&space.usesCie()){
+                boolean installed=false;
+                try{
+                    setCustomColor(space,numberArray(state.customComponents,space.inputs()));
+                    installed=true;
+                }finally{
+                    if(!installed)state.rendering=old;
+                }
+            }
+        }
+        double[] renderCie(double[] xyz,double[] white,Dictionary source,Dictionary d){
+            readable(d);
+            double[] identity={1,0,0,0,1,0,0,0,1},unit={0,1,0,1,0,1};
+            double[] target=whitePoint(d),black=blackPoint(source),targetBlack=blackPoint(d);
+            // PLRM §7.1.2 step 2 is the identity when both points agree.
+            if(!Arrays.equals(white,target)||!Arrays.equals(black,targetBlack)){
+                CalculatorFunction.Block[] transforms=null;
+                if(d.containsKey("TransformPQR")){
+                    if(!(d.get("TransformPQR") instanceof List<?> list)||list.size()!=3)
+                        throw error("rangecheck: TransformPQR");
+                    readable(list);
+                    transforms=new CalculatorFunction.Block[3];
+                    for(int j=0;j<3;j++)transforms[j]=calculatorBlock(procedure(list.get(j)),0,new int[]{0},true);
+                }
+                xyz=ColorAdaptation.apply(xyz,white,black,target,targetBlack,
+                        d.containsKey("MatrixPQR")?numberArray(d.get("MatrixPQR"),9):identity,
+                        d.containsKey("RangePQR")?numberArray(d.get("RangePQR"),6):unit,transforms);
+            }
             double[] lmn=CieColor.matrix3(xyz,d.containsKey("MatrixLMN")?numberArray(d.get("MatrixLMN"),9):identity);
             encodeCie(lmn,d.get("EncodeLMN"),d.containsKey("RangeLMN")?numberArray(d.get("RangeLMN"),6):unit);
             double[] abc=CieColor.matrix3(lmn,d.containsKey("MatrixABC")?numberArray(d.get("MatrixABC"),9):identity);
@@ -4536,8 +4657,9 @@ public final class Interpreter {
             return new double[]{rgb.red(),rgb.green(),rgb.blue()};
         }
         double[] cieRgb(ColorDefinition definition,double[] v){
-            var d=definition.cie();if(definition.type().startsWith("CIEBasedDEF"))v=cieTable(d,v);double[] white=numberArray(d.get("WhitePoint"),3);
-            if(white[0]<=0||white[1]!=1||white[2]<=0)throw error("rangecheck: CIE white point");
+            var d=definition.cie();
+            if(definition.type().startsWith("CIEBasedDEF"))v=cieTable(d,v);
+            double[] white=whitePoint(d);
             double[] lm;
             if(v.length==1){double[] a=decodeCie(v,d,"RangeA","DecodeA");double[] m=d.containsKey("MatrixA")?numberArray(d.get("MatrixA"),3):new double[]{1,1,1};lm=new double[]{m[0]*a[0],m[1]*a[0],m[2]*a[0]};}
             else lm=CieColor.matrix3(decodeCie(v,d,"RangeABC","DecodeABC"),d.containsKey("MatrixABC")?numberArray(d.get("MatrixABC"),9):new double[]{1,0,0,0,1,0,0,0,1});
@@ -4546,13 +4668,19 @@ public final class Interpreter {
                 return renderCie(xyz,white,d,crd);
             return CieColor.toSrgb(xyz,white);
         }
+        private double[] indexedValues(ColorDefinition d,double[] inputs){
+            int index=(int)Math.clamp(Math.floor(inputs[0]+.5),0,d.high());
+            inputs[0]=index;
+            int n=d.base()==null?colorComponents(d.alternate()):d.base().inputs();
+            return Arrays.copyOfRange(d.lookup(),index*n,(index+1)*n);
+        }
         double[] customAlternate(ColorDefinition d,double[] inputs){
             if(inputs.length!=d.inputs())throw error("rangecheck: color components");
-            if(d.type().equals("Indexed")){
-                int index=(int)Math.clamp(Math.floor(inputs[0]+.5),0,d.high());inputs[0]=index;
-                var alt=new double[colorComponents(d.alternate())];System.arraycopy(d.lookup(),index*alt.length,alt,0,alt.length);return alt;
-            }
             if(d.cie()!=null)return cieRgb(d,inputs);
+            double[] values=d.lookup()!=null?indexedValues(d,inputs):tintValues(d,inputs);
+            return d.base()==null?values:customAlternate(d.base(),values);
+        }
+        private double[] tintValues(ColorDefinition d,double[] inputs){
             for(int j=0;j<inputs.length;j++)inputs[j]=Math.clamp(inputs[j],0,1);
             if(rasterDevice!=null&&d.type().equals("Separation")){
                 // A raster preview interpolates a 512-entry tint table. Evaluate
@@ -4569,23 +4697,46 @@ public final class Interpreter {
             return evaluateTint(d,inputs);
         }
         double[] evaluateTint(ColorDefinition d,double[] inputs){
-            for(int j=0;j<d.transform().estimate();j++)tick();
-            return d.transform().evaluate(inputs);
+            var function=d.tint().function();
+            for(int n=function.estimate();n>0;n--)tick();
+            return function.evaluate(inputs);
         }
         void setCustomColor(ColorDefinition d,double[] inputs){
-            double[] alt=customAlternate(d,inputs);GraphicsModel.Spot spot=null;boolean none=false;
-            if(d.transform()!=null){
-                var names=new ArrayList<String>();if(d.type().equals("Separation"))names.add(dictionaryKey(d.source().get(1)));else for(Object name:(List<?>)d.source().get(1))names.add(dictionaryKey(name));
-                none=names.stream().allMatch(n->n.equals("None"));
-                spot=new GraphicsModel.Spot(names,boxed(inputs),d.alternate(),d.transform(),d.type().equals("Separation"));
+            if(d.lookup()!=null&&d.base()!=null){
+                // Preserve base ink metadata on vector marks while currentcolor
+                // continues to expose the selected index.
+                setCustomColor(d.base(),indexedValues(d,inputs));
+            }else{
+                double[] alt=customAlternate(d,inputs);
+                alternateColor(d.alternate(),alt);
+                // Only a device alternate can be paired directly with the
+                // original tint procedure in a native PDF color space.
+                if(d.tint()!=null&&d.base()==null){
+                    var names=d.tint().inks();
+                    graphics.colors().spot=new GraphicsModel.Spot(names,boxed(inputs),d.alternate(),
+                            d.tint().function(),d.type().equals("Separation"));
+                    graphics.colors().noInk=names.stream().allMatch("None"::equals);
+                }
             }
-            alternateColor(d.alternate(),alt);graphics.colors().customSpace=d;graphics.colors().customComponents=boxed(inputs);graphics.colors().spot=spot;graphics.colors().noInk=none;
+            graphics.colors().customSpace=d;
+            graphics.colors().customComponents=boxed(inputs);
         }
         void operator(Opcode opcode,int depth) {protectedOperator(opcode,depth);}
-        void restoreAllGraphics(){
-            if(!vmSaves.isEmpty()){
-                var save=vmSaves.getLast();graphics.restoreCheckpoint(save.graphics());currentFont=save.font();savedFonts.clear();savedFonts.addAll(save.fontStack());
-            }else while(!savedFonts.isEmpty()){tick();graphics.restore();currentFont=savedFonts.removeLast();}
+        private void restoreGraphics(boolean all,int depth){
+            VmSave save=all&&!vmSaves.isEmpty()?vmSaves.getLast():null;
+            if(all&&save==null&&savedFonts.isEmpty())return;
+            var target=save==null?graphics.restoreTarget(all):save.graphics().state();
+            boolean switching=deactivateFor(target,depth);
+            if(save!=null){
+                if(vmSaves.isEmpty()||vmSaves.getLast()!=save)throw error("invalidrestore");
+                graphics.restoreCheckpoint(save.graphics());currentFont=save.font();
+                savedFonts.clear();savedFonts.addAll(save.fontStack());
+            }else{
+                if(graphics.restoreTarget(all)!=target)throw error("invalidrestore");
+                do{tick();graphics.restore();currentFont=savedFonts.removeLast();}
+                while(all&&!savedFonts.isEmpty());
+            }
+            if(switching)reactivatePage(depth);
         }
         void operatorBody(Opcode opcode,int depth) {
             if(operatorPairs!=null){
@@ -5772,10 +5923,18 @@ public final class Interpreter {
         private void graphicsStateOperator(Opcode opcode,int depth){
             switch(opcode){
                 case SAVE -> saveVm();
-                case RESTORE -> restoreVm(pop());
+                case RESTORE -> restoreVm(pop(),depth);
                 case GSTATE -> push(allocated(new GState()));
                 case CURRENTGSTATE -> {Object value=pop();if(!(value instanceof GState g))throw error("typecheck");writable(g);g.update();push(g);}
-                case SETGSTATE -> {Object value=pop();if(!(value instanceof GState g))throw error("typecheck");readable(g);graphics.apply(g.saved);currentFont=g.font;}
+                case SETGSTATE -> {
+                    if(!(pop() instanceof GState g))throw error("typecheck");
+                    readable(g);
+                    var target=g.saved;
+                    var font=g.font;
+                    boolean switching=deactivateFor(target,depth);
+                    graphics.apply(target);currentFont=font;
+                    if(switching)reactivatePage(depth);
+                }
                 case CLIPSAVE -> graphics.clipSave();
                 case CLIPRESTORE -> graphics.clipRestore();
                 case NULLDEVICE -> {if(glyphMetrics!=null||paintingPattern)throw error("invalidaccess");graphics.nullDevice();}
@@ -5813,8 +5972,7 @@ public final class Interpreter {
                 case INUFILL,INUEOFILL,INUSTROKE -> {Object pathObj=pop();var path=userPath(pathObj);if(opcode==Opcode.INUSTROKE)path=strokeOutline(path);push(hit(path,opcode==Opcode.INUEOFILL,pop()));}
                 case EXECFORM -> {Object value=pop();if(!(value instanceof Dictionary d))throw error("typecheck");executeForm(d,depth);}
                 case GSAVE -> {graphics.save();savedFonts.add(currentFont);}
-                case GRESTORE -> {graphics.restore();currentFont=savedFonts.removeLast();}
-                case GRESTOREALL -> restoreAllGraphics();
+                case GRESTORE, GRESTOREALL -> restoreGraphics(opcode==Opcode.GRESTOREALL,depth);
                 default -> throw new AssertionError(opcode);
             }
         }
@@ -5861,60 +6019,234 @@ public final class Interpreter {
                 default -> throw new AssertionError(opcode);
             }
         }
+        // PLRM §6.2.6. A page count belongs to a device activation, not to
+        // the graphics stack or to the number of copies physically emitted.
+        private int pageCount;
+        private boolean inPageProcedure;
+        private Procedure defaultInstall,defaultBeginPage,defaultEndPage;
+
+        private void pageOperationAllowed(){
+            if(glyphMetrics!=null||paintingPattern)throw error("invalidaccess");
+            if(inPageProcedure)throw error("undefined");
+        }
+        private void pageProcedure(Procedure procedure,int depth){
+            inPageProcedure=true;
+            try{runProcedure(procedure,depth+1);}
+            finally{inPageProcedure=false;}
+        }
+        private void beginPage(int depth){
+            var begin=graphics.device().beginPage();
+            if(begin!=null){
+                push(pageCount);
+                pageProcedure(begin,depth);
+            }
+        }
+        private boolean endPage(int reason,int depth){
+            var end=graphics.device().endPage();
+            if(end==null)return reason!=2;
+            push(pageCount);
+            push(reason);
+            pageProcedure(end,depth);
+            return bool(pop());
+        }
+        private void outputPage(boolean copy,int depth){
+            pageOperationAllowed();
+            if(!graphics.hasPageDevice()){
+                if(!copy)graphics.initGraphics();
+                return;
+            }
+            boolean legacyCopy=copy&&languageLevel.number()<3;
+            if(endPage(legacyCopy?1:0,depth)){
+                graphics.emitCopies(outputCopies());
+                if(!copy||copyPageMode==CopyPageMode.ERASE_LEVEL_3)graphics.erasePage();
+            }
+            if(!copy)graphics.initGraphics();
+            if(!legacyCopy)pageCount++;
+            beginPage(depth);
+            graphics.pageBoundary();
+        }
+        private void deactivatePage(int depth){
+            if(endPage(2,depth))graphics.emitCopies(outputCopies());
+        }
+        private boolean deactivateFor(GraphicsState.Saved target,int depth){
+            if(inPageProcedure&&target.device()!=graphics.device())throw error("undefined");
+            if(target.nullDevice()||!graphics.hasPageDevice()||target.device()==graphics.device())return false;
+            pageOperationAllowed();
+            deactivatePage(depth);
+            return true;
+        }
+        private void reactivatePage(int depth){
+            graphics.erasePage();
+            pageCount=0;
+            beginPage(depth);
+            graphics.deviceActivated();
+        }
+        private Procedure pageParameter(Object value){
+            var proc=procedure(value);
+            if(noAccessObjects.contains(proc))throw error("invalidaccess");
+            return proc;
+        }
+        // PLRM §6.2.7. Merge policy changes before handling the rest of the
+        // request. This virtual device has no operator panel or physical trays.
+        private PageDevice.Policies mergePolicies(PageDevice.Policies prior,Object value){
+            if(!(value instanceof Dictionary changes))throw error("typecheck");
+            readable(changes);
+            var codes=new HashMap<String,Integer>();
+            for(var entry:prior.codes().entrySet()){
+                tick();
+                codes.put(entry.getKey(),entry.getValue());
+            }
+            var report=prior.report();
+            for(var entry:changes.entrySet()){
+                tick();
+                String key=entry.getKey();
+                if(!(keyObject(key) instanceof Name))throw error("typecheck");
+                if(key.equals("PolicyReport"))report=pageParameter(entry.getValue());
+                else{
+                    int max=key.equals("PageSize")?(languageLevel.number()==3?7:6):2;
+                    codes.put(key,parameterInt(entry.getValue(),0,max));
+                }
+            }
+            if(codes.size()>65534)throw error("limitcheck: page policies");
+            return new PageDevice.Policies(codes,report);
+        }
+        private Dictionary policySnapshot(PageDevice.Policies policies){
+            var d=allocated(new Dictionary());
+            for(var entry:policies.codes().entrySet()){
+                tick();
+                d.put(entry.getKey(),entry.getValue().doubleValue());
+            }
+            d.put("PolicyReport",policies.report()==null?defaultBeginPage:policies.report());
+            makeReadonly(d);
+            return d;
+        }
+        private PageDevice pageRequest(Dictionary request,Dictionary ignored){
+            readable(request);
+            var prior=graphics.hasPageDevice()?graphics.device():PageDevice.DEFAULT;
+            var policies=prior.policies();
+            if(request.containsKey("Policies")){
+                try{policies=mergePolicies(policies,request.get("Policies"));}
+                catch(IllegalArgumentException ex){throw new ParameterError("Policies",ex);}
+            }
+            var size=prior.media();
+            int copies=prior.copies(),orientation=prior.orientation();
+            Boolean duplex=prior.duplex();
+            boolean tumble=prior.tumble();
+            var offset=prior.offset();
+            var name=prior.name();
+            var install=prior.install();
+            var begin=prior.beginPage();
+            var end=prior.endPage();
+            for(var entry:request.entrySet()){
+                tick();
+                String key=entry.getKey();
+                Object value=entry.getValue();
+                try{
+                    if(!(keyObject(key) instanceof Name))throw error("typecheck");
+                    switch(key){
+                        case "Install" -> install=pageParameter(value);
+                        case "BeginPage" -> begin=pageParameter(value);
+                        case "EndPage" -> end=pageParameter(value);
+                        case "PageSize" -> {
+                            var v=numberArray(value,2);
+                            size=new GraphicsModel.PageSize(v[0],v[1]);
+                        }
+                        case "NumCopies" -> copies=value==NullValue.INSTANCE?0:parameterInt(value,1,100);
+                        case "Orientation" -> orientation=parameterInt(value,0,3);
+                        case "Duplex" -> duplex=bool(value);
+                        case "Tumble" -> tumble=bool(value);
+                        case "PageOffset" -> {
+                            var pair=numberArray(value,2);
+                            offset=new GraphicsModel.Point(pair[0],pair[1]);
+                        }
+                        case "PageDeviceName" -> {
+                            if(!(value instanceof Name n))throw error("typecheck");
+                            name=n;
+                        }
+                        // The host chooses the actual raster resolution and printable viewport.
+                        case "HWResolution" -> {
+                            var dpi=numberArray(value,2);
+                            if(dpi[0]<=0||dpi[1]<=0)throw error("rangecheck");
+                        }
+                        case "ImagingBBox" -> {if(value!=NullValue.INSTANCE)numberArray(value,4);}
+                        case "Policies" -> { /* merged above */ }
+                        default -> {
+                            // Reject by default. Ignoring an unknown request never
+                            // installs the key or grants a capability to the job.
+                            if(policies.action(key)!=1)throw error("configurationerror: unsupported page device key: "+key);
+                            ignored.put(key,1d);
+                        }
+                    }
+                }catch(IllegalArgumentException ex){throw new ParameterError(key,ex);}
+            }
+            return new PageDevice(size,copies,orientation,duplex,tumble,offset,name,install,begin,end,null,policies);
+        }
+        private void setPageDevice(int depth){
+            pageOperationAllowed();
+            if(!(pop() instanceof Dictionary request))throw error("typecheck");
+            var ignored=new Dictionary();
+            var next=pageRequest(request,ignored);
+            if(graphics.hasPageDevice())deactivatePage(depth);
+            graphics.pageDevice(next);
+            if(next.install()!=null){
+                pageProcedure(next.install(),depth);
+                graphics.installedMatrix();
+            }
+            graphics.erasePage();
+            graphics.initGraphics();
+            pageCount=0;
+            beginPage(depth);
+            graphics.deviceActivated();
+            if(!ignored.isEmpty()&&next.policies().report()!=null){
+                // PolicyReport runs after BeginPage and may call setpagedevice.
+                push(allocated(ignored));
+                runProcedure(next.policies().report(),depth+1);
+            }
+        }
+        private Dictionary currentPageDevice(){
+            var device=graphics.device();
+            boolean shared=globalAllocation;
+            if(!canStoreGlobally(device.install())||!canStoreGlobally(device.beginPage())||!canStoreGlobally(device.endPage())||
+                    !canStoreGlobally(device.policies().report()))
+                allocationMode(false);
+            try{
+                var d=allocated(new Dictionary());
+                if(graphics.hasPageDevice()&&glyphMetrics==null){
+                    if(defaultInstall==null){
+                        defaultInstall=builtInProcedure();
+                        defaultBeginPage=builtInProcedure(Opcode.POP);
+                        defaultEndPage=builtInProcedure(Opcode.EXCH,Opcode.POP,2d,Opcode.NE);
+                    }
+                    d.put("Policies",policySnapshot(device.policies()));
+                    d.put("Install",device.install()==null?defaultInstall:device.install());
+                    d.put("BeginPage",device.beginPage()==null?defaultBeginPage:device.beginPage());
+                    d.put("EndPage",device.endPage()==null?defaultEndPage:device.endPage());
+                    if(device.name()!=null)d.put("PageDeviceName",device.name());
+                    var size=device.pageSize();
+                    d.put("PageSize",allocated(new PsArray(new Object[]{size.width(),size.height()})));
+                    d.put("NumCopies",device.copies()==0?NullValue.INSTANCE:(double)device.copies());
+                    d.put("Orientation",(double)device.orientation());
+                    var offset=device.offset();
+                    d.put("PageOffset",allocated(new PsArray(new Object[]{offset.x(),offset.y()})));
+                    d.put("Duplex",Boolean.TRUE.equals(device.duplex()));
+                    d.put("Tumble",device.tumble());
+                }
+                makeReadonly(d);
+                return d;
+            }finally{allocationMode(shared);}
+        }
         private void pageOperator(Opcode opcode,int depth){
             switch(opcode){
-                case SHOWPAGE -> {if(glyphMetrics!=null||paintingPattern)throw error("invalidaccess");graphics.showPage(outputCopies());}
-                case COPYPAGE -> {if(glyphMetrics!=null||paintingPattern)throw error("invalidaccess");graphics.copyPage(outputCopies(),copyPageMode==CopyPageMode.ERASE_LEVEL_3);}
-                case ERASEPAGE -> {if(glyphMetrics!=null||paintingPattern)throw error("invalidaccess");graphics.erasePage();}
+                case SHOWPAGE, COPYPAGE -> outputPage(opcode==Opcode.COPYPAGE,depth);
+                case ERASEPAGE -> {
+                    if(glyphMetrics!=null||paintingPattern)throw error("invalidaccess");
+                    if(graphics.hasPageDevice())graphics.erasePage();
+                }
                 case INITCLIP -> graphics.initClip();
                 case CLIPPATH -> graphics.clipPathOutline(clipResolver,limit);
                 case INITGRAPHICS -> graphics.initGraphics();
-                case CURRENTPAGEDEVICE -> {
-                    var d=allocated(new Dictionary());var size=graphics.device().pageSize();
-                    if(graphics.device().name()!=null)d.put("PageDeviceName",graphics.device().name());
-                    d.put("PageSize",allocated(new PsArray(new Object[]{size.width(),size.height()})));d.put("NumCopies",graphics.device().copies()==0?NullValue.INSTANCE:(double)graphics.device().copies());d.put("Orientation",(double)graphics.device().orientation());
-                    var offset=graphics.device().offset();
-                    d.put("PageOffset",allocated(new PsArray(new Object[]{offset.x(),offset.y()})));
-                    d.put("Duplex",Boolean.TRUE.equals(graphics.device().duplex()));d.put("Tumble",graphics.device().tumble());
-                    makeReadonly(d);push(d);
-                }
-                case SETPAGEDEVICE -> {
-                    if(glyphMetrics!=null||paintingPattern)throw error("invalidaccess");
-                    if(!(pop() instanceof Dictionary d))throw error("typecheck");
-                    readable(d);
-                    if(d.containsKey("HWResolution")){
-                        var dpi=numberArray(d.get("HWResolution"),2);
-                        if(dpi[0]<=0||dpi[1]<=0)throw error("rangecheck");
-                    }
-                    if(d.containsKey("ImagingBBox")&&d.get("ImagingBBox")!=NullValue.INSTANCE)numberArray(d.get("ImagingBBox"),4);
-                    if(d.containsKey("Policies")&&!(d.get("Policies") instanceof Dictionary))throw error("typecheck");
-                    // The host chooses the actual raster resolution and printable viewport.
-                    for(String key:d.keySet())if(!key.equals("PageDeviceName")&&!key.equals("HWResolution")&&!key.equals("Policies")&&!key.equals("ImagingBBox")&&!key.equals("PageOffset")&&!key.equals("PageSize")&&!key.equals("NumCopies")&&!key.equals("Orientation")&&!key.equals("Duplex")&&!key.equals("Tumble")){
-                        if(stoppedDepth>0)throw error("rangecheck: unsupported page device key: "+key);
-                        throw error("unsupported page device key: "+key);
-                    }
-                    var size=graphics.device().pageSize();int copies=graphics.device().copies(),orientation=graphics.device().orientation();
-                    if(d.containsKey("PageSize")){
-                        var v=numberArray(d.get("PageSize"),2);
-                        size=new GraphicsModel.PageSize(v[0],v[1]);
-                    }
-                    if(d.containsKey("NumCopies")){copies=d.get("NumCopies")==NullValue.INSTANCE?0:parameterInt(d.get("NumCopies"),1,100);}
-                    if(d.containsKey("Orientation")){orientation=integer(d.get("Orientation"));if(orientation<0||orientation>3)throw error("rangecheck");}
-                    Boolean duplex=graphics.device().duplex();
-                    if(d.containsKey("Duplex"))duplex=bool(d.get("Duplex"));
-                    boolean tumble=d.containsKey("Tumble")?bool(d.get("Tumble")):graphics.device().tumble();
-                    var offset=graphics.device().offset();
-                    if(d.containsKey("PageOffset")){
-                        var pair=numberArray(d.get("PageOffset"),2);
-                        offset=new GraphicsModel.Point(pair[0],pair[1]);
-                    }
-                    var name=graphics.device().name();
-                    if(d.containsKey("PageDeviceName")){
-                        if(!(d.get("PageDeviceName") instanceof Name n))throw error("typecheck");
-                        name=n;
-                    }
-                    graphics.pageDevice(new PageDevice(size,copies,orientation,duplex,tumble,offset,name));
-                }
+                case CURRENTPAGEDEVICE -> push(currentPageDevice());
+                case SETPAGEDEVICE -> setPageDevice(depth);
                 case STROKE -> paintCurrent(GraphicsModel.Paint.STROKE,depth);
                 case STROKEPATH -> graphics.replacePath(strokeOutline(graphics.currentPath()));
                 case FILL -> paintCurrent(GraphicsModel.Paint.FILL,depth);
@@ -5980,14 +6312,35 @@ public final class Interpreter {
                 push(renderingName(set,"GetSubstituteCRD",depth));push(false);
             }
         }
+        // PLRM §§7.2 and 8.2. Device queries operate on logical components.
+        // Keep the historical preview-based queries in compatibility mode.
+        private boolean canQueryDeviceColor(){
+            if(languageLevel==LanguageLevel.COMPATIBILITY)return true;
+            if(graphics.patternSpace())return false;
+            return !(graphics.colors().customSpace instanceof ColorDefinition d)||d.deviceEquivalent();
+        }
+        private double currentGray(){
+            if(!canQueryDeviceColor())return 0;
+            if(graphics.space()!=GraphicsState.Space.DeviceCMYK||languageLevel==LanguageLevel.COMPATIBILITY)
+                return graphics.gray();
+            double[] v=graphics.cmyk();
+            return 1-Math.min(1,.30*v[0]+.59*v[1]+.11*v[2]+v[3]);
+        }
+        private GraphicsModel.Color currentRgb(){
+            if(!canQueryDeviceColor())return new GraphicsModel.Color(0,0,0);
+            if(graphics.space()!=GraphicsState.Space.DeviceCMYK||languageLevel==LanguageLevel.COMPATIBILITY)
+                return graphics.color();
+            double[] v=graphics.cmyk();
+            return GraphicsModel.Color.fromCmyk(v[0],v[1],v[2],v[3]);
+        }
         private void colorOperator(Opcode opcode,int depth){
             switch(opcode){
                 case CURRENTLINEWIDTH -> push(graphics.width());
                 case CURRENTMITERLIMIT -> push(graphics.miterLimit());
                 case CURRENTLINECAP -> push((double)graphics.lineCap());
                 case CURRENTLINEJOIN -> push((double)graphics.lineJoin());
-                case CURRENTGRAY -> push(graphics.gray());
-                case CURRENTCMYKCOLOR -> {for(double component:graphics.cmyk())push(component);}
+                case CURRENTGRAY -> push(currentGray());
+                case CURRENTCMYKCOLOR -> {for(double component:canQueryDeviceColor()?graphics.cmyk():new double[4])push(component);}
                 case CURRENTCOLORSPACE -> {
                     if(graphics.colors().customSpace instanceof ColorDefinition d){push(allocated(new PsArray(d.source().toArray())));break;}
                     var values=new ArrayList<Object>();values.add(new Name(graphics.patternSpace()?"Pattern":graphics.space().name()));
@@ -6021,12 +6374,12 @@ public final class Interpreter {
                 case SETHALFTONE -> {Object value=pop();if(!(value instanceof Dictionary d))throw error("typecheck");setHalftone(d);}
                 case CURRENTHALFTONE -> push(halftone());
                 case FINDCOLORRENDERING -> findColorRendering(depth);
-                case SETCOLORRENDERING -> {Object value=pop();if(!(value instanceof Dictionary d))throw error("typecheck");readable(d);if(integer(d.get("ColorRenderingType"))!=1)throw error("rangecheck");graphics.colors().rendering=d;}
+                case SETCOLORRENDERING -> installColorRendering(pop());
                 case CURRENTCOLORRENDERING -> {Object value=graphics.colors().rendering;if(value==null){var d=new Dictionary();d.put("ColorRenderingType",1d);value=d;}push(value);}
                 case SETCOLORSPACE -> {
                     checkColorChange();Object value=pop();if(value instanceof List<?> array){
+                        readable(array);
                         if(array.size()==2&&array.getFirst() instanceof Name n&&n.text().equals("Pattern")){
-                            readable(array);
                             Object base=array.get(1);
                             if(base instanceof List<?> nested&&nested.size()==1){readable(nested);base=nested.getFirst();}
                             if(!(base instanceof Name device))throw error("rangecheck: pattern base");
@@ -6034,7 +6387,7 @@ public final class Interpreter {
                             catch(IllegalArgumentException ex){throw error("rangecheck: pattern base");}
                             break;
                         }
-                        if(array.size()>1){var definition=customColor(array);double[] defaults=new double[definition.inputs()];if(definition.transform()!=null)Arrays.fill(defaults,1);setCustomColor(definition,defaults);break;}
+                        if(array.size()>1){var definition=customColor(array);double[] defaults=new double[definition.inputs()];if(definition.tint()!=null)Arrays.fill(defaults,1);setCustomColor(definition,defaults);break;}
                         if(array.size()!=1)throw error("rangecheck");value=array.getFirst();
                     }
                     if(!(value instanceof Name name))throw error("typecheck");
@@ -6058,7 +6411,7 @@ public final class Interpreter {
                     popDeviceColor(graphics.space());
                 }
                 case SETCMYKCOLOR -> {checkColorChange();double k=stack.popNumber(),y=stack.popNumber(),m=stack.popNumber(),c=stack.popNumber();graphics.cmyk(c,m,y,k);}
-                case CURRENTRGBCOLOR -> {var color=graphics.color();push(color.red());push(color.green());push(color.blue());}
+                case CURRENTRGBCOLOR -> {var color=currentRgb();push(color.red());push(color.green());push(color.blue());}
                 case SETLINECAP -> graphics.lineCap(stack.popNumber());
                 case SETDASH -> {
                     double offset=stack.popNumber();
@@ -6086,7 +6439,7 @@ public final class Interpreter {
                     }
                 }
                 case CURRENTHSBCOLOR -> {
-                    var color=graphics.color();double r=color.red(),g=color.green(),b=color.blue();
+                    var color=currentRgb();double r=color.red(),g=color.green(),b=color.blue();
                     double max=Math.max(r,Math.max(g,b)),min=Math.min(r,Math.min(g,b)),delta=max-min,h=0;
                     if(delta!=0) {
                         h=(PsNumbers.equal(max,r)?(g-b)/delta:PsNumbers.equal(max,g)?2+(b-r)/delta:4+(r-g)/delta)/6;

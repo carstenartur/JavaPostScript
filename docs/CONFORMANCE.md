@@ -196,9 +196,16 @@ shared differential predicates.
   A string executes in the context of its enclosing file. Use streaming
   execution for inline data. Full filter positioning, standard devices,
   external resources and concurrent update semantics remain open.
-- Page device PageDeviceName, PageSize, PageOffset, NumCopies, Duplex, Tumble and Orientation (0–3), including multi-page PDF using explicit
-  device sizes, nullable NumCopies with #copies fallback on showpage and copypage, rotated physical pages and initmatrix, other keys and device
-  policies are rejected. Clippath uses an
+- The virtual page device supports PageDeviceName, PageSize, PageOffset,
+  NumCopies with #copies fallback, Duplex, Tumble and Orientation (0–3).
+  See [page procedures](USER_GUIDE.md#duplex-and-vector-plates) for
+  Install, BeginPage, EndPage, suppressed pages, reactivation and the
+  different copypage behavior at Levels 2 and 3. A null device suspends
+  callbacks. The currentpagedevice dictionary is read-only. Policies can
+  reject, ignore and report unsupported requests. Physical stock matching,
+  tray selection, an operator panel and automatic job-end deactivation
+  remain open. The host chooses raster resolution and printable viewport.
+- Clippath uses an
   optional Java2D intersection provider and a portable bounded polygon
   arrangement supporting concave/self-intersecting paths, multiple contours,
   nonzero/even-odd winding and holes; curves are flattened at 0.05 page points.
@@ -271,12 +278,24 @@ shared differential predicates.
   grid using the restricted calculator evaluator. Transfer affects contone path,
   image and shading output. Screen, halftone and color-rendering descriptors are
   retained; physical halftone screening and general CRD execution are not
-  reproduced. Indexed palettes, Separation and DeviceN with bounded calculator
-  tint transforms, and CIEBasedA/ABC matrix conversion and CIEBasedDEF/DEFG table interpolation with white-point adaptation
-  are supported for vector marks and bounded ImageType 1, coextensive Type 3 and Type 4 dictionary images. Native PDF can preserve vector spot names and tint
-  functions; SVG/Java2D use alternate contone colors, not physical plates.
-  Custom-space images are converted to contone RGB; native separation image
-  planes and arbitrary CIE decode procedures remain open.
+  reproduced.
+- Indexed palettes accept device and supported CIE bases. Level 3 also
+  accepts Separation and DeviceN bases. Lookup procedures can supply signed
+  CIE values. Lookup strings always scale bytes to the unit interval.
+  Separation and DeviceN can use CIE alternatives. Tint transforms and
+  CIE decode procedures use a bounded calculator. Supported paths include
+  CIEBasedA/ABC matrices and CIEBasedDEF/DEFG table interpolation for
+  vectors, bounded ImageType 1, coextensive Type 3 and Type 4 images.
+  Matching white and black points bypass adaptation. Changing the rendering
+  dictionary remaps the current CIE color.
+- Explicit profiles derive device queries from the logical color space.
+  When it has no device equivalent, the queries return zero components.
+  CMYK to gray adds the black component before clipping (PLRM §7.2).
+  Compatibility mode retains its preview-based queries. PDF can preserve
+  native vector spot names and tint functions with supported device
+  alternatives. CIE alternatives and custom-space images use RGB output.
+  Native spot planes for those cases and arbitrary decode procedures
+  remain open.
   Device CMYK overprint is retained for unprofiled native PDF vector marks,
   CMYK images and native painted stencils. One-bit stencils also support
   Separation and DeviceN via the vector tint function resource.

@@ -83,13 +83,21 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
     private Interpreter.RasterDevice raster;
     void rasterDevice(Interpreter.RasterDevice value){raster=value;}
     Matrix defaultMatrix(){
+        if(device.installedMatrix()!=null)return device.installedMatrix();
         return raster==null?device.defaultMatrix():new Matrix(1,0,0,1,raster.x(),raster.y()).concat(device.defaultMatrix());
     }
+    boolean hasPageDevice(){return !nullDevice;}
     void pageDevice(PageDevice next){
-        boolean reset=nullDevice||!device.sameGeometry(next);
         device=next;
-        if(reset){nullDevice=false;erasePage();initGraphics();}
+        nullDevice=false;
+        colors=new ColorSetup();
+        strokeAdjust=true;
+        flatness=1;
+        smoothness=.02;
+        clipSaves.clear();
+        initGraphics();
     }
+    void installedMatrix(){device=device.withInstalledMatrix(matrix);}
     boolean patternSpace(){return patternSpace;}
     Space patternBase(){return patternBase;}
     Interpreter.PatternPaint pattern(){return pattern;}
@@ -158,7 +166,7 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
         units+=value.length();
     }
     private int emitted;
-    private boolean copiedUnchanged;
+    private boolean atPageBoundary;
     private int suppressPaint;
     void beginMeasure(){suppressPaint++;}
     void endMeasure(){suppressPaint--;}
@@ -172,12 +180,12 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
                 : new Page(drawings,device.media()==null?null:device.physicalPageSize(),device.sides());
     }
     Page page() {
-        if(pages.size()>1||(!pages.isEmpty()&&!drawings.isEmpty()&&!copiedUnchanged)) throw new IllegalArgumentException("multiple pages: use renderPages");
-        return pages.isEmpty()?new Page(drawings,device.media()==null?null:device.physicalPageSize(),device.sides()):pages.getFirst();
+        if(pages.size()>1||(!pages.isEmpty()&&!drawings.isEmpty()&&!atPageBoundary)) throw new IllegalArgumentException("multiple pages: use renderPages");
+        return pages.isEmpty()?new Page(atPageBoundary?List.of():drawings,device.media()==null?null:device.physicalPageSize(),device.sides()):pages.getFirst();
     }
     List<Page> pages() {
         var result=new ArrayList<>(pages);
-        if(!drawings.isEmpty()&&!copiedUnchanged||result.isEmpty()) result.add(new Page(drawings,device.media()==null?null:device.physicalPageSize(),device.sides()));
+        if(!atPageBoundary&&(!drawings.isEmpty()||result.isEmpty())) result.add(new Page(drawings,device.media()==null?null:device.physicalPageSize(),device.sides()));
         return List.copyOf(result);
     }
     void emitPage(){
@@ -190,15 +198,12 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
         else pageSink.accept(page);
         emitted++;
     }
-    void finishPages(){if(pageSink!=null&&(!drawings.isEmpty()&&!copiedUnchanged||emitted==0)){emitPage();drawings.clear();}}
-    private void emitCopies(int count){for(int i=0;i<count;i++){tick.run();emitPage();}}
-    void showPage(int count){if(!nullDevice)emitCopies(count);erasePage();initGraphics();}
-    void copyPage(int count,boolean erase){
-        if(nullDevice)return;
-        emitCopies(count);
-        if(erase)erasePage();
-        else copiedUnchanged=true;
-    }
+    void finishPages(){if(pageSink!=null&&!atPageBoundary&&(!drawings.isEmpty()||emitted==0)){emitPage();drawings.clear();}}
+    void emitCopies(int count){for(int i=0;i<count;i++){tick.run();emitPage();}}
+    // A deferred image and marks painted by the next BeginPage are still
+    // available for painting, but do not by themselves imply an extra page.
+    void pageBoundary(){atPageBoundary=true;}
+    void deviceActivated(){if(emitted>0)pageBoundary();}
     boolean auditing() { return pageSink instanceof Interpreter.AnalysisSink; }
     Interpreter.AnalysisSink fontSink() {
         return pageSink instanceof Interpreter.AnalysisSink sink && sink.locateText()
@@ -209,16 +214,18 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
     }
     void erasePage(){
         if (pageSink instanceof Interpreter.AnalysisSink sink) sink.erased();
-        drawings.clear();runs.clear();runStarts.clear();units=0;unmapped=false;copiedUnchanged=false;}
+        drawings.clear();runs.clear();runStarts.clear();units=0;unmapped=false;atPageBoundary=false;}
     void initClip(){clip=device.media()==null?null:new Clip(devicePath(),false,null);}
     void initGraphics(){
-        clear();matrix=defaultMatrix();gray(0);width=1;flatness=1;miterLimit=10;
-        lineCap=0;lineJoin=0;dash=List.of();dashOffset=0;smoothness=.02;clipSaves.clear();initClip();
+        // PLRM §8.2 preserves the clipping stack and device-dependent state.
+        clear();matrix=defaultMatrix();gray(0);width=1;miterLimit=10;
+        lineCap=0;lineJoin=0;dash=List.of();dashOffset=0;initClip();
     }
     static final class Checkpoint {
         private final Saved state;
         private final List<Saved> stack;
         private Checkpoint(Saved state,List<Saved> stack){this.state=state;this.stack=stack;}
+        Saved state(){return state;}
     }
     List<Segment> savedPath(){return pathSnapshot();}
     Saved snapshot() {
@@ -236,6 +243,10 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
     void save() {
         if(saved.size()>=128) throw new IllegalArgumentException("limitcheck");
         saved.push(snapshot());
+    }
+    Saved restoreTarget(boolean all){
+        if(saved.isEmpty())throw new IllegalArgumentException("invalidrestore");
+        return all?saved.getLast():saved.getFirst();
     }
     void restore() {
         if(saved.isEmpty()) throw new IllegalArgumentException("invalidrestore");
@@ -448,7 +459,7 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
     void draw(Drawing drawing,boolean usesCurrentPath){
         if (pageSink instanceof Interpreter.AnalysisSink sink) sink.paintOrigin(drawings.size(),sourceOffset);
         drawings.add(drawing);
-        copiedUnchanged=false;
+        atPageBoundary=false;
     }
     int sourceOffset=-1;
     int drawingCount(){return drawings.size();}

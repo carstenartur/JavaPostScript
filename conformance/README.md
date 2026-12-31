@@ -40,15 +40,16 @@ Use a hex string for arbitrary bytes. No external fonts or files are needed.
 | LanguageLevel | Positive | Expected error | Graphics | Total runs per engine |
 | --- | ---: | ---: | ---: | ---: |
 | 1 | 49 | 29 | 6 | 84 |
-| 2 | 98 | 52 | 10 | 160 |
-| 3 | 112 | 59 | 13 | 184 |
+| 2 | 111 | 62 | 13 | 186 |
+| 3 | 127 | 67 | 17 | 211 |
 
 A predicate must leave exactly one
 Boolean true. A negative case uses stopped and checks the expected error name.
 An unrelated exception fails the test. Graphics cases specify interior pixels
 as x,y,AARRGGBB on a transparent 20 × 20 page, counting from the upper left.
 They cover winding rules, transforms, clipping, color, masks, image decoding,
-form bounds, tile repetition and axial shading. They do not measure edge
+form bounds, tile repetition, axial shading, page procedures and
+nested color palettes. They do not measure edge
 coverage or overall document accuracy.
 
 ### Run locally and in CI
@@ -84,17 +85,24 @@ local Ghostscript process with no display. It prints a TSV report and keeps
 differences visible. Use a trusted checkout. The command needs an installed
 `gs` and is independent of the product and its dependencies.
 
-Ghostscript 10.05.1 matched 152 of 171 Level 3 predicates. Six cases
-require the Trapping procedure set and five use rearranged fonts. The
-reference process did not provide the required behavior in these cases.
-Two differences concern LZW unit sizes and packing (PLRM Table 3.17).
-Two probe the project's error policy for an incomplete Flate row and
-zero fax columns. The remaining four cover parameter key and value
-reporting in `$error /errorinfo` (PLRM §3.11) and overflow at a small
-`MaxOpStack` setting (Appendix C.3). The reference process did not return
-the expected arrays or enforce the requested eight-element limit in
-these probes. Compare behavior against the specification and device
-contract before changing a test.
+Ghostscript 10.05.1 matched 170 of 194 Level 3 predicates. The 24
+differences fall into these groups.
+
+| Cases | What differs |
+| ---: | --- |
+| 6 | Trapping procedure set availability |
+| 5 | Rearranged font support and error behavior |
+| 2 | LZW unit sizes and packing (PLRM Table 3.17) |
+| 2 | Error policy for an incomplete Flate row and zero fax columns |
+| 2 | User parameter key and value in `$error /errorinfo` (§3.11) |
+| 2 | Overflow at an eight-element `MaxOpStack` limit (Appendix C.3) |
+| 5 | Page reactivation count, invalid BeginPage, recursive showpage and two parameter error reports (§§6.2.6, 6.2.7 and 8.2) |
+
+For example, the page reactivation test expects a new count of zero
+after switching back to a saved page device. Calling `showpage` from
+`EndPage` must raise `undefined`. Compare the specification and device
+contract before changing a test. The results describe these programs
+on one reference configuration. They do not measure overall conformance.
 
 ## Release decision
 
