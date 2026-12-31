@@ -31,11 +31,12 @@ execution continue to apply in every mode.
 
 ## Reviewed bindings
 
-The [operand stack, logic and ordering review](operand-logic.md) covers 23
-bindings at all three levels. Together these account for 69 of the 1,104
-matrix rows. Verification describes the specified operators within the
-documented host limits. A feature group can remain open even after
-individual operators have been reviewed.
+[Operand stack, logic and ordering](operand-logic.md) covers 23
+bindings and 69 rows. [Arithmetic and graphics parameters](numbers-graphics.md)
+covers another 31 bindings and 90 rows. Together they account for 159
+of the 1,104 matrix rows. Verification describes the specified operators
+within the documented host limits. A feature group can remain open even
+after individual operators have been reviewed.
 
 The last column of the matrix and [reviews.tsv](reviews.tsv) links each
 verified binding to a comma-separated list of shared test IDs. The audit
@@ -59,9 +60,9 @@ Use a hex string for arbitrary bytes. No external fonts or files are needed.
 
 | LanguageLevel | Positive | Expected error | Graphics | Total runs per engine |
 | --- | ---: | ---: | ---: | ---: |
-| 1 | 95 | 75 | 6 | 176 |
-| 2 | 157 | 108 | 13 | 278 |
-| 3 | 173 | 113 | 17 | 303 |
+| 1 | 131 | 147 | 8 | 286 |
+| 2 | 199 | 182 | 15 | 396 |
+| 3 | 217 | 189 | 19 | 425 |
 
 A predicate must leave exactly one
 Boolean true. A negative case uses stopped and checks the expected error name.
@@ -105,12 +106,13 @@ local Ghostscript process with no display. It prints a TSV report and keeps
 differences visible. Use a trusted checkout. The command needs an installed
 `gs` and is independent of the product and its dependencies.
 
-Ghostscript 10.05.1 matched 261 of 286 Level 3 predicates. The 25
+Ghostscript 10.05.1 matched 380 of 406 Level 3 predicates. The 26
 differences fall into these groups.
 
 | Cases | What differs |
 | ---: | --- |
 | 1 | Sign extension on a negative right shift (see the [bitshift review](operand-logic.md)) |
+| 1 | Smoothness after initgraphics (see the [graphics review](numbers-graphics.md)) |
 | 6 | Trapping procedure set availability |
 | 5 | Rearranged font support and error behavior |
 | 2 | LZW unit sizes and packing (PLRM Table 3.17) |

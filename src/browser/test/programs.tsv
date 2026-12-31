@@ -302,3 +302,123 @@ operand.null.shadow	1,2,3	positive	1 dict begin /null 42 def null 42 eq end null
 logic.bitshift.sign	1,2,3	positive	-1 -1 bitshift dup 0 gt exch 1 bitshift -2 eq and
 logic.bitshift.width	1,2,3	positive	77 2147483647 bitshift 0 eq -1 -2147483648 bitshift 0 eq and
 logic.xor.sign	1,2,3	positive	-2147483648 2147483647 xor -1 eq
+arith.add.values	1,2,3	positive	21 8 add dup type /integertype eq exch 29 eq and 3.75 -1.75 add dup type /realtype eq exch 2 eq and and 2147483647 1 add 2147483648 eq and
+arith.add.type	1,2,3	negative	{ false 1 add } stopped { clear $error /errorname get /typecheck eq $error /command get /add load eq and } { false } ifelse
+arith.add.stack	1,2,3	negative	{ 4 add } stopped { clear $error /errorname get /stackunderflow eq $error /command get /add load eq and } { false } ifelse
+arith.sub.values	1,2,3	positive	-15 7 sub dup type /integertype eq exch -22 eq and 4 2.0 sub dup type /realtype eq exch 2 eq and and -2147483647 1 sub -2147483648 eq and
+arith.sub.type	1,2,3	negative	{ false 1 sub } stopped { clear $error /errorname get /typecheck eq $error /command get /sub load eq and } { false } ifelse
+arith.sub.stack	1,2,3	negative	{ 4 sub } stopped { clear $error /errorname get /stackunderflow eq $error /command get /sub load eq and } { false } ifelse
+arith.mul.values	1,2,3	positive	-12 -7 mul dup type /integertype eq exch 84 eq and .25 8 mul dup type /realtype eq exch 2 eq and and 65536 65536 mul 4294967296 eq and
+arith.mul.type	1,2,3	negative	{ false 1 mul } stopped { clear $error /errorname get /typecheck eq $error /command get /mul load eq and } { false } ifelse
+arith.mul.stack	1,2,3	negative	{ 4 mul } stopped { clear $error /errorname get /stackunderflow eq $error /command get /mul load eq and } { false } ifelse
+arith.div.values	1,2,3	positive	18 -3 div dup type /realtype eq exch -6 eq and 7 4.0 div 1.75 eq and -3.0 -6.0 div .5 eq and
+arith.div.type	1,2,3	negative	{ false 1 div } stopped { clear $error /errorname get /typecheck eq $error /command get /div load eq and } { false } ifelse
+arith.div.stack	1,2,3	negative	{ 4 div } stopped { clear $error /errorname get /stackunderflow eq $error /command get /div load eq and } { false } ifelse
+arith.div.domain	1,2,3	negative	{ 3 0 div } stopped { clear $error /errorname get /undefinedresult eq $error /command get /div load eq and } { false } ifelse
+arith.idiv.values	1,2,3	positive	-13 4 idiv dup type /integertype eq exch -3 eq and 13 -4 idiv -3 eq and -13 -4 idiv 3 eq and 3 6 idiv 0 eq and
+arith.idiv.type	1,2,3	negative	{ false 1 idiv } stopped { clear $error /errorname get /typecheck eq $error /command get /idiv load eq and } { false } ifelse
+arith.idiv.stack	1,2,3	negative	{ 4 idiv } stopped { clear $error /errorname get /stackunderflow eq $error /command get /idiv load eq and } { false } ifelse
+arith.idiv.domain	1,2,3	negative	{ 3.0 2 idiv } stopped { clear $error /errorname get /typecheck eq $error /command get /idiv load eq and } { false } ifelse
+arith.idiv.zero	1,2,3	negative	{ 4 0 idiv } stopped { clear $error /errorname get /undefinedresult eq $error /command get /idiv load eq and } { false } ifelse
+arith.mod.values	1,2,3	positive	-13 -4 mod dup type /integertype eq exch -1 eq and 13 -4 mod 1 eq and -3 6 mod -3 eq and 16 4 mod 0 eq and
+arith.mod.type	1,2,3	negative	{ false 1 mod } stopped { clear $error /errorname get /typecheck eq $error /command get /mod load eq and } { false } ifelse
+arith.mod.stack	1,2,3	negative	{ 4 mod } stopped { clear $error /errorname get /stackunderflow eq $error /command get /mod load eq and } { false } ifelse
+arith.mod.domain	1,2,3	negative	{ 7 2.0 mod } stopped { clear $error /errorname get /typecheck eq $error /command get /mod load eq and } { false } ifelse
+arith.mod.zero	1,2,3	negative	{ 4 0 mod } stopped { clear $error /errorname get /undefinedresult eq $error /command get /mod load eq and } { false } ifelse
+arith.abs.values	1,2,3	positive	-37 abs dup type /integertype eq exch 37 eq and -4.0 abs dup type /realtype eq exch 4 eq and and 0 abs 0 eq and .375 abs .375 eq and
+arith.abs.type	1,2,3	negative	{ /x abs } stopped { clear $error /errorname get /typecheck eq $error /command get /abs load eq and } { false } ifelse
+arith.abs.stack	1,2,3	negative	{ abs } stopped { clear $error /errorname get /stackunderflow eq $error /command get /abs load eq and } { false } ifelse
+arith.neg.values	1,2,3	positive	17 neg dup type /integertype eq exch -17 eq and -2.0 neg dup type /realtype eq exch 2 eq and and 0 neg 0 eq and .25 neg -.25 eq and
+arith.neg.type	1,2,3	negative	{ /x neg } stopped { clear $error /errorname get /typecheck eq $error /command get /neg load eq and } { false } ifelse
+arith.neg.stack	1,2,3	negative	{ neg } stopped { clear $error /errorname get /stackunderflow eq $error /command get /neg load eq and } { false } ifelse
+arith.ceiling.values	1,2,3	positive	-2.25 ceiling dup type /realtype eq exch -2 eq and 2.25 ceiling 3 eq and -7 ceiling dup type /integertype eq exch -7 eq and and 0.0 ceiling 0 eq and
+arith.ceiling.type	1,2,3	negative	{ /x ceiling } stopped { clear $error /errorname get /typecheck eq $error /command get /ceiling load eq and } { false } ifelse
+arith.ceiling.stack	1,2,3	negative	{ ceiling } stopped { clear $error /errorname get /stackunderflow eq $error /command get /ceiling load eq and } { false } ifelse
+arith.floor.values	1,2,3	positive	-2.25 floor dup type /realtype eq exch -3 eq and 2.25 floor 2 eq and 7 floor dup type /integertype eq exch 7 eq and and 0.0 floor 0 eq and
+arith.floor.type	1,2,3	negative	{ /x floor } stopped { clear $error /errorname get /typecheck eq $error /command get /floor load eq and } { false } ifelse
+arith.floor.stack	1,2,3	negative	{ floor } stopped { clear $error /errorname get /stackunderflow eq $error /command get /floor load eq and } { false } ifelse
+arith.round.values	1,2,3	positive	-2.5 round dup type /realtype eq exch -2 eq and 2.5 round 3 eq and 0 round dup type /integertype eq exch 0 eq and and -2.75 round -3 eq and .25 round 0 eq and
+arith.round.type	1,2,3	negative	{ /x round } stopped { clear $error /errorname get /typecheck eq $error /command get /round load eq and } { false } ifelse
+arith.round.stack	1,2,3	negative	{ round } stopped { clear $error /errorname get /stackunderflow eq $error /command get /round load eq and } { false } ifelse
+arith.truncate.values	1,2,3	positive	-2.75 truncate dup type /realtype eq exch -2 eq and 2.75 truncate 2 eq and 7 truncate dup type /integertype eq exch 7 eq and and -.5 truncate 0 eq and
+arith.truncate.type	1,2,3	negative	{ /x truncate } stopped { clear $error /errorname get /typecheck eq $error /command get /truncate load eq and } { false } ifelse
+arith.truncate.stack	1,2,3	negative	{ truncate } stopped { clear $error /errorname get /stackunderflow eq $error /command get /truncate load eq and } { false } ifelse
+arith.sqrt.values	1,2,3	positive	121 sqrt dup type /realtype eq exch 11 eq and .25 sqrt .5 eq and 0 sqrt 0 eq and
+arith.sqrt.type	1,2,3	negative	{ /x sqrt } stopped { clear $error /errorname get /typecheck eq $error /command get /sqrt load eq and } { false } ifelse
+arith.sqrt.stack	1,2,3	negative	{ sqrt } stopped { clear $error /errorname get /stackunderflow eq $error /command get /sqrt load eq and } { false } ifelse
+arith.sqrt.domain	1,2,3	negative	{ -1 sqrt } stopped { clear $error /errorname get /rangecheck eq $error /command get /sqrt load eq and } { false } ifelse
+arith.exp.values	1,2,3	positive	2 5 exp dup type /realtype eq exch 32 eq and -2 -3 exp -.125 eq and 16 .25 exp 2 eq and 3.5 0 exp 1 eq and 0 2 exp 0 eq and
+arith.exp.type	1,2,3	negative	{ false 1 exp } stopped { clear $error /errorname get /typecheck eq $error /command get /exp load eq and } { false } ifelse
+arith.exp.stack	1,2,3	negative	{ 4 exp } stopped { clear $error /errorname get /stackunderflow eq $error /command get /exp load eq and } { false } ifelse
+arith.exp.domain	1,2,3	negative	{ -2 .5 exp } stopped { clear $error /errorname get /undefinedresult eq $error /command get /exp load eq and } { false } ifelse
+arith.exp.zero	1,2,3	negative	{ 0 -1 exp } stopped { clear $error /errorname get /undefinedresult eq $error /command get /exp load eq and } { false } ifelse
+arith.ln.values	1,2,3	positive	1 ln dup type /realtype eq exch 0 eq and 2 ln .69314718 sub abs .000001 lt and .5 ln .69314718 add abs .000001 lt and
+arith.ln.type	1,2,3	negative	{ /x ln } stopped { clear $error /errorname get /typecheck eq $error /command get /ln load eq and } { false } ifelse
+arith.ln.stack	1,2,3	negative	{ ln } stopped { clear $error /errorname get /stackunderflow eq $error /command get /ln load eq and } { false } ifelse
+arith.ln.domain	1,2,3	negative	{ 0 ln } stopped { clear $error /errorname get /rangecheck eq $error /command get /ln load eq and } { false } ifelse
+arith.log.values	1,2,3	positive	1 log dup type /realtype eq exch 0 eq and 1000 log 3 sub abs .000001 lt and .1 log 1 add abs .000001 lt and
+arith.log.type	1,2,3	negative	{ /x log } stopped { clear $error /errorname get /typecheck eq $error /command get /log load eq and } { false } ifelse
+arith.log.stack	1,2,3	negative	{ log } stopped { clear $error /errorname get /stackunderflow eq $error /command get /log load eq and } { false } ifelse
+arith.log.domain	1,2,3	negative	{ -1 log } stopped { clear $error /errorname get /rangecheck eq $error /command get /log load eq and } { false } ifelse
+arith.sin.values	1,2,3	positive	-90 sin dup type /realtype eq exch -1 eq and 180 sin 0 eq and -540 sin 0 eq and 390.0 sin .5 sub abs .000001 lt and
+arith.sin.type	1,2,3	negative	{ /x sin } stopped { clear $error /errorname get /typecheck eq $error /command get /sin load eq and } { false } ifelse
+arith.sin.stack	1,2,3	negative	{ sin } stopped { clear $error /errorname get /stackunderflow eq $error /command get /sin load eq and } { false } ifelse
+arith.cos.values	1,2,3	positive	180 cos dup type /realtype eq exch -1 eq and 90 cos 0 eq and -450 cos 0 eq and -60.0 cos .5 sub abs .000001 lt and
+arith.cos.type	1,2,3	negative	{ /x cos } stopped { clear $error /errorname get /typecheck eq $error /command get /cos load eq and } { false } ifelse
+arith.cos.stack	1,2,3	negative	{ cos } stopped { clear $error /errorname get /stackunderflow eq $error /command get /cos load eq and } { false } ifelse
+arith.atan.values	1,2,3	positive	1 0 atan dup type /realtype eq exch 90 eq and -1 0 atan 270 eq and 0 -1 atan 180 eq and 0 1 atan 0 eq and 1.0 -1 atan 135 eq and -1 -1 atan 225 eq and -1 1 atan 315 eq and 1 1 atan 45 eq and
+arith.atan.type	1,2,3	negative	{ false 1 atan } stopped { clear $error /errorname get /typecheck eq $error /command get /atan load eq and } { false } ifelse
+arith.atan.stack	1,2,3	negative	{ 4 atan } stopped { clear $error /errorname get /stackunderflow eq $error /command get /atan load eq and } { false } ifelse
+arith.atan.domain	1,2,3	negative	{ 0 0 atan } stopped { clear $error /errorname get /undefinedresult eq $error /command get /atan load eq and } { false } ifelse
+arith.add.promote	1,2,3	positive	1 31 bitshift dup 0 gt { 32 bitshift } if not 1 add dup type /realtype eq exch 0 gt and
+arith.sub.promote	1,2,3	positive	1 31 bitshift dup 0 gt { 32 bitshift } if 1 sub dup type /realtype eq exch 0 lt and
+arith.mul.promote	1,2,3	positive	1 31 bitshift dup 0 gt { 32 bitshift } if -1 mul dup type /realtype eq exch 0 gt and
+arith.abs.minimum	1,2,3	positive	1 31 bitshift dup 0 gt { 32 bitshift } if abs dup type /realtype eq exch 0 gt and
+arith.neg.minimum	1,2,3	positive	1 31 bitshift dup 0 gt { 32 bitshift } if neg dup type /realtype eq exch 0 gt and
+arith.idiv.overflow	1,2,3	negative	{ 1 31 bitshift dup 0 gt { 32 bitshift } if -1 idiv } stopped { -1 eq exch 0 lt and $error /errorname get /undefinedresult eq and $error /command get /idiv load eq and } { false } ifelse
+arith.mod.minimum	1,2,3	positive	-2147483648 -1 mod dup type /integertype eq exch 0 eq and -2147483648 -3 mod -2 eq and
+arith.round.below	1,2,3	positive	/v .25 def 60 { v .5 add 2 div dup .5 lt { /v exch def } { pop exit } ifelse } repeat v round 0 eq .5 round 1 eq and
+gparam.setlinewidth.values	1,2,3	positive	0 setlinewidth currentlinewidth dup type /realtype eq exch 0 eq and -4 setlinewidth gsave 4.5 setlinewidth currentlinewidth 4.5 eq and grestore currentlinewidth 4 eq and
+gparam.setlinewidth.type	1,2,3	negative	{ false setlinewidth } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+gparam.setlinewidth.missing	1,2,3	negative	{ setlinewidth } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+gparam.setlinecap.values	1,2,3	positive	0 setlinecap currentlinecap dup type /integertype eq exch 0 eq and 1 setlinecap gsave 2 setlinecap currentlinecap 2 eq and grestore currentlinecap 1 eq and
+gparam.setlinecap.type	1,2,3	negative	{ 2.0 setlinecap } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+gparam.setlinecap.missing	1,2,3	negative	{ setlinecap } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+gparam.setlinejoin.values	1,2,3	positive	0 setlinejoin currentlinejoin dup type /integertype eq exch 0 eq and 1 setlinejoin gsave 2 setlinejoin currentlinejoin 2 eq and grestore currentlinejoin 1 eq and
+gparam.setlinejoin.type	1,2,3	negative	{ 2.0 setlinejoin } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+gparam.setlinejoin.missing	1,2,3	negative	{ setlinejoin } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+gparam.setmiterlimit.values	1,2,3	positive	1 setmiterlimit currentmiterlimit dup type /realtype eq exch 1 eq and 2.25 setmiterlimit gsave 20 setmiterlimit currentmiterlimit 20 eq and grestore currentmiterlimit 2.25 eq and
+gparam.setmiterlimit.type	1,2,3	negative	{ false setmiterlimit } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+gparam.setmiterlimit.missing	1,2,3	negative	{ setmiterlimit } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+gparam.setflat.values	1,2,3	positive	-4 setflat currentflat dup type /realtype eq exch .2 eq and 1.75 setflat gsave 201 setflat currentflat 100 eq and grestore currentflat 1.75 eq and
+gparam.setflat.type	1,2,3	negative	{ false setflat } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+gparam.setflat.missing	1,2,3	negative	{ setflat } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+gparam.setsmoothness.values	3	positive	-4 setsmoothness currentsmoothness dup type /realtype eq exch 0 eq and .25 setsmoothness gsave 3 setsmoothness currentsmoothness 1 eq and grestore currentsmoothness .25 eq and
+gparam.setsmoothness.type	3	negative	{ false setsmoothness } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+gparam.setsmoothness.missing	3	negative	{ setsmoothness } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+gparam.setstrokeadjust.values	2,3	positive	true setstrokeadjust currentstrokeadjust dup type /booleantype eq exch true eq and false setstrokeadjust gsave true setstrokeadjust currentstrokeadjust true eq and grestore currentstrokeadjust false eq and
+gparam.setstrokeadjust.type	2,3	negative	{ 1 setstrokeadjust } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+gparam.setstrokeadjust.missing	2,3	negative	{ setstrokeadjust } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+gparam.setlinejoin.low	1,2,3	negative	{ -1 setlinejoin } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
+gparam.setlinejoin.high	1,2,3	negative	{ 3 setlinejoin } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
+gparam.setlinecap.low	1,2,3	negative	{ -1 setlinecap } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
+gparam.setlinecap.high	1,2,3	negative	{ 3 setlinecap } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
+gparam.setmiterlimit.low	1,2,3	negative	{ .999 setmiterlimit } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
+gparam.currentlinewidth.defaults	1,2,3	positive	3 setlinewidth 2 setlinecap 1 setlinejoin 2 setmiterlimit [2] 3 setdash initgraphics currentlinewidth 1 eq currentlinecap 0 eq and currentlinejoin 0 eq and currentmiterlimit 10 eq and currentdash 0 eq exch length 0 eq and and
+gparam.currentflat.keep	1,2,3	positive	1.5 setflat initgraphics currentflat 1.5 eq
+gparam.currentstrokeadjust.keep	2,3	positive	false setstrokeadjust initgraphics currentstrokeadjust not
+gparam.currentsmoothness.keep	3	positive	.5 setsmoothness initgraphics currentsmoothness .5 eq
+gparam.setdash.cycle	1,2,3	positive	/a [0 3 2] readonly def a -2 setdash gsave [] 5 setdash currentdash 5 eq exch length 0 eq and grestore currentdash dup type /realtype eq exch -2 eq and exch dup a eq exch wcheck not and and and
+gparam.setdash.procedure	1,2,3	positive	{ 1 4 } 2 setdash currentdash pop dup xcheck exch 1 get 4 eq and
+gparam.setdash.packed	2,3	positive	1 4 2 packedarray 2 setdash currentdash pop dup type /packedarraytype eq exch 1 get 4 eq and
+gparam.setdash.bad0	1,2,3	negative	{ [0 0] 0 setdash } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
+gparam.setdash.bad1	1,2,3	negative	{ [2 -1] 3 setdash } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
+gparam.setdash.bad2	1,2,3	negative	{ [1 (x)] 0 setdash } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+gparam.setdash.bad3	1,2,3	negative	{ [2] true setdash } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+gparam.setdash.bad4	1,2,3	negative	{ 1 2 setdash } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+gparam.setdash.bad5	1,2,3	negative	{ 0 setdash } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+gparam.setdash.bad6	1,2,3	negative	{  setdash } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+gparam.currentstrokeadjust.builder	2,3	positive	/adj true def /Ink << /FontType 3 /FontMatrix [1 0 0 1 0 0] /Encoding StandardEncoding /FontBBox [0 0 3 3] /BuildChar {pop pop currentstrokeadjust /adj exch store 1 0 setcharwidth} >> definefont setfont true setstrokeadjust 0 0 moveto (A) show adj not currentstrokeadjust and
+gparam.currentgray.real	1,2,3	positive	1 setgray currentgray type /realtype eq 1 0 0 setrgbcolor currentrgbcolor type /realtype eq exch type /realtype eq and exch type /realtype eq and and
+gparam.currentcolor.real	2,3	positive	0 0 0 1 setcmykcolor currentcolor type /realtype eq exch type /realtype eq and exch type /realtype eq and exch type /realtype eq and
+gparam.currentcolor.index	2,3	positive	[/Indexed /DeviceRGB 1 <FF00000000FF>] setcolorspace 1 setcolor currentcolor type /integertype eq

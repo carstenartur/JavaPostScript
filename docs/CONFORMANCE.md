@@ -17,7 +17,7 @@ package as an external comparator only.
 
 The [implementation inventory](conformance.tsv) matches all 376 names in
 the interpreter registry, including constants and delimiters. It records
-257 as `partial`, 96 as `implemented-unverified` and 23 as `verified`.
+253 as `partial`, 69 as `implemented-unverified` and 54 as `verified`.
 Each verified registry entry has a [review](../conformance/reviews.tsv)
 for every applicable profile. These are project assessments within the
 documented implementation limits. The inventory also supports `missing`.
@@ -41,9 +41,9 @@ operand forms and changes in behavior require separate tests.
 
 | Base level in §8.1 | Names | Partial | Unverified | Verified | Dictionary entries |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| 1 | 228 | 114 | 88 | 23 | 3 |
-| 2 | 108 | 98 | 8 | 0 | 2 |
-| 3 | 7 | 7 | 0 | 0 | 0 |
+| 1 | 228 | 112 | 61 | 52 | 3 |
+| 2 | 108 | 97 | 8 | 1 | 2 |
+| 3 | 7 | 6 | 0 | 1 | 0 |
 
 `ConformanceInventoryTest` checks lookup of all 343 names in compiled and
 streaming jobs after initializing UserObjects. The audit separately tracks

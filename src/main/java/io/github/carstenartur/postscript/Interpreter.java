@@ -1907,6 +1907,8 @@ public final class Interpreter {
             graphics.save();
             glyphMetrics=metrics;
             try {
+                // PLRM §8.2, setstrokeadjust. Type 3 builders start with adjustment off.
+                graphics.strokeAdjust(false);
                 graphics.concat(new GraphicsModel.Matrix(1,0,0,1,origin.x(),origin.y()));
                 graphics.concat(fontMatrix);
                 graphics.clear();
@@ -2101,6 +2103,7 @@ public final class Interpreter {
         State(java.util.function.Consumer<GraphicsModel.Page> sink) {this(sink,false);}
         State(java.util.function.Consumer<GraphicsModel.Page> sink,boolean inspect) {
             glyphBudget.reset(cacheMax,cacheUpper);
+            globalObjects.add(solidDash);
             graphics=inspect?new DrawingTrace.Recorder(this::tick,cmykTransform)
                     :new GraphicsState(this::tick,sink,cmykTransform);
             if(rasterDevice!=null)graphics.rasterDevice(rasterDevice);
@@ -2247,6 +2250,7 @@ public final class Interpreter {
             return stack.pop();
         }
         void binary(DoubleBinaryOperator op,boolean forceReal) {
+            if(stack.size()<2)throw error("stackunderflow");
             boolean real=forceReal||stack.realAtDepth(0)||stack.realAtDepth(1);
             double b=stack.popNumber(), a=stack.popNumber();
             double value=finite(op.applyAsDouble(a,b));
@@ -2413,9 +2417,13 @@ public final class Interpreter {
             if(globalObject(target))target.put(key,value);else mutations.put(target,key,value);
         }
         void removeDictionary(Dictionary target,String key){writable(target);invalidateFontDictionary(target);if(globalObject(target)) target.remove(key);else mutations.remove(target,key);}
+        private final PsArray solidDash=new PsArray(new Object[0]);
         private final class GState {
             GraphicsState.Saved saved;Dictionary font;
-            GState(){saved=graphics.snapshot();font=currentFont;}
+            GState(){
+                if(globalAllocation&&!canStoreGlobally(graphics.dashSource()))throw error("invalidaccess");
+                saved=graphics.snapshot();font=currentFont;
+            }
             void update(){var previous=saved;var oldFont=font;if(undoLog.active())undoLog.record(()->{saved=previous;font=oldFont;});saved=graphics.snapshot();font=currentFont;}
         }
         private record UserLimits(int operands,int dictionaries,int execution,long local,long global,
@@ -4831,9 +4839,19 @@ public final class Interpreter {
                     if(n<=0)throw error("rangecheck");
                     stack.pushReal(opcode==Opcode.LN?Math.log(n):Math.log10(n));
                 }
-                case SIN -> stack.pushReal(finite(Math.sin(Math.toRadians(stack.popNumber()%360))));
-                case COS -> stack.pushReal(finite(Math.cos(Math.toRadians(stack.popNumber()%360))));
+                case SIN, COS -> {
+                    double degrees=stack.popNumber()%360;
+                    boolean sine=opcode==Opcode.SIN;
+                    // Exact quadrant zeros matter when a program branches on eq.
+                    boolean zero=sine?degrees%180==0:Math.abs(degrees%180)==90;
+                    if(zero&&languageLevel!=LanguageLevel.COMPATIBILITY)stack.pushReal(0);
+                    else{
+                        double radians=Math.toRadians(degrees);
+                        stack.pushReal(finite(sine?Math.sin(radians):Math.cos(radians)));
+                    }
+                }
                 case ATAN -> {
+                    if(stack.size()<2)throw error("stackunderflow");
                     double x=stack.popNumber(),y=stack.popNumber();
                     if(x==0&&y==0) throw error("undefinedresult");
                     double angle=Math.toDegrees(Math.atan2(y,x));
@@ -4841,17 +4859,15 @@ public final class Interpreter {
                 }
                 case FLOOR -> unary(Math::floor);
                 case CEILING -> unary(Math::ceil);
-                case ROUND -> unary(n->Math.floor(n+0.5));
+                case ROUND -> unary(PsNumbers::round);
                 case TRUNCATE -> unary(n->n<0?Math.ceil(n):Math.floor(n));
                 case IDIV, MOD -> {
-                    if(stack.realAtDepth(0)||stack.realAtDepth(1))throw error("typecheck");
-                    double b=stack.popNumber(),a=stack.popNumber();
-                    if(!PsNumbers.integral(a)||!PsNumbers.integral(b)||a<Integer.MIN_VALUE||a>Integer.MAX_VALUE||b<Integer.MIN_VALUE||b>Integer.MAX_VALUE) throw error("typecheck");
-                    if(b==0) throw error("undefinedresult");
-                    if(opcode==Opcode.IDIV) {
-                        if(a==Integer.MIN_VALUE&&b==-1) throw error("rangecheck");
-                        push((double)Math.divideExact((int)a,(int)b));
-                    } else push((double)((int)a%(int)b));
+                    if(stack.realAtDepth(1)||stack.realAtDepth(0))throw error("typecheck");
+                    int b=(int)stack.popNumber(),a=(int)stack.popNumber();
+                    // idiv always produces an integer. The exceptional quotient
+                    // cannot be promoted to real, while its remainder is zero.
+                    if(b==0||opcode==Opcode.IDIV&&a==Integer.MIN_VALUE&&b==-1)throw error("undefinedresult");
+                    push((double)(opcode==Opcode.IDIV?a/b:a%b));
                 }
                 default -> throw new AssertionError(opcode);
             }
@@ -5972,7 +5988,7 @@ public final class Interpreter {
                 case SETBBOX -> {double y1=stack.popNumber(),x1=stack.popNumber(),y0=stack.popNumber(),x0=stack.popNumber();graphics.setBounds(x0,y0,x1,y1);}
                 case CURRENTSTROKEADJUST -> push(graphics.strokeAdjust());
                 case SETSTROKEADJUST -> graphics.strokeAdjust(bool(pop()));
-                case CURRENTSMOOTHNESS -> push(graphics.smoothness());
+                case CURRENTSMOOTHNESS -> stack.pushReal(graphics.smoothness());
                 case SETSMOOTHNESS -> graphics.smoothness(stack.popNumber());
                 case UCACHE -> { /* optional caching hint; no cached geometry required */ }
                 case UPATH -> push(exportUserPath(bool(pop())));
@@ -6026,7 +6042,7 @@ public final class Interpreter {
                 case FLATTENPATH -> graphics.flattenPath();
                 case REVERSEPATH -> graphics.reversePath();
                 case SETFLAT -> graphics.flatness(stack.popNumber());
-                case CURRENTFLAT -> push(graphics.flatness());
+                case CURRENTFLAT -> stack.pushReal(graphics.flatness());
                 case PATHBBOX -> {for(double coordinate:graphics.pathBounds()) stack.pushReal(coordinate);}
                 case CURRENTPOINT -> {var p=graphics.currentPoint();push(p.x());push(p.y());}
                 case RMOVETO -> {double y=stack.popNumber(),x=stack.popNumber();graphics.relativeMove(x,y);}
@@ -6366,12 +6382,12 @@ public final class Interpreter {
         }
         private void colorOperator(Opcode opcode,int depth){
             switch(opcode){
-                case CURRENTLINEWIDTH -> push(graphics.width());
-                case CURRENTMITERLIMIT -> push(graphics.miterLimit());
+                case CURRENTLINEWIDTH -> stack.pushReal(graphics.width());
+                case CURRENTMITERLIMIT -> stack.pushReal(graphics.miterLimit());
                 case CURRENTLINECAP -> push((double)graphics.lineCap());
                 case CURRENTLINEJOIN -> push((double)graphics.lineJoin());
-                case CURRENTGRAY -> push(currentGray());
-                case CURRENTCMYKCOLOR -> {for(double component:canQueryDeviceColor()?graphics.cmyk():new double[4])push(component);}
+                case CURRENTGRAY -> stack.pushReal(currentGray());
+                case CURRENTCMYKCOLOR -> {for(double component:canQueryDeviceColor()?graphics.cmyk():new double[4])stack.pushReal(component);}
                 case CURRENTCOLORSPACE -> {
                     if(graphics.colors().customSpace instanceof ColorDefinition d){push(allocated(new PsArray(d.source().toArray())));break;}
                     var values=new ArrayList<Object>();values.add(new Name(graphics.patternSpace()?"Pattern":graphics.space().name()));
@@ -6395,13 +6411,13 @@ public final class Interpreter {
                 case SETOVERPRINTMODE -> graphics.colors().overprintMode=bool(pop());
                 case CURRENTOVERPRINTMODE -> push(graphics.colors().overprintMode);
                 case SETSCREEN -> {Object spot=pop(),angle=pop(),freq=pop();var screen=screen(freq,angle,spot);sampleSpot(screen,executionFrames.size());graphics.colors().screens=List.of(screen,screen,screen,screen);graphics.colors().halftone=null;graphics.colors().threshold=null;}
-                case CURRENTSCREEN -> {var screen=screens().getLast();push(screen.frequency());push(screen.angle());push(screen.spot());}
+                case CURRENTSCREEN -> {var screen=screens().getLast();stack.pushReal(screen.frequency());stack.pushReal(screen.angle());push(screen.spot());}
                 case SETCOLORSCREEN -> {
                     var result=new ArrayList<GraphicsState.ColorSetup.Screen>();
                     for(int i=0;i<4;i++){Object spot=pop(),angle=pop(),freq=pop();result.add(screen(freq,angle,spot));}
                     Collections.reverse(result);graphics.colors().screens=List.copyOf(result);graphics.colors().halftone=null;graphics.colors().threshold=null;
                 }
-                case CURRENTCOLORSCREEN -> {for(var screen:screens()){push(screen.frequency());push(screen.angle());push(screen.spot());}}
+                case CURRENTCOLORSCREEN -> {for(var screen:screens()){stack.pushReal(screen.frequency());stack.pushReal(screen.angle());push(screen.spot());}}
                 case SETHALFTONE -> {Object value=pop();if(!(value instanceof Dictionary d))throw error("typecheck");setHalftone(d);}
                 case CURRENTHALFTONE -> push(halftone());
                 case FINDCOLORRENDERING -> findColorRendering(depth);
@@ -6426,13 +6442,18 @@ public final class Interpreter {
                     try{graphics.space(GraphicsState.Space.valueOf(name.text()));}catch(IllegalArgumentException ex){throw error("rangecheck: unsupported color space");}
                 }
                 case CURRENTCOLOR -> {
-                    if(graphics.colors().customSpace instanceof ColorDefinition){for(double v:graphics.colors().customComponents)push(v);break;}
+                    if(graphics.colors().customSpace instanceof ColorDefinition d){
+                        for(double v:graphics.colors().customComponents){
+                            if(d.lookup()!=null)push(v);else stack.pushReal(v);
+                        }
+                        break;
+                    }
                     boolean pattern=graphics.patternSpace();
                     if(pattern&&graphics.pattern()==null)throw error("undefinedresult");
                     if(!pattern||graphics.patternBase()!=null)switch(graphics.space()){
-                        case DeviceGray -> push(graphics.gray());
-                        case DeviceRGB -> {var c=graphics.color();push(c.red());push(c.green());push(c.blue());}
-                        case DeviceCMYK -> {for(double component:graphics.cmyk())push(component);}
+                        case DeviceGray -> stack.pushReal(graphics.gray());
+                        case DeviceRGB -> {var c=graphics.color();stack.pushReal(c.red());stack.pushReal(c.green());stack.pushReal(c.blue());}
+                        case DeviceCMYK -> {for(double component:graphics.cmyk())stack.pushReal(component);}
                     }
                     if(pattern)push(graphics.pattern().definition());
                 }
@@ -6442,17 +6463,23 @@ public final class Interpreter {
                     popDeviceColor(graphics.space());
                 }
                 case SETCMYKCOLOR -> {checkColorChange();double k=stack.popNumber(),y=stack.popNumber(),m=stack.popNumber(),c=stack.popNumber();graphics.cmyk(c,m,y,k);}
-                case CURRENTRGBCOLOR -> {var color=currentRgb();push(color.red());push(color.green());push(color.blue());}
-                case SETLINECAP -> graphics.lineCap(stack.popNumber());
+                case CURRENTRGBCOLOR -> {var color=currentRgb();stack.pushReal(color.red());stack.pushReal(color.green());stack.pushReal(color.blue());}
+                case SETLINECAP -> graphics.lineCap(integer(pop()));
                 case SETDASH -> {
                     double offset=stack.popNumber();
-                    if(!(pop() instanceof List<?> values)) throw error("typecheck");
+                    Object source=pop();
+                    List<?> values=source instanceof Procedure p?p.body():source instanceof List<?> list?list:null;
+                    if(values==null)throw error("typecheck");
+                    readable(source);
                     var pattern=new ArrayList<Double>(values.size());
                     for(Object value:values) {tick();pattern.add(number(value));}
-                    graphics.dash(pattern,offset);
+                    graphics.dash(source,pattern,offset);
                 }
-                case CURRENTDASH -> {push(allocated(new ArrayList<>(graphics.dash())));push(graphics.dashOffset());}
-                case SETLINEJOIN -> graphics.lineJoin(stack.popNumber());
+                case CURRENTDASH -> {
+                    push(graphics.dashSource()==null?solidDash:graphics.dashSource());
+                    stack.pushReal(graphics.dashOffset());
+                }
+                case SETLINEJOIN -> graphics.lineJoin(integer(pop()));
                 case SETMITERLIMIT -> graphics.miterLimit(stack.popNumber());
                 case SETLINEWIDTH -> graphics.width(stack.popNumber());
                 case SETGRAY -> {checkColorChange();graphics.gray(stack.popNumber());}
@@ -6476,7 +6503,7 @@ public final class Interpreter {
                         h=(PsNumbers.equal(max,r)?(g-b)/delta:PsNumbers.equal(max,g)?2+(b-r)/delta:4+(r-g)/delta)/6;
                         if(h<0) h+=1;
                     }
-                    push(h);push(max==0?0:delta/max);push(max);
+                    stack.pushReal(h);stack.pushReal(max==0?0:delta/max);stack.pushReal(max);
                 }
                 case SETRGBCOLOR -> { checkColorChange();double b=stack.popNumber(),g=stack.popNumber(),r=stack.popNumber();graphics.rgb(r,g,b); }
                 case SETPATTERN -> selectPattern(pop());
