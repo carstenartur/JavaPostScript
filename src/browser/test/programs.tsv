@@ -2461,3 +2461,70 @@ snapshots.clipsave.object	3	positive	newpath 2 3 moveto 10 3 lineto 10 15 lineto
 snapshots.cliprestore.empty	3	positive	newpath 2 3 moveto 10 3 lineto 10 15 lineto 2 15 lineto closepath clip newpath cliprestore clippath pathbbox 15 eq exch 10 eq and exch 3 eq and exch 2 eq and initgraphics
 snapshots.cliprestore.borrow	3	positive	newpath 2 3 moveto 10 3 lineto 10 15 lineto 2 15 lineto closepath clip newpath gsave initclip cliprestore clippath pathbbox 15 eq exch 10 eq and exch 3 eq and exch 2 eq and initgraphics grestore initclip
 snapshots.cliprestore.state	3	positive	clipsave 7 setlinewidth 1 2 moveto cliprestore currentpoint 2 eq exch 1 eq and currentlinewidth 7 eq and newpath
+upaths.setbbox.union	2,3	positive	0 0 4 4 setbbox 3 3 8 9 setbbox 1 1 moveto pathbbox 9 eq exch 8 eq and exch 0 eq and exch 0 eq and newpath
+upaths.setbbox.reset	2,3	positive	0 0 4 4 setbbox newpath 10 10 moveto currentpoint 10 eq exch 10 eq and newpath
+upaths.setbbox.reversed	2,3	negative	{ 3 1 0 2 setbbox } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
+upaths.setbbox.control	2,3	negative	{ 0 0 2 2 setbbox 0 0 moveto 1 1 9 2 2 2 curveto } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
+upaths.uappend.binary	2,3	positive	[<9520000A 0000 0000 0014 0014 0000 0000 000A 0000 000A 000A> <0B00012203>] uappend currentpoint 10 eq exch 10 eq and newpath
+upaths.uappend.little	2,3	positive	[<95a00600 0000 0000 1400 1400 0a00 0a00> <0001>] uappend currentpoint 10 eq exch 10 eq and newpath
+upaths.uappend.packed	2,3	positive	0 0 20 20 /setbbox load 10 10 /moveto load 8 packedarray uappend currentpoint 10 eq exch 10 eq and newpath
+upaths.uappend.ignore-shadow	2,3	positive	1 dict begin /moveto {stop} def {0 0 20 20 setbbox 10 10 moveto} uappend end currentpoint 10 eq exch 10 eq and newpath
+upaths.uappend.relative	2,3	negative	{ 5 5 moveto {0 0 20 20 setbbox 2 2 rlineto} uappend } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+upaths.uappend.bounds	2,3	negative	{ {0 0 1 1 setbbox 3 2 moveto} uappend } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
+upaths.uappend.access	2,3	negative	{ [<9520000A 0000 0000 0014 0014 0000 0000 000A 0000 000A 000A> noaccess <0B000122030A>] uappend } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+upaths.uappend.truncated	2,3	negative	{ [<9520000A 0000 0000 0014 0014 0000 0000 000A 0000 000A > <0B000122030A>] uappend } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
+upaths.uappend.repeat	2,3	negative	{ [<9520000A 0000 0000 0014 0014 0000 0000 000A 0000 000A 000A> <0B00012222030A>] uappend } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+upaths.upath.exec	2,3	positive	2 2 moveto 18 2 lineto 18 18 lineto 2 18 lineto closepath false upath xcheck newpath
+upaths.upath.copy	2,3	positive	1 2 moveto 10 10 lineto true upath newpath uappend currentpoint 10 eq exch 10 eq and newpath
+upaths.upath.type	2,3	negative	{ 3 upath } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+upaths.ucache.hint	2,3	positive	ucache count 0 eq
+upaths.ucache.prefix	2,3	positive	2 2 moveto 18 2 lineto 18 18 lineto 2 18 lineto closepath true upath 0 get /ucache load eq newpath
+upaths.ucache.placement	2,3	negative	{ {0 0 5 5 setbbox ucache} ufill } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+upaths.ucachestatus.shape	2,3	positive	ucachestatus counttomark 5 ge /ok exch def cleartomark ok
+upaths.ucachestatus.limit	2,3	positive	ucachestatus currentuserparams /MaxUPathItem get eq /ok exch def cleartomark ok
+upaths.setucacheparams.extra	2,3	positive	mark 1 2 128 setucacheparams currentuserparams /MaxUPathItem get 128 eq
+upaths.setucacheparams.save	2,3	positive	mark 128 setucacheparams save mark 512 setucacheparams restore currentuserparams /MaxUPathItem get 128 eq
+upaths.setucacheparams.high	2,3	positive	mark 2147483647 setucacheparams currentuserparams /MaxUPathItem get 0 gt
+upaths.setucacheparams.negative	2,3	negative	{ mark -2 setucacheparams } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
+upaths.setucacheparams.type	2,3	negative	{ mark false setucacheparams } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+upaths.setucacheparams.mark	2,3	negative	{ 4 setucacheparams } stopped { clear $error /errorname get /unmatchedmark eq } { false } ifelse
+upaths.ufill.preserve	2,3	positive	10 10 moveto {0 0 20 20 setbbox 2 2 moveto 18 2 lineto 18 18 lineto 2 18 lineto closepath } ufill currentpoint 10 eq exch 10 eq and newpath erasepage
+upaths.ufill.invalid	2,3	negative	{ 3 ufill } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+upaths.ufill.access	2,3	negative	{ {0 0 20 20 setbbox 2 2 moveto 18 2 lineto 18 18 lineto 2 18 lineto closepath } noaccess ufill } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+upaths.ueofill.preserve	2,3	positive	10 10 moveto {0 0 20 20 setbbox 2 2 moveto 18 2 lineto 18 18 lineto 2 18 lineto closepath } ueofill currentpoint 10 eq exch 10 eq and newpath erasepage
+upaths.ueofill.invalid	2,3	negative	{ 3 ueofill } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+upaths.ueofill.access	2,3	negative	{ {0 0 20 20 setbbox 2 2 moveto 18 2 lineto 18 18 lineto 2 18 lineto closepath } noaccess ueofill } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+upaths.ustroke.preserve	2,3	positive	10 10 moveto {0 0 20 20 setbbox 2 10 moveto 18 10 lineto} ustroke currentpoint 10 eq exch 10 eq and newpath erasepage
+upaths.ustroke.invalid	2,3	negative	{ 3 ustroke } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+upaths.ustroke.access	2,3	negative	{ {0 0 20 20 setbbox 2 10 moveto 18 10 lineto} noaccess ustroke } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+upaths.ustrokepath.replace	2,3	positive	100 100 moveto 101 101 lineto 2 setlinewidth {0 0 20 20 setbbox 2 10 moveto 18 10 lineto} ustrokepath pathbbox 12 lt exch 20 lt and exch pop exch pop newpath
+upaths.ustrokepath.pen	2,3	positive	2 setlinewidth {0 0 20 20 setbbox 2 10 moveto 18 10 lineto} [1 0 0 4 0 0] ustrokepath pathbbox 14 eq exch 18 eq and exch 6 eq and exch 2 eq and newpath
+upaths.ustrokepath.missing	2,3	negative	{ ustrokepath } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+upaths.infill.point	2,3	positive	2 setlinewidth {0 0 20 20 setbbox 2 2 moveto 18 2 lineto 18 18 lineto 2 18 lineto closepath } uappend 8 10 infill 25 25 infill not and newpath
+upaths.infill.region	2,3	positive	2 setlinewidth {0 0 20 20 setbbox 2 2 moveto 18 2 lineto 18 18 lineto 2 18 lineto closepath } uappend {0 0 20 20 setbbox 2 2 moveto 18 2 lineto 18 18 lineto 2 18 lineto closepath }  infill {25 25 30 30 setbbox 26 26 moveto 29 26 lineto 29 29 lineto closepath}  infill not and newpath
+upaths.infill.type	2,3	negative	{ false infill } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+upaths.infill.winding	2,3	positive	{0 0 20 20 setbbox 2 2 moveto 18 2 lineto 18 18 lineto 2 18 lineto closepath 2 2 moveto 18 2 lineto 18 18 lineto 2 18 lineto closepath } uappend 8 9 infill newpath
+upaths.ineofill.point	2,3	positive	2 setlinewidth {0 0 20 20 setbbox 2 2 moveto 18 2 lineto 18 18 lineto 2 18 lineto closepath } uappend 8 10 ineofill 25 25 ineofill not and newpath
+upaths.ineofill.region	2,3	positive	2 setlinewidth {0 0 20 20 setbbox 2 2 moveto 18 2 lineto 18 18 lineto 2 18 lineto closepath } uappend {0 0 20 20 setbbox 2 2 moveto 18 2 lineto 18 18 lineto 2 18 lineto closepath }  ineofill {25 25 30 30 setbbox 26 26 moveto 29 26 lineto 29 29 lineto closepath}  ineofill not and newpath
+upaths.ineofill.type	2,3	negative	{ false ineofill } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+upaths.ineofill.winding	2,3	positive	{0 0 20 20 setbbox 2 2 moveto 18 2 lineto 18 18 lineto 2 18 lineto closepath 2 2 moveto 18 2 lineto 18 18 lineto 2 18 lineto closepath } uappend 8 9 ineofill not newpath
+upaths.instroke.point	2,3	positive	2 setlinewidth {0 0 20 20 setbbox 2 10 moveto 18 10 lineto} uappend 8 10 instroke 25 25 instroke not and newpath
+upaths.instroke.region	2,3	positive	2 setlinewidth {0 0 20 20 setbbox 2 10 moveto 18 10 lineto} uappend {0 0 20 20 setbbox 2 2 moveto 18 2 lineto 18 18 lineto 2 18 lineto closepath }  instroke {25 25 30 30 setbbox 26 26 moveto 29 26 lineto 29 29 lineto closepath}  instroke not and newpath
+upaths.instroke.type	2,3	negative	{ false instroke } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+upaths.inufill.point	2,3	positive	2 setlinewidth 8 10 {0 0 20 20 setbbox 2 2 moveto 18 2 lineto 18 18 lineto 2 18 lineto closepath } inufill 25 25 {0 0 20 20 setbbox 2 2 moveto 18 2 lineto 18 18 lineto 2 18 lineto closepath } inufill not and newpath
+upaths.inufill.region	2,3	positive	2 setlinewidth {0 0 20 20 setbbox 2 2 moveto 18 2 lineto 18 18 lineto 2 18 lineto closepath }  {0 0 20 20 setbbox 2 2 moveto 18 2 lineto 18 18 lineto 2 18 lineto closepath } inufill {25 25 30 30 setbbox 26 26 moveto 29 26 lineto 29 29 lineto closepath}  {0 0 20 20 setbbox 2 2 moveto 18 2 lineto 18 18 lineto 2 18 lineto closepath } inufill not and newpath
+upaths.inufill.type	2,3	negative	{ false inufill } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+upaths.inufill.winding	2,3	positive	8 9 {0 0 20 20 setbbox 2 2 moveto 18 2 lineto 18 18 lineto 2 18 lineto closepath 2 2 moveto 18 2 lineto 18 18 lineto 2 18 lineto closepath } inufill newpath
+upaths.inueofill.point	2,3	positive	2 setlinewidth 8 10 {0 0 20 20 setbbox 2 2 moveto 18 2 lineto 18 18 lineto 2 18 lineto closepath } inueofill 25 25 {0 0 20 20 setbbox 2 2 moveto 18 2 lineto 18 18 lineto 2 18 lineto closepath } inueofill not and newpath
+upaths.inueofill.region	2,3	positive	2 setlinewidth {0 0 20 20 setbbox 2 2 moveto 18 2 lineto 18 18 lineto 2 18 lineto closepath }  {0 0 20 20 setbbox 2 2 moveto 18 2 lineto 18 18 lineto 2 18 lineto closepath } inueofill {25 25 30 30 setbbox 26 26 moveto 29 26 lineto 29 29 lineto closepath}  {0 0 20 20 setbbox 2 2 moveto 18 2 lineto 18 18 lineto 2 18 lineto closepath } inueofill not and newpath
+upaths.inueofill.type	2,3	negative	{ false inueofill } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+upaths.inueofill.winding	2,3	positive	8 9 {0 0 20 20 setbbox 2 2 moveto 18 2 lineto 18 18 lineto 2 18 lineto closepath 2 2 moveto 18 2 lineto 18 18 lineto 2 18 lineto closepath } inueofill not newpath
+upaths.inustroke.point	2,3	positive	2 setlinewidth 8 10 {0 0 20 20 setbbox 2 10 moveto 18 10 lineto} inustroke 25 25 {0 0 20 20 setbbox 2 10 moveto 18 10 lineto} inustroke not and newpath
+upaths.inustroke.region	2,3	positive	2 setlinewidth {0 0 20 20 setbbox 2 2 moveto 18 2 lineto 18 18 lineto 2 18 lineto closepath }  {0 0 20 20 setbbox 2 10 moveto 18 10 lineto} inustroke {25 25 30 30 setbbox 26 26 moveto 29 26 lineto 29 29 lineto closepath}  {0 0 20 20 setbbox 2 10 moveto 18 10 lineto} inustroke not and newpath
+upaths.inustroke.type	2,3	negative	{ false inustroke } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+upaths.infill.unclipped	2,3	positive	gsave 0 0 1 1 rectclip 2 2 moveto 18 2 lineto 18 18 lineto 2 18 lineto closepath 8 8 infill grestore
+upaths.inufill.binary	2,3	positive	7 3 [<9520000A 0000 0000 0014 0014 0000 0000 000A 0000 000A 000A> <0B000122030A>] inufill
+upaths.inustroke.pen	2,3	positive	2 setlinewidth 8 13 {0 0 20 20 setbbox 2 10 moveto 18 10 lineto} [1 0 0 4 0 0] inustroke 8 13 {0 0 20 20 setbbox 2 10 moveto 18 10 lineto} inustroke not and
+upaths.inustroke.region-pen	2,3	positive	2 setlinewidth {0 0 20 20 setbbox 7 12 moveto 10 12 lineto 10 13 lineto closepath} {0 0 20 20 setbbox 2 10 moveto 18 10 lineto} [1 0 0 4 0 0] inustroke
+upaths.inustroke.matrix-access	2,3	negative	{ 8 10 {0 0 20 20 setbbox 2 10 moveto 18 10 lineto} [1 0 0 4 0 0] noaccess inustroke } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+upaths.inustroke.restore	2,3	positive	matrix setmatrix 10 10 moveto 2 setlinewidth 8 13 {0 0 20 20 setbbox 2 10 moveto 18 10 lineto} [1 0 0 4 0 0] inustroke currentpoint 10 eq exch 10 eq and newpath and 1 1 dtransform 1 eq exch 1 eq and and

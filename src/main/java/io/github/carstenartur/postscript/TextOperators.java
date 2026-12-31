@@ -541,7 +541,7 @@ final class TextOperators {
         if(type==3||type==10&&fonts.currentFont.procedureCid>=0){
             state.graphics.requireCurrent();
             if(glyphPath!=null)throw error("limitcheck");
-            var path=new GlyphPath(expand,state::strokeOutline,state::tick);
+            var path=new GlyphPath(expand,state.userPaths::strokeOutline,state::tick);
             glyphPath=path;
             state.graphics.beginMeasure();
             var origin=state.graphics.currentPoint();

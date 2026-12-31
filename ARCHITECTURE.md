@@ -298,3 +298,10 @@ GraphicsStateOperators manages graphics state objects and clipping. Each
 object has a shared cell for access views, with snapshot replacement and
 local VM undo. GraphicsState owns geometry and graphics frames. The
 interpreter coordinates VM save boundaries and page device callbacks.
+
+### User paths
+
+`UserPathOperators` owns the per-job cache, encoded path reader, stroke
+outlines and hit testing. It shares number decoding with text and rectangles.
+Text outlines use the same stroke geometry. JVM and browser targets dispatch
+through the same Java implementation.

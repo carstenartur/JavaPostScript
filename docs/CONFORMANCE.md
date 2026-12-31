@@ -21,7 +21,7 @@ and language-level data.
 
 | Registered names | Partial | Unverified | Verified |
 | ---: | ---: | ---: | ---: |
-| 376 | 105 | 0 | 271 |
+| 376 | 89 | 0 | 287 |
 
 Each verified registry entry has a [review](../conformance/reviews.tsv)
 for every applicable profile. These are project assessments within the
@@ -47,7 +47,7 @@ operand forms and changes in behavior require separate tests.
 | Base level in §8.1 | Names | Partial | Unverified | Verified | Dictionary entries |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | 1 | 228 | 44 | 0 | 181 | 3 |
-| 2 | 108 | 49 | 0 | 57 | 2 |
+| 2 | 108 | 33 | 0 | 73 | 2 |
 | 3 | 7 | 0 | 0 | 7 | 0 |
 
 `ConformanceInventoryTest` checks lookup of all 343 names in compiled and
@@ -117,7 +117,7 @@ different procedures, in particular StartData.
   Pathbbox projects the device rectangle back into user space and returns
   four reals. When a path already contains a drawn segment, Level 1 includes
   a final unused moveto in the bounds. Levels 2 and 3 omit it. Setbbox constrains
-  subsequent coordinates, including curve control points. User paths check
+  subsequent coordinates, including curve control points. [User paths](../conformance/user-paths.md) check
   their header and round the translation during construction.
 - **Pages** (§8.2, copypage). Existing configurations retain marks as in
   Levels 1 and 2. `vm.withCopyPageMode(Interpreter.CopyPageMode.ERASE_LEVEL_3)`
