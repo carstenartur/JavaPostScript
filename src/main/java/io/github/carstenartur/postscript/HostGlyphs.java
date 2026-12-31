@@ -71,8 +71,8 @@ final class HostGlyphs {
             values.putIfAbsent(glyph.text(),Character.toString((char)i));
         }
         for(int i=0;i<GREEK.length;i++)values.putIfAbsent(GREEK[i],LETTERS.substring(i,i+1));
-        String[] names="dagger daggerdbl ff ffi ffl dotlessi dotlessj perthousand quotesinglbase quotedblbase guilsinglleft guilsinglright minus hyphen quoteleft quoteright quotesingle quotedblleft quotedblright endash emdash bullet ellipsis fi fl fraction slash integral partialdiff infinity radical lessequal greaterequal notequal approxequal summation product arrowright arrowleft arrowup arrowdown".split(" ");
-        String symbols="†‡ﬀﬃﬄıȷ‰‚„‹›−-‘’'“”–—•…ﬁﬂ⁄/∫∂∞√≤≥≠≈∑∏→←↑↓";
+        String[] names="dagger daggerdbl ff ffi ffl dotlessi dotlessj perthousand quotesinglbase quotedblbase guilsinglleft guilsinglright minus hyphen quoteleft quoteright quotesingle quotedblleft quotedblright endash emdash bullet ellipsis fi fl fraction slash integral partialdiff infinity radical lessequal greaterequal notequal approxequal summation product arrowright arrowleft arrowup arrowdown Lslash lslash OE oe grave circumflex tilde breve dotaccent ring hungarumlaut ogonek caron Scaron scaron Zcaron zcaron Ydieresis trademark Euro".split(" ");
+        String symbols="†‡ﬀﬃﬄıȷ‰‚„‹›−-‘’'“”–—•…ﬁﬂ⁄/∫∂∞√≤≥≠≈∑∏→←↑↓ŁłŒœ`ˆ˜˘˙˚˝˛ˇŠšŽžŸ™€";
         for(int i=0;i<names.length;i++)values.put(names[i],symbols.substring(i,i+1));
         for(int i=0;i<MATH.length;i++)if(!MATH[i].equals(".notdef"))values.put(MATH[i],OPERATORS.substring(i,i+1));
         return Map.copyOf(values);

@@ -72,9 +72,10 @@ execution continue to apply in every mode.
 | [Diagnostic output and prompt](diagnostic-output.md) | 6 | 18 |
 | [Standalone jobs and virtual executive](job-control.md) | 4 | 11 |
 | [Trapping procedure set and plate coverage](separations.md) | 3 | 3 |
-| Total | 369 | 927 |
+| [Built-in encoding vectors](encoding-vectors.md) | 2 | 5 |
+| Total | 371 | 932 |
 
-The reviews cover 927 of 1,104 matrix rows within the documented host
+The reviews cover 932 of 1,104 matrix rows within the documented host
 limits. A feature group can remain open even after review of individual
 operators. Row counts do not measure the fraction of the language implemented.
 
@@ -100,9 +101,9 @@ Use a hex string for arbitrary bytes. No external fonts or files are needed.
 
 | LanguageLevel | Positive | Expected error | Graphics | Total runs per engine |
 | --- | ---: | ---: | ---: | ---: |
-| 1 | 938 | 786 | 50 | 1,774 |
-| 2 | 1,588 | 1,210 | 99 | 2,897 |
-| 3 | 1,665 | 1,271 | 123 | 3,059 |
+| 1 | 942 | 787 | 50 | 1,779 |
+| 2 | 1,598 | 1,212 | 99 | 2,909 |
+| 3 | 1,675 | 1,273 | 123 | 3,071 |
 
 A predicate must leave exactly one
 Boolean true. A negative case uses stopped and checks the expected error name.
@@ -146,7 +147,7 @@ local Ghostscript process with no display. It prints a TSV report and keeps
 differences visible. Use a trusted checkout. The command needs an installed
 `gs` and is independent of the product and its dependencies.
 
-Ghostscript 10.05.1 matched 2,773 of 2,936 Level 3 predicates. The 163
+Ghostscript 10.05.1 matched 2,785 of 2,948 Level 3 predicates. The 163
 differences fall into these groups.
 
 | Cases | What differs |
