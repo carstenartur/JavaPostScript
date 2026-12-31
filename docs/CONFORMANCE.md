@@ -21,7 +21,7 @@ and language-level data.
 
 | Registered names | Partial | Unverified | Verified |
 | ---: | ---: | ---: | ---: |
-| 376 | 32 | 0 | 344 |
+| 376 | 28 | 0 | 348 |
 
 Each verified registry entry has a [review](../conformance/reviews.tsv)
 for every applicable profile. These are project assessments within the
@@ -46,8 +46,8 @@ operand forms and changes in behavior require separate tests.
 
 | Base level in §8.1 | Names | Partial | Unverified | Verified | Dictionary entries |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| 1 | 228 | 15 | 0 | 210 | 3 |
-| 2 | 108 | 8 | 0 | 98 | 2 |
+| 1 | 228 | 12 | 0 | 213 | 3 |
+| 2 | 108 | 7 | 0 | 99 | 2 |
 | 3 | 7 | 0 | 0 | 7 | 0 |
 
 `ConformanceInventoryTest` checks lookup of all 343 names in compiled and
@@ -242,6 +242,7 @@ shared differential predicates.
   reject, ignore and report unsupported requests. Physical stock matching,
   tray selection, an operator panel and automatic job-end deactivation
   remain open. The host chooses raster resolution and printable viewport.
+- [Forms and path conversion](../conformance/path-forms.md) share the same Java implementation across targets. Type 1 forms run without a cache.
 - Clippath uses an
   optional Java2D intersection provider and a portable bounded polygon
   arrangement supporting concave/self-intersecting paths, multiple contours,

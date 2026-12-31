@@ -2863,3 +2863,32 @@ execution.ne.identity	1,2,3	positive	[1] [1] ne 1 dict 1 dict ne and {pop} {pop}
 execution.ne.interval	1,2,3	positive	/a [1 2 3] def a 0 2 getinterval a 1 2 getinterval ne a a readonly ne not and
 execution.ne.length	1,2,3	positive	(abc) (abcd) ne /xy (xy) ne not and
 execution.ne.access	1,2,3	negative	{ (x) (y) noaccess ne } stopped { clear $error /errorname get /invalidaccess eq $error /command get /ne load eq and } { false } ifelse
+pathform.flattenpath.empty	1,2,3	positive	newpath flattenpath count {} {} {} {} pathforall count 1 sub eq
+pathform.reversepath.empty	1,2,3	positive	newpath reversepath count {} {} {} {} pathforall count 1 sub eq
+pathform.strokepath.empty	1,2,3	positive	newpath strokepath count {} {} {} {} pathforall count 1 sub eq
+pathform.flattenpath.curve	1,2,3	positive	1 2 moveto 3 8 7 9 10 2 curveto flattenpath /n 0 def {pop pop} {pop pop /n n 1 add def} {stop} {} pathforall n 1 gt currentpoint 2 eq exch 10 eq and and
+pathform.flattenpath.close	1,2,3	positive	1 1 moveto 5 1 lineto 5 8 lineto closepath flattenpath currentpoint 1 eq exch 1 eq and
+pathform.flattenpath.linear	1,2,3	positive	2 5 moveto 12 5 lineto flattenpath pathbbox 5 eq exch 12 eq and exch 5 eq and exch 2 eq and
+pathform.flattenpath.flatness	1,2,3	positive	0.25 setflat 1 2 moveto 3 8 7 9 10 2 curveto flattenpath currentflat 0.25 eq
+pathform.reversepath.cubic	1,2,3	positive	1 2 moveto 3 8 7 9 10 2 curveto reversepath {} {} {} {} pathforall 2 eq exch 1 eq and exch 8 eq and exch 3 eq and exch 9 eq and exch 7 eq and exch 2 eq and exch 10 eq and
+pathform.reversepath.closed	1,2,3	positive	1 1 moveto 5 1 lineto 5 8 lineto closepath reversepath currentpoint 8 eq exch 5 eq and
+pathform.reversepath.double	1,2,3	positive	2 5 moveto 12 5 lineto reversepath reversepath currentpoint 5 eq exch 12 eq and
+pathform.reversepath.winding	1,2,3	positive	1 1 moveto 5 1 lineto 5 8 lineto closepath reversepath {} {} {} {true} pathforall exch 1 eq and exch 1 eq and exch 1 eq and exch 5 eq and exch 8 eq and exch 5 eq and
+pathform.strokepath.butt	1,2,3	positive	/setstrokeadjust where {pop false setstrokeadjust} if 2 setlinewidth 2 5 moveto 12 5 lineto strokepath pathbbox 6 eq exch 12 eq and exch 4 eq and exch 2 eq and
+pathform.strokepath.square	1,2,3	positive	/setstrokeadjust where {pop false setstrokeadjust} if 2 setlinecap 2 setlinewidth 2 5 moveto 12 5 lineto strokepath pathbbox 6 eq exch 13 eq and exch 4 eq and exch 1 eq and
+pathform.strokepath.scaled	1,2,3	positive	/setstrokeadjust where {pop false setstrokeadjust} if 2 3 scale 2 setlinewidth 2 5 moveto 12 5 lineto strokepath pathbbox 6 eq exch 12 eq and exch 4 eq and exch 2 eq and
+pathform.strokepath.state	1,2,3	positive	3 setlinewidth 2 setlinecap 2 5 moveto 12 5 lineto strokepath currentlinewidth 3 eq currentlinecap 2 eq and
+pathform.execform.freeze	2,3	positive	<< /FormType 1 /BBox [0 0 6 6] /Matrix [1 0 0 1 4 2] /PaintProc { pop } >> dup execform dup wcheck not exch /Implementation known and
+pathform.execform.readonly	2,3	positive	<< /FormType 1 /BBox [0 0 6 6] /Matrix [1 0 0 1 4 2] /PaintProc { pop } >> readonly dup execform /Implementation known
+pathform.execform.repeat	2,3	positive	/f << /FormType 1 /BBox [0 0 6 6] /Matrix [1 0 0 1 4 2] /PaintProc { pop } >> def f execform f execform f wcheck not
+pathform.execform.restore	2,3	positive	/f << /FormType 1 /BBox [0 0 6 6] /Matrix [1 0 0 1 4 2] /PaintProc { pop } >> def save f execform restore f wcheck f /Implementation known not and
+pathform.execform.state	2,3	positive	2 setlinewidth 3 7 moveto << /FormType 1 /BBox [0 0 6 6] /Matrix [1 0 0 1 4 2] /PaintProc { pop 8 setlinewidth 2 3 moveto } >> execform currentpoint 7 eq exch 3 eq and currentlinewidth 2 eq and
+pathform.execform.nested	2,3	positive	<< /FormType 1 /BBox [0 0 6 6] /Matrix [1 0 0 1 4 2] /PaintProc { pop << /FormType 1 /BBox [0 0 6 6] /Matrix [1 0 0 1 4 2] /PaintProc { pop } >> execform } >> execform count 0 eq
+pathform.execform.missing	2,3	negative	{ << /FormType 1 >> execform } stopped { clear $error /errorname get /undefined eq } { false } ifelse
+pathform.execform.invalid	2,3	negative	{ << /FormType 2 /BBox [0 0 6 6] /Matrix [1 0 0 1 4 2] /PaintProc { pop } >> execform } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
+pathform.execform.proc	2,3	negative	{ << /FormType 1 /BBox [0 0 6 6] /Matrix [1 0 0 1 4 2] /PaintProc 17 >> execform } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+pathform.execform.matrix	2,3	negative	{ << /FormType 1 /BBox [0 0 6 6] /Matrix [1 0] /PaintProc { pop } >> execform } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
+pathform.execform.box	2,3	negative	{ << /FormType 1 /BBox [0 0 false 1] /Matrix [1 0 0 1 4 2] /PaintProc { pop } >> execform } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+pathform.execform.access	2,3	negative	{ << /FormType 1 /BBox [0 0 6 6] /Matrix [1 0 0 1 4 2] /PaintProc { pop } >> noaccess execform } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+pathform.execform.operand	2,3	negative	{ 42 execform } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+pathform.execform.underflow	2,3	negative	{ execform } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse

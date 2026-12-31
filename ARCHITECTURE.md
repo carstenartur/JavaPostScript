@@ -348,3 +348,10 @@ converts device margins to points when constructing the default matrix.
 layer and shares destination validation between dictstack and execstack.
 `ComparisonOperators` handles object equality, byte ordering and logical
 operations in the shared Java core.
+
+`PathOperators` interprets path operands and dispatches enumeration callbacks.
+`GraphicsState` owns the current path, `PathOperations` handles geometry and
+the user-path component supplies the same stroke boundary for both path types.
+`FormOperator` validates live form entries and scopes painting to a graphics
+checkpoint. Only the private Implementation entry bypasses the normal write
+access check. Dictionary capacity and VM undo use the normal mutation path.

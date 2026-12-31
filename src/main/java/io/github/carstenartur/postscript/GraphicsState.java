@@ -333,7 +333,16 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
         constraint=limit;
     }
     void reversePath(){transformPath(PathOperations.reverse(pathSnapshot(),tick));}
-    void flattenPath(){transformPath(PathOperations.flatten(pathSnapshot(),flatness,tick));}
+    void flattenPath(){
+        var source=pathSnapshot();
+        for(var segment:source){
+            tick.run();
+            if(segment instanceof Curve){
+                transformPath(PathOperations.flatten(source,flatness,tick));
+                return;
+            }
+        }
+    }
     void flatness(double value){flatness=Math.clamp(value,0.2,100);}
     double flatness(){return flatness;}
     /** PLRM §8.2, arct and arcto. Compute both tangencies in user space. */
