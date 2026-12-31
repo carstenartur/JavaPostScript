@@ -2892,3 +2892,27 @@ pathform.execform.box	2,3	negative	{ << /FormType 1 /BBox [0 0 false 1] /Matrix 
 pathform.execform.access	2,3	negative	{ << /FormType 1 /BBox [0 0 6 6] /Matrix [1 0 0 1 4 2] /PaintProc { pop } >> noaccess execform } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
 pathform.execform.operand	2,3	negative	{ 42 execform } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
 pathform.execform.underflow	2,3	negative	{ execform } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+sysinfo.languagelevel.second	2	positive	languagelevel 2 eq
+sysinfo.languagelevel.third	3	positive	languagelevel 3 eq
+sysinfo.languagelevel.isolated	2,3	positive	languagelevel /languagelevel 77 def systemdict /languagelevel get eq
+sysinfo.statusdict.identity	1,2,3	positive	statusdict systemdict /statusdict get eq statusdict type /dicttype eq and
+sysinfo.statusdict.local	2,3	positive	statusdict gcheck not
+sysinfo.statusdict.write	1,2,3	positive	statusdict dup /JpsProbe 17 put /JpsProbe get 17 eq
+sysinfo.statusdict.restore	1,2,3	positive	save statusdict /JpsProbe 17 put restore statusdict /JpsProbe known not
+sysinfo.statusdict.colors	1,2,3	positive	statusdict /processcolors get exec 3 eq
+sysinfo.product.string	2,3	positive	product dup type /stringtype eq exch length 0 gt and
+sysinfo.product.access	2,3	positive	product dup rcheck exch wcheck not and
+sysinfo.product.global	2,3	positive	product gcheck
+sysinfo.product.same	2,3	positive	product systemdict /product get eq
+sysinfo.version.string	1,2,3	positive	version dup type /stringtype eq exch length 0 gt and
+sysinfo.version.access	1,2,3	positive	version dup rcheck exch wcheck not and
+sysinfo.version.global	2,3	positive	version gcheck
+sysinfo.version.same	1,2,3	positive	version systemdict /version get eq
+sysinfo.revision.integer	2,3	positive	revision type /integertype eq
+sysinfo.revision.stable	2,3	positive	revision revision eq
+sysinfo.serialnumber.integer	2,3	positive	serialnumber type /integertype eq
+sysinfo.serialnumber.stable	2,3	positive	serialnumber serialnumber eq
+sysinfo.usertime.integer	1,2,3	positive	usertime type /integertype eq
+sysinfo.usertime.elapsed	1,2,3	positive	usertime 12 {1 pop} repeat usertime exch sub 0 ge
+sysinfo.realtime.integer	2,3	positive	realtime type /integertype eq
+sysinfo.realtime.elapsed	2,3	positive	realtime 12 {1 pop} repeat realtime exch sub 0 ge

@@ -32,3 +32,10 @@ differently.
 | 3 | dict-key on all three setters, which require name keys here |
 | 3 | currentsystemparams.level, setsystemparams.invalid and setsystemparams.protected |
 | 6 | currentdevparams.input and setdevparams.mount, atomic, unsupported, protected and mount-type |
+
+## Device write permissions
+
+Writeable reflects the host grant for each output channel. The RAM device
+requires a mounted store with at least one writable named destination.
+Each actual write still checks the exact file name. Standard stream queries
+accept the same optional trailing percent sign as file opening.

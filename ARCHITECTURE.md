@@ -355,3 +355,7 @@ the user-path component supplies the same stroke boundary for both path types.
 `FormOperator` validates live form entries and scopes painting to a graphics
 checkpoint. Only the private Implementation entry bypasses the normal write
 access check. Dictionary capacity and VM undo use the normal mutation path.
+
+`ParameterOperators` installs the per-job status dictionary and global
+identity strings before profile filtering. It owns the system clocks and
+reports device capabilities from the virtual file store's immutable grants.
