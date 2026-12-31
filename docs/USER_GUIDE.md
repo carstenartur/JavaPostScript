@@ -268,7 +268,10 @@ leaves the other references unchanged.
 In explicit language profiles, reading past the end closes a named input.
 Compatibility mode keeps its legacy rewind behavior for named inputs.
 A Level 3 `ReusableStreamDecode` stream stays open at end of data and
-rewinds on `resetfile`. No physical file, printer or terminal is required.
+rewinds on `resetfile`. Both values of `AsyncRead` use eager buffering.
+`Intent` is a hint. Only the outer `CloseSource` controls whether closing
+the reusable stream also closes its original file. No physical file,
+printer or terminal is required.
 
 ## Bounded file input and image decoding
 

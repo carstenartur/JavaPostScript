@@ -232,18 +232,18 @@ public final class Interpreter {
         boolean readOnly;
         void writable() {if(readOnly) throw error("invalidaccess");}
     }
-    private final int limit;
-    private final int maxSourceChars,maxImageSamples,maxImagePixels;
+    final int limit;
+    final int maxSourceChars,maxImageSamples,maxImagePixels;
     final FontMetricsProvider fontMetrics;
-    private final DctDecoder dctDecoder;
+    final DctDecoder dctDecoder;
     private final CmykColorTransform cmykTransform;
-    private final VirtualFileSystem.Store fileSystem;
+    final VirtualFileSystem.Store fileSystem;
     public enum MaskSampling { HONOR_HINT, NEAREST }
     private final MaskSampling maskSampling;
     /** Controls only the fate of page marks after copypage (PLRM §8.2). */
     public enum CopyPageMode { RETAIN_LEVEL_1_2, ERASE_LEVEL_3 }
     private final CopyPageMode copyPageMode;
-    private final LanguageLevel languageLevel;
+    final LanguageLevel languageLevel;
     private final ClipPathResolver clipResolver;
     private final RasterDevice rasterDevice;
     /** Transform between retained page points and a top-down raster. The optional
@@ -456,7 +456,7 @@ public final class Interpreter {
                 }catch(QuitSignal quit){
                     // Finish any unshown page, as in renderPagesStreaming.
                 }
-                state.finishIo();
+                state.streams.finishIo();
                 state.graphics.finishPages();
                 return selected;
             }finally{
@@ -468,7 +468,7 @@ public final class Interpreter {
             var active=state;
             state=null;
             input=null;
-            if(active!=null)active.closeFilters();
+            if(active!=null)active.streams.closeFilters();
         }
     }
 
@@ -505,7 +505,7 @@ public final class Interpreter {
     private State evaluateStreaming(Lexer.Cursor cursor,java.util.function.Consumer<GraphicsModel.Page> sink) {
         var state=new State(sink);
         state.input=cursor;
-        try {try{executeCursor(state,cursor,0);}catch(QuitSignal ignored){/* isolated job ended */}state.finishIo();}finally{state.closeFilters();}
+        try {try{executeCursor(state,cursor,0);}catch(QuitSignal ignored){/* isolated job ended */}state.streams.finishIo();}finally{state.streams.closeFilters();}
         if(state.operatorPairs!=null){
             var ops=Opcode.values();
             for(int a=0;a<ops.length;a++)for(int b=0;b<ops.length;b++){
@@ -602,7 +602,7 @@ public final class Interpreter {
         if(state.graphics instanceof DrawingTrace.Recorder recorder)state.debug.recorder=recorder;
         try {
             try {executeCursor(state,cursor,0);} catch(QuitSignal ignored){/* normal completion */}
-            state.finishIo();
+            state.streams.finishIo();
             return state.frame(true,null);
         } catch(DebugPause pause) {
             return pause.frame;
@@ -613,7 +613,7 @@ public final class Interpreter {
             }
             return state.frame(false,failure.getMessage());
         } finally {
-            state.closeFilters();
+            state.streams.closeFilters();
         }
     }
 
@@ -648,7 +648,7 @@ public final class Interpreter {
         }
     }
 
-    private void executeCursor(State state,Lexer.Cursor cursor,int depth) {
+    void executeCursor(State state,Lexer.Cursor cursor,int depth) {
         // A nested file or executable string has its own source coordinate system.
         if(depth>0 && state.debug!=null && state.debug.recorder!=null){
             var recorder=state.debug.recorder;
@@ -699,7 +699,7 @@ public final class Interpreter {
         if(program.level!=languageLevel)throw error("compiled program has a different language profile");
         if(program.tokenCount>limit) throw error("token limit");
         var state = new State();
-        try {try{state.run(program.body,0,null);}catch(QuitSignal ignored){/* isolated job ended */}state.finishIo();}finally{state.closeFilters();}
+        try {try{state.run(program.body,0,null);}catch(QuitSignal ignored){/* isolated job ended */}state.streams.finishIo();}finally{state.streams.closeFilters();}
         return state;
     }
     static IllegalArgumentException error(String message) { return new IllegalArgumentException(message); }
@@ -747,6 +747,7 @@ public final class Interpreter {
     }
     final class State {
         final Dictionary errorDictionary=new Dictionary();
+        final StreamOperators streams=new StreamOperators(this,Interpreter.this);
         final ResourceManager resourceManager=new ResourceManager(this,limit,languageLevel,dctDecoder);
         final CMapOperators cmaps=new CMapOperators(this,limit,Math.min(maxSourceChars,limit),Math.min(maxImagePixels,maxImageSamples),languageLevel);
         final FontManager fontManager=new FontManager(this,languageLevel);
@@ -854,11 +855,6 @@ public final class Interpreter {
 
         Lexer.Cursor input;
         Lexer.Cursor encryptedInput;
-        final List<DecodeFilter> filters=new ArrayList<>();
-        final List<EncodeFilter> encoders=new ArrayList<>();
-        final Map<DecodeFilter,Lexer.Cursor> filterCursors=new IdentityHashMap<>();
-        final List<VirtualFile> virtualFiles=new ArrayList<>();
-        VirtualFile standardOutput;
         final Set<PsString> executableStrings=Collections.newSetFromMap(new IdentityHashMap<>());
         PsString stringAccess(PsString original,boolean executable){
             if(executableStrings.contains(original)==executable)return original;
@@ -867,7 +863,7 @@ public final class Interpreter {
         }
         // Scanner errors belong to the executable input. Commands completed
         // before the malformed token must survive recovery by stopped.
-        private void runSource(Lexer.Cursor cursor,int depth){
+        void runSource(Lexer.Cursor cursor,int depth){
             try{executeCursor(this,cursor,depth);}
             catch(IllegalArgumentException ex){
                 String name;
@@ -885,13 +881,13 @@ public final class Interpreter {
             if(source.length()>remaining)throw error("execution limit");
             remaining-=source.length();
             var previous=input;
-            Object enclosing=currentFile();
+            Object enclosing=streams.currentFile();
             var cursor=new Lexer.Cursor(source.toString(),limit,maxSourceChars);
-            fileOwners.put(cursor,enclosing);
+            streams.fileOwners.put(cursor,enclosing);
             input=cursor;
             if(languageLevel==LanguageLevel.LEVEL_1)input.literalsFrom(source);
             try{runSource(cursor,depth+1);}
-            finally{fileOwners.remove(cursor);resumeInput(previous);}
+            finally{streams.fileOwners.remove(cursor);streams.resumeInput(previous);}
         }
         final Dictionary binaryNames=new Dictionary();
         String userBinaryName(int index){
@@ -944,86 +940,6 @@ public final class Interpreter {
             byte[] bytes=BinaryObjectWriter.encode(value,tag,objectFormat,maxSourceChars,this::tick,this::readable,executableStrings);for(byte b:bytes){tick();file.write(b&255);}
         }
         final long started=System.nanoTime();
-        final Set<Lexer.Cursor> runInputs=Collections.newSetFromMap(new IdentityHashMap<>());
-        void closeFilters(){
-            for(var encoder:encoders)encoder.abort();
-            for(var filter:filters)filter.close();
-            for(var file:virtualFiles)file.abort();
-        }
-        private void chargeSnapshot(int bytes){
-            if(bytes>remaining)throw error("limitcheck: virtual file snapshot");
-            remaining-=bytes;
-        }
-        private void fileSlot(){
-            if(virtualFiles.size()>=128)virtualFiles.removeIf(f->!f.isOpen());
-            if(virtualFiles.size()>=128)throw error("limitcheck: open files");
-        }
-        private static boolean unnamedDevice(String name){
-            if(!name.startsWith("%"))return false;
-            int separator=name.indexOf('%',1);
-            return separator<0||separator==name.length()-1;
-        }
-        private VirtualFile jobFile(String name,String mode){
-            if(unnamedDevice(name)&&name.length()>1&&name.endsWith("%"))name=name.substring(0,name.length()-1);
-            switch(name){
-                case "%stdin","%lineedit","%statementedit" -> {
-                    if(!mode.equals("r"))throw error("invalidfileaccess");
-                }
-                case "%stdout","%stderr" -> {
-                    if(!mode.equals("w"))throw error("invalidfileaccess");
-                    if(name.equals("%stdout"))return stdout();
-                }
-                default -> { /* named files use the host policy */ }
-            }
-            return openFile(name,mode);
-        }
-        VirtualFile openFile(String name,String mode){
-            if(fileSystem==null||!ramMounted&&!name.startsWith("%"))throw error("invalidfileaccess");
-            fileSlot();
-            var file=new VirtualFile(fileSystem,name,mode,limit,maxSourceChars,
-                    languageLevel!=LanguageLevel.COMPATIBILITY,this::chargeSnapshot);
-            virtualFiles.add(file);
-            if(globalAllocation)globalObjects.add(file);else if(undoLog.active())lifetime.allocated(file);
-            return file;
-        }
-        boolean echo,executiveActive;
-        void executive(int depth){
-            if(executiveActive)throw error("invalidaccess: recursive executive");
-            var file=openFile("%stdin","r");
-            var previous=input;
-            executiveActive=true;
-            try{
-                var cursor=new Lexer.Cursor(()->{
-                    int b=file.read();
-                    if(b>=0&&echo){tick();stdout().write(b);}
-                    return b;
-                },limit,maxSourceChars);
-                input=cursor;
-                executeValue(lookup("prompt"),depth+1);
-                executeCursor(this,cursor,depth+1);
-            }finally{resumeInput(previous);executiveActive=false;file.close();}
-        }
-        void finishIo(){if(standardOutput!=null)standardOutput.close();}
-        VirtualFile stdout(){
-            if(standardOutput==null||!standardOutput.isOpen())standardOutput=openFile("%stdout","a");
-            return standardOutput;
-        }
-        int peekFile(Object value){
-            Object file=FileView.forReading(value);
-            if(file instanceof EncodeFilter)throw error("invalidaccess");
-            if(file instanceof VirtualFile v)return v.peek();
-            if(file instanceof DecodeFilter f){var cursor=filterCursors.get(f);return cursor==null?f.peekByte():cursor.peekByte();}
-            if(file instanceof Lexer.Cursor c)return closedInputs.contains(c)?-1:c.peekByte();
-            throw error("typecheck");
-        }
-        int availableFile(Object value){
-            Object file=FileView.forReading(value);
-            if(file instanceof EncodeFilter)throw error("invalidaccess");
-            if(file instanceof VirtualFile v)return v.available();
-            if(file instanceof DecodeFilter)return -1;
-            if(file instanceof Lexer.Cursor c)return closedInputs.contains(c)?-1:c.bytesAvailable();
-            throw error("typecheck");
-        }
         // A restore reverts references but does not restore bytes in surviving strings.
         void writeText(PsString target,int start,String text){
             if(start<0||start>target.length()-text.length())throw error("rangecheck");
@@ -1116,7 +1032,7 @@ public final class Interpreter {
             if(!literal){printText(value);return;}
             printText("(");for(int i=0;i<value.length();i++){tick();char c=value.charAt(i);if(c=='('||c==')'||c=='\\')printText("\\"+c);else if(c<32||c>126){int v=c&255;printText("\\"+(char)('0'+(v>>6))+(char)('0'+((v>>3)&7))+(char)('0'+(v&7)));}else printText(String.valueOf(c));}printText(")");
         }
-        void printText(String text){var file=stdout();for(int i=0;i<text.length();i++){tick();file.write(text.charAt(i)&255);}}
+        void printText(String text){var file=streams.stdout();for(int i=0;i<text.length();i++){tick();file.write(text.charAt(i)&255);}}
         List<?> userObjects(){
             var value=user.get("UserObjects");if(value==null)return List.of();
             if(!(value instanceof List<?> array))throw error("typecheck");readable(array);return array;
@@ -1140,501 +1056,10 @@ public final class Interpreter {
             if(frames.size()!=1)throw error("syntaxerror");
             return null;
         }
-        private final Map<Lexer.Cursor,Object> fileOwners=new IdentityHashMap<>();
-        private final Set<Lexer.Cursor> closedInputs=Collections.newSetFromMap(new IdentityHashMap<>());
-        private Lexer.Cursor invalidInput;
-        boolean isFile(Object file){
-            return file instanceof FileView||file instanceof OutputFile||file instanceof DecodeFilter||file instanceof Lexer.Cursor;
-        }
-        private Object currentFile(){
-            if(input!=null)return fileOwners.getOrDefault(input,input);
-            if(invalidInput==null){
-                invalidInput=new Lexer.Cursor("",limit,maxSourceChars);
-                closedInputs.add(invalidInput);
-            }
-            return invalidInput;
-        }
-        private void resumeInput(Lexer.Cursor previous){
-            input=previous!=null&&closedInputs.contains(previous)?null:previous;
-        }
-        private Object fileView(Object value,FileView.Access access,boolean executable){
-            if(access.ordinal()<FileView.accessOf(value).ordinal())throw error("invalidaccess");
-            Object source=FileView.stream(value);
-            // PLRM §3.8.2. An output-only stream cannot supply program bytes either.
-            if((access==FileView.Access.READ_ONLY||access==FileView.Access.EXECUTE_ONLY)
-                    &&!FileView.readable(source))throw error("invalidaccess");
-            if(access==FileView.Access.NORMAL&&!executable)return source;
-            return lifetime.view(new FileView(source,access,executable),source);
-        }
-        private void executeFile(FileView reference,int depth){
-            if(depth>=maxExecStack)throw error("execution nesting limit");
-            Object source=reference.source();
-            if(reference.access()==FileView.Access.NONE)throw error("invalidaccess");
-            Lexer.Cursor cursor;
-            if(source instanceof VirtualFile v){
-                if(!v.isOpen())return;
-                cursor=v.cursor();
-            }else if(source instanceof DecodeFilter f){
-                cursor=filterCursors.computeIfAbsent(f,k->new Lexer.Cursor(k::readByte,limit,maxSourceChars));
-            }else if(source instanceof Lexer.Cursor c&&closedInputs.contains(c))return;
-            else throw error("invalidaccess");
-            var previous=input;
-            if(previous==cursor||runInputs.contains(cursor))throw error("invalidaccess");
-            runInputs.add(cursor);
-            fileOwners.put(cursor,fileView(reference,reference.access(),false));
-            input=cursor;
-            try{
-                runSource(cursor,depth+1);
-                if(source instanceof VirtualFile v&&cursor.peekByte()<0)v.endOfInput();
-            }finally{
-                fileOwners.remove(cursor);
-                runInputs.remove(cursor);
-                closedInputs.remove(cursor);
-                resumeInput(previous);
-                if(source instanceof DecodeFilter f&&!f.isOpen())filterCursors.remove(f);
-            }
-        }
-        int readFile(Object value){
-            Object file=FileView.forReading(value);
-            if(file instanceof VirtualFile virtual)return virtual.read();
-            if(file instanceof DecodeFilter filter){
-                var cursor=filterCursors.isEmpty()?null:filterCursors.get(filter);
-                return cursor==null?filter.readByte():cursor.readByte();
-            }
-            if(file instanceof Lexer.Cursor cursor)return closedInputs.contains(cursor)?-1:cursor.readByte();
-            throw error("typecheck");
-        }
-        private Object filterCallback(Procedure callback){
-            if(noAccessObjects.contains(callback))throw error("invalidaccess");
-            runProcedure(callback,executionFrames.size()+1);
-            Object result=pop();
-            if(!(result instanceof PsString||result instanceof String))throw error("typecheck");
-            return result;
-        }
-        // Pull a new readable buffer only when the previous one is exhausted.
-        // An empty buffer is permanent EOF, even if another read is attempted.
-        private final class ProcedureSource implements java.util.function.IntSupplier {
-            private final Procedure callback;
-            private java.util.function.IntSupplier bytes;
-            private boolean active,ended;
-            ProcedureSource(Procedure callback){
-                if(noAccessObjects.contains(callback))throw error("invalidaccess");
-                this.callback=callback;
-            }
-            @Override public int getAsInt(){
-                if(active)throw error("invalidaccess");
-                if(ended)return -1;
-                if(bytes!=null){
-                    int value=bytes.getAsInt();
-                    if(value>=0)return value;
-                }
-                active=true;
-                try{
-                    bytes=filterSource(filterCallback(callback));
-                    int value=bytes.getAsInt();
-                    ended=value<0;
-                    return value;
-                }finally{active=false;}
-            }
-        }
-        java.util.function.IntSupplier filterSource(Object source){
-            if(source instanceof Procedure proc)return new ProcedureSource(proc);
-            readable(source);
-            if(isFile(source))FileView.forReading(source);
-            if(source instanceof DecodeFilter upstream)return ()->{
-                var cursor=filterCursors.isEmpty()?null:filterCursors.get(upstream);
-                return cursor==null?upstream.readByte():cursor.readByte();
-            };
-            if(isFile(source))return ()->readFile(source);
-            if(source instanceof String||source instanceof PsString){
-                int[] offset={0};
-                if(source instanceof String str)return ()->offset[0]<str.length()?str.charAt(offset[0]++)&255:-1;
-                PsString str=(PsString)source;return ()->offset[0]<str.length()?str.get(offset[0]++):-1;
-            }
-            throw error("typecheck");
-        }
-        // PLRM §8.2, filter. Use the VM of the retained operands even if the
-        // caller changed allocation mode between creating them and the filter.
-        private void trackFilter(Object file,Object endpoint,Object retained){
-            if(globalObject(endpoint)&&(retained==null||globalObject(retained)))globalObjects.add(file);
-            else if(undoLog.active())lifetime.allocated(file);
-        }
-        void registerFilter(DecodeFilter filter,Object source,boolean closeSource,Object retained){
-            filters.add(filter);
-            trackFilter(filter,source,retained);
-            if(closeSource){
-                source=FileView.stream(source);
-                if(source instanceof VirtualFile file){
-                    if(!file.isInput())throw error("invalidaccess");
-                    filter.closeSourceWithFilter(file::close);
-                }else if(source instanceof DecodeFilter upstream){
-                    filter.closeSourceWithFilter(()->{filterCursors.remove(upstream);upstream.close();});
-                }else if(source instanceof Lexer.Cursor)throw error("invalidaccess: currentfile");
-            }
-            push(filter);
-        }
-        private int openFilters(int requested){
-            // Image producers often open a fresh filter chain for each scanline.
-            // Keep the simultaneous limit while reclaiming exhausted decoders.
-            if(filters.size()+encoders.size()+requested>128){
-                filters.removeIf(filter->!filter.isOpen());
-                encoders.removeIf(filter->!filter.isOpen());
-            }
-            return filters.size()+encoders.size();
-        }
-        private FaxCodec.Options faxOptions(Dictionary params,boolean decode){
-            if(params==null)params=new Dictionary();
-            int width=parameterInt(params.getOrDefault("Columns",1728d),1,65535);
-            int maxPixels=Math.min(maxImagePixels,maxImageSamples);
-            if(width>maxPixels)throw error("limitcheck: fax width");
-            // Uncompressed grants permission to use an optional coding mode.
-            bool(params.getOrDefault("Uncompressed",false));
-            return new FaxCodec.Options(width,integer(params.getOrDefault("K",0d)),
-                    bool(params.getOrDefault("BlackIs1",false)),bool(params.getOrDefault("EndOfLine",false)),
-                    bool(params.getOrDefault("EncodedByteAlign",false)),bool(params.getOrDefault("EndOfBlock",true)),
-                    decode?parameterInt(params.getOrDefault("Rows",0d),0,Integer.MAX_VALUE):0,
-                    decode?parameterInt(params.getOrDefault("DamagedRowsBeforeError",0d),0,Integer.MAX_VALUE):0,
-                    maxPixels/width);
-        }
-        private void chargeFaxRow(int width){
-            if(remaining<width)throw error("limitcheck: fax");
-            remaining-=width;
-        }
-        private EncodeFilter.Factory faxEncoder(Dictionary params){
-            var options=faxOptions(params,false);
-            return output->new FaxCodec.Writer(options,output,this::chargeFaxRow);
-        }
-        private void faxFilter(Dictionary params,Object source,boolean closeSource){
-            if(!(dctDecoder instanceof FaxDecoder fax))throw error("unsupported: fax decoder required");
-            if(openFilters(1)>=128)throw error("limitcheck: open filters");
-            var options=faxOptions(params,true);
-            int width=options.width(),rows=options.rows();
-            var input=filterSource(source);
-            // Preserve the host strip provider for the established, bounded Group 4 form.
-            if(options.k()>=0||rows==0||rows>65535||
-                    !(source instanceof DecodeFilter||source instanceof PsString||source instanceof String)||
-                    !Set.of("Columns","Rows","K","BlackIs1","CloseSource").containsAll(params.keySet())){
-                var bytes=new FaxCodec.Reader(options,()->{tick();return input.getAsInt();},this::chargeFaxRow,maxSourceChars);
-                registerFilter(new DecodeFilter(bytes,this::tick,0,""),source,closeSource,null);
-                return;
-            }
-            long pixels=(long)width*rows;
-            if(pixels>maxImagePixels||pixels>maxImageSamples||pixels>remaining)throw error("limitcheck: fax");
-            remaining-=(int)pixels;
-            boolean black=options.blackIsOne();
-            // Input starts after the image operator, potentially several tokens later.
-            int expected=((width+7)/8)*rows;
-            var bytes=new java.util.function.IntSupplier(){
-                private java.io.ByteArrayInputStream buffer;
-                @Override public int getAsInt(){
-                    if(buffer==null){
-                        var compressed=new java.io.ByteArrayOutputStream();
-                        for(int b;(b=input.getAsInt())>=0;){
-                            tick();
-                            if(compressed.size()>=maxSourceChars)throw error("limitcheck: fax input");
-                            compressed.write(b);
-                        }
-                        var packed=fax.group4(compressed.toByteArray(),width,rows,black);
-                        if(packed.length!=expected)throw error("ioerror: fax length");
-                        buffer=new java.io.ByteArrayInputStream(packed);
-                    }
-                    return buffer.read();
-                }
-            };
-            registerFilter(new DecodeFilter(bytes,this::tick,expected,""),source,closeSource,null);
-        }
-        private OutputFile outputFile(Object item){
-            if(!isFile(item))throw error("typecheck");
-            if(!FileView.writable(item)||!(FileView.stream(item) instanceof OutputFile out)||!out.isOpen())
-                throw error("invalidaccess");
-            return out;
-        }
-        // PLRM §3.13.1. A procedure supplies the first and all subsequent output
-        // buffers. Its final return value must be a string but need not be writable.
-        private final class BufferTarget implements OutputFile {
-            private final Procedure callback;
-            private PsString buffer;
-            private int used;
-            BufferTarget(Object target){
-                if(target instanceof PsString str){
-                    writable(str);
-                    buffer=str;
-                    callback=null;
-                }else if(target instanceof Procedure proc){
-                    if(noAccessObjects.contains(proc))throw error("invalidaccess");
-                    callback=proc;
-                }else throw error("typecheck");
-            }
-            @Override public boolean isOpen(){return true;}
-            private void deliver(boolean more){
-                push(buffer==null?allocated(new PsString(0)):prefix(buffer,used));
-                push(more);
-                Object result=filterCallback(callback);
-                if(more){
-                    if(!(result instanceof PsString next))throw error("invalidaccess");
-                    writable(next);
-                    if(next.length()==0)throw error("ioerror: empty filter buffer");
-                    buffer=next;
-                    used=0;
-                }
-            }
-            @Override public void prepareWrite(){if(buffer==null&&!reclaimingFilter)deliver(true);}
-            @Override public void write(int value){
-                if(callback!=null&&reclaimingFilter)return;
-                prepareWrite();
-                if(used==buffer.length()){
-                    if(callback==null)throw error("ioerror: full filter target");
-                    deliver(true);
-                }
-                writable(buffer);
-                clearNativeFonts();
-                buffer.set(used++,value);
-            }
-            @Override public void flush(){if(callback!=null&&used>0)deliver(true);}
-            @Override public void close(){if(callback!=null&&!reclaimingFilter)deliver(false);}
-        }
-        private double[] dctValues(Object sequence,int min,int max,boolean integers){
-            readable(sequence);
-            int length;
-            if(sequence instanceof List<?> list)length=list.size();
-            else if(sequence instanceof PsString bytes)length=bytes.length();
-            else if(sequence instanceof String text)length=text.length();
-            else throw error("typecheck");
-            if(length<min||length>max)throw error("rangecheck: DCT table length");
-            double[] values=new double[length];
-            for(int i=0;i<length;i++){
-                tick();
-                if(sequence instanceof List<?> list)
-                    values[i]=integers?integer(list.get(i)):number(list.get(i));
-                else if(sequence instanceof PsString bytes)values[i]=bytes.get(i);
-                else values[i]=((String)sequence).charAt(i);
-            }
-            return values;
-        }
-        private int[] dctSampling(Dictionary params,String key,int colors){
-            int[] factors=new int[colors];
-            if(!params.containsKey(key)){
-                Arrays.fill(factors,1);
-                return factors;
-            }
-            double[] values=dctValues(params.get(key),colors,colors,true);
-            for(int i=0;i<colors;i++){
-                if(values[i]<1||values[i]>4)throw error("rangecheck: "+key);
-                factors[i]=(int)values[i];
-            }
-            return factors;
-        }
-        private int[][] dctQuantization(Dictionary params,int colors){
-            double factor=number(params.getOrDefault("QFactor",1d));
-            if(factor<0||factor>1_000_000)throw error("rangecheck: QFactor");
-            if(!params.containsKey("QuantTables")){
-                var table=new int[64];
-                Arrays.fill(table,Math.clamp(Math.round(8*factor),1,255));
-                return new int[][]{table};
-            }
-            if(!(params.get("QuantTables") instanceof List<?> tables))throw error("typecheck");
-            readable(tables);
-            if(tables.size()!=colors)throw error("rangecheck: QuantTables");
-            int[][] result=new int[colors][64];
-            for(int c=0;c<colors;c++){
-                double[] values=dctValues(tables.get(c),64,64,false);
-                for(int i=0;i<64;i++)result[c][i]=Math.clamp(Math.round(values[i]*factor),1,255);
-            }
-            return result;
-        }
-        private int[][] dctHuffman(Dictionary params,int colors){
-            if(!params.containsKey("HuffTables"))return new int[0][];
-            if(!(params.get("HuffTables") instanceof List<?> tables))throw error("typecheck");
-            readable(tables);
-            if(tables.size()<colors*2)throw error("rangecheck: HuffTables");
-            int[][] result=new int[2*colors][];
-            for(int c=0;c<result.length;c++){
-                double[] values=dctValues(tables.get(c),17,272,false);
-                result[c]=new int[values.length];
-                for(int i=0;i<values.length;i++){
-                    if(!PsNumbers.integral(values[i])||values[i]<0||values[i]>255)
-                        throw error("rangecheck: HuffTables");
-                    result[c][i]=(int)values[i];
-                }
-            }
-            return result;
-        }
-        private EncodeFilter.Factory dctEncoder(Dictionary params){
-            if(params==null)throw error("typecheck: DCTEncode dictionary");
-            int width=parameterInt(params.get("Columns"),1,65535);
-            int height=parameterInt(params.get("Rows"),1,65535);
-            int colors=parameterInt(params.get("Colors"),1,4);
-            int transform=parameterInt(params.getOrDefault("ColorTransform",colors==3?1d:0d),0,1);
-            long pixels=(long)width*height;
-            if(pixels>maxImagePixels||pixels*colors>maxImageSamples)throw error("limitcheck: DCT image");
-            int[] h=dctSampling(params,"HSamples",colors),v=dctSampling(params,"VSamples",colors);
-            int units=0;
-            for(int c=0;c<colors;c++)units+=h[c]*v[c];
-            if(units>10)throw error("rangecheck: DCT sampling");
-            if(colors==1)h[0]=v[0]=1;
-            var quant=dctQuantization(params,colors);
-            var codes=dctHuffman(params,colors);
-            int band=DctEncoder.bandSize(width,height,v);
-            if(band>remaining)throw error("limitcheck: DCT band");
-            remaining-=band;
-            return output->new DctEncoder(output,this::tick,width,height,transform,h,v,quant,codes);
-        }
-        private void checkPredictor(int predictor,int bits){
-            if(languageLevel==LanguageLevel.LEVEL_2&&predictor>=10)
-                throw error("rangecheck: PNG prediction requires Level 3");
-            if(languageLevel!=LanguageLevel.COMPATIBILITY&&predictor>1&&bits>8)
-                throw error("rangecheck: predictor component size");
-        }
-        private EncodeFilter.Factory compressionEncoder(String name,Dictionary parameters){
-            Dictionary params=parameters==null?new Dictionary():parameters;
-            boolean lzw=name.equals("LZWEncode");
-            if(lzw&&(integer(params.getOrDefault("UnitLength",8d))!=8||bool(params.getOrDefault("LowBitFirst",false))))
-                throw error("rangecheck: LZWEncode requires eight-bit units and high bits first");
-            int early=lzw?parameterInt(params.getOrDefault("EarlyChange",1d),0,1):1;
-            int effort=lzw?-1:parameterInt(params.getOrDefault("Effort",-1d),-1,9);
-            int predictor=integer(params.getOrDefault("Predictor",1d));
-            int colors=integer(params.getOrDefault("Colors",1d));
-            int bits=parameterInt(params.getOrDefault("BitsPerComponent",8d),1,8);
-            int columns=integer(params.getOrDefault("Columns",1d));
-            checkPredictor(predictor,bits);
-            var options=new DecodeFilter.Options(early,predictor,colors,bits,columns,-1);
-            if(predictor!=1){
-                long samples=(long)colors*columns;
-                if(samples>maxImageSamples||samples*bits>Integer.MAX_VALUE)throw error("limitcheck: predictor row");
-                long storage=((samples*bits+7)/8)*(predictor==2?1:2);
-                if(storage>remaining)throw error("limitcheck: predictor buffers");
-                remaining-=(int)storage;
-            }
-            return output->CompressionEncoder.create(output,this::tick,lzw,effort,options);
-        }
-        private void encodingFilter(String name,Object operand){
-            if(openFilters(1)>=128)throw error("limitcheck: open filters");
-            int recordSize=0;
-            if(name.equals("RunLengthEncode")){
-                recordSize=parameterInt(operand,0,Integer.MAX_VALUE);
-                operand=pop();
-            }
-            boolean closeTarget=false;
-            Dictionary parameters=null;
-            if(operand instanceof Dictionary params){
-                parameters=params;
-                readable(params);
-                closeTarget=bool(params.getOrDefault("CloseTarget",false));
-                operand=pop();
-            }
-            OutputFile target;
-            if(isFile(operand))target=outputFile(operand);
-            else{
-                target=new BufferTarget(operand);
-                closeTarget=true;
-            }
-            EncodeFilter.Factory factory=switch(name){
-                case "LZWEncode","FlateEncode" -> compressionEncoder(name,parameters);
-                case "CCITTFaxEncode" -> faxEncoder(parameters);
-                case "DCTEncode" -> dctEncoder(parameters);
-                default -> null;
-            };
-            var filter=new EncodeFilter(name,recordSize,target,closeTarget,this::tick,factory);
-            encoders.add(filter);
-            trackFilter(filter,operand,name.equals("DCTEncode")?parameters:null);
-            push(filter);
-        }
-        void filter(){
-            if(!(pop() instanceof Name name))throw error("typecheck");
-            Object source=pop();
-            if(!languageLevel.resource("Filter",name.text()))throw error("undefined");
-            if(EncodeFilter.supports(name.text())){encodingFilter(name.text(),source);return;}
-            boolean closeSource=false;
-            if(source instanceof Dictionary parameters){
-                readable(parameters);
-                closeSource=bool(parameters.getOrDefault("CloseSource",false));
-            }
-            if(name.text().equals("CCITTFaxDecode")){
-                if(source instanceof Dictionary params)faxFilter(params,pop(),closeSource);
-                else faxFilter(new Dictionary(),source,false);
-                return;
-            }
-            if(name.text().equals("SubFileDecode")){
-                int count;Object markerObject;
-                if(source instanceof Dictionary params){
-                    readable(params);count=parameterInt(params.getOrDefault("EODCount",0d),0,limit);
-                    markerObject=params.get("EODString");source=pop();
-                }else{markerObject=source;count=parameterInt(pop(),0,limit);source=pop();}
-                String marker=markerObject==null?"":textOperand(markerObject);
-                if(marker.length()>Math.min(65535,limit)||openFilters(1)>=128)throw error("limitcheck: SubFileDecode");
-                var f=new DecodeFilter(filterSource(source),this::tick,count,marker);registerFilter(f,source,closeSource,markerObject);return;
-            }
-            if(name.text().equals("ReusableStreamDecode")){
-                if(source instanceof Dictionary params){
-                    readable(params);
-                    for(Object k:params.keySet())if(!k.equals("Filter")&&!k.equals("DecodeParms"))
-                        throw error("rangecheck: unsupported reusable stream parameter");
-                    source=pop();
-                    Object spec=params.get("Filter"),options=params.get("DecodeParms");
-                    List<?> chain=spec==null?List.of():spec instanceof List<?> list?list:List.of(spec);
-                    readable(chain);
-                    List<?> args=options instanceof List<?> list?list:options==null?null:List.of(options);
-                    if(args!=null){readable(args);if(args.size()!=chain.size())throw error("rangecheck");}
-                    if(chain.size()>128-openFilters(chain.size()))throw error("limitcheck");
-                    for(int j=0;j<chain.size();j++){
-                        tick();
-                        if(!(chain.get(j) instanceof Name stage)||stage.text().equals("ReusableStreamDecode")||EncodeFilter.supports(stage.text()))
-                            throw error("rangecheck: invalid reusable filter");
-                        Object arg=args==null?null:args.get(j);
-                        if(arg instanceof NullValue)arg=null;
-                        if(arg!=null&&!(arg instanceof Dictionary))throw error("typecheck");
-                        if(stage.text().equals("SubFileDecode")&&arg==null)arg=new Dictionary();
-                        if(source instanceof Dictionary)throw error("typecheck");
-                        push(source);if(arg!=null)push(arg);push(stage);filter();source=pop();
-                    }
-                }
-                fileSlot();
-                var stream=filterSource(source);var buffer=new java.io.ByteArrayOutputStream();
-                for(int b;(b=stream.getAsInt())>=0;){tick();if(buffer.size()>=maxSourceChars)throw error("limitcheck: reusable stream");buffer.write(b);}
-                var policy=new VirtualFileSystem(Map.of("buffer",buffer.toByteArray()),Set.of(),maxSourceChars);
-                var file=new VirtualFile(policy.store(),"buffer","r",limit,maxSourceChars,false,this::chargeSnapshot);
-                virtualFiles.add(file);
-                trackFilter(file,source,null);
-                push(file);return;
-            }
-            int earlyChange=1,predictor=1,colors=1,bits=8,columns=1,transform=-1,unitLength=8;
-            boolean lowBitFirst=false;
-            Object retained=null;
-            if(source instanceof Dictionary params){
-                if(name.text().equals("DCTDecode"))retained=params;
-                readable(params);boolean compression=name.text().equals("LZWDecode")||name.text().equals("FlateDecode");
-                for(var entry:params.entrySet()){
-                    tick();String key=encodedName(entry.getKey());
-                    if(key.equals("CloseSource"))continue;
-                    if(name.text().equals("LZWDecode")){
-                        if(key.equals("UnitLength")){unitLength=integer(entry.getValue());continue;}
-                        if(key.equals("LowBitFirst")){lowBitFirst=bool(entry.getValue());continue;}
-                    }
-                    int value=integer(entry.getValue());
-                    switch(key){
-                        case "EarlyChange" -> {if(!name.text().equals("LZWDecode"))throw error("unsupported filter parameter: "+key);earlyChange=value;}
-                        case "Predictor" -> {if(!compression)throw error("unsupported filter parameter: "+key);predictor=value;}
-                        case "Colors" -> {if(!compression)throw error("unsupported filter parameter: "+key);colors=value;}
-                        case "BitsPerComponent" -> {if(!compression)throw error("unsupported filter parameter: "+key);bits=value;}
-                        case "Columns" -> {if(!compression)throw error("unsupported filter parameter: "+key);columns=value;}
-                        case "ColorTransform" -> {if(!name.text().equals("DCTDecode"))throw error("unsupported filter parameter: "+key);transform=value;if(value<0)throw error("rangecheck");}
-                        default -> throw error("unsupported filter parameter: "+key);
-                    }
-                }
-                source=pop();
-            }
-            if(openFilters(1)>=128)throw error("limitcheck");
-            checkPredictor(predictor,bits);
-            if(languageLevel==LanguageLevel.LEVEL_2&&(unitLength!=8||lowBitFirst))
-                throw error("rangecheck: Level 2 LZW packing");
-            var options=new DecodeFilter.Options(earlyChange,predictor,colors,bits,columns,transform,unitLength,lowBitFirst);
-            var filter=new DecodeFilter(name.text(),filterSource(source),this::tick,options,dctDecoder,maxSourceChars,maxImageSamples,maxImagePixels);
-            registerFilter(filter,source,closeSource,retained);
-        }
         // PLRM §8.2, exit. A loop outside run or stopped cannot be a
         // destination. Inner loops still consume their own exits.
         private int loopDepth,exitBoundaries;
-        private void exitBoundary(Runnable action){
+        void exitBoundary(Runnable action){
             int outer=loopDepth;
             loopDepth=0;
             exitBoundaries++;
@@ -1659,6 +1084,11 @@ public final class Interpreter {
             commands.clear();
             dictionary.commands=commands;
             dictionaries.add(ref);
+        }
+        void restoreDictionaries(List<Object> saved){
+            commands.clear();
+            dictionaries.clear();
+            dictionaries.addAll(saved);
         }
         void leave(){
             commands.clear();
@@ -1907,7 +1337,7 @@ public final class Interpreter {
                     case null,default->new Name("unknown");
                 };
                 if(objectFormat!=0&&Boolean.TRUE.equals(errorDictionary.get("binary")))
-                    outputObject(stdout(),List.of(new Name("Error"),name,command,false),250);
+                    outputObject(streams.stdout(),List.of(new Name("Error"),name,command,false),250);
                 else{
                     printText("Error /");
                     printText(valueText(name));
@@ -1932,7 +1362,7 @@ public final class Interpreter {
                 else command((Command)value,depth+1);
             }
             else if(value instanceof Procedure p)runProcedure(p,depth+1);
-            else if(value instanceof FileView f&&f.executable())executeFile(f,depth);
+            else if(value instanceof FileView f&&f.executable())streams.executeFile(f,depth);
             else if(value instanceof PsString str&&executableStrings.contains(str))runString(str,depth);
             else push(value);
         }
@@ -2042,23 +1472,9 @@ public final class Interpreter {
         }
         final IdentityHashMap<Procedure,Procedure> runtimeProcedures=new IdentityHashMap<>();
         final IdentityHashMap<Procedure,Procedure> localTemplates=new IdentityHashMap<>();
-        private boolean reclaimingFilter;
         void discardObject(Object value){
             if(value instanceof Dictionary font&&font.definedBitmapFont)cmaps.bitmapCache.discard(font);
-            if(value instanceof VirtualFile reusable)reusable.close();
-            if(value instanceof DecodeFilter decoder){
-                filterCursors.remove(decoder);
-                decoder.close();
-            }
-            if(value instanceof EncodeFilter encoder){
-                reclaimingFilter=true;
-                try{encoder.close();}
-                catch(IllegalArgumentException ex){
-                    // PLRM §3.13.2 ignores target errors during implicit reclamation.
-                    String message=ex.getMessage();
-                    if(message==null||!message.startsWith("ioerror")&&!message.startsWith("invalidaccess"))throw ex;
-                }finally{reclaimingFilter=false;}
-            }
+            streams.discard(value);
             if(value instanceof Procedure procedure){
                 runtimeProcedures.remove(procedure);
                 var template=localTemplates.remove(procedure);
@@ -2245,7 +1661,7 @@ public final class Interpreter {
         }
         private boolean canStoreGlobally(Object value){
             value=ExecutionOverride.data(value);
-            return !(composite(value)||isFile(value))||globalObject(value);
+            return !(composite(value)||streams.isFile(value))||globalObject(value);
         }
         void checkGlobalReference(Object target,Object value){
             if(globalObject(target)&&!canStoreGlobally(value))throw error("invalidaccess");
@@ -2367,11 +1783,7 @@ public final class Interpreter {
             lifetime.validate(save.epoch(),dictionaries,this::tick);
             // A callback can invoke restore after read/write has popped its file.
             // Treat in-flight stages as roots before consuming the undo checkpoint.
-            lifetime.validate(save.epoch(),fileOwners.values(),this::tick);
-            for(var decoder:filters)
-                if(decoder.isActive()&&lifetime.newerThan(save.epoch(),decoder))throw error("invalidrestore");
-            for(var encoder:encoders)
-                if(encoder.isActive()&&lifetime.newerThan(save.epoch(),encoder))throw error("invalidrestore");
+            streams.validateRestore(save.epoch());
             return index;
         }
         private void restoreVm(Object value,int depth) {
@@ -2397,7 +1809,7 @@ public final class Interpreter {
             vmSaves.subList(index,vmSaves.size()).clear();
             if(switching)reactivatePage(depth);
         }
-        private final VmObjectLifetime lifetime=new VmObjectLifetime();
+        final VmObjectLifetime lifetime=new VmObjectLifetime();
         private void reserveVm(long units,boolean shared){
             if(units>hardVm-allocatedUnits-globalUnits||units>(shared?maxGlobalVm-globalUnits:maxLocalVm-allocatedUnits))
                 throw error("limitcheck: logical VM budget");
@@ -2772,19 +2184,6 @@ public final class Interpreter {
                 paintPattern(target,GraphicsModel.Paint.FILL,depth);
             }else graphics.image(RasterImage.takeOwnership(width,height,format,samples,placement,maxImagePixels).withInterpolation(interpolate));
         }
-        private int readDecoded(DecodeFilter filter,byte[] target,int start,int length){
-            int i=0;
-            while(i<length){
-                // Each additional buffered byte costs a consumer and a decoder step.
-                int n=filter.copyBuffered(target,start+i,Math.min(length-i,remaining/2));
-                if(n>0){remaining-=2*n;i+=n;continue;}
-                tick();
-                int value=filter.readByte();
-                if(value<0)break;
-                target[start+i++]=(byte)value;
-            }
-            return i;
-        }
         final class ImageInput {
             private final Object source;
             private final int depth;
@@ -2809,13 +2208,13 @@ public final class Interpreter {
                 }
             }
             int next(){
-                if(isFile(source)){tick();int value=readFile(source);if(value<0)throw error("rangecheck");return value;}
+                if(streams.isFile(source)){tick();int value=streams.readFile(source);if(value<0)throw error("rangecheck");return value;}
                 ensureChunk();tick();return chunk instanceof PsString s?s.get(offset++):((String)chunk).charAt(offset++)&255;
             }
             // Keep component procedures in row order. Consume only the
             // available chunk and charge the same two ticks per sample.
             void copyPlane(byte[] target,int at,int count,int stride){
-                if(isFile(source)){
+                if(streams.isFile(source)){
                     for(int i=0;i<count;i++,at+=stride){tick();target[at]=(byte)next();}
                     return;
                 }
@@ -2841,11 +2240,11 @@ public final class Interpreter {
                 }
             }
             void copy8(byte[] target){
-                if(source instanceof DecodeFilter filter&&!filterCursors.containsKey(filter)){
-                    if(readDecoded(filter,target,0,target.length)!=target.length)throw error("rangecheck");
+                if(source instanceof DecodeFilter filter&&!streams.buffered(filter)){
+                    if(streams.readDecoded(filter,target,0,target.length)!=target.length)throw error("rangecheck");
                     return;
                 }
-                if(isFile(source)){for(int i=0;i<target.length;i++)target[i]=(byte)next();return;}
+                if(streams.isFile(source)){for(int i=0;i<target.length;i++)target[i]=(byte)next();return;}
                 copyChunks(target,0,target.length,1);
             }
         }
@@ -3273,9 +2672,9 @@ public final class Interpreter {
         }
         private byte[] meshData(Object source,String kind,String sourceLabel){
             int maximum=Math.min(maxImageSamples,limit);
-            if(isFile(source)){
+            if(streams.isFile(source)){
                 var data=new java.io.ByteArrayOutputStream();
-                for(int b;(b=readFile(source))>=0;){
+                for(int b;(b=streams.readFile(source))>=0;){
                     tick();
                     if(data.size()>=maximum)throw error("limitcheck: "+kind+" data");
                     data.write(b);
@@ -3435,7 +2834,7 @@ public final class Interpreter {
                 double[] decode=d.containsKey("Decode")?numberArray(d.get("Decode"),components*2):range;
                 long length=((long)n*m*components*bits+7)/8;
                 if(length>maxImageSamples||length>limit)throw error("limitcheck: function samples");
-                Object source=d.get("DataSource");if(!(source instanceof String||source instanceof PsString||isFile(source)))throw error("typecheck: function data source");
+                Object source=d.get("DataSource");if(!(source instanceof String||source instanceof PsString||streams.isFile(source)))throw error("typecheck: function data source");
                 byte[] data=new byte[(int)length];new ImageInput(source,depth).copy8(data);
                 return inputs==1?new ContinuousShading.Sampled(boxed(domain),boxed(range),n,bits,boxed(encode),boxed(decode),data):new ContinuousShading.SampledGrid(boxed(domain),boxed(range),n,m,bits,boxed(encode),boxed(decode),data);
             }
@@ -3979,7 +3378,7 @@ public final class Interpreter {
                         BYTESAVAILABLE, STATUS, FILEPOSITION, SETFILEPOSITION, RESETFILE, TOKEN, READLINE,
                         WRITE, WRITESTRING, PRINT, CURRENTOBJECTFORMAT, SETOBJECTFORMAT, PRINTOBJECT,
                         WRITEOBJECT, WRITEHEXSTRING, STACK, PSTACK, PRINT_VALUE, PRINT_LITERAL, DELETEFILE,
-                        RENAMEFILE, FILENAMEFORALL, FLUSHFILE, FLUSH -> streamOperator(opcode,depth);
+                        RENAMEFILE, FILENAMEFORALL, FLUSHFILE, FLUSH -> streams.execute(opcode,depth);
                 case SYSTEMDICT, STATUSDICT, ISOLATIN1ENCODING, GLOBALDICT, USERDICT, KNOWN, WHERE, UNDEF,
                         STORE, LOAD, DICT_OPEN, DICT_CLOSE, ARRAY_CLOSE -> lookupOperator(opcode);
                 case STRING, ARRAY, ALOAD, ASTORE, LENGTH, MAXLENGTH, SEARCH, ANCHORSEARCH, GETINTERVAL,
@@ -4263,7 +3662,7 @@ public final class Interpreter {
                     Object b=pop(),a=pop();
                     boolean equal;
                     var left=arrayCells(a);var right=arrayCells(b);
-                    if(isFile(a)||isFile(b))equal=FileView.stream(a)==FileView.stream(b);
+                    if(streams.isFile(a)||streams.isFile(b))equal=FileView.stream(a)==FileView.stream(b);
                     else if(left!=null&&right!=null)equal=left.sameInterval(right);
                     else if(a instanceof Dictionary||a instanceof List<?>||a instanceof Procedure||
                        b instanceof Dictionary||b instanceof List<?>||b instanceof Procedure) equal=a==b;
@@ -4374,10 +3773,10 @@ public final class Interpreter {
                 case LANGUAGELEVEL -> push((double)languageLevel.number());
                 case REALTIME,USERTIME -> push((double)java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime()-started));
                 case STARTJOB -> {Object password=pop();if(!(password instanceof String||password instanceof PsString||password instanceof Double))throw error("typecheck");bool(pop());push(false);}
-                case ECHO -> echo=bool(pop());
+                case ECHO -> streams.echo=bool(pop());
                 case PROMPT -> printText(stack.size()==0?"PS>":"PS<"+stack.size()+">");
                 case START -> {if(depth>=maxExecStack)throw error("execution nesting limit");executeValue(lookup("executive"),depth+1);}
-                case EXECUTIVE -> executive(depth);
+                case EXECUTIVE -> streams.executive(depth);
                 case QUIT -> throw new QuitSignal();
                 case UCACHESTATUS -> {push(Mark.ARRAY);for(double v:new double[]{userPathBytes,userPathMax,userPathCache.size(),256,userPathItem})push(v);}
                 case SETUCACHEPARAMS -> {int n=stack.countToMark(Mark.ARRAY);if(n>1)throw error("rangecheck");if(n==1){userPathItem=parameterInt(pop(),0,limit);clearPathCache();}pop();}
@@ -4552,190 +3951,6 @@ public final class Interpreter {
                 if(details!=NullValue.INSTANCE)copy.put("ColorantZoneDetails",colorantZones(details));
                 return copy;
             }finally{allocationMode(shared);}
-        }
-        private void executeFontStream(Object file,int depth){
-            if(encryptedInput!=null||depth>=maxExecStack-1)throw error("limitcheck");
-            if(dictionaries.size()>=maxDictStack)throw error("dictstackoverflow");
-            Lexer.Cursor source;
-            if(file instanceof Lexer.Cursor cursor&&cursor==input)source=cursor;
-            else if(file instanceof DecodeFilter||file instanceof VirtualFile)
-                source=new Lexer.Cursor(()->readFile(file),limit,maxSourceChars);
-            else if(file instanceof PsString bytes){
-                readable(bytes);
-                if(bytes.length()>maxSourceChars)throw error("lexical limit");
-                source=new Lexer.Cursor(bytes.reader(),limit,maxSourceChars);
-            }else source=new Lexer.Cursor(textOperand(file),limit,maxSourceChars);
-            var decoder=new EexecInput(source,this::tick);
-            var filtered=new Lexer.Cursor(decoder::read,limit,maxSourceChars);
-            var previous=input;
-            var saved=new ArrayList<>(dictionaries);
-            enter(system);
-            encryptedInput=filtered;
-            input=filtered;
-            try{executeCursor(this,filtered,depth+1);}
-            finally{
-                resumeInput(previous);
-                encryptedInput=null;
-                commands.clear();
-                dictionaries.clear();
-                dictionaries.addAll(saved);
-            }
-        }
-        private Object accessibleFile(Object file){
-            if(!isFile(file))throw error("typecheck");
-            if(!FileView.readable(file)&&!FileView.writable(file))throw error("invalidaccess");
-            return FileView.stream(file);
-        }
-        private void streamOperator(Opcode opcode,int depth){
-            switch(opcode){
-                case EEXEC -> executeFontStream(FileView.forReading(pop()),depth);
-                case FILTER -> filter();
-                case CLOSEFILE -> {
-                    Object file=FileView.stream(pop());
-                    if(file instanceof OutputFile out)out.close();
-                    else if(file instanceof DecodeFilter filter){filter.close();filterCursors.remove(filter);}
-                    else if(file instanceof Lexer.Cursor c)closedInputs.add(c);
-                    else throw error("typecheck");
-                    // A nested string or another file may close an enclosing input.
-                    // Let the string finish but never resume the closed file.
-                    for(var cursor:runInputs)
-                        if(file==FileView.stream(fileOwners.get(cursor)))closedInputs.add(cursor);
-                    if(input!=null&&closedInputs.contains(input))input=null;
-                }
-                case CURRENTFILE -> push(currentFile());
-                case READ -> {
-                    Object file=pop();if(!isFile(file)) throw error("typecheck");
-                    tick();int value=readFile(file);if(value<0) push(false);else {push((double)value);push(true);}
-                }
-                case READSTRING, READHEXSTRING -> {
-                    Object target=pop(),file=pop();
-                    if(!(target instanceof PsString s)||!isFile(file)) throw error("typecheck");
-                    file=FileView.forReading(file);
-                    writable(s);
-                    clearNativeFonts();
-                    boolean hex=opcode==Opcode.READHEXSTRING;
-                    if(!hex&&s.length()==0)throw error("rangecheck");
-                    int n=0;
-                    if(!hex&&file instanceof DecodeFilter filter&&!filterCursors.containsKey(filter))
-                        n=readDecoded(filter,(byte[])s.storageIdentity(),s.storageOffset(),s.length());
-                    else if(hex&&file instanceof Lexer.Cursor cursor)n=closedInputs.contains(cursor)?0:cursor.readHexInto(s,this::tick);
-                    else{
-                        int high=-1;
-                        while(n<s.length()){
-                            tick();
-                            int value=readFile(file);
-                            if(value<0)break;
-                            if(hex){
-                                int digit=Lexer.hexDigit(value);
-                                if(digit<0)continue;
-                                if(high<0){high=digit;continue;}
-                                value=(high<<4)|digit;high=-1;
-                            }
-                            s.set(n++,value);
-                        }
-                    }
-                    push(prefix(s,n));push(n==s.length());
-                }
-                case FILE -> {String mode=textOperand(pop()),name=textOperand(pop());push(jobFile(name,mode));}
-                case RUN -> {
-                    var file=jobFile(textOperand(pop()),"r");
-                    try{exitBoundary(()->executeFile(new FileView(file,FileView.Access.NORMAL,true),depth));}
-                    finally{file.close();}
-                }
-                case BYTESAVAILABLE -> push((double)availableFile(pop()));
-                case STATUS -> {
-                    Object file=FileView.stream(pop());
-                    if(file instanceof OutputFile out)push(out.isOpen());
-                    else if(file instanceof DecodeFilter f)push(f.isOpen());
-                    else if(file instanceof Lexer.Cursor c)push(!closedInputs.contains(c));
-                    else {
-                        String name=textOperand(file);
-                        if(fileSystem==null||!fileSystem.exists(name))push(false);
-                        else {int size=fileSystem.read(name).length;push((double)Math.ceilDiv(size,1024));push((double)size);push(0.0);push(0.0);push(true);}
-                    }
-                }
-                case FILEPOSITION -> {Object file=accessibleFile(pop());if(!(file instanceof VirtualFile v))throw error("ioerror");push((double)v.position());}
-                case SETFILEPOSITION -> {int position=integer(pop());Object file=accessibleFile(pop());if(!(file instanceof VirtualFile v))throw error("ioerror");v.seek(position);}
-                case RESETFILE -> {Object file=accessibleFile(pop());if(file instanceof VirtualFile v)v.reset();}
-                case TOKEN -> {
-                    Object source=FileView.forReading(pop());Lexer.Cursor cursor;String string=null;
-                    if(source instanceof VirtualFile file&&!file.isOpen()||source instanceof Lexer.Cursor c&&closedInputs.contains(c)){
-                        push(false);break;
-                    }
-                    if(source instanceof EncodeFilter)throw error("invalidaccess");
-                    if(source instanceof VirtualFile v)cursor=v.cursor();
-                    else if(source instanceof DecodeFilter f)cursor=filterCursors.computeIfAbsent(f,k->new Lexer.Cursor(k::readByte,limit,maxSourceChars));
-                    else if(source instanceof Lexer.Cursor c)cursor=c;
-                    else {
-                        string=textOperand(source);cursor=new Lexer.Cursor(string,limit,maxSourceChars);
-                        if(languageLevel==LanguageLevel.LEVEL_1&&source instanceof PsString bytes)cursor.literalsFrom(bytes);
-                    }
-                    Object item=tokenObject(cursor,depth);
-                    if(item==null){if(source instanceof VirtualFile file)file.endOfInput();push(false);}
-                    else {if(string!=null)push(stringPart(source,cursor.position(),string.length()-cursor.position()));push(item);push(true);}
-                }
-                case READLINE -> {
-                    Object target=pop(),file=pop();if(!(target instanceof PsString s)||!isFile(file))throw error("typecheck");
-                    writable(s);clearNativeFonts();int n=0;boolean newline=false;
-                    while(true){
-                        tick();int value=peekFile(file);if(value<0)break;
-                        if(value==10||value==13){readFile(file);if(value==13&&peekFile(file)==10)readFile(file);newline=true;break;}
-                        if(n==s.length())throw error("rangecheck");
-                        s.set(n++,readFile(file));
-                    }
-                    push(prefix(s,n));push(newline);
-                }
-                case WRITE -> {
-                    int value=integer(pop());var v=outputFile(pop());
-                    if(value<0||value>255)throw error("rangecheck");tick();v.write(value);
-                }
-                case WRITESTRING, PRINT -> {
-                    String value=textOperand(pop());Object file=opcode==Opcode.PRINT?stdout():pop();
-                    var v=outputFile(file);
-                    for(int i=0;i<value.length();i++){tick();v.write(value.charAt(i)&255);}
-                }
-                case CURRENTOBJECTFORMAT -> push((double)objectFormat);
-                case SETOBJECTFORMAT -> {int format=integer(pop());if(format<0||format>4)throw error("rangecheck");objectFormat=format;}
-                case PRINTOBJECT,WRITEOBJECT -> {
-                    int tag=integer(pop());Object value=popReference();Object file=opcode==Opcode.PRINTOBJECT?stdout():pop();
-                    outputObject(outputFile(file),value,tag);
-                }
-                case WRITEHEXSTRING -> {
-                    String value=textOperand(pop());var v=outputFile(pop());
-                    String hex="0123456789abcdef";for(int i=0;i<value.length();i++){tick();int b=value.charAt(i)&255;v.write(hex.charAt(b>>>4));v.write(hex.charAt(b&15));}
-                }
-                case STACK,PSTACK -> {
-                    var items=stack.snapshot();
-                    for(int j=items.size()-1;j>=0;j--){printValue(items.get(j),opcode==Opcode.PSTACK,0);printText("\n");}
-                }
-                case PRINT_VALUE,PRINT_LITERAL -> {printValue(pop(),opcode==Opcode.PRINT_LITERAL,0);printText("\n");}
-                case DELETEFILE -> {String name=textOperand(pop());if(fileSystem==null||!ramMounted||unnamedDevice(name))throw error("invalidfileaccess");fileSystem.delete(name);}
-                case RENAMEFILE -> {String to=textOperand(pop()),from=textOperand(pop());if(fileSystem==null||!ramMounted||unnamedDevice(from)||unnamedDevice(to))throw error("invalidfileaccess");fileSystem.rename(from,to);}
-                case FILENAMEFORALL -> {
-                    Object scratch=pop();var proc=procedure(pop());String pattern=textOperand(pop());
-                    if(!(scratch instanceof PsString str))throw error("typecheck");writable(str);
-                    if(fileSystem==null)throw error("invalidfileaccess");
-                    looping(()->{
-                        for(String name:fileSystem.names()){
-                            tick();
-                            if(unnamedDevice(name)||(!ramMounted&&!name.startsWith("%"))||!resourceManager.matchResource(pattern,name))continue;
-                            if(name.length()>str.length())throw error("rangecheck");
-                            writeText(str,0,name);
-                            push(prefix(str,name.length()));runProcedure(proc,depth+1);
-                        }
-                    });
-                }
-                case FLUSHFILE -> {
-                    Object file=accessibleFile(pop());
-                    if(file instanceof EncodeFilter filter)filter.flush();
-                    else if(file instanceof VirtualFile v&&!v.isOpen())throw error("invalidaccess");
-                    else if(file instanceof VirtualFile v){if(v.isOutput())v.flush();else v.discardInput();}
-                    else if(isFile(file)){while(readFile(file)>=0)tick();}
-                    else throw error("typecheck");
-                }
-                case FLUSH -> {if(standardOutput!=null)standardOutput.flush();}
-                default -> throw new AssertionError(opcode);
-            }
         }
         private void lookupOperator(Opcode opcode){
             switch(opcode){
@@ -5652,7 +4867,7 @@ public final class Interpreter {
             switch(opcode){
                 case READONLY -> {
                     Object ref=popReference(),value=ExecutionOverride.data(ref);
-                    if(isFile(value)){push(fileView(value,FileView.Access.READ_ONLY,FileView.executable(value)));break;}
+                    if(streams.isFile(value)){push(streams.fileView(value,FileView.Access.READ_ONLY,FileView.executable(value)));break;}
                     readable(value);
                     if(value instanceof Dictionary){
                         makeReadonly(value);push(ref);
@@ -5663,7 +4878,7 @@ public final class Interpreter {
                 }
                 case NOACCESS -> {
                     Object ref=popReference(),value=ExecutionOverride.data(ref);
-                    if(isFile(value)){push(fileView(value,FileView.Access.NONE,FileView.executable(value)));break;}
+                    if(streams.isFile(value)){push(streams.fileView(value,FileView.Access.NONE,FileView.executable(value)));break;}
                     if(value instanceof Dictionary dict){
                         // PLRM §8.2 noaccess. Every reference to a dictionary would be affected.
                         if(dict.readOnly)throw error("invalidaccess");
@@ -5677,7 +4892,7 @@ public final class Interpreter {
                 }
                 case EXECUTEONLY -> {
                     Object value=pop();
-                    if(isFile(value)){push(fileView(value,FileView.Access.EXECUTE_ONLY,FileView.executable(value)));break;}
+                    if(streams.isFile(value)){push(streams.fileView(value,FileView.Access.EXECUTE_ONLY,FileView.executable(value)));break;}
                     if(value instanceof Dictionary||value instanceof GState)throw error("typecheck");
                     if(noAccessObjects.contains(value))throw error("invalidaccess");
                     Object alias=accessReference(value);
@@ -5685,7 +4900,7 @@ public final class Interpreter {
                 }
                 case RCHECK, WCHECK -> {
                     Object value=pop();
-                    if(isFile(value)){
+                    if(streams.isFile(value)){
                         push(opcode==Opcode.WCHECK?FileView.writable(value):FileView.readable(value));
                     }else{
                         if(!composite(value))throw error("typecheck");
@@ -5713,7 +4928,7 @@ public final class Interpreter {
         }
         private Object toggle(Object ref,boolean executable){
             if(ref instanceof ExecutionOverride tag)return tag.value;
-            if(isFile(ref))return fileView(ref,FileView.accessOf(ref),executable);
+            if(streams.isFile(ref))return streams.fileView(ref,FileView.accessOf(ref),executable);
             if(ref instanceof PsString str)return stringAccess(str,executable);
             if(ref instanceof String)return stringAccess((PsString)accessReference(ref),executable);
             if(ref instanceof Name name)return Command.of(name.text());

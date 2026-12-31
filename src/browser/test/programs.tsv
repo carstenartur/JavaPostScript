@@ -2204,3 +2204,30 @@ registry.resourcestatus.callback	2,3	positive	true setglobal /MyProof /Generic /
 registry.undefineresource.callback	2,3	positive	true setglobal /MyProof /Generic /Category findresource dup length 2 add dict copy dup /UndefineResource { userdict /removed 3 -1 roll put } put /Category defineresource pop false setglobal /Proof /MyProof undefineresource removed /Proof eq
 registry.resourceforall.callback	2,3	positive	true setglobal /MyProof /Generic /Category findresource dup length 2 add dict copy dup /ResourceForAll { pop exch pop currentdict end exch 47 exch exec exch begin } put /Category defineresource pop false setglobal (*) { 47 eq } 16 string /MyProof resourceforall
 registry.findresource.operator	2,3	positive	true setglobal /MyProof /Generic /Category findresource dup length 2 add dict copy dup /FindResource /type load put /Category defineresource pop false setglobal /Foo /MyProof findresource /nametype eq
+streamio.filter.odd	2,3	positive	(4aB>) /ASCIIHexDecode filter 2 string readstring exch <4ab0> eq and
+streamio.filter.short	2,3	positive	(ABC) 2 () /SubFileDecode filter 3 string readstring not exch (AB) eq and
+streamio.filter.hex	2,3	positive	(a.b!4 3) 0 () /SubFileDecode filter 2 string readhexstring exch <AB43> eq and
+streamio.filter.line	2,3	positive	(A\r\nZ) 0 () /SubFileDecode filter dup 1 string readline exch (A) eq and exch read pop 90 eq and
+streamio.filter.proc	2,3	positive	/n 0 def { /n n 1 add def (41>) } /ASCIIHexDecode filter n 0 eq exch read pop 65 eq and n 1 eq and
+streamio.filter.write	2,3	positive	/s 4 string def s /ASCIIHexEncode filter dup 65 write closefile s 0 3 getinterval (41>) eq
+streamio.filter.close	2,3	positive	(41>) /ASCIIHexDecode filter dup closefile status not
+streamio.filter.unknown	2,3	negative	{ (a) /AbsentDecode filter } stopped { clear $error /errorname get /undefined eq } { false } ifelse
+streamio.filter.source	2,3	negative	{ 42 /ASCIIHexDecode filter } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+streamio.filter.denied	2,3	negative	{ (41>) noaccess /ASCIIHexDecode filter } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+streamio.filter.async	3	positive	(A) << /AsyncRead true /Intent 2 >> /ReusableStreamDecode filter read pop 65 eq
+streamio.filter.hint	3	positive	(A) << /AsyncRead false /Intent 97 >> /ReusableStreamDecode filter read pop 65 eq
+streamio.filter.eof	3	positive	/s (ABC) /ReusableStreamDecode filter def s 4 string readstring not exch (ABC) eq and s status and s bytesavailable 0 eq and
+streamio.filter.reset	3	positive	/s (ABC) /ReusableStreamDecode filter def s flushfile s fileposition 3 eq s resetfile s fileposition 0 eq and s bytesavailable 3 eq and
+streamio.filter.seek	3	positive	/s (ABC) /ReusableStreamDecode filter def s 2 setfileposition s read pop 67 eq s 0 setfileposition s read pop 65 eq and
+streamio.filter.chain	3	positive	(34313E>) << /Filter [/ASCIIHexDecode /ASCIIHexDecode] /DecodeParms [null <<>>] >> /ReusableStreamDecode filter read pop 65 eq
+streamio.filter.subfile	3	positive	/s (ABC) /ReusableStreamDecode filter def s << /Filter /SubFileDecode /DecodeParms << /EODCount 1 /EODString () >> >> /ReusableStreamDecode filter read pop 65 eq s read pop 66 eq and
+streamio.filter.closeoriginal	3	positive	/s (4142>Q) /ReusableStreamDecode filter def /r s << /Filter /ASCIIHexDecode /CloseSource true >> /ReusableStreamDecode filter def s status r closefile s status not and
+streamio.filter.keeporiginal	3	positive	/s (4142>Q) /ReusableStreamDecode filter def s << /Filter /ASCIIHexDecode /DecodeParms << /CloseSource true >> >> /ReusableStreamDecode filter closefile s status s read pop 81 eq and
+streamio.filter.restore	3	positive	/s (4142>Q) /ReusableStreamDecode filter def save s << /CloseSource true >> /ReusableStreamDecode filter pop restore s status not
+streamio.filter.badflag	3	negative	{ () << /AsyncRead 1 >> /ReusableStreamDecode filter  } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+streamio.filter.badintent	3	negative	{ () << /Intent false >> /ReusableStreamDecode filter  } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+streamio.filter.badstage	3	negative	{ () << /Filter [1] >> /ReusableStreamDecode filter  } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+streamio.filter.shape	3	negative	{ () << /Filter [/ASCIIHexDecode] /DecodeParms <<>> >> /ReusableStreamDecode filter  } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+streamio.filter.length	3	negative	{ () << /Filter [/ASCIIHexDecode] /DecodeParms [] >> /ReusableStreamDecode filter  } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
+streamio.filter.subparams	3	negative	{ () << /Filter /SubFileDecode /DecodeParms << /EODCount 1 >> >> /ReusableStreamDecode filter  } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
+streamio.filter.extent	3	negative	{ /s (ABC) /ReusableStreamDecode filter def s 4 setfileposition } stopped { clear $error /errorname get /ioerror eq } { false } ifelse

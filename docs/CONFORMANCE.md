@@ -21,7 +21,7 @@ and language-level data.
 
 | Registered names | Partial | Unverified | Verified |
 | ---: | ---: | ---: | ---: |
-| 376 | 151 | 0 | 225 |
+| 376 | 150 | 0 | 226 |
 
 Each verified registry entry has a [review](../conformance/reviews.tsv)
 for every applicable profile. These are project assessments within the
@@ -47,7 +47,7 @@ operand forms and changes in behavior require separate tests.
 | Base level in §8.1 | Names | Partial | Unverified | Verified | Dictionary entries |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | 1 | 228 | 57 | 0 | 168 | 3 |
-| 2 | 108 | 77 | 0 | 29 | 2 |
+| 2 | 108 | 76 | 0 | 30 | 2 |
 | 3 | 7 | 5 | 0 | 2 | 0 |
 
 `ConformanceInventoryTest` checks lookup of all 343 names in compiled and
@@ -402,7 +402,8 @@ Level 3 compliance.
 - ImageType 3 supports independent bilinear sampling of mask and color
   within the image budget. Ghostscript can retain a hard edge at 72 dpi.
   Interpolate requests reach Java2D, SVG and PDF. ReusableStreamDecode
-  provides bounded seekable input with Filter and matching DecodeParms.
+  provides [bounded seekable input](../conformance/stream-filters.md) with
+  Filter, matching DecodeParms, AsyncRead, Intent and CloseSource.
   Chains may use the supported decoders. Nested reusable streams are rejected.
 - Browser tests sample actual pixels for streamed CID subroutines, executable
   strings and interpolated images with both mask sampling policies.
