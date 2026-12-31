@@ -108,9 +108,10 @@ different procedures, in particular StartData.
   The LZW decoder accepts 3–8 bit units and either code bit order at Level 3.
   The encoder uses 8-bit units and high bits first. Level 2 excludes PNG
   prediction and Flate. Complete predictor rows are required on close.
-- **Paths** (§§4.4, 4.6, 8.2). Pathbbox projects the device rectangle back
-  into user space and returns four reals. A final unused moveto is omitted
-  when the path already contains a drawn segment. Setbbox constrains
+- **[Paths](../conformance/path-construction.md)** (§§4.4, 4.6, 8.2).
+  Pathbbox projects the device rectangle back into user space and returns
+  four reals. When a path already contains a drawn segment, Level 1 includes
+  a final unused moveto in the bounds. Levels 2 and 3 omit it. Setbbox constrains
   subsequent coordinates, including curve control points. User paths check
   their header and round the translation during construction.
 - **Pages** (§8.2, copypage). Existing configurations retain marks as in
@@ -155,9 +156,11 @@ shared differential predicates.
 - Flate/LZW prediction: TIFF Predictor 2 and PNG Predictors 10–15, with
   supported packed samples and bounded row state. The remaining filter
   parameter and malformed-stream variants require specification review.
-- Path iteration, flattening, reversal, tangent arcs and flatness; exact
-  degenerate geometry, path normalization and error conditions require more
-  differential cases. CopyPage and graphics restoration are partial.
+- Path flattening and reversal still need further differential cases.
+  Arc controls use a cubic approximation. CopyPage and graphics restoration
+  are partial. Level 1 protects charpath outlines from path enumeration.
+  In Levels 2 and 3 the host can flag fonts through
+  `FontMetricsProvider.protectedOutlines` (default false).
 - Spaced/positioned text, kerning callbacks, character callbacks, Type 3
   encoded strings and metrics. Charpath supports filled Type 1 / host
   outlines including supported nested composite mappings. Stroked fonts and

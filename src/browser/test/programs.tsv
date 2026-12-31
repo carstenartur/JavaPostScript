@@ -1345,3 +1345,178 @@ flow.loop.access	1,2,3	negative	{ {exit} noaccess loop } stopped { rcheck not $e
 flow.loop.literal	1,2,3	negative	{ [/exit cvx] loop } stopped { clear true $error /errorname get /typecheck eq and $error /command get /loop load eq and } { clear false } ifelse
 flow.loop.operator	1,2,3	negative	{ /exit load loop } stopped { clear true $error /errorname get /typecheck eq and $error /command get /loop load eq and } { clear false } ifelse
 flow.loop.stack	1,2,3	negative	{ loop } stopped { clear true $error /errorname get /stackunderflow eq and $error /command get /loop load eq and } { clear false } ifelse
+pathop.newpath.empty	1,2,3	positive	2 3 moveto 8 4 lineto newpath {false} {false} {false} {false} pathforall true
+pathop.newpath.restore	1,2,3	positive	2 3 moveto gsave newpath 4 5 moveto grestore currentpoint 3 eq exch 2 eq and
+pathop.newpath.bounds	2,3	positive	0 0 1 1 setbbox newpath 2 3 moveto currentpoint 3 eq exch 2 eq and
+pathop.newpath.current	1,2,3	negative	{ 2 3 moveto newpath currentpoint } stopped { clear $error /errorname get /nocurrentpoint eq $error /command get /currentpoint load eq and } { clear false } ifelse
+pathop.moveto.replace	1,2,3	positive	4 7 moveto 8 1 moveto -2.5 2 rmoveto {} {} {} {} pathforall 3 eq exch 5.5 eq and
+pathop.moveto.independent	1,2,3	positive	1 2 moveto 3 4 lineto 2 -1 rmoveto 9 8 moveto {} {} {} {} pathforall 8 eq exch 9 eq and exch 4 eq and exch 3 eq and exch 2 eq and exch 1 eq and
+pathop.lineto.absolute	1,2,3	positive	2 3 moveto -4 5.5 lineto 1 2 rlineto currentpoint {} {} {} {} pathforall 7.5 eq exch -3 eq and exch 5.5 eq and exch -4 eq and exch 3 eq and exch 2 eq and exch 7.5 eq and exch -3 eq and
+pathop.lineto.zero	1,2,3	positive	2 3 moveto 2 3 lineto 0 0 rlineto {} {/line} {} {} pathforall /line eq exch 3 eq and exch 2 eq and exch /line eq and exch 3 eq and exch 2 eq and exch 3 eq and exch 2 eq and
+pathop.curve.controls	1,2,3	positive	1 2 moveto 3 -2 6 9 -3 1 curveto 4 3 1 -2 9 -8 rcurveto currentpoint {} {} {} {} pathforall -7 eq exch 6 eq and exch -1 eq and exch -2 eq and exch 4 eq and exch 1 eq and exch 1 eq and exch -3 eq and exch 9 eq and exch 6 eq and exch -2 eq and exch 3 eq and exch 2 eq and exch 1 eq and exch -7 eq and exch 6 eq and
+pathop.absolute.ctm	1,2,3	positive	2 3 moveto 4 5 translate 2 3 scale 1 2 lineto 3 0 0 4 1 1 curveto initmatrix {} {} {} {} pathforall currentpoint 8 eq exch 6 eq and exch 8 eq and exch 6 eq and exch 17 eq and exch 4 eq and exch 5 eq and exch 10 eq and exch 11 eq and exch 6 eq and exch 3 eq and exch 2 eq and
+pathop.relative.ctm	1,2,3	positive	1 2 moveto [2 1 -1 3 7 11] concat 3 1 rmoveto 1 2 rlineto 2 1 -1 2 3 -1 rcurveto initmatrix {} {} {} {} pathforall 15 eq exch 13 eq and exch 20 eq and exch 2 eq and exch 20 eq and exch 9 eq and exch 15 eq and exch 6 eq and exch 8 eq and exch 6 eq and
+pathop.relative.singular	1,2,3	positive	2 3 moveto 0 2 scale 5 1 rmoveto 7 -3 rlineto 1 -3 2 4 3 1 rcurveto initmatrix {} {} {} {} pathforall 1 eq exch 2 eq and exch 7 eq and exch 2 eq and exch -7 eq and exch 2 eq and exch -1 eq and exch 2 eq and exch 5 eq and exch 2 eq and
+pathop.moveto.short	1,2,3	negative	{ 1 moveto } stopped { clear $error /errorname get /stackunderflow eq $error /command get /moveto load eq and } { clear false } ifelse
+pathop.moveto.type	1,2,3	negative	{ 2 3 moveto true 2 moveto } stopped { clear $error /errorname get /typecheck eq $error /command get /moveto load eq and currentpoint 3 eq exch 2 eq and and } { clear false } ifelse
+pathop.moveto.bounds	2,3	negative	{ 0 0 6 6 setbbox 2 3 moveto 9 1 moveto } stopped { clear $error /errorname get /rangecheck eq $error /command get /moveto load eq and currentpoint 3 eq exch 2 eq and and } { clear false } ifelse
+pathop.rmoveto.empty	1,2,3	negative	{ 1 2 rmoveto } stopped { clear $error /errorname get /nocurrentpoint eq $error /command get /rmoveto load eq and } { clear false } ifelse
+pathop.rmoveto.short	1,2,3	negative	{ 1 rmoveto } stopped { clear $error /errorname get /stackunderflow eq $error /command get /rmoveto load eq and } { clear false } ifelse
+pathop.rmoveto.type	1,2,3	negative	{ 2 3 moveto true 2 rmoveto } stopped { clear $error /errorname get /typecheck eq $error /command get /rmoveto load eq and currentpoint 3 eq exch 2 eq and and } { clear false } ifelse
+pathop.rmoveto.bounds	2,3	negative	{ 0 0 6 6 setbbox 2 3 moveto 9 1 rmoveto } stopped { clear $error /errorname get /rangecheck eq $error /command get /rmoveto load eq and currentpoint 3 eq exch 2 eq and and } { clear false } ifelse
+pathop.lineto.empty	1,2,3	negative	{ 1 2 lineto } stopped { clear $error /errorname get /nocurrentpoint eq $error /command get /lineto load eq and } { clear false } ifelse
+pathop.lineto.short	1,2,3	negative	{ 1 lineto } stopped { clear $error /errorname get /stackunderflow eq $error /command get /lineto load eq and } { clear false } ifelse
+pathop.lineto.type	1,2,3	negative	{ 2 3 moveto true 2 lineto } stopped { clear $error /errorname get /typecheck eq $error /command get /lineto load eq and currentpoint 3 eq exch 2 eq and and } { clear false } ifelse
+pathop.lineto.bounds	2,3	negative	{ 0 0 6 6 setbbox 2 3 moveto 9 1 lineto } stopped { clear $error /errorname get /rangecheck eq $error /command get /lineto load eq and currentpoint 3 eq exch 2 eq and and } { clear false } ifelse
+pathop.rlineto.empty	1,2,3	negative	{ 1 2 rlineto } stopped { clear $error /errorname get /nocurrentpoint eq $error /command get /rlineto load eq and } { clear false } ifelse
+pathop.rlineto.short	1,2,3	negative	{ 1 rlineto } stopped { clear $error /errorname get /stackunderflow eq $error /command get /rlineto load eq and } { clear false } ifelse
+pathop.rlineto.type	1,2,3	negative	{ 2 3 moveto true 2 rlineto } stopped { clear $error /errorname get /typecheck eq $error /command get /rlineto load eq and currentpoint 3 eq exch 2 eq and and } { clear false } ifelse
+pathop.rlineto.bounds	2,3	negative	{ 0 0 6 6 setbbox 2 3 moveto 9 1 rlineto } stopped { clear $error /errorname get /rangecheck eq $error /command get /rlineto load eq and currentpoint 3 eq exch 2 eq and and } { clear false } ifelse
+pathop.curveto.empty	1,2,3	negative	{ 1 2 3 4 5 6 curveto } stopped { clear $error /errorname get /nocurrentpoint eq $error /command get /curveto load eq and } { clear false } ifelse
+pathop.curveto.short	1,2,3	negative	{ 1 2 3 4 5 curveto } stopped { clear $error /errorname get /stackunderflow eq $error /command get /curveto load eq and } { clear false } ifelse
+pathop.curveto.type	1,2,3	negative	{ 2 3 moveto true 2 3 4 5 6 curveto } stopped { clear $error /errorname get /typecheck eq $error /command get /curveto load eq and currentpoint 3 eq exch 2 eq and and } { clear false } ifelse
+pathop.curveto.bounds	2,3	negative	{ 0 0 6 6 setbbox 2 3 moveto 1 2 9 4 2 1 curveto } stopped { clear $error /errorname get /rangecheck eq $error /command get /curveto load eq and currentpoint 3 eq exch 2 eq and and } { clear false } ifelse
+pathop.rcurveto.empty	1,2,3	negative	{ 1 2 3 4 5 6 rcurveto } stopped { clear $error /errorname get /nocurrentpoint eq $error /command get /rcurveto load eq and } { clear false } ifelse
+pathop.rcurveto.short	1,2,3	negative	{ 1 2 3 4 5 rcurveto } stopped { clear $error /errorname get /stackunderflow eq $error /command get /rcurveto load eq and } { clear false } ifelse
+pathop.rcurveto.type	1,2,3	negative	{ 2 3 moveto true 2 3 4 5 6 rcurveto } stopped { clear $error /errorname get /typecheck eq $error /command get /rcurveto load eq and currentpoint 3 eq exch 2 eq and and } { clear false } ifelse
+pathop.rcurveto.bounds	2,3	negative	{ 0 0 6 6 setbbox 2 3 moveto 1 2 9 4 2 1 rcurveto } stopped { clear $error /errorname get /rangecheck eq $error /command get /rcurveto load eq and currentpoint 3 eq exch 2 eq and and } { clear false } ifelse
+pathop.closepath.empty	1,2,3	positive	newpath closepath {} {} {} {false} pathforall true
+pathop.closepath.missing	1,2,3	negative	{ newpath closepath currentpoint } stopped { clear $error /errorname get /nocurrentpoint eq $error /command get /currentpoint load eq and } { clear false } ifelse
+pathop.closepath.start	1,2,3	positive	4 5 moveto 8 4 lineto 2 3 moveto 7 8 lineto closepath 4 6 translate currentpoint -3 eq exch -2 eq and
+pathop.closepath.repeated	1,2,3	positive	2 3 moveto closepath closepath {/m} {} {} {/c} pathforall /c eq exch /m eq and exch 3 eq and exch 2 eq and
+pathop.closepath.resume	1,2,3	positive	2 3 moveto 8 4 lineto closepath 6 7 lineto closepath 1 2 3 4 5 6 rcurveto {/m} {/l} {/b} {/c} pathforall /b eq exch 9 eq and exch 7 eq and exch 7 eq and exch 5 eq and exch 5 eq and exch 3 eq and exch /m eq and exch 3 eq and exch 2 eq and exch /c eq and exch /l eq and exch 7 eq and exch 6 eq and exch /m eq and exch 3 eq and exch 2 eq and exch /c eq and exch /l eq and exch 4 eq and exch 8 eq and exch /m eq and exch 3 eq and exch 2 eq and
+pathop.currentpoint.reals	1,2,3	positive	2 3 moveto currentpoint type /realtype eq exch type /realtype eq and
+pathop.currentpoint.inverse	1,2,3	positive	7 8 moveto 1 2 translate 2 -3 scale currentpoint -2 eq exch 3 eq and
+pathop.currentpoint.singular	1,2,3	negative	{ 2 3 moveto 1 0 scale currentpoint } stopped { clear $error /errorname get /undefinedresult eq $error /command get /currentpoint load eq and } { clear false } ifelse
+pathop.pathforall.snapshot	1,2,3	positive	3 5 moveto 7 9 lineto 1 1 translate {newpath 2 3 moveto 4 5 translate} {} {} {} pathforall currentpoint -2 eq exch -2 eq and exch 8 eq and exch 6 eq and exch 4 eq and exch 2 eq and
+pathop.pathforall.types	1,2,3	positive	2 3 moveto 4 5 lineto 1 2 3 4 5 6 curveto closepath mark {} {} {} {} pathforall counttomark 10 eq /ok exch def 10 { type /realtype eq ok and /ok exch def } repeat cleartomark ok
+pathop.pathforall.exit	1,2,3	positive	1 2 moveto 4 3 lineto closepath {} {exit} {} {false} pathforall 3 eq exch 4 eq and exch 2 eq and exch 1 eq and
+pathop.pathforall.execute	1,2,3	positive	2 3 moveto {} executeonly {} {} {} pathforall 3 eq exch 2 eq and
+pathop.pathforall.packed	2,3	positive	true setpacking 2 3 moveto {} {} {} {} pathforall false setpacking 3 eq exch 2 eq and
+pathop.pathforall.empty	1,2,3	positive	0 0 scale {} {} {} {} pathforall initmatrix true
+pathop.pathforall.singular	1,2,3	negative	{ 2 3 moveto 0 0 scale {} {} {} {} pathforall } stopped { clear $error /errorname get /undefinedresult eq } { clear false } ifelse
+pathop.pathforall.short	1,2,3	negative	{ {} {} {} pathforall } stopped { clear $error /errorname get /stackunderflow eq $error /command get /pathforall load eq and } { clear false } ifelse
+pathop.pathforall.type	1,2,3	negative	{ 2 3 moveto {} 1 {} {} pathforall } stopped { clear $error /errorname get /typecheck eq $error /command get /pathforall load eq and } { clear false } ifelse
+pathop.pathforall.literal	1,2,3	negative	{ [] {} {} {} pathforall } stopped { clear $error /errorname get /typecheck eq $error /command get /pathforall load eq and } { clear false } ifelse
+pathop.pathforall.restricted	1,2,3	negative	{ 2 3 moveto {} {} {} noaccess {} pathforall } stopped { clear $error /errorname get /invalidaccess eq $error /command get /pathforall load eq and } { clear false } ifelse
+pathop.pathbbox.single	1,2,3	positive	-2 5 moveto pathbbox 5 eq exch -2 eq and exch 5 eq and exch -2 eq and
+pathop.pathbbox.controls	1,2,3	positive	2 3 moveto -1 8 7 -2 4 5 curveto pathbbox 8 eq exch 7 eq and exch -2 eq and exch -1 eq and
+pathop.pathbbox.inverse	1,2,3	positive	1 2 moveto 8 6 lineto [1 0 1 1 0 0] concat pathbbox 6 eq exch 6 eq and exch 2 eq and exch -5 eq and
+pathop.pathbbox.trailing.1	1	positive	1 2 moveto 3 4 lineto 9 8 moveto pathbbox 8 eq exch 9 eq and exch 2 eq and exch 1 eq and
+pathop.pathbbox.trailing.23	2,3	positive	1 2 moveto 3 4 lineto 9 8 moveto pathbbox 4 eq exch 3 eq and exch 2 eq and exch 1 eq and
+pathop.pathbbox.reals	1,2,3	positive	1 2 moveto pathbbox 4 array astore /box exch def true box { type /realtype eq and } forall
+pathop.pathbbox.declared	2,3	positive	0 0 9 9 setbbox 1 2 moveto 3 4 lineto pathbbox 9 ge exch 9 ge and exch 0 le and exch 0 le and
+pathop.pathbbox.empty	1,2,3	negative	{ 2 3 moveto newpath pathbbox } stopped { clear $error /errorname get /nocurrentpoint eq $error /command get /pathbbox load eq and } { clear false } ifelse
+pathop.pathbbox.singular	1,2,3	negative	{ 2 3 moveto 1 0 scale pathbbox } stopped { clear $error /errorname get /undefinedresult eq $error /command get /pathbbox load eq and } { clear false } ifelse
+pathop.pathforall.protected	1	negative	{ /Try 8 dict dup begin /FontName /Try def /FontType 1 def /FontMatrix [1 0 0 1 0 0] def /FontBBox [0 0 6 6] def /Encoding StandardEncoding def /Private 1 dict dup /lenIV -1 put def /CharStrings 2 dict dup /.notdef <8b970d0e> put dup /A <8b970d8c8c158f8b058b9005090e> put def end definefont setfont 2 3 moveto (A) false charpath gsave newpath grestore flattenpath reversepath {} {} {} {} pathforall } stopped { clear $error /errorname get /invalidaccess eq $error /command get /pathforall load eq and } { clear false } ifelse
+pathop.pathforall.reset	1	positive	/Try 8 dict dup begin /FontName /Try def /FontType 1 def /FontMatrix [1 0 0 1 0 0] def /FontBBox [0 0 6 6] def /Encoding StandardEncoding def /Private 1 dict dup /lenIV -1 put def /CharStrings 2 dict dup /.notdef <8b970d0e> put dup /A <8b970d8c8c158f8b058b9005090e> put def end definefont setfont 2 3 moveto (A) false charpath newpath 2 3 moveto {} {} {} {} pathforall 3 eq exch 2 eq and
+pathop.pathforall.outline	2,3	positive	/Try 8 dict dup begin /FontName /Try def /FontType 1 def /FontMatrix [1 0 0 1 0 0] def /FontBBox [0 0 6 6] def /Encoding StandardEncoding def /Private 1 dict dup /lenIV -1 put def /CharStrings 2 dict dup /.notdef <8b970d0e> put dup /A <8b970d8c8c158f8b058b9005090e> put def end definefont setfont 2 3 moveto (A) false charpath mark {} {} {} {} pathforall counttomark 4 gt /ok exch def cleartomark ok
+arcop.arc.axes	1,2,3	positive	3 7 4 0 90 arc currentpoint 11 sub abs .01 lt exch 3 sub abs .01 lt and newpath
+arcop.arc.signed	1,2,3	positive	3 7 -4 0 90 arc currentpoint 3 sub abs .01 lt exch 3 sub abs .01 lt and newpath
+arcop.arc.point	1,2,3	positive	3 7 0 0 135 arc currentpoint 7 sub abs .01 lt exch 3 sub abs .01 lt and newpath
+arcop.arc.wrapped	1,2,3	positive	3 7 4 0 -270 arc currentpoint 11 sub abs .01 lt exch 3 sub abs .01 lt and newpath
+arcop.arc.multi	1,2,3	positive	3 7 4 0 810 arc currentpoint 11 sub abs .01 lt exch 3 sub abs .01 lt and newpath
+arcop.arc.equal	1,2,3	positive	3 7 4 180 180 arc currentpoint 7 sub abs .01 lt exch -1 sub abs .01 lt and newpath
+arcop.arc.zero-turn	1,2,3	positive	3 7 4 360 0 arc currentpoint 7 sub abs .01 lt exch 7 sub abs .01 lt and newpath
+arcop.arc.negative	1,2,3	positive	3 7 4 -270 -180 arc currentpoint 7 sub abs .01 lt exch -1 sub abs .01 lt and newpath
+arcop.arc.fraction	1,2,3	positive	3 7 3.5 0 30 arc currentpoint 8.75 sub abs .01 lt exch 6.031089 sub abs .01 lt and newpath
+arcop.arc.empty	1,2,3	positive	3 7 4 0 90 arc 0 { pop pop 100 add } { pop pop 10 add } { 6 { pop } repeat 1 add } { 1000 add } pathforall dup 100 gt exch 110 lt and newpath
+arcop.arc.degenerate	1,2,3	positive	3 7 4 0 0 arc 0 { pop pop 100 add } { pop pop 10 add } { 6 { pop } repeat 1 add } { 1000 add } pathforall dup 100 gt exch 110 lt and newpath
+arcop.arc.join	1,2,3	positive	1 1 moveto 3 7 4 0 90 arc 0 { pop pop 100 add } { pop pop 10 add } { 6 { pop } repeat 1 add } { 1000 add } pathforall dup 110 gt exch 120 lt and newpath
+arcop.arc.coincident	1,2,3	positive	7 7 moveto 3 7 4 0 90 arc 0 { pop pop 100 add } { pop pop 10 add } { 6 { pop } repeat 1 add } { 1000 add } pathforall dup 110 gt exch 120 lt and newpath
+arcop.arc.twice	1,2,3	positive	3 7 4 0 720 arc 0 { pop pop 100 add } { pop pop 10 add } { 6 { pop } repeat 1 add } { 1000 add } pathforall 108 ge newpath
+arcop.arc.traversal	1,2,3	positive	0 0 4 0 -270 arc { pop pop } { pop pop } { 4 { pop } repeat exch 4 sub abs .01 lt exch 1 mul 0 gt and exit } {} pathforall newpath
+arcop.arc.matrix	1,2,3	positive	matrix currentmatrix 2 3 scale 3 7 4 0 90 arc setmatrix currentpoint 33 sub abs .01 lt exch 6 sub abs .01 lt and newpath
+arcop.arc.uappend	2,3	positive	{ 0 0 12 12 setbbox 6 6 5 0 90 arc } uappend currentpoint 11 sub abs .01 lt exch 6 sub abs .01 lt and newpath
+arcop.arc.type1	1,2,3	negative	{ 1 0 moveto false 4 7 9 3 arc } stopped { clear $error /errorname get /typecheck eq $error /command get /arc load eq and } { clear false } ifelse newpath
+arcop.arc.type2	1,2,3	negative	{ 1 0 moveto 2 false 7 9 3 arc } stopped { clear $error /errorname get /typecheck eq $error /command get /arc load eq and } { clear false } ifelse newpath
+arcop.arc.type3	1,2,3	negative	{ 1 0 moveto 2 4 false 9 3 arc } stopped { clear $error /errorname get /typecheck eq $error /command get /arc load eq and } { clear false } ifelse newpath
+arcop.arc.type4	1,2,3	negative	{ 1 0 moveto 2 4 7 false 3 arc } stopped { clear $error /errorname get /typecheck eq $error /command get /arc load eq and } { clear false } ifelse newpath
+arcop.arc.type5	1,2,3	negative	{ 1 0 moveto 2 4 7 9 false arc } stopped { clear $error /errorname get /typecheck eq $error /command get /arc load eq and } { clear false } ifelse newpath
+arcop.arc.missing0	1,2,3	negative	{ 1 0 moveto arc } stopped { clear $error /errorname get /stackunderflow eq $error /command get /arc load eq and } { clear false } ifelse newpath
+arcop.arc.missing1	1,2,3	negative	{ 1 0 moveto 2 arc } stopped { clear $error /errorname get /stackunderflow eq $error /command get /arc load eq and } { clear false } ifelse newpath
+arcop.arc.missing2	1,2,3	negative	{ 1 0 moveto 2 4 arc } stopped { clear $error /errorname get /stackunderflow eq $error /command get /arc load eq and } { clear false } ifelse newpath
+arcop.arc.missing3	1,2,3	negative	{ 1 0 moveto 2 4 7 arc } stopped { clear $error /errorname get /stackunderflow eq $error /command get /arc load eq and } { clear false } ifelse newpath
+arcop.arc.missing4	1,2,3	negative	{ 1 0 moveto 2 4 7 9 arc } stopped { clear $error /errorname get /stackunderflow eq $error /command get /arc load eq and } { clear false } ifelse newpath
+arcop.arcn.axes	1,2,3	positive	3 7 4 0 -90 arcn currentpoint 3 sub abs .01 lt exch 3 sub abs .01 lt and newpath
+arcop.arcn.signed	1,2,3	positive	3 7 -4 0 -90 arcn currentpoint 11 sub abs .01 lt exch 3 sub abs .01 lt and newpath
+arcop.arcn.point	1,2,3	positive	3 7 0 0 -135 arcn currentpoint 7 sub abs .01 lt exch 3 sub abs .01 lt and newpath
+arcop.arcn.wrapped	1,2,3	positive	3 7 4 0 270 arcn currentpoint 3 sub abs .01 lt exch 3 sub abs .01 lt and newpath
+arcop.arcn.multi	1,2,3	positive	3 7 4 0 -810 arcn currentpoint 3 sub abs .01 lt exch 3 sub abs .01 lt and newpath
+arcop.arcn.equal	1,2,3	positive	3 7 4 180 180 arcn currentpoint 7 sub abs .01 lt exch -1 sub abs .01 lt and newpath
+arcop.arcn.zero-turn	1,2,3	positive	3 7 4 -360 0 arcn currentpoint 7 sub abs .01 lt exch 7 sub abs .01 lt and newpath
+arcop.arcn.negative	1,2,3	positive	3 7 4 -270 -180 arcn currentpoint 7 sub abs .01 lt exch -1 sub abs .01 lt and newpath
+arcop.arcn.fraction	1,2,3	positive	3 7 3.5 0 -30 arcn currentpoint 5.25 sub abs .01 lt exch 6.031089 sub abs .01 lt and newpath
+arcop.arcn.empty	1,2,3	positive	3 7 4 0 -90 arcn 0 { pop pop 100 add } { pop pop 10 add } { 6 { pop } repeat 1 add } { 1000 add } pathforall dup 100 gt exch 110 lt and newpath
+arcop.arcn.degenerate	1,2,3	positive	3 7 4 0 0 arcn 0 { pop pop 100 add } { pop pop 10 add } { 6 { pop } repeat 1 add } { 1000 add } pathforall dup 100 gt exch 110 lt and newpath
+arcop.arcn.join	1,2,3	positive	1 1 moveto 3 7 4 0 -90 arcn 0 { pop pop 100 add } { pop pop 10 add } { 6 { pop } repeat 1 add } { 1000 add } pathforall dup 110 gt exch 120 lt and newpath
+arcop.arcn.coincident	1,2,3	positive	7 7 moveto 3 7 4 0 -90 arcn 0 { pop pop 100 add } { pop pop 10 add } { 6 { pop } repeat 1 add } { 1000 add } pathforall dup 110 gt exch 120 lt and newpath
+arcop.arcn.twice	1,2,3	positive	3 7 4 0 -720 arcn 0 { pop pop 100 add } { pop pop 10 add } { 6 { pop } repeat 1 add } { 1000 add } pathforall 108 ge newpath
+arcop.arcn.traversal	1,2,3	positive	0 0 4 0 270 arcn { pop pop } { pop pop } { 4 { pop } repeat exch 4 sub abs .01 lt exch -1 mul 0 gt and exit } {} pathforall newpath
+arcop.arcn.matrix	1,2,3	positive	matrix currentmatrix 2 3 scale 3 7 4 0 -90 arcn setmatrix currentpoint 9 sub abs .01 lt exch 6 sub abs .01 lt and newpath
+arcop.arcn.uappend	2,3	positive	{ 0 0 12 12 setbbox 6 6 5 0 -90 arcn } uappend currentpoint 1 sub abs .01 lt exch 6 sub abs .01 lt and newpath
+arcop.arcn.type1	1,2,3	negative	{ 1 0 moveto false 4 7 9 3 arcn } stopped { clear $error /errorname get /typecheck eq $error /command get /arcn load eq and } { clear false } ifelse newpath
+arcop.arcn.type2	1,2,3	negative	{ 1 0 moveto 2 false 7 9 3 arcn } stopped { clear $error /errorname get /typecheck eq $error /command get /arcn load eq and } { clear false } ifelse newpath
+arcop.arcn.type3	1,2,3	negative	{ 1 0 moveto 2 4 false 9 3 arcn } stopped { clear $error /errorname get /typecheck eq $error /command get /arcn load eq and } { clear false } ifelse newpath
+arcop.arcn.type4	1,2,3	negative	{ 1 0 moveto 2 4 7 false 3 arcn } stopped { clear $error /errorname get /typecheck eq $error /command get /arcn load eq and } { clear false } ifelse newpath
+arcop.arcn.type5	1,2,3	negative	{ 1 0 moveto 2 4 7 9 false arcn } stopped { clear $error /errorname get /typecheck eq $error /command get /arcn load eq and } { clear false } ifelse newpath
+arcop.arcn.missing0	1,2,3	negative	{ 1 0 moveto arcn } stopped { clear $error /errorname get /stackunderflow eq $error /command get /arcn load eq and } { clear false } ifelse newpath
+arcop.arcn.missing1	1,2,3	negative	{ 1 0 moveto 2 arcn } stopped { clear $error /errorname get /stackunderflow eq $error /command get /arcn load eq and } { clear false } ifelse newpath
+arcop.arcn.missing2	1,2,3	negative	{ 1 0 moveto 2 4 arcn } stopped { clear $error /errorname get /stackunderflow eq $error /command get /arcn load eq and } { clear false } ifelse newpath
+arcop.arcn.missing3	1,2,3	negative	{ 1 0 moveto 2 4 7 arcn } stopped { clear $error /errorname get /stackunderflow eq $error /command get /arcn load eq and } { clear false } ifelse newpath
+arcop.arcn.missing4	1,2,3	negative	{ 1 0 moveto 2 4 7 9 arcn } stopped { clear $error /errorname get /stackunderflow eq $error /command get /arcn load eq and } { clear false } ifelse newpath
+arcop.arct.left	2,3	positive	0 0 moveto 6 0 6 5 2 arct currentpoint 2 sub abs .01 lt exch 6 sub abs .01 lt and newpath
+arcop.arct.right	2,3	positive	0 0 moveto 6 0 6 -5 2 arct currentpoint -2 sub abs .01 lt exch 6 sub abs .01 lt and newpath
+arcop.arct.signed	2,3	positive	0 0 moveto 6 0 6 5 -2 arct currentpoint -2 sub abs .01 lt exch 6 sub abs .01 lt and newpath
+arcop.arct.beyond	2,3	positive	0 0 moveto 6 0 6 5 8 arct currentpoint 8 sub abs .01 lt exch 6 sub abs .01 lt and newpath
+arcop.arct.collinear	2,3	positive	0 0 moveto 6 0 10 0 3 arct currentpoint 0 sub abs .01 lt exch 6 sub abs .01 lt and newpath
+arcop.arct.reverse	2,3	positive	0 0 moveto 6 0 2 0 3 arct currentpoint 0 sub abs .01 lt exch 6 sub abs .01 lt and newpath
+arcop.arct.zero	2,3	positive	0 0 moveto 6 0 6 5 0 arct currentpoint 0 sub abs .01 lt exch 6 sub abs .01 lt and newpath
+arcop.arct.oblique	2,3	positive	0 0 moveto 6 0 9 4 2 arct currentpoint 0.8 sub abs .01 lt exch 6.6 sub abs .01 lt and newpath
+arcop.arct.obtuse	2,3	positive	0 0 moveto 6 0 3 4 2 arct currentpoint 3.2 sub abs .01 lt exch 3.6 sub abs .01 lt and newpath
+arcop.arct.matrix	2,3	positive	matrix currentmatrix 2 3 scale 0 0 moveto 6 0 6 5 2 arct setmatrix currentpoint 6 sub abs .01 lt exch 12 sub abs .01 lt and newpath
+arcop.arct.join	2,3	positive	0 0 moveto 6 0 6 5 2 arct 0 { pop pop 100 add } { pop pop 10 add } { 6 { pop } repeat 1 add } { 1000 add } pathforall dup 110 gt exch 120 lt and newpath
+arcop.arct.straight	2,3	positive	0 0 moveto 6 0 9 0 2 arct 0 { pop pop 100 add } { pop pop 10 add } { 6 { pop } repeat 1 add } { 1000 add } pathforall 110 eq newpath
+arcop.arct.uappend	2,3	positive	{ 0 0 10 10 setbbox 0 0 moveto 6 0 6 5 2 arct } uappend currentpoint 2 sub abs .01 lt exch 6 sub abs .01 lt and newpath
+arcop.arct.no-current	2,3	negative	{ 6 0 6 5 2 arct } stopped { clear $error /errorname get /nocurrentpoint eq $error /command get /arct load eq and } { clear false } ifelse newpath
+arcop.arct.first-empty	2,3	negative	{ 6 0 moveto 6 0 6 5 2 arct } stopped { clear $error /errorname get /undefinedresult eq $error /command get /arct load eq and currentpoint 0 eq exch 6 eq and and } { clear false } ifelse newpath
+arcop.arct.second-empty	2,3	negative	{ 0 0 moveto 6 0 6 0 2 arct } stopped { clear $error /errorname get /undefinedresult eq $error /command get /arct load eq and currentpoint 0 eq exch 0 eq and and } { clear false } ifelse newpath
+arcop.arct.singular	2,3	negative	{ 0 0 moveto 1 0 scale 6 0 6 5 2 arct } stopped { clear $error /errorname get /undefinedresult eq $error /command get /arct load eq and } { clear false } ifelse newpath
+arcop.arct.type1	2,3	negative	{ 1 0 moveto false 4 7 9 3 arct } stopped { clear $error /errorname get /typecheck eq $error /command get /arct load eq and } { clear false } ifelse newpath
+arcop.arct.type2	2,3	negative	{ 1 0 moveto 2 false 7 9 3 arct } stopped { clear $error /errorname get /typecheck eq $error /command get /arct load eq and } { clear false } ifelse newpath
+arcop.arct.type3	2,3	negative	{ 1 0 moveto 2 4 false 9 3 arct } stopped { clear $error /errorname get /typecheck eq $error /command get /arct load eq and } { clear false } ifelse newpath
+arcop.arct.type4	2,3	negative	{ 1 0 moveto 2 4 7 false 3 arct } stopped { clear $error /errorname get /typecheck eq $error /command get /arct load eq and } { clear false } ifelse newpath
+arcop.arct.type5	2,3	negative	{ 1 0 moveto 2 4 7 9 false arct } stopped { clear $error /errorname get /typecheck eq $error /command get /arct load eq and } { clear false } ifelse newpath
+arcop.arct.missing0	2,3	negative	{ 1 0 moveto arct } stopped { clear $error /errorname get /stackunderflow eq $error /command get /arct load eq and } { clear false } ifelse newpath
+arcop.arct.missing1	2,3	negative	{ 1 0 moveto 2 arct } stopped { clear $error /errorname get /stackunderflow eq $error /command get /arct load eq and } { clear false } ifelse newpath
+arcop.arct.missing2	2,3	negative	{ 1 0 moveto 2 4 arct } stopped { clear $error /errorname get /stackunderflow eq $error /command get /arct load eq and } { clear false } ifelse newpath
+arcop.arct.missing3	2,3	negative	{ 1 0 moveto 2 4 7 arct } stopped { clear $error /errorname get /stackunderflow eq $error /command get /arct load eq and } { clear false } ifelse newpath
+arcop.arct.missing4	2,3	negative	{ 1 0 moveto 2 4 7 9 arct } stopped { clear $error /errorname get /stackunderflow eq $error /command get /arct load eq and } { clear false } ifelse newpath
+arcop.arcto.left	1,2,3	positive	0 0 moveto 6 0 6 5 2 arcto 2 sub abs .01 lt exch 6 sub abs .01 lt and 3 1 roll 0 sub abs .01 lt exch 4 sub abs .01 lt and and currentpoint 2 sub abs .01 lt exch 6 sub abs .01 lt and and newpath
+arcop.arcto.right	1,2,3	positive	0 0 moveto 6 0 6 -5 2 arcto -2 sub abs .01 lt exch 6 sub abs .01 lt and 3 1 roll 0 sub abs .01 lt exch 4 sub abs .01 lt and and currentpoint -2 sub abs .01 lt exch 6 sub abs .01 lt and and newpath
+arcop.arcto.signed	1,2,3	positive	0 0 moveto 6 0 6 5 -2 arcto -2 sub abs .01 lt exch 6 sub abs .01 lt and 3 1 roll 0 sub abs .01 lt exch 8 sub abs .01 lt and and currentpoint -2 sub abs .01 lt exch 6 sub abs .01 lt and and newpath
+arcop.arcto.beyond	1,2,3	positive	0 0 moveto 6 0 6 5 8 arcto 8 sub abs .01 lt exch 6 sub abs .01 lt and 3 1 roll 0 sub abs .01 lt exch -2 sub abs .01 lt and and currentpoint 8 sub abs .01 lt exch 6 sub abs .01 lt and and newpath
+arcop.arcto.collinear	1,2,3	positive	0 0 moveto 6 0 10 0 3 arcto 0 sub abs .01 lt exch 6 sub abs .01 lt and 3 1 roll 0 sub abs .01 lt exch 6 sub abs .01 lt and and currentpoint 0 sub abs .01 lt exch 6 sub abs .01 lt and and newpath
+arcop.arcto.reverse	1,2,3	positive	0 0 moveto 6 0 2 0 3 arcto 0 sub abs .01 lt exch 6 sub abs .01 lt and 3 1 roll 0 sub abs .01 lt exch 6 sub abs .01 lt and and currentpoint 0 sub abs .01 lt exch 6 sub abs .01 lt and and newpath
+arcop.arcto.zero	1,2,3	positive	0 0 moveto 6 0 6 5 0 arcto 0 sub abs .01 lt exch 6 sub abs .01 lt and 3 1 roll 0 sub abs .01 lt exch 6 sub abs .01 lt and and currentpoint 0 sub abs .01 lt exch 6 sub abs .01 lt and and newpath
+arcop.arcto.oblique	1,2,3	positive	0 0 moveto 6 0 9 4 2 arcto 0.8 sub abs .01 lt exch 6.6 sub abs .01 lt and 3 1 roll 0 sub abs .01 lt exch 5 sub abs .01 lt and and currentpoint 0.8 sub abs .01 lt exch 6.6 sub abs .01 lt and and newpath
+arcop.arcto.obtuse	1,2,3	positive	0 0 moveto 6 0 3 4 2 arcto 3.2 sub abs .01 lt exch 3.6 sub abs .01 lt and 3 1 roll 0 sub abs .01 lt exch 2 sub abs .01 lt and and currentpoint 3.2 sub abs .01 lt exch 3.6 sub abs .01 lt and and newpath
+arcop.arcto.matrix	1,2,3	positive	matrix currentmatrix 2 3 scale 0 0 moveto 6 0 6 5 2 arcto 4 { pop } repeat setmatrix currentpoint 6 sub abs .01 lt exch 12 sub abs .01 lt and newpath
+arcop.arcto.join	1,2,3	positive	0 0 moveto 6 0 6 5 2 arcto 4 { pop } repeat 0 { pop pop 100 add } { pop pop 10 add } { 6 { pop } repeat 1 add } { 1000 add } pathforall dup 110 gt exch 120 lt and newpath
+arcop.arcto.straight	1,2,3	positive	0 0 moveto 6 0 9 0 2 arcto 4 { pop } repeat 0 { pop pop 100 add } { pop pop 10 add } { 6 { pop } repeat 1 add } { 1000 add } pathforall 110 eq newpath
+arcop.arcto.types	1,2,3	positive	0 0 moveto 6 0 6 5 2 arcto true 4 { exch type /realtype eq and } repeat newpath
+arcop.arcto.userpath	2,3	negative	{ { 0 0 10 10 setbbox 0 0 moveto 6 0 6 5 2 arcto } uappend } stopped { clear $error /errorname get /typecheck eq } { clear false } ifelse newpath
+arcop.arcto.no-current	1,2,3	negative	{ 6 0 6 5 2 arcto } stopped { clear $error /errorname get /nocurrentpoint eq $error /command get /arcto load eq and } { clear false } ifelse newpath
+arcop.arcto.first-empty	1,2,3	negative	{ 6 0 moveto 6 0 6 5 2 arcto } stopped { clear $error /errorname get /undefinedresult eq $error /command get /arcto load eq and currentpoint 0 eq exch 6 eq and and } { clear false } ifelse newpath
+arcop.arcto.second-empty	1,2,3	negative	{ 0 0 moveto 6 0 6 0 2 arcto } stopped { clear $error /errorname get /undefinedresult eq $error /command get /arcto load eq and currentpoint 0 eq exch 0 eq and and } { clear false } ifelse newpath
+arcop.arcto.singular	1,2,3	negative	{ 0 0 moveto 1 0 scale 6 0 6 5 2 arcto } stopped { clear $error /errorname get /undefinedresult eq $error /command get /arcto load eq and } { clear false } ifelse newpath
+arcop.arcto.type1	1,2,3	negative	{ 1 0 moveto false 4 7 9 3 arcto } stopped { clear $error /errorname get /typecheck eq $error /command get /arcto load eq and } { clear false } ifelse newpath
+arcop.arcto.type2	1,2,3	negative	{ 1 0 moveto 2 false 7 9 3 arcto } stopped { clear $error /errorname get /typecheck eq $error /command get /arcto load eq and } { clear false } ifelse newpath
+arcop.arcto.type3	1,2,3	negative	{ 1 0 moveto 2 4 false 9 3 arcto } stopped { clear $error /errorname get /typecheck eq $error /command get /arcto load eq and } { clear false } ifelse newpath
+arcop.arcto.type4	1,2,3	negative	{ 1 0 moveto 2 4 7 false 3 arcto } stopped { clear $error /errorname get /typecheck eq $error /command get /arcto load eq and } { clear false } ifelse newpath
+arcop.arcto.type5	1,2,3	negative	{ 1 0 moveto 2 4 7 9 false arcto } stopped { clear $error /errorname get /typecheck eq $error /command get /arcto load eq and } { clear false } ifelse newpath
+arcop.arcto.missing0	1,2,3	negative	{ 1 0 moveto arcto } stopped { clear $error /errorname get /stackunderflow eq $error /command get /arcto load eq and } { clear false } ifelse newpath
+arcop.arcto.missing1	1,2,3	negative	{ 1 0 moveto 2 arcto } stopped { clear $error /errorname get /stackunderflow eq $error /command get /arcto load eq and } { clear false } ifelse newpath
+arcop.arcto.missing2	1,2,3	negative	{ 1 0 moveto 2 4 arcto } stopped { clear $error /errorname get /stackunderflow eq $error /command get /arcto load eq and } { clear false } ifelse newpath
+arcop.arcto.missing3	1,2,3	negative	{ 1 0 moveto 2 4 7 arcto } stopped { clear $error /errorname get /stackunderflow eq $error /command get /arcto load eq and } { clear false } ifelse newpath
+arcop.arcto.missing4	1,2,3	negative	{ 1 0 moveto 2 4 7 9 arcto } stopped { clear $error /errorname get /stackunderflow eq $error /command get /arcto load eq and } { clear false } ifelse newpath
