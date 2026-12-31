@@ -21,7 +21,7 @@ and language-level data.
 
 | Registered names | Partial | Unverified | Verified |
 | ---: | ---: | ---: | ---: |
-| 376 | 157 | 0 | 219 |
+| 376 | 151 | 0 | 225 |
 
 Each verified registry entry has a [review](../conformance/reviews.tsv)
 for every applicable profile. These are project assessments within the
@@ -47,7 +47,7 @@ operand forms and changes in behavior require separate tests.
 | Base level in §8.1 | Names | Partial | Unverified | Verified | Dictionary entries |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | 1 | 228 | 57 | 0 | 168 | 3 |
-| 2 | 108 | 83 | 0 | 23 | 2 |
+| 2 | 108 | 77 | 0 | 29 | 2 |
 | 3 | 7 | 5 | 0 | 2 | 0 |
 
 `ConformanceInventoryTest` checks lookup of all 343 names in compiled and
@@ -189,7 +189,9 @@ shared differential predicates.
 
 ## Extended operators and limits
 
-- Resource lookup, status and enumeration cover supported implicit filter,
+- [Named resources](../conformance/resource-management.md) support global category
+  dictionaries, InstanceType checks, custom methods, non-name keys and
+  local encoding overrides. Lookup, status and enumeration cover implicit filter,
   color-space and numbered type categories. Codec availability follows the
   configured host. Named enumeration reuses the supplied scratch string.
   Local entries can shadow global entries. Global mode restricts lookup

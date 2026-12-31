@@ -65,7 +65,7 @@ cvx	verified
 def	verified
 defaultmatrix	verified
 definefont	verified
-defineresource	partial
+defineresource	verified
 dict	verified
 dictstack	verified
 div	verified
@@ -88,7 +88,7 @@ fileposition	partial
 fill	verified
 filter	partial
 findfont	verified
-findresource	partial
+findresource	verified
 flattenpath	partial
 floor	verified
 flush	partial
@@ -161,8 +161,8 @@ rectfill	verified
 rectstroke	verified
 repeat	verified
 resetfile	partial
-resourceforall	partial
-resourcestatus	partial
+resourceforall	verified
+resourcestatus	verified
 restore	partial
 reversepath	partial
 rlineto	verified
@@ -219,7 +219,7 @@ truncate	verified
 type	verified
 undef	verified
 undefinefont	verified
-undefineresource	partial
+undefineresource	verified
 userdict	verified
 vmstatus	partial
 wcheck	verified
@@ -275,7 +275,7 @@ deletefile	partial
 execform	partial
 execuserobject	partial
 filenameforall	partial
-findencoding	partial
+findencoding	verified
 getsystemparam	partial
 getuserparam	partial
 gstate	partial

@@ -25,6 +25,15 @@ final class ResourceCapabilities {
     private static final Set<String> DECODERS=Set.of("ASCIIHexDecode","ASCII85Decode","RunLengthDecode",
             "FlateDecode","LZWDecode","SubFileDecode","ReusableStreamDecode");
 
+    static Set<String> categories(){
+        var names=new java.util.HashSet<>(TYPES.keySet());
+        names.addAll(Set.of("Filter","ColorSpaceFamily","IODevice","Emulator","Category","Generic",
+                "Font","Encoding","Form","Pattern","ProcSet","ColorSpace","Halftone","ColorRendering",
+                "CIDFont","CMap","FontSet","IdiomSet","InkParams","TrapParams","OutputDevice",
+                "ControlLanguage","PDL","Localization","HWOptions"));
+        return names;
+    }
+
     static List<Integer> types(String category){return TYPES.get(category);}
     static boolean implicit(String category){
         return TYPES.containsKey(category)||switch(category){
@@ -48,7 +57,7 @@ final class ResourceCapabilities {
             case "ProcSet" -> Set.of("BitmapFontInit","CIDInit","ColorRendering","FontSetInit","Trapping");
             case "CMap" -> Set.of("Identity-H","Identity-V");
             case "ColorRendering" -> Set.of("DefaultColorRendering");
-            case "Category" -> Set.of("Generic");
+            case "Category" -> categories();
             default -> Set.of();
         };
     }

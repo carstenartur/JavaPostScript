@@ -256,7 +256,7 @@ final class CMapOperators {
     }
     private final Map<String,Dictionary> identities=new HashMap<>();
     Dictionary cmapResource(String key){
-        var category=state.resourceCategory("CMap",key);
+        var category=state.resourceManager.resourceCategory("CMap",key);
         if(category!=null&&category.get(key) instanceof Dictionary cmap)return cmap;
         if(key.equals("Identity-H")||key.equals("Identity-V")){
             if(identities.containsKey(key))return identities.get(key);
@@ -271,8 +271,8 @@ final class CMapOperators {
         throw error("undefinedresource");
     }
     Dictionary composedFont(Object name,Object map,Object children){
-        String key=state.resourceName(name);
-        Dictionary cmap=map instanceof Dictionary d?d:cmapResource(state.resourceName(map));
+        String key=state.resourceManager.resourceName(name);
+        Dictionary cmap=map instanceof Dictionary d?d:cmapResource(state.resourceManager.resourceName(map));
         state.readable(cmap);
         if(state.globalAllocation&&!state.globalObject(cmap))throw error("invalidaccess");
         int mode=integer(cmap.getOrDefault("WMode",0d));if(mode<0||mode>1)throw error("invalidfont: WMode");
@@ -286,9 +286,9 @@ final class CMapOperators {
         for(Object desc:list){
             state.tick();
             if(!(desc instanceof Dictionary)){
-                String childKey=state.resourceName(desc);
-                var cat=state.resourceCategory("CIDFont",childKey);
-                if(cat==null)cat=state.resourceCategory("Font",childKey);
+                String childKey=state.resourceManager.resourceName(desc);
+                var cat=state.resourceManager.resourceCategory("CIDFont",childKey);
+                if(cat==null)cat=state.resourceManager.resourceCategory("Font",childKey);
                 if(cat!=null)desc=cat.get(childKey);
                 else if(FontManager.STANDARD_FONTS.contains(childKey))desc=state.fontManager.standardFont(childKey);
                 else throw error("undefinedresource");
@@ -487,11 +487,11 @@ final class CMapOperators {
         Object count=state.pop();
         if(count instanceof Name){
             state.parameterInt(state.pop(),0,dataLimit);
-            state.resourceName(state.pop());
+            state.resourceManager.resourceName(state.pop());
             throw error("invalidfont: Chameleon font set");
         }
         int length=state.parameterInt(count,0,dataLimit);
-        String key=state.resourceName(state.pop());
+        String key=state.resourceManager.resourceName(state.pop());
         if(state.input==null||state.currentDictionary()!=fontSetInit)
             throw error("invalidaccess: StartData needs streaming FontSetInit");
         var payload=state.allocated(new PsString(length));
@@ -525,7 +525,7 @@ final class CMapOperators {
             members.put(face.name(),font);
         }
         set.readOnly=true;
-        state.putDictionary(state.category("FontSet",true,state.globalAllocation),key,set);
+        state.resourceManager.install("FontSet",key,set);
         for(var entry:members.entrySet()){
             state.fontManager.registerFont(entry.getKey(),entry.getValue(),state.globalAllocation);
         }
@@ -541,12 +541,12 @@ final class CMapOperators {
             throw error("invalidaccess: StartData needs streaming CIDInit");
         Dictionary instance=state.currentDictionary();
         if(integer(instance.get("CIDFontType"))!=0)throw error("invalidfont");
-        String name=state.resourceName(instance.get("CIDFontName"));
+        String name=state.resourceManager.resourceName(instance.get("CIDFontName"));
         var payload=state.allocated(new PsString(length));
         CidData.read(state.input,payload,format,state::tick);
         // Register only once the entire declared payload has been validated.
         state.putDictionary(instance,"GlyphData",payload);
-        state.putDictionary(state.category("CIDFont",true,state.globalAllocation),name,instance);
+        state.resourceManager.install("CIDFont",name,instance);
         state.leave();
         state.leave();
     }
@@ -612,7 +612,7 @@ final class CMapOperators {
             case USECMAP -> {
                 if(rearrangement!=null||pendingMatrix>=0)throw error("syntaxerror");
                 if(cmapDictionary==null||cmapCount>=0)throw error("invalidaccess");
-                var inherited=cmapResource(state.resourceName(state.pop()));
+                var inherited=cmapResource(state.resourceManager.resourceName(state.pop()));
                 var local=cmapData(cmapDictionary);
                 if(!local.spaces().isEmpty()||!local.ranges().isEmpty()||!local.transforms().isEmpty())throw error("invalidaccess: usecmap order");
                 state.putDictionary(cmapDictionary,"__CMapData",cmapData(inherited));

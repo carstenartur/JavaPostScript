@@ -256,3 +256,10 @@ CMapOperators owns the job's CIDInit, BitmapFontInit and FontSetInit state,
 CMap construction, composition and CID selection. CMapIndex indexes immutable
 mappings and handles invalid byte sequences. The ordinary composite decoder
 in TextOperators receives only replacement bytes for nested mappings.
+
+ResourceManager owns the local and global resource directories for each job.
+It looks up category methods, enumerates keys and shares the Encoding search
+with findencoding. FontManager supplies the live font directories and
+CMapOperators installs streamed font resources through the same registry.
+The interpreter provides VM write barriers and procedure execution to all
+three components on the JVM and both TeaVM targets.
