@@ -27,6 +27,12 @@ ProcSet.CIDInit.usecmap	3	verified	cmap-cid.md	mapcid.inherit,mapcid.late
 ProcSet.CIDInit.usefont	3	verified	cmap-cid.md	mapcid.font,mapcid.mix,mapcid.index
 language.<<	2	verified	dictionaries-access.md	scope.open.mark,scope.open.nearest
 language.<<	3	verified	dictionaries-access.md	scope.open.mark,scope.open.nearest
+language.=	1	verified	diagnostic-output.md	fileops.diagnostic.equal.procedure,fileops.diagnostic.equal.consume,fileops.diagnostic.equal.late,fileops.diagnostic.equal.composite,fileops.diagnostic.equal.protected,fileops.diagnostic.equal.underflow
+language.=	2	verified	diagnostic-output.md	fileops.diagnostic.equal.procedure,fileops.diagnostic.equal.consume,fileops.diagnostic.equal.late,fileops.diagnostic.equal.composite,fileops.diagnostic.equal.protected,fileops.diagnostic.equal.underflow
+language.=	3	verified	diagnostic-output.md	fileops.diagnostic.equal.procedure,fileops.diagnostic.equal.consume,fileops.diagnostic.equal.late,fileops.diagnostic.equal.composite,fileops.diagnostic.equal.protected,fileops.diagnostic.equal.underflow
+language.==	1	verified	diagnostic-output.md	fileops.diagnostic.literal.procedure,fileops.diagnostic.literal.consume,fileops.diagnostic.literal.late,fileops.diagnostic.literal.composite,fileops.diagnostic.literal.protected,fileops.diagnostic.literal.underflow
+language.==	2	verified	diagnostic-output.md	fileops.diagnostic.literal.procedure,fileops.diagnostic.literal.consume,fileops.diagnostic.literal.late,fileops.diagnostic.literal.composite,fileops.diagnostic.literal.protected,fileops.diagnostic.literal.underflow
+language.==	3	verified	diagnostic-output.md	fileops.diagnostic.literal.procedure,fileops.diagnostic.literal.consume,fileops.diagnostic.literal.late,fileops.diagnostic.literal.composite,fileops.diagnostic.literal.protected,fileops.diagnostic.literal.underflow
 language.>>	2	verified	dictionaries-access.md	scope.close.empty,scope.close.entries,scope.close.duplicate,scope.close.vm,scope.close.odd,scope.close.mark,scope.close.null,scope.close.local,scope.close.key
 language.>>	3	verified	dictionaries-access.md	scope.close.empty,scope.close.entries,scope.close.duplicate,scope.close.vm,scope.close.odd,scope.close.mark,scope.close.null,scope.close.local,scope.close.key
 language.FontDirectory	1	verified	font-directory.md	face.fontdirectory.access,face.fontdirectory.dictionary,face.fontdirectory.system,face.fontdirectory.live,face.fontdirectory.string,face.fontdirectory.length,face.fontdirectory.name,face.fontdirectory.restore,face.fontdirectory.replace,face.fontdirectory.put,face.fontdirectory.def
@@ -300,6 +306,9 @@ language.dtransform	3	verified	transformations.md	affine.dtransform.current,affi
 language.dup	1	verified	operand-logic.md	operand.dup.alias,operand.dup.unreadable,operand.dup.empty
 language.dup	2	verified	operand-logic.md	error.operator,operand.dup.alias,operand.dup.unreadable,operand.dup.empty
 language.dup	3	verified	operand-logic.md	error.operator,operand.dup.alias,operand.dup.unreadable,operand.dup.empty
+language.echo	1	verified	diagnostic-output.md	fileops.diagnostic.echo.toggle,fileops.diagnostic.echo.type,fileops.diagnostic.echo.underflow
+language.echo	2	verified	diagnostic-output.md	fileops.diagnostic.echo.toggle,fileops.diagnostic.echo.type,fileops.diagnostic.echo.underflow
+language.echo	3	verified	diagnostic-output.md	fileops.diagnostic.echo.toggle,fileops.diagnostic.echo.type,fileops.diagnostic.echo.underflow
 language.end	1	verified	dictionaries-access.md	scope.begin.shadow,scope.end.repeated,scope.end.base
 language.end	2	verified	dictionaries-access.md	scope.begin.shadow,scope.end.repeated,scope.end.base
 language.end	3	verified	dictionaries-access.md	scope.begin.shadow,scope.end.repeated,scope.end.base
@@ -555,6 +564,12 @@ language.printobject	2	verified	file-operators.md	fileops.printobject.output,fil
 language.printobject	3	verified	file-operators.md	fileops.printobject.output,fileops.printobject.disabled,fileops.printobject.tag,fileops.printobject.cycle,fileops.printobject.underflow
 language.product	2	verified	system-identity.md	sysinfo.product.string,sysinfo.product.access,sysinfo.product.global,sysinfo.product.same
 language.product	3	verified	system-identity.md	sysinfo.product.string,sysinfo.product.access,sysinfo.product.global,sysinfo.product.same
+language.prompt	1	verified	diagnostic-output.md	fileops.diagnostic.prompt.procedure,fileops.diagnostic.prompt.preserve,fileops.diagnostic.prompt.late
+language.prompt	2	verified	diagnostic-output.md	fileops.diagnostic.prompt.procedure,fileops.diagnostic.prompt.preserve,fileops.diagnostic.prompt.late
+language.prompt	3	verified	diagnostic-output.md	fileops.diagnostic.prompt.procedure,fileops.diagnostic.prompt.preserve,fileops.diagnostic.prompt.late
+language.pstack	1	verified	diagnostic-output.md	fileops.diagnostic.pstack.empty,fileops.diagnostic.pstack.values,fileops.diagnostic.pstack.identity,fileops.diagnostic.pstack.nested
+language.pstack	2	verified	diagnostic-output.md	fileops.diagnostic.pstack.empty,fileops.diagnostic.pstack.values,fileops.diagnostic.pstack.identity,fileops.diagnostic.pstack.nested
+language.pstack	3	verified	diagnostic-output.md	fileops.diagnostic.pstack.empty,fileops.diagnostic.pstack.values,fileops.diagnostic.pstack.identity,fileops.diagnostic.pstack.nested
 language.put	1	verified	dictionaries-access.md	seq.getinterval.array,seq.put.array,seq.put.short,seq.put.wrong,seq.put.real,seq.put.locked,seq.put.negative,seq.put.bounds,seq.put.byte,entries.put.update,entries.put.rollback,entries.put.values,entries.put.octet,entries.put.full,entries.put.key,entries.put.dict,entries.put.proc,entries.put.low,entries.put.fraction
 language.put	2	verified	dictionaries-access.md	seq.getinterval.array,seq.put.array,seq.put.short,seq.put.wrong,seq.put.real,seq.put.locked,seq.put.negative,seq.put.bounds,seq.put.byte,entries.put.update,entries.put.rollback,entries.put.values,entries.put.octet,entries.put.grow,entries.put.packed,entries.put.key,entries.put.dict,entries.put.proc,entries.put.low,entries.put.fraction,entries.put.global-key,entries.put.global-value
 language.put	3	verified	dictionaries-access.md	seq.getinterval.array,seq.put.array,seq.put.short,seq.put.wrong,seq.put.real,seq.put.locked,seq.put.negative,seq.put.bounds,seq.put.byte,entries.put.update,entries.put.rollback,entries.put.values,entries.put.octet,entries.put.grow,entries.put.packed,entries.put.key,entries.put.dict,entries.put.proc,entries.put.low,entries.put.fraction,entries.put.global-key,entries.put.global-value
@@ -773,6 +788,9 @@ language.sqrt	3	verified	numbers-graphics.md	arith.sqrt.values,arith.sqrt.type,a
 language.srand	1	verified	conversions.md	random.resume,random.edges,random.repeat,random.consume,random.restore,random.seed.boolean,random.seed.real,random.seed.fraction,random.seed.stack
 language.srand	2	verified	conversions.md	random.resume,random.edges,random.repeat,random.consume,random.restore,random.seed.boolean,random.seed.real,random.seed.fraction,random.seed.stack
 language.srand	3	verified	conversions.md	random.resume,random.edges,random.repeat,random.consume,random.restore,random.seed.boolean,random.seed.real,random.seed.fraction,random.seed.stack
+language.stack	1	verified	diagnostic-output.md	fileops.diagnostic.stack.empty,fileops.diagnostic.stack.values,fileops.diagnostic.stack.identity,fileops.diagnostic.stack.nested
+language.stack	2	verified	diagnostic-output.md	fileops.diagnostic.stack.empty,fileops.diagnostic.stack.values,fileops.diagnostic.stack.identity,fileops.diagnostic.stack.nested
+language.stack	3	verified	diagnostic-output.md	fileops.diagnostic.stack.empty,fileops.diagnostic.stack.values,fileops.diagnostic.stack.identity,fileops.diagnostic.stack.nested
 language.status	1	verified	file-operators.md	fileops.status.open,fileops.status.type,fileops.status.underflow
 language.status	2	verified	file-operators.md	fileops.status.open,fileops.status.length,fileops.status.missing,fileops.status.mounted,fileops.status.type,fileops.status.underflow
 language.status	3	verified	file-operators.md	fileops.status.open,fileops.status.length,fileops.status.missing,fileops.status.mounted,fileops.status.type,fileops.status.underflow
