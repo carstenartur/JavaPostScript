@@ -21,7 +21,7 @@ and language-level data.
 
 | Registered names | Partial | Unverified | Verified |
 | ---: | ---: | ---: | ---: |
-| 376 | 42 | 0 | 334 |
+| 376 | 37 | 0 | 339 |
 
 Each verified registry entry has a [review](../conformance/reviews.tsv)
 for every applicable profile. These are project assessments within the
@@ -46,8 +46,8 @@ operand forms and changes in behavior require separate tests.
 
 | Base level in §8.1 | Names | Partial | Unverified | Verified | Dictionary entries |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| 1 | 228 | 23 | 0 | 202 | 3 |
-| 2 | 108 | 10 | 0 | 96 | 2 |
+| 1 | 228 | 20 | 0 | 205 | 3 |
+| 2 | 108 | 8 | 0 | 98 | 2 |
 | 3 | 7 | 0 | 0 | 7 | 0 |
 
 `ConformanceInventoryTest` checks lookup of all 343 names in compiled and
@@ -119,7 +119,7 @@ different procedures, in particular StartData.
   a final unused moveto in the bounds. Levels 2 and 3 omit it. Setbbox constrains
   subsequent coordinates, including curve control points. [User paths](../conformance/user-paths.md) check
   their header and round the translation during construction.
-- **Pages** (§8.2, copypage). Existing configurations retain marks as in
+- **Pages** (§8.2, copypage). Compatibility mode retains marks as in
   Levels 1 and 2. `vm.withCopyPageMode(Interpreter.CopyPageMode.ERASE_LEVEL_3)`
   returns a Java interpreter that erases marks after all copies. Both keep
   the graphics state. This option selects only copypage behavior.
@@ -232,7 +232,8 @@ shared differential predicates.
   A string executes in the context of its enclosing file. Use streaming
   execution for inline data. Full filter positioning, standard devices,
   external resources and concurrent update semantics remain open.
-- The virtual page device supports PageDeviceName, PageSize, PageOffset,
+- The [virtual page device](../conformance/page-devices.md) supports
+  PageDeviceName, PageSize, PageOffset, Margins, ImagingBBox, HWResolution,
   NumCopies with #copies fallback, Duplex, Tumble and Orientation (0–3).
   See [page procedures](USER_GUIDE.md#duplex-and-vector-plates) for
   Install, BeginPage, EndPage, suppressed pages, reactivation and the

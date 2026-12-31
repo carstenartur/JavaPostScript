@@ -108,3 +108,9 @@ upaths.ufill.solid	2,3	10,10,ffff0000 0,10,00000000	1 0 0 setrgbcolor {0 0 20 20
 upaths.ueofill.hole	2,3	10,10,00000000	1 0 0 setrgbcolor {0 0 20 20 setbbox 2 2 moveto 18 2 lineto 18 18 lineto 2 18 lineto closepath 2 2 moveto 18 2 lineto 18 18 lineto 2 18 lineto closepath } ueofill
 upaths.ustroke.scaled	2,3	8,7,ff0000ff 8,4,00000000	0 0 1 setrgbcolor 2 setlinewidth {0 0 20 20 setbbox 2 10 moveto 18 10 lineto} [1 0 0 4 0 0] ustroke
 upaths.ustrokepath.outline	2,3	8,7,ff00ff00 8,4,00000000	0 1 0 setrgbcolor 2 setlinewidth {0 0 20 20 setbbox 2 10 moveto 18 10 lineto} [1 0 0 4 0 0] ustrokepath fill
+pageops.showpage.paint	1,2,3	5,15,ff000000 15,15,00000000	0 setgray 2 2 moveto 8 2 lineto 8 8 lineto 2 8 lineto closepath fill showpage
+pageops.copypage.paint	1,2,3	5,15,ff000000 15,15,00000000	0 setgray 2 2 moveto 8 2 lineto 8 8 lineto 2 8 lineto closepath fill copypage
+pageops.erasepage.clear	1,2,3	5,15,00000000	0 setgray 2 2 moveto 8 2 lineto 8 8 lineto 2 8 lineto closepath fill erasepage
+pageops.erasepage.unclipped	2,3	5,15,00000000	0 setgray 2 2 moveto 8 2 lineto 8 8 lineto 2 8 lineto closepath fill 10 10 2 2 rectclip erasepage
+pageops.setpagedevice.bounds	2,3	5,15,ff000000	<< /ImagingBBox [0 0 1 1] >> setpagedevice 0 setgray 2 2 moveto 8 2 lineto 8 8 lineto 2 8 lineto closepath fill
+pageops.setpagedevice.shift	2,3	5,15,00000000 11,15,ff000000	<< /Margins [6 1] >> setpagedevice 0 setgray 2 2 moveto 8 2 lineto 8 8 lineto 2 8 lineto closepath fill

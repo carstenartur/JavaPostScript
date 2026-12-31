@@ -61,10 +61,10 @@ final class GraphicsStateOperators {
         if(!(state.pop() instanceof GState g))throw error("typecheck");
         state.readable(g);
         var target=g.value().contents;
-        boolean switching=state.deactivateFor(target.graphics(),depth);
+        boolean switching=state.pages.deactivateFor(target.graphics(),depth);
         state.graphics.apply(target.graphics());
         state.fontManager.restoreSelection(target.fonts());
-        if(switching)state.reactivatePage(depth);
+        if(switching)state.pages.reactivatePage(depth);
     }
     void execute(Opcode opcode,int depth){
         var graphics=state.graphics;

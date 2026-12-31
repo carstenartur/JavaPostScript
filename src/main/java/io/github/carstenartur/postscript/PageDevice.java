@@ -6,13 +6,19 @@ import static io.github.carstenartur.postscript.GraphicsModel.*;
 /** Immutable device configuration shared by graphics checkpoints. */
 record PageDevice(PageSize media, int copies, int orientation, Boolean duplex, boolean tumble, Point offset, Interpreter.Name name,
                   Interpreter.Procedure install, Interpreter.Procedure beginPage, Interpreter.Procedure endPage,
-                  Matrix installedMatrix, Policies policies) {
+                  Matrix installedMatrix, Policies policies, Point margins, ImagingBox imagingBox) {
+    // A declaration of expected marks, independent of the actual clipping path.
+    record ImagingBox(double left,double bottom,double right,double top) {
+        ImagingBox {
+            if(left>right||bottom>top)throw new IllegalArgumentException("rangecheck: ImagingBBox");
+        }
+    }
     record Policies(Map<String,Integer> codes,Interpreter.Procedure report) {
         Policies {codes=Map.copyOf(codes);}
         int action(String key){return codes.getOrDefault(key,codes.get("PolicyNotFound"));}
     }
     static final PageDevice DEFAULT=new PageDevice(null,0,0,null,false,new Point(0,0),null,null,null,null,null,
-            new Policies(Map.of("PolicyNotFound",0),null));
+            new Policies(Map.of("PolicyNotFound",0),null),new Point(0,0),null);
 
     PageSize pageSize(){return media==null?new PageSize(612,792):media;}
     PageSize physicalPageSize(){
@@ -25,9 +31,9 @@ record PageDevice(PageSize media, int copies, int orientation, Boolean duplex, b
         return tumble?Sides.SHORT_EDGE:Sides.LONG_EDGE;
     }
     PageDevice withInstalledMatrix(Matrix matrix){
-        return new PageDevice(media,copies,orientation,duplex,tumble,offset,name,install,beginPage,endPage,matrix,policies);
+        return new PageDevice(media,copies,orientation,duplex,tumble,offset,name,install,beginPage,endPage,matrix,policies,margins,imagingBox);
     }
-    Matrix defaultMatrix(){
+    Matrix defaultMatrix(double pixelsPerPoint){
         var size=pageSize();
         Matrix rotation=switch(orientation){
             case 1->new Matrix(0,1,-1,0,size.height(),0);
@@ -35,7 +41,9 @@ record PageDevice(PageSize media, int copies, int orientation, Boolean duplex, b
             case 3->new Matrix(0,-1,1,0,0,size.width());
             default->Matrix.identity();
         };
-        if(offset.equals(DEFAULT.offset))return rotation;
-        return new Matrix(1,0,0,1,offset.x(),-offset.y()).concat(rotation);
+        double x=offset.x()+margins.x()/pixelsPerPoint;
+        double y=offset.y()+margins.y()/pixelsPerPoint;
+        if(x==0&&y==0)return rotation;
+        return new Matrix(1,0,0,1,x,-y).concat(rotation);
     }
 }

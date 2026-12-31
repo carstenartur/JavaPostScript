@@ -2803,3 +2803,38 @@ fileops.deletefile.underflow	2,3	negative	{ deletefile } stopped { clear $error 
 fileops.renamefile.underflow	2,3	negative	{ renamefile } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
 fileops.filenameforall.underflow	2,3	negative	{ filenameforall } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
 fileops.printobject.underflow	2,3	negative	{ printobject } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+pageops.showpage.copies	1,2,3	positive	userdict /#copies get 1 eq
+pageops.showpage.reset	2,3	positive	<< /EndPage {pop pop false} >> setpagedevice 4 setlinewidth .5 setgray showpage currentlinewidth 1 eq currentgray 0 eq and
+pageops.showpage.count	2,3	positive	<< /BeginPage { /n exch def } /EndPage { /why exch def pop false } /NumCopies 2 >> setpagedevice showpage n 1 eq why 0 eq and
+pageops.showpage.callback	2,3	negative	{ << /EndPage {pop pop 0} >> setpagedevice showpage } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+pageops.copypage.state	2,3	positive	<< /EndPage {pop pop false} >> setpagedevice 4 setlinewidth 2 3 moveto copypage currentlinewidth 4 eq currentpoint 3 eq exch 2 eq and and newpath
+pageops.copypage.bad-result	2,3	negative	{ << /EndPage {pop pop 1} >> setpagedevice copypage } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+pageops.erasepage.state	1,2,3	positive	3 setlinewidth 4 5 moveto erasepage currentlinewidth 3 eq currentpoint 5 eq exch 4 eq and and newpath
+pageops.erasepage.stack	1,2,3	positive	17 erasepage 17 eq
+pageops.erasepage.hooks	2,3	positive	/n 0 def << /EndPage { pop pop /n n 1 add def false } >> setpagedevice erasepage n 0 eq
+pageops.currentpagedevice.readonly	2,3	positive	currentpagedevice wcheck not
+pageops.currentpagedevice.callbacks	2,3	positive	currentpagedevice dup /Install get xcheck exch dup /BeginPage get xcheck exch /EndPage get xcheck and and
+pageops.currentpagedevice.resolution	2,3	positive	currentpagedevice /HWResolution get aload pop 0 gt exch 0 gt and
+pageops.currentpagedevice.default-box	2,3	positive	currentpagedevice /ImagingBBox get null eq
+pageops.currentpagedevice.margins	2,3	positive	currentpagedevice /Margins get length 2 eq
+pageops.currentpagedevice.copy	2,3	positive	currentpagedevice /PageSize get 0 get currentpagedevice /PageSize get 0 7 put currentpagedevice /PageSize get 0 get eq
+pageops.currentpagedevice.readonly-put	2,3	negative	{ currentpagedevice /Margins [3 4] put } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+pageops.currentpagedevice.null	2,3	positive	gsave nulldevice currentpagedevice length 0 eq grestore
+pageops.setpagedevice.box	2,3	positive	<< /ImagingBBox [2 3 55 60] >> setpagedevice currentpagedevice /ImagingBBox get aload pop 60 eq exch 55 eq and exch 3 eq and exch 2 eq and
+pageops.setpagedevice.reset-box	2,3	positive	<< /ImagingBBox [1 2 3 4] >> setpagedevice << /ImagingBBox null >> setpagedevice currentpagedevice /ImagingBBox get null eq
+pageops.setpagedevice.inherit	2,3	positive	<< /ImagingBBox [1 2 10 20] >> setpagedevice << /NumCopies 2 >> setpagedevice currentpagedevice /ImagingBBox get 3 get 20 eq
+pageops.setpagedevice.restore	2,3	positive	<< /ImagingBBox [1 2 10 20] >> setpagedevice save << /ImagingBBox null >> setpagedevice restore currentpagedevice /ImagingBBox get 2 get 10 eq
+pageops.setpagedevice.resolution	2,3	positive	<< /HWResolution currentpagedevice /HWResolution get >> setpagedevice currentpagedevice /HWResolution get length 2 eq
+pageops.setpagedevice.policy	2,3	positive	/reported 0 def << /HWResolution [90 91] /Policies << /HWResolution 1 /PolicyReport { /HWResolution get /reported exch def } >> >> setpagedevice reported 1 eq currentpagedevice /HWResolution get 0 get 72 eq and
+pageops.setpagedevice.margins	2,3	positive	gsave << /Margins [2 3] >> setpagedevice currentpagedevice /Margins get aload pop 3 eq exch 2 eq and grestore
+pageops.setpagedevice.copies	2,3	positive	<< /NumCopies 3 >> setpagedevice currentpagedevice /NumCopies get 3 eq
+pageops.setpagedevice.copies-null	2,3	positive	<< /NumCopies null >> setpagedevice currentpagedevice /NumCopies get null eq
+pageops.setpagedevice.duplex	2,3	positive	<< /Duplex true /Tumble true >> setpagedevice currentpagedevice dup /Duplex get exch /Tumble get and
+pageops.setpagedevice.box-order	2,3	negative	{ << /ImagingBBox [5 10 4 20] >> setpagedevice } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
+pageops.setpagedevice.box-length	2,3	negative	{ << /ImagingBBox [4 5] >> setpagedevice } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+pageops.setpagedevice.box-access	2,3	negative	{ << /ImagingBBox [1 2 3 4] noaccess >> setpagedevice } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+pageops.setpagedevice.unsupported-resolution	2,3	negative	{ << /HWResolution [93 95] >> setpagedevice } stopped { clear $error /errorname get /configurationerror eq } { false } ifelse
+pageops.setpagedevice.bad-margin	2,3	negative	{ << /Margins [1 false] >> setpagedevice } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+pageops.setpagedevice.access	2,3	negative	{ 0 dict noaccess setpagedevice } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+pageops.setpagedevice.dict	2,3	negative	{ 4 setpagedevice } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+pageops.setpagedevice.empty	2,3	negative	{ setpagedevice } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse

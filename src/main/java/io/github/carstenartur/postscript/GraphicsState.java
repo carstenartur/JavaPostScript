@@ -97,7 +97,7 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
     Matrix defaultMatrix(){
         if(nullDevice)return Matrix.identity();
         if(device.installedMatrix()!=null)return device.installedMatrix();
-        return raster==null?device.defaultMatrix():new Matrix(1,0,0,1,raster.x(),raster.y()).concat(device.defaultMatrix());
+        return raster==null?device.defaultMatrix(1):new Matrix(1,0,0,1,raster.x(),raster.y()).concat(device.defaultMatrix(raster.pixelsPerPoint()));
     }
     boolean hasPageDevice(){return !nullDevice;}
     void pageDevice(PageDevice next){
