@@ -877,7 +877,6 @@ public final class Interpreter {
         }
 
         Lexer.Cursor input;
-        Lexer.Cursor encryptedInput;
         final Set<PsString> executableStrings=Collections.newSetFromMap(new IdentityHashMap<>());
         PsString stringAccess(PsString original,boolean executable){
             if(executableStrings.contains(original)==executable)return original;
@@ -1815,103 +1814,13 @@ public final class Interpreter {
         }
         final Type3GlyphCache stencils=new Type3GlyphCache();
         final GlyphBudget glyphBudget=new GlyphBudget();
-        final Map<Dictionary,Type1FontProgram> nativeFonts=new IdentityHashMap<>();
-        record FaceKey(int index,Map<String,Double> axes){}
-        FaceKey faceKey(int index){
-            if(!fontManager.currentFont.containsKey("VariationAxes"))return new FaceKey(index,Map.of());
-            if(!(fontManager.currentFont.get("VariationAxes") instanceof Dictionary axes))throw error("typecheck: VariationAxes");
-            readable(axes);if(axes.size()>32)throw error("limitcheck: VariationAxes");
-            var values=new HashMap<String,Double>();
-            for(var entry:axes.entrySet()){
-                tick();if(!(entry.getKey() instanceof String key)||key.length()!=4)throw error("invalidfont: axis tag");
-                values.put(key,number(entry.getValue()));
-            }
-            return new FaceKey(index,Map.copyOf(values));
-        }
-        final Map<Object,Map<FaceKey,FontMetricsProvider.EmbeddedFont>> trueTypeFonts=new IdentityHashMap<>();
-        final Set<Dictionary> fontDependencies=Collections.newSetFromMap(new IdentityHashMap<>());
-        void invalidateFontDictionary(Dictionary target){if(fontDependencies.contains(target))clearNativeFonts();}
-        final Map<FontMetricsProvider.EmbeddedFont,Map<Long,FontMetricsProvider.Glyph>> outlinesByFace=new IdentityHashMap<>();
-        int faceCount;
-        void clearNativeFonts(){
-            glyphBudget.reset(fontCache.size(),fontCache.upper());
-            glyphBudget.retain(cmaps.bitmapCache,stencils);
-            if(!nativeFonts.isEmpty())nativeFonts.clear();
-            if(!trueTypeFonts.isEmpty())trueTypeFonts.clear();
-            if(!outlinesByFace.isEmpty())outlinesByFace.clear();
-            if(!fontDependencies.isEmpty())fontDependencies.clear();
-            faceCount=0;
-        }
-        byte[] fontBytes(Object value){
-            if(value instanceof PsString string){
-                if(string.length()>remaining)throw error("execution limit");
-                remaining-=string.length();
-                var result=new byte[string.length()];
-                string.copyTo(0,result,0,result.length);
-                return result;
-            }
-            String text=internalText(value);byte[] bytes=new byte[text.length()];
-            for(int i=0;i<bytes.length;i++){tick();bytes[i]=(byte)text.charAt(i);}
-            return bytes;
-        }
-        Type1FontProgram nativeFont(){
-            if(!(fontManager.currentFont.get("CharStrings") instanceof Dictionary chars)||fontManager.hostFamilies.containsKey(chars))return null;
-            fontDependencies.add(fontManager.currentFont);fontDependencies.add(chars);
-            if(fontManager.currentFont.get("Private") instanceof Dictionary priv)fontDependencies.add(priv);
-            var cached=nativeFonts.get(chars);if(cached!=null)return cached;
-            var glyphs=new HashMap<String,byte[]>();
-            for(var entry:chars.entrySet()){tick();glyphs.put(encodedName(entry.getKey()),fontBytes(entry.getValue()));}
-            var subrs=new ArrayList<byte[]>();int lenIV=4;
-            if(fontManager.currentFont.get("Private") instanceof Dictionary priv){
-                if(priv.get("lenIV") instanceof Double n)lenIV=integer(n);
-                if(priv.get("Subrs") instanceof List<?> list)for(Object item:list){tick();subrs.add(item instanceof String||item instanceof PsString?fontBytes(item):new byte[0]);}
-            }
-            if(nativeFonts.size()+faceCount>=GlyphBudget.FACE_LIMIT)clearNativeFonts();
-            var program=new Type1FontProgram(glyphs,subrs,lenIV,limit,glyphBudget);nativeFonts.put(chars,program);return program;
-        }
+        final FontPrograms programs=new FontPrograms(this,Interpreter.this);
+        void clearNativeFonts(){programs.clearNativeFonts();}
+        void invalidateFontDictionary(Dictionary target){programs.invalidateFontDictionary(target);}
         void pushCoordinates(GraphicsModel.Point p){
             double x=finite(p.x()),y=finite(p.y());
             if(languageLevel==LanguageLevel.COMPATIBILITY){push(x);push(y);}
             else{stack.pushReal(x);stack.pushReal(y);}
-        }
-        FontMetricsProvider.Glyph embeddedGlyph(int glyph,boolean outline){
-            if(!(fontManager.currentFont.get("sfnts") instanceof List<?> sfnts))throw error("invalidfont");
-            int faceIndex=fontManager.currentFont.containsKey("FontIndex")?integer(fontManager.currentFont.get("FontIndex")):0;
-            if(faceIndex<0||faceIndex>=128)throw error("invalidfont: font collection index");
-            var faces=trueTypeFonts.computeIfAbsent(sfnts,unused->new HashMap<>());
-            var selection=faceKey(faceIndex);
-            var face=faces.get(selection);
-            if(face==null){
-                var data=new java.io.ByteArrayOutputStream();
-                for(Object chunk:sfnts){
-                    byte[] bytes=fontBytes(chunk);
-                    // In Type 42 a split sfnt can carry an extra pad byte per odd string.
-                    int length=sfnts.size()>1&&bytes.length%2==1&&bytes[bytes.length-1]==0?bytes.length-1:bytes.length;
-                    if(length>maxSourceChars-data.size())throw error("limitcheck: embedded font");
-                    data.write(bytes,0,length);
-                }
-                face=selection.axes().isEmpty()?fontMetrics.embeddedTrueType(data.toByteArray(),faceIndex):
-                        new PortableTrueType().instance(data.toByteArray(),faceIndex,selection.axes());
-                if(nativeFonts.size()+faceCount>=GlyphBudget.FACE_LIMIT){clearNativeFonts();faces=new HashMap<>();trueTypeFonts.put(sfnts,faces);}
-                faces.put(selection,face);faceCount++;
-            }
-            boolean vertical=integer(fontManager.currentFont.getOrDefault("WMode",0d))==1;
-            int ppem=0;
-            if(outline&&!vertical&&rasterDevice!=null&&fontMetrics.individualGlyphs()){
-                var m=graphics.matrix().concat(matrix(fontManager.currentFont.get("FontMatrix")));
-                double em=m.a()*rasterDevice.pixelsPerPoint();
-                if(Math.abs(m.b())+Math.abs(m.c())+Math.abs(m.a()-m.d())<1e-8
-                        &&em>=1&&em<=256)ppem=(int)Math.rint(em);
-            }
-            long key=((long)ppem<<35)|((long)glyph<<2)|(vertical?2:0)|(outline?1:0);
-            var cached=outlinesByFace.computeIfAbsent(face,unused->new HashMap<>());
-            var result=cached.get(key);
-            if(result==null){
-                result=vertical?face.verticalGlyph(glyph,outline):ppem>0?face.rasterGlyph(glyph,ppem):face.glyph(glyph,outline);
-                if(glyphBudget.reserve(result.path().size()))cached.put(key,result);
-            }
-            for(int n=result.path().size();n>0;n--)tick();
-            return result;
         }
         record CompositeChar(Dictionary font,String text,int code,int end,Name glyph) {
             CompositeChar(Dictionary font,String text,int code,int end){this(font,text,code,end,null);}
@@ -2048,7 +1957,8 @@ public final class Interpreter {
                 case CURRENTTRAPPARAMS, SETTRAPPARAMS, SETTRAPZONE, SETOVERPRINT, CURRENTOVERPRINT,
                         SETOVERPRINTMODE, CURRENTOVERPRINTMODE -> separations.execute(opcode);
                 case DEFINERESOURCE, FINDRESOURCE, RESOURCESTATUS, UNDEFINERESOURCE, RESOURCEFORALL -> resourceManager.execute(opcode,depth);
-                case EEXEC, FILTER -> streams.execute(opcode,depth);
+                case EEXEC -> programs.execute(depth);
+                case FILTER -> streams.execute(opcode,depth);
                 case CLOSEFILE, CURRENTFILE, READ, READSTRING, READHEXSTRING, FILE, RUN,
                         BYTESAVAILABLE, STATUS, FILEPOSITION, SETFILEPOSITION, RESETFILE, TOKEN, READLINE,
                         WRITE, WRITESTRING, PRINT,
@@ -2349,7 +2259,7 @@ public final class Interpreter {
         }
         private void runtimeOperator(Opcode opcode,int depth){
             switch(opcode){
-                case CACHESTATUS -> glyphBudget.status(stack,nativeFonts.size()+faceCount,cmaps.bitmapCache,stencils);
+                case CACHESTATUS -> glyphBudget.status(stack,programs.faceCount(),cmaps.bitmapCache,stencils);
                 case CURRENTCACHEPARAMS -> fontCache.current(this);
                 case SETCACHELIMIT -> fontCache.setLimit(this);
                 case SETCACHEPARAMS -> fontCache.setParameters(this,languageLevel==LanguageLevel.COMPATIBILITY);

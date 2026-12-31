@@ -665,32 +665,6 @@ final class StreamOperators {
         }
         return i;
     }
-    private void executeFontStream(Object file,int depth){
-        if(state.encryptedInput!=null||depth>=state.maxExecStack-1)throw error("limitcheck");
-        if(state.dictionaries.size()>=state.maxDictStack)throw error("dictstackoverflow");
-        Lexer.Cursor source;
-        if(file instanceof Lexer.Cursor cursor&&cursor==state.input)source=cursor;
-        else if(file instanceof DecodeFilter||file instanceof VirtualFile)
-            source=new Lexer.Cursor(()->readFile(file),outer.limit,outer.maxSourceChars);
-        else if(file instanceof PsString bytes){
-            state.readable(bytes);
-            if(bytes.length()>outer.maxSourceChars)throw error("lexical limit");
-            source=new Lexer.Cursor(bytes.reader(),outer.limit,outer.maxSourceChars);
-        }else source=new Lexer.Cursor(state.textOperand(file),outer.limit,outer.maxSourceChars);
-        var decoder=new EexecInput(source,state::tick);
-        var filtered=new Lexer.Cursor(decoder::read,outer.limit,outer.maxSourceChars);
-        var previous=state.input;
-        var saved=new ArrayList<>(state.dictionaries);
-        state.enter(state.system);
-        state.encryptedInput=filtered;
-        state.input=filtered;
-        try{outer.executeCursor(state,filtered,depth+1);}
-        finally{
-            resumeInput(previous);
-            state.encryptedInput=null;
-            state.restoreDictionaries(saved);
-        }
-    }
     boolean isClosed(Lexer.Cursor cursor){return cursor.fileClosed;}
     boolean hasCursor(DecodeFilter filter){return filterCursors.containsKey(filter);}
     Lexer.Cursor tokenCursor(DecodeFilter filter){
@@ -700,7 +674,6 @@ final class StreamOperators {
 
     void execute(Opcode opcode,int depth){
         switch(opcode){
-            case EEXEC -> executeFontStream(FileView.forReading(state.pop()),depth);
             case FILTER -> filter(false);
             default -> throw new AssertionError(opcode);
         }

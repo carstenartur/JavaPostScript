@@ -73,9 +73,10 @@ execution continue to apply in every mode.
 | [Standalone jobs and virtual executive](job-control.md) | 4 | 11 |
 | [Trapping procedure set and plate coverage](separations.md) | 3 | 3 |
 | [Built-in encoding vectors](encoding-vectors.md) | 2 | 5 |
-| Total | 371 | 932 |
+| [Type 1 program input](font-programs.md) | 1 | 3 |
+| Total | 372 | 935 |
 
-The reviews cover 932 of 1,104 matrix rows within the documented host
+The reviews cover 935 of 1,104 matrix rows within the documented host
 limits. A feature group can remain open even after review of individual
 operators. Row counts do not measure the fraction of the language implemented.
 
@@ -101,9 +102,9 @@ Use a hex string for arbitrary bytes. No external fonts or files are needed.
 
 | LanguageLevel | Positive | Expected error | Graphics | Total runs per engine |
 | --- | ---: | ---: | ---: | ---: |
-| 1 | 942 | 787 | 50 | 1,779 |
-| 2 | 1,598 | 1,212 | 99 | 2,909 |
-| 3 | 1,675 | 1,273 | 123 | 3,071 |
+| 1 | 949 | 790 | 50 | 1,789 |
+| 2 | 1,605 | 1,215 | 99 | 2,919 |
+| 3 | 1,682 | 1,276 | 123 | 3,081 |
 
 A predicate must leave exactly one
 Boolean true. A negative case uses stopped and checks the expected error name.
@@ -147,7 +148,7 @@ local Ghostscript process with no display. It prints a TSV report and keeps
 differences visible. Use a trusted checkout. The command needs an installed
 `gs` and is independent of the product and its dependencies.
 
-Ghostscript 10.05.1 matched 2,785 of 2,948 Level 3 predicates. The 163
+Ghostscript 10.05.1 matched 2,795 of 2,958 Level 3 predicates. The 163
 differences fall into these groups.
 
 | Cases | What differs |
@@ -217,3 +218,20 @@ on one reference configuration. They do not measure overall conformance.
 All original tests and tooling in this directory use the project's
 [MIT license](../LICENSE). Follow [CLEANROOM.md](../CLEANROOM.md) for
 independently authored inputs and external comparison processes.
+
+### Review of the 177 open rows at fac2cff
+
+[Snapshot with related probes and remaining checks](review-177.tsv).
+Each key combines the requirement and level. The baseline contained 151
+feature rows, 22 language entries and four ProcSet entries. Of these,
+164 were required, twelve device-specific and one optional. Five encoding
+rows and three eexec rows gained direct evidence. That leaves 36, 58 and
+75 open at Levels 1, 2 and 3 respectively. All four ProcSet entries and
+all feature rows remain open.
+
+A related probe identifies a starting point at the same level. For open
+rows the assessment specifies what still needs independent verification.
+For example, the color intent probe covers default names but leaves custom
+names unresolved. Device-only observations require a capable output target.
+ReviewSnapshotTest checks key uniqueness and probe applicability. The
+current audit and reviews.tsv remain authoritative as coverage advances.

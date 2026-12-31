@@ -241,7 +241,7 @@ sethsbcolor	verified
 currenthsbcolor	verified
 statusdict	verified
 readhexstring	verified
-eexec	partial
+eexec	verified
 setfileposition	verified
 setflat	verified
 currentflat	verified

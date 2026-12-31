@@ -317,6 +317,9 @@ language.dup	3	verified	operand-logic.md	error.operator,operand.dup.alias,operan
 language.echo	1	verified	diagnostic-output.md	fileops.diagnostic.echo.toggle,fileops.diagnostic.echo.type,fileops.diagnostic.echo.underflow
 language.echo	2	verified	diagnostic-output.md	fileops.diagnostic.echo.toggle,fileops.diagnostic.echo.type,fileops.diagnostic.echo.underflow
 language.echo	3	verified	diagnostic-output.md	fileops.diagnostic.echo.toggle,fileops.diagnostic.echo.type,fileops.diagnostic.echo.underflow
+language.eexec	1	verified	font-programs.md	fontprog.eexec.binary,fontprog.eexec.ascii,fontprog.eexec.overlay,fontprog.eexec.user,fontprog.eexec.eof,fontprog.eexec.stop,fontprog.eexec.retained,fontprog.eexec.type,fontprog.eexec.access,fontprog.eexec.stack
+language.eexec	2	verified	font-programs.md	fontprog.eexec.binary,fontprog.eexec.ascii,fontprog.eexec.overlay,fontprog.eexec.user,fontprog.eexec.eof,fontprog.eexec.stop,fontprog.eexec.retained,fontprog.eexec.type,fontprog.eexec.access,fontprog.eexec.stack
+language.eexec	3	verified	font-programs.md	fontprog.eexec.binary,fontprog.eexec.ascii,fontprog.eexec.overlay,fontprog.eexec.user,fontprog.eexec.eof,fontprog.eexec.stop,fontprog.eexec.retained,fontprog.eexec.type,fontprog.eexec.access,fontprog.eexec.stack
 language.end	1	verified	dictionaries-access.md	scope.begin.shadow,scope.end.repeated,scope.end.base
 language.end	2	verified	dictionaries-access.md	scope.begin.shadow,scope.end.repeated,scope.end.base
 language.end	3	verified	dictionaries-access.md	scope.begin.shadow,scope.end.repeated,scope.end.base
