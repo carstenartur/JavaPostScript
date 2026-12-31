@@ -305,3 +305,11 @@ interpreter coordinates VM save boundaries and page device callbacks.
 outlines and hit testing. It shares number decoding with text and rectangles.
 Text outlines use the same stroke geometry. JVM and browser targets dispatch
 through the same Java implementation.
+
+### VM boundaries
+
+`VmOperators` coordinates per-job save tokens, VM parameter operators,
+restore validation and the graphics boundary shared with grestore and
+cliprestore. The execution loop records pending procedure cells independently
+of debugger frames. `VmUndoLog` and `VmObjectLifetime` retain responsibility
+for undoing mutations and tracking allocation epochs.

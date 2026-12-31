@@ -61,9 +61,10 @@ execution continue to apply in every mode.
 | [Screens, halftones and overprint](halftones.md) | 8 | 18 |
 | [Graphics state objects and clip restoration](graphics-snapshots.md) | 12 | 26 |
 | [User paths and hit tests](user-paths.md) | 16 | 32 |
-| Total | 287 | 722 |
+| [Virtual memory and save boundaries](vm-management.md) | 11 | 25 |
+| Total | 298 | 747 |
 
-The reviews cover 722 of 1,104 matrix rows within the documented host
+The reviews cover 747 of 1,104 matrix rows within the documented host
 limits. A feature group can remain open even after review of individual
 operators. Row counts do not measure the fraction of the language implemented.
 
@@ -89,9 +90,9 @@ Use a hex string for arbitrary bytes. No external fonts or files are needed.
 
 | LanguageLevel | Positive | Expected error | Graphics | Total runs per engine |
 | --- | ---: | ---: | ---: | ---: |
-| 1 | 812 | 731 | 41 | 1,584 |
-| 2 | 1,324 | 1,046 | 86 | 2,456 |
-| 3 | 1,390 | 1,103 | 109 | 2,602 |
+| 1 | 826 | 740 | 41 | 1,607 |
+| 2 | 1,358 | 1,069 | 86 | 2,513 |
+| 3 | 1,424 | 1,126 | 109 | 2,659 |
 
 A predicate must leave exactly one
 Boolean true. A negative case uses stopped and checks the expected error name.
@@ -135,7 +136,7 @@ local Ghostscript process with no display. It prints a TSV report and keeps
 differences visible. Use a trusted checkout. The command needs an installed
 `gs` and is independent of the product and its dependencies.
 
-Ghostscript 10.05.1 matched 2,385 of 2,493 Level 3 predicates. The 108
+Ghostscript 10.05.1 matched 2,442 of 2,550 Level 3 predicates. The 108
 differences fall into these groups.
 
 | Cases | What differs |

@@ -2528,3 +2528,60 @@ upaths.inustroke.pen	2,3	positive	2 setlinewidth 8 13 {0 0 20 20 setbbox 2 10 mo
 upaths.inustroke.region-pen	2,3	positive	2 setlinewidth {0 0 20 20 setbbox 7 12 moveto 10 12 lineto 10 13 lineto closepath} {0 0 20 20 setbbox 2 10 moveto 18 10 lineto} [1 0 0 4 0 0] inustroke
 upaths.inustroke.matrix-access	2,3	negative	{ 8 10 {0 0 20 20 setbbox 2 10 moveto 18 10 lineto} [1 0 0 4 0 0] noaccess inustroke } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
 upaths.inustroke.restore	2,3	positive	matrix setmatrix 10 10 moveto 2 setlinewidth 8 13 {0 0 20 20 setbbox 2 10 moveto 18 10 lineto} [1 0 0 4 0 0] inustroke currentpoint 10 eq exch 10 eq and newpath and 1 1 dtransform 1 eq exch 1 eq and and
+memory.save.type	1,2,3	positive	save dup type /savetype eq exch restore
+memory.save.nested	1,2,3	positive	/x 2 def save /x 3 def save /x 4 def restore x 3 eq exch restore x 2 eq and
+memory.save.graphics	1,2,3	positive	2 setlinewidth save 4 setlinewidth gsave 8 setlinewidth restore currentlinewidth 2 eq
+memory.save.depth	1,2,3	positive	vmstatus pop pop save vmstatus pop pop 2 index 1 add eq exch restore exch pop
+memory.restore.older	1,2,3	positive	/a [1] def save a 0 2 put save pop a 0 3 put restore a 0 get 1 eq
+memory.restore.bytes	1,2,3	positive	/s (abc) def save s 1 88 put restore s (aXc) eq
+memory.restore.view	1,2,3	positive	/a [4 8] def save a 1 1 getinterval exch restore 0 get 8 eq
+memory.restore.tail	1,2,3	positive	save {restore} exec true
+memory.restore.pending	1,2,3	negative	{ save [ /restore cvx false ] cvx exec } stopped { clear $error /errorname get /invalidrestore eq } { false } ifelse
+memory.restore.pending-outer	1,2,3	negative	{ /r {restore} def save [ /r cvx false ] cvx exec } stopped { clear $error /errorname get /invalidrestore eq } { false } ifelse
+memory.restore.token	1,2,3	negative	{ save save exch restore } stopped { clear $error /errorname get /invalidrestore eq } { false } ifelse
+memory.restore.consumed	1,2,3	negative	{ save dup restore restore } stopped { clear $error /errorname get /invalidrestore eq } { false } ifelse
+memory.restore.array	1,2,3	negative	{ save 1 array exch restore } stopped { clear $error /errorname get /invalidrestore eq } { false } ifelse
+memory.restore.string	1,2,3	negative	{ save 1 string exch restore } stopped { clear $error /errorname get /invalidrestore eq } { false } ifelse
+memory.restore.dictionary	1,2,3	negative	{ save 1 dict begin restore } stopped { clear $error /errorname get /invalidrestore eq } { false } ifelse
+memory.restore.type	1,2,3	negative	{ 1 restore } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+memory.restore.empty	1,2,3	negative	{ restore } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+memory.vmstatus.depth	1,2,3	positive	vmstatus pop pop save save vmstatus pop pop 3 index 2 add eq exch restore exch restore exch pop
+memory.vmstatus.limits	1,2,3	positive	vmstatus 2 copy le 3 1 roll pop 0 ge and exch 0 ge and
+memory.vmstatus.balance	1,2,3	positive	vmstatus pop pop save restore vmstatus pop pop eq
+memory.setglobal.switch	2,3	positive	true setglobal 1 array false setglobal gcheck
+memory.setglobal.type	2,3	negative	{ 1 setglobal } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+memory.setglobal.empty	2,3	negative	{ setglobal } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+memory.currentglobal.roundtrip	2,3	positive	false setglobal save true setglobal restore currentglobal not
+memory.currentglobal.selected	2,3	positive	true setglobal currentglobal false setglobal currentglobal not and
+memory.gcheck.local	2,3	positive	false setglobal 1 array gcheck not
+memory.gcheck.simple	2,3	positive	1 gcheck /x gcheck and
+memory.gcheck.empty	2,3	negative	{ gcheck } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+memory.setshared.switch	2,3	positive	true setshared 1 array false setshared scheck
+memory.setshared.type	2,3	negative	{ 1 setshared } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+memory.setshared.empty	2,3	negative	{ setshared } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+memory.currentshared.roundtrip	2,3	positive	false setshared save true setshared restore currentshared not
+memory.currentshared.selected	2,3	positive	true setshared currentshared false setshared currentshared not and
+memory.scheck.local	2,3	positive	false setshared 1 array scheck not
+memory.scheck.simple	2,3	positive	1 scheck /x scheck and
+memory.scheck.empty	2,3	negative	{ scheck } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+memory.gcheck.store	2,3	negative	{ true setglobal 1 array false setglobal 0 1 dict put } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+memory.gcheck.view	2,3	positive	true setglobal 2 string false setglobal 0 1 getinterval gcheck
+memory.setvmthreshold.default	2,3	positive	currentuserparams /VMThreshold get 54321 setvmthreshold -1 setvmthreshold currentuserparams /VMThreshold get eq
+memory.setvmthreshold.parameter	2,3	positive	123456 setvmthreshold currentuserparams /VMThreshold get 123456 eq
+memory.setvmthreshold.reset-param	2,3	positive	currentuserparams /VMThreshold get 123456 setvmthreshold << /VMThreshold -1 >> setuserparams currentuserparams /VMThreshold get eq
+memory.setvmthreshold.save	2,3	positive	123456 setvmthreshold save 100000 setvmthreshold restore currentuserparams /VMThreshold get 123456 eq
+memory.setvmthreshold.negative	2,3	negative	{ -2 setvmthreshold } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
+memory.setvmthreshold.type	2,3	negative	{ true setvmthreshold } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+memory.setvmthreshold.empty	2,3	negative	{ setvmthreshold } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+memory.vmreclaim.disable	2,3	positive	-2 vmreclaim currentuserparams /VMReclaim get -2 eq
+memory.vmreclaim.enable	2,3	positive	-1 vmreclaim 0 vmreclaim currentuserparams /VMReclaim get 0 eq
+memory.vmreclaim.immediate	2,3	positive	-1 vmreclaim 1 vmreclaim 2 vmreclaim currentuserparams /VMReclaim get -1 eq
+memory.vmreclaim.save	2,3	positive	0 vmreclaim save -2 vmreclaim restore currentuserparams /VMReclaim get 0 eq
+memory.vmreclaim.low	2,3	negative	{ -3 vmreclaim } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
+memory.vmreclaim.high	2,3	negative	{ 3 vmreclaim } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
+memory.vmreclaim.type	2,3	negative	{ true vmreclaim } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+memory.vmreclaim.empty	2,3	negative	{  vmreclaim } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+memory.restore.alias	1,2,3	positive	save dup restore pop true
+memory.restore.dynamic-tail	1,2,3	positive	save [ /restore cvx ] cvx exec true
+memory.restore.retry	1,2,3	positive	/retry {clear s restore true} def /s save def 1 array {s restore} stopped /retry load {false} ifelse
+memory.vmreclaim.reachable	2,3	positive	/d 1 dict def d /key [3 5] put 0 setvmthreshold 0 vmreclaim 5 array pop 2 vmreclaim d /key get 1 get 5 eq

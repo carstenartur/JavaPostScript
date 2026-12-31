@@ -47,7 +47,7 @@ currentdash	verified
 currentdict	verified
 currentfile	partial
 currentfont	verified
-currentglobal	partial
+currentglobal	verified
 currentgray	verified
 currentmatrix	verified
 currentpacking	verified
@@ -96,7 +96,7 @@ flushfile	partial
 FontDirectory	verified
 for	verified
 forall	verified
-gcheck	partial
+gcheck	verified
 ge	verified
 get	verified
 getinterval	verified
@@ -163,7 +163,7 @@ repeat	verified
 resetfile	partial
 resourceforall	verified
 resourcestatus	verified
-restore	partial
+restore	verified
 reversepath	partial
 rlineto	verified
 rmoveto	verified
@@ -172,7 +172,7 @@ rotate	verified
 round	verified
 rrand	verified
 run	partial
-save	partial
+save	verified
 scale	verified
 scalefont	verified
 selectfont	verified
@@ -184,7 +184,7 @@ setcolor	verified
 setcolorspace	verified
 setdash	verified
 setfont	verified
-setglobal	partial
+setglobal	verified
 setgray	verified
 setlinecap	verified
 setlinejoin	verified
@@ -221,7 +221,7 @@ undef	verified
 undefinefont	verified
 undefineresource	verified
 userdict	verified
-vmstatus	partial
+vmstatus	verified
 wcheck	verified
 where	verified
 widthshow	verified
@@ -318,7 +318,7 @@ setsystemparams	partial
 settransfer	verified
 setundercolorremoval	verified
 setuserparams	partial
-setvmthreshold	partial
+setvmthreshold	verified
 startjob	partial
 uappend	verified
 ucache	verified
@@ -330,7 +330,7 @@ usertime	partial
 ustroke	verified
 ustrokepath	verified
 version	partial
-vmreclaim	partial
+vmreclaim	verified
 writehexstring	partial
 writeobject	partial
 beginrearrangedfont	verified
@@ -364,11 +364,11 @@ findcolorrendering	verified
 currenttrapparams	partial
 settrapparams	partial
 settrapzone	partial
-currentshared	partial
-setshared	partial
+currentshared	verified
+setshared	verified
 StartData	verified
 defineusername	partial
-scheck	partial
+scheck	verified
 stack	partial
 pstack	partial
 echo	partial

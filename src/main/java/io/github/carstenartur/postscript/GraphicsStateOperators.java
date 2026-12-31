@@ -83,9 +83,9 @@ final class GraphicsStateOperators {
             }
             case SETGSTATE -> setState(depth);
             case GSAVE -> {graphics.save();state.fontManager.savedFonts.add(state.fontManager.selection());}
-            case GRESTORE,GRESTOREALL -> state.restoreGraphics(opcode==Opcode.GRESTOREALL,depth);
+            case GRESTORE,GRESTOREALL -> state.vmOperators.restoreGraphics(opcode==Opcode.GRESTOREALL,depth);
             case CLIPSAVE -> graphics.clipSave();
-            case CLIPRESTORE -> graphics.clipRestore(state.savedClipBoundary());
+            case CLIPRESTORE -> graphics.clipRestore(state.vmOperators.savedClipBoundary());
             case INITCLIP -> graphics.initClip();
             case CLIPPATH -> graphics.clipPathOutline(outer.clipResolver==null?new PortablePathResolver():outer.clipResolver,outer.limit);
             case INITGRAPHICS -> graphics.initGraphics();
