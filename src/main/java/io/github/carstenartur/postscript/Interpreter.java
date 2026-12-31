@@ -787,14 +787,13 @@ public final class Interpreter {
         final Set<PsString> executableStrings=Collections.newSetFromMap(new IdentityHashMap<>());
         PsString stringAccess(PsString original,boolean executable){
             if(executableStrings.contains(original)==executable)return original;
-            readable(original);var view=original.alias();
-            if(globalObject(original))globalObjects.add(view);else if(undoLog.active())lifetime.view(view,original);
-            if(readOnlyObjects.contains(original))readOnlyObjects.add(view);
+            var view=viewOf(original,original.alias());
             if(executable)executableStrings.add(view);return view;
         }
         void runString(PsString source,int depth){
             if(depth>=maxExecStack)throw error("limitcheck: executable string");
-            readable(source);if(source.length()>remaining)throw error("execution limit");
+            if(noAccessObjects.contains(source))throw error("invalidaccess");
+            if(source.length()>remaining)throw error("execution limit");
             remaining-=source.length();var previous=input;input=new Lexer.Cursor(source.toString(),limit,maxSourceChars);
             if(languageLevel==LanguageLevel.LEVEL_1)input.literalsFrom(source);
             try{executeCursor(this,input,depth+1);}finally{input=previous;}
@@ -2118,6 +2117,7 @@ public final class Interpreter {
             } else push(materializeObject(item,depth+1));
         }
         void runProcedure(Procedure p,int depth){
+            if(noAccessObjects.contains(p))throw error("invalidaccess");
             if(p.standardHandler!=null){
                 tick();
                 if("handleerror".equals(p.standardHandler)){
@@ -2374,8 +2374,27 @@ public final class Interpreter {
         <T> T viewOf(Object owner,T view){
             if(globalObject(owner))globalObjects.add(view);
             else if(undoLog.active())lifetime.view(view,owner);
-            if(!isWritable(owner))readOnlyObjects.add(view);
+            if(noAccessObjects.contains(owner))noAccessObjects.add(view);
+            else if(executeOnlyObjects.contains(owner))executeOnlyObjects.add(view);
+            else if(!isWritable(owner))readOnlyObjects.add(view);
             return view;
+        }
+        // PLRM §3.3.2 and §8.2. An array or string reference owns its access
+        // attribute. Its cells, allocation epoch and changes are shared.
+        private Object accessReference(Object value){
+            if(value instanceof PsString str){
+                var alias=viewOf(str,str.alias());
+                if(executableStrings.contains(str))executableStrings.add(alias);
+                return alias;
+            }
+            if(value instanceof String text){
+                var alias=new PsString(text.length());
+                for(int n=0;n<text.length();n++){tick();alias.set(n,text.charAt(n)&255);}
+                return viewOf(text,alias);
+            }
+            if(value instanceof Procedure proc)return executableView(proc,proc.sharedCells());
+            if(value instanceof List<?> list)return viewOf(list,list.subList(0,list.size()));
+            throw error("typecheck");
         }
         static PsArray arrayCells(Object value){
             if(value instanceof Procedure proc)return proc.sharedCells();
@@ -2383,7 +2402,9 @@ public final class Interpreter {
             return value instanceof PsArray array?array:null;
         }
         Procedure executableView(Object owner,PsArray cells){
-            var p=new Procedure(List.of());
+            var p=new Procedure(List.of(),owner instanceof Procedure proc?proc.standardHandler:null);
+            if(debug!=null&&owner instanceof Procedure proc&&debug.positions.containsKey(proc))
+                debug.positions.put(p,debug.positions.get(proc));
             p.packed=owner instanceof PackedArray||owner instanceof Procedure proc&&proc.packed;
             p.replaceBody(cells);
             runtimeProcedures.put(p,p);
@@ -5989,19 +6010,31 @@ public final class Interpreter {
         private void accessOperator(Opcode opcode,int depth){
             switch(opcode){
                 case READONLY -> {
-                    Object value=pop();if(!composite(value)) throw error("typecheck");
-                    makeReadonly(value);
-                    push(value);
+                    Object value=pop();
+                    readable(value);
+                    if(value instanceof Dictionary||value instanceof GState){
+                        makeReadonly(value);push(value);
+                    }else{
+                        Object alias=accessReference(value);
+                        readOnlyObjects.add(alias);push(alias);
+                    }
                 }
                 case NOACCESS -> {
-                    Object value=pop();if(!composite(value))throw error("typecheck");
-                    if(!noAccessObjects.contains(value)&&undoLog.active()&&!globalObject(value))undoLog.record(()->noAccessObjects.remove(value));
-                    noAccessObjects.add(value);push(value);
+                    Object value=pop();
+                    if(value instanceof Dictionary||value instanceof GState){
+                        if(!noAccessObjects.contains(value)&&undoLog.active()&&!globalObject(value))
+                            undoLog.record(()->noAccessObjects.remove(value));
+                        noAccessObjects.add(value);push(value);
+                    }else{
+                        Object alias=accessReference(value);
+                        noAccessObjects.add(alias);push(alias);
+                    }
                 }
                 case EXECUTEONLY -> {
-                    Object value=pop();if(!(value instanceof Procedure)) throw error("typecheck");
-                    if(!executeOnlyObjects.contains(value)&&undoLog.active()&&!globalObject(value)) undoLog.record(()->executeOnlyObjects.remove(value));
-                    executeOnlyObjects.add(value);push(value);
+                    Object value=pop();
+                    if(noAccessObjects.contains(value))throw error("invalidaccess");
+                    Object alias=accessReference(value);
+                    executeOnlyObjects.add(alias);push(alias);
                 }
                 case RCHECK, WCHECK -> {
                     Object value=pop();
@@ -6023,9 +6056,9 @@ public final class Interpreter {
                     if(value instanceof DecodeFilter f)push(lifetime.view(new ExecutableFilter(f),f));
                     else if(value instanceof PsString str)push(stringAccess(str,true));
                     else if(value instanceof Name n)push(new Command(n.text()));
-                    else if(value instanceof PsArray a){readable(a);push(executableView(a,a));}
-                    else if(value instanceof PackedArray a){readable(a);push(executableView(a,a.cells()));}
-                    else if(value instanceof List<?> a){readable(a);push(allocated(new Procedure(new ArrayList<>(a))));}
+                    else if(value instanceof PsArray a)push(executableView(a,a));
+                    else if(value instanceof PackedArray a)push(executableView(a,a.cells()));
+                    else if(value instanceof List<?> a)push(executableView(a,new PsArray(a.toArray())));
                     else push(value);
                 }
                 case CVLIT -> {
@@ -6034,7 +6067,7 @@ public final class Interpreter {
                     else if(value instanceof PsString str)push(stringAccess(str,false));
                     else if(value instanceof Command cmd)push(new Name(cmd.text()));
                     else if(value instanceof Procedure p){
-                        readable(p);var cells=p.sharedCells();
+                        var cells=p.sharedCells();
                         push(viewOf(p,p.packed?new PackedArray(cells):cells.subList(0,cells.size())));
                     }
                     else push(value);
