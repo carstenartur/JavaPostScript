@@ -857,6 +857,20 @@ public final class Interpreter {
             var view=viewOf(original,original.alias());
             if(executable)executableStrings.add(view);return view;
         }
+        // Scanner errors belong to the executable input. Commands completed
+        // before the malformed token must survive recovery by stopped.
+        private void runSource(Lexer.Cursor cursor,int depth){
+            try{executeCursor(this,cursor,depth);}
+            catch(IllegalArgumentException ex){
+                String name;
+                if(ex instanceof PsNumbers.LiteralOverflow)name="limitcheck";
+                else if(ex.getMessage()!=null&&ex.getMessage().startsWith("syntaxerror"))name="syntaxerror";
+                else throw ex;
+                if(stoppedDepth==0&&!errorHandlers.custom(name))throw ex;
+                // Do not leak data from execute-only strings or files.
+                languageError(name,name,depth,null);
+            }
+        }
         void runString(PsString source,int depth){
             if(depth>=maxExecStack)throw error("limitcheck: executable string");
             if(noAccessObjects.contains(source))throw error("invalidaccess");
@@ -868,7 +882,7 @@ public final class Interpreter {
             fileOwners.put(cursor,enclosing);
             input=cursor;
             if(languageLevel==LanguageLevel.LEVEL_1)input.literalsFrom(source);
-            try{executeCursor(this,cursor,depth+1);}
+            try{runSource(cursor,depth+1);}
             finally{fileOwners.remove(cursor);resumeInput(previous);}
         }
         final Dictionary binaryNames=new Dictionary();
@@ -1162,7 +1176,7 @@ public final class Interpreter {
             fileOwners.put(cursor,fileView(reference,reference.access(),false));
             input=cursor;
             try{
-                executeCursor(this,cursor,depth+1);
+                runSource(cursor,depth+1);
                 if(source instanceof VirtualFile v&&cursor.peekByte()<0)v.endOfInput();
             }finally{
                 fileOwners.remove(cursor);
@@ -1609,7 +1623,16 @@ public final class Interpreter {
             var filter=new DecodeFilter(name.text(),filterSource(source),this::tick,options,dctDecoder,maxSourceChars,maxImageSamples,maxImagePixels);
             registerFilter(filter,source,closeSource,retained);
         }
-        int loopDepth;
+        // PLRM §8.2, exit. A loop outside run or stopped cannot be a
+        // destination. Inner loops still consume their own exits.
+        private int loopDepth,exitBoundaries;
+        private void exitBoundary(Runnable action){
+            int outer=loopDepth;
+            loopDepth=0;
+            exitBoundaries++;
+            try{action.run();}
+            finally{exitBoundaries--;loopDepth=outer;}
+        }
         void looping(Runnable action) {
             loopDepth++;
             try {action.run();} catch(LoopExit ignored) { /* nearest loop */ }
@@ -1876,10 +1899,18 @@ public final class Interpreter {
             mutations.put(errorDictionary,"newerror",false);
             if(languageLevel!=LanguageLevel.LEVEL_1)mutations.put(errorDictionary,"errorinfo",NullValue.INSTANCE);
         }
+        private boolean inaccessibleSource(Object value){
+            return FileView.accessOf(value)==FileView.Access.NONE
+                    ||(value instanceof List<?>||value instanceof Procedure||value instanceof PsString||value instanceof String)
+                        &&noAccessObjects.contains(value);
+        }
         void executeValue(Object value,int depth){
             if(ExecutionOverride.isExecutableNull(value))return;
-            if(value instanceof Opcode op)operator(op,depth);
-            else if(value instanceof Command cmd)command(cmd,depth);
+            if(value instanceof Opcode||value instanceof Command){
+                if(depth>=maxExecStack)throw error("execution nesting limit");
+                if(value instanceof Opcode op)operator(op,depth+1);
+                else command((Command)value,depth+1);
+            }
             else if(value instanceof Procedure p)runProcedure(p,depth+1);
             else if(value instanceof FileView f&&f.executable())executeFile(f,depth);
             else if(value instanceof PsString str&&executableStrings.contains(str))runString(str,depth);
@@ -2708,7 +2739,12 @@ public final class Interpreter {
             String name=command.text();
             Object value=resolve(name);
             if (value != null) {
-                if (value instanceof Procedure p) {if(noAccessObjects.contains(p))throw error("invalidaccess");runProcedure(p,depth+1);}
+                if((value instanceof Procedure||FileView.executable(value)||executableStrings.contains(value))
+                        &&inaccessibleSource(value)){
+                    languageError("invalidaccess",command,depth,null);
+                    return;
+                }
+                if (value instanceof Procedure p) runProcedure(p,depth+1);
                 else if(FileView.executable(value))executeValue(value,depth);
                 else if(value instanceof PsString str&&executableStrings.contains(str))runString(str,depth);
                 else if(value instanceof Opcode op) operator(op,depth);
@@ -5466,17 +5502,21 @@ public final class Interpreter {
                 case KSHOW -> {
                     String text=textOperand(pop());var proc=procedure(pop());
                     if(currentFont!=null&&number(currentFont.get("FontType"))==0)throw error("invalidfont");
-                    for(int i=0;i<text.length();i++){
-                        tick();showText(text.substring(i,i+1),depth);
-                        if(i+1<text.length()){push((double)text.charAt(i));push((double)text.charAt(i+1));runProcedure(proc,depth+1);}
-                    }
+                    looping(()->{
+                        for(int i=0;i<text.length();i++){
+                            tick();showText(text.substring(i,i+1),depth);
+                            if(i+1<text.length()){push((double)text.charAt(i));push((double)text.charAt(i+1));runProcedure(proc,depth+1);}
+                        }
+                    });
                 }
                 case CSHOW -> {
                     Object last=pop(),first=pop();String text=textOperand(last instanceof Procedure?first:last);var proc=procedure(last instanceof Procedure?last:first);
-                    for(String unit:textUnits(text)){
-                        tick();var width=textWidth(unit,depth);
-                        push((double)textCode(unit));push(width.x());push(width.y());runProcedure(proc,depth+1);
-                    }
+                    looping(()->{
+                        for(String unit:textUnits(text)){
+                            tick();var width=textWidth(unit,depth);
+                            push((double)textCode(unit));push(width.x());push(width.y());runProcedure(proc,depth+1);
+                        }
+                    });
                 }
                 case CHARPATH -> {bool(pop());charPath(textOperand(pop()));}
                 case STRINGWIDTH -> {var width=textWidth(textOperand(pop()),depth);push(width.x());push(width.y());}
@@ -5951,7 +5991,7 @@ public final class Interpreter {
                 case FILE -> {String mode=textOperand(pop()),name=textOperand(pop());push(jobFile(name,mode));}
                 case RUN -> {
                     var file=jobFile(textOperand(pop()),"r");
-                    try{executeFile(new FileView(file,FileView.Access.NORMAL,true),depth);}
+                    try{exitBoundary(()->executeFile(new FileView(file,FileView.Access.NORMAL,true),depth));}
                     finally{file.close();}
                 }
                 case BYTESAVAILABLE -> push((double)availableFile(pop()));
@@ -6027,11 +6067,15 @@ public final class Interpreter {
                     Object scratch=pop();var proc=procedure(pop());String pattern=textOperand(pop());
                     if(!(scratch instanceof PsString str))throw error("typecheck");writable(str);
                     if(fileSystem==null)throw error("invalidfileaccess");
-                    for(String name:fileSystem.names()){tick();if(!unnamedDevice(name)&&(ramMounted||name.startsWith("%"))&&matchResource(pattern,name)){
-                        if(name.length()>str.length())throw error("rangecheck");
-                        writeText(str,0,name);
-                        push(prefix(str,name.length()));runProcedure(proc,depth+1);
-                    }}
+                    looping(()->{
+                        for(String name:fileSystem.names()){
+                            tick();
+                            if(unnamedDevice(name)||(!ramMounted&&!name.startsWith("%"))||!matchResource(pattern,name))continue;
+                            if(name.length()>str.length())throw error("rangecheck");
+                            writeText(str,0,name);
+                            push(prefix(str,name.length()));runProcedure(proc,depth+1);
+                        }
+                    });
                 }
                 case FLUSHFILE -> {
                     Object file=accessibleFile(pop());
@@ -7024,42 +7068,77 @@ public final class Interpreter {
             }
             return new ExecutionOverride(ref);
         }
+        // PLRM §§3.3.2 and 8.2. Validate even an unselected branch or
+        // a loop body with zero iterations. Execute-only procedures are valid.
+        private Procedure controlProcedure(){
+            var proc=procedure(pop());
+            if(noAccessObjects.contains(proc))throw error("invalidaccess");
+            return proc;
+        }
+        // PLRM §8.2, stop. In an explicit level the implicit outer job
+        // boundary ends this job only. Keep the legacy exception for hosts.
+        private void uncaughtTransfer(String name){
+            if(languageLevel==LanguageLevel.COMPATIBILITY)throw error("invalidexit");
+            if(fileSystem!=null&&fileSystem.writable("%stdout"))printText("Uncaught "+name+"\n");
+            throw new QuitSignal();
+        }
         private void controlOperator(Opcode opcode,int depth){
             switch(opcode){
-                case EXEC -> executeValue(popReference(),depth);
-                case STOP -> {if(stoppedDepth==0)throw error("invalidexit");throw new StopSignal();}
+                case EXEC -> {
+                    Object value=popReference();
+                    if(inaccessibleSource(value))throw error("invalidaccess");
+                    executeValue(value,depth);
+                }
+                case STOP -> {if(stoppedDepth==0)uncaughtTransfer("stop");throw new StopSignal();}
                 case STOPPED -> {
-                    Object value=popReference();stoppedDepth++;
-                    try {executeValue(value,depth);push(false);}
+                    if(stack.isEmpty())throw error("stackunderflow");
+                    stoppedDepth++;
+                    try {exitBoundary(()->operator(Opcode.EXEC,depth));push(false);}
                     catch(StopSignal signal){push(true);}
                     finally{stoppedDepth--;}
                 }
                 case IF -> {
-                    Procedure p=procedure(pop());
+                    Procedure p=controlProcedure();
                     if (bool(pop())) runProcedure(p,depth+1);
                 }
                 case IFELSE -> {
-                    Procedure no=procedure(pop()),yes=procedure(pop());
+                    Procedure no=controlProcedure(),yes=controlProcedure();
                     runProcedure(bool(pop())?yes:no,depth+1);
                 }
                 case REPEAT -> {
-                    Procedure p=procedure(pop());
+                    Procedure p=controlProcedure();
                     int count=integer(pop());
                     if(count<0)throw error("rangecheck");
                     looping(()->{for (int i=0;i<count;i++) { tick(); runProcedure(p,depth+1); }});
                 }
-                case EXIT -> {if(loopDepth==0) throw error("invalidexit");throw new LoopExit();}
+                case EXIT -> {
+                    if(loopDepth==0){
+                        if(exitBoundaries==0)uncaughtTransfer("exit");
+                        throw error("invalidexit");
+                    }
+                    throw new LoopExit();
+                }
                 case LOOP -> {
-                    Procedure p=procedure(pop());
+                    Procedure p=controlProcedure();
                     looping(()->{while(true) {tick();runProcedure(p,depth+1);}});
                 }
                 case FOR -> {
-                    Procedure p=procedure(pop());
+                    Procedure p=controlProcedure();
                     boolean real=stack.realAtDepth(1)||stack.realAtDepth(2);
                     double end=stack.popNumber(),step=stack.popNumber(),start=stack.popNumber();
                     looping(()->{
-                        for(double n=start;step>=0?n<=end:n>=end;n=finite(n+step)) {
-                            tick();if(real)stack.pushReal(n);else push(n);runProcedure(p,depth+1);
+                        // A sum outside the finite range has already passed
+                        // the finite bound. Only in-range values reach PostScript.
+                        for(double n=start;step>=0?n<=end:n>=end;n+=step) {
+                            tick();
+                            if(stack.size()==stack.limit()){
+                                // Save the current stack, including effects of prior
+                                // iterations, before invoking the overflow handler.
+                                literalOverflow(Opcode.FOR,depth);
+                                return;
+                            }
+                            if(real)stack.pushReal(n);else push(n);
+                            runProcedure(p,depth+1);
                         }
                     });
                 }
