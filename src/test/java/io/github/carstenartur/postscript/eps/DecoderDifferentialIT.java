@@ -31,4 +31,31 @@ class DecoderDifferentialIT {
             assertArrayEquals(raw,actual,"EarlyChange "+early);
         }
     }
+    @Test void externalDecoderReadsCompressedRowsAndRecognizesEndMarkers() throws Exception {
+        byte[] raw=new byte[12000];new Random(782).nextBytes(raw);
+        String data=HexFormat.of().formatHex(raw);
+        for(String codec:new String[]{"LZW","Flate"}){
+            for(String options:new String[]{codec.equals("LZW")?"/EarlyChange 0":"",
+                    "/Predictor 2 /Columns 40 /Colors 3","/Predictor 15 /Columns 40 /Colors 3"}){
+                String params="<< "+options+" >>";
+                String ps="/s 19000 string def s "+params+" /"+codec+
+                        "Encode filter dup <"+data+"> writestring closefile s";
+                var encoded=new Interpreter(500_000).executeStreaming(ps).getFirst().toString()
+                        .getBytes(StandardCharsets.ISO_8859_1);
+                // One extra byte requested to exercise EOD, leaving any string padding unread.
+                String decode="<"+HexFormat.of().formatHex(encoded)+"> "+params+" /"+codec+
+                        "Decode filter 12001 string readstring pop (%stdout) (w) file exch writestring\n";
+                Path out=temp.resolve("decoded"),log=temp.resolve("decoder.log");
+                var process=new ProcessBuilder(System.getProperty("ghostscript.executable","gs"),
+                        "-q","-dSAFER","-dNODISPLAY","-dBATCH","-dNOPAUSE","-")
+                        .redirectOutput(out.toFile()).redirectError(log.toFile()).start();
+                try(var source=process.getOutputStream()){
+                    source.write(decode.getBytes(StandardCharsets.US_ASCII));
+                }
+                if(!process.waitFor(30,TimeUnit.SECONDS)){process.destroyForcibly();fail("Ghostscript decoding timeout");}
+                assertEquals(0,process.exitValue(),Files.readString(log));
+                assertArrayEquals(raw,Files.readAllBytes(out),codec+" "+options);
+            }
+        }
+    }
 }

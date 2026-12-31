@@ -16,8 +16,14 @@ final class DecodeFilter implements AutoCloseable {
     private boolean closed,reading;
     private Runnable closeSource;
     void closeSourceWithFilter(Runnable action){closeSource=action;}
-    record Options(int earlyChange,int predictor,int colors,int bits,int columns,int colorTransform){
+    record Options(int earlyChange,int predictor,int colors,int bits,int columns,int colorTransform,
+                   int unitLength,boolean lowBitFirst){
+        Options(int earlyChange,int predictor,int colors,int bits,int columns,int colorTransform){
+            this(earlyChange,predictor,colors,bits,columns,colorTransform,8,false);
+        }
         Options {
+            if(unitLength<3||unitLength>8||unitLength!=8&&predictor!=1)
+                throw new IllegalArgumentException("rangecheck: LZW unit length");
             if(earlyChange!=0&&earlyChange!=1||predictor!=1&&predictor!=2&&(predictor<10||predictor>15)||colors<=0||columns<=0||
                bits!=1&&bits!=2&&bits!=4&&bits!=8&&bits!=16||colorTransform< -1||colorTransform>1)throw new IllegalArgumentException("rangecheck: decode parameters");
         }
@@ -32,7 +38,7 @@ final class DecodeFilter implements AutoCloseable {
             case "ASCII85Decode" -> Ascii85.filter(input);
             case "RunLengthDecode" -> new RunLength(input);
             case "FlateDecode" -> new Flate(input);
-            case "LZWDecode" -> new Lzw(input,options.earlyChange());
+            case "LZWDecode" -> new Lzw(input,options);
             case "DCTDecode" -> new Dct(input,options.colorTransform(),dct,maxInput,maxSamples,maxPixels);
             default -> throw new IllegalArgumentException("undefined: "+name);
         };
@@ -305,27 +311,44 @@ final class DecodeFilter implements AutoCloseable {
     }
     private static final class Lzw implements Decoder {
         private final IntSupplier input;
-        private final int earlyChange;
+        private final int earlyChange,initialWidth,clear;
+        private final boolean lowBitFirst;
         private final int[] prefix=new int[4096];
         private final byte[] suffix=new byte[4096],output=new byte[4096];
-        private int width=9,nextCode=258,previous=-1,bits,bitBuffer,position;
+        private int width,nextCode,previous=-1,bits,bitBuffer,position;
         private boolean ended;
-        Lzw(IntSupplier input,int earlyChange){this.input=input;this.earlyChange=earlyChange;}
+        // PLRM §3.13, Table 3.17. A unit expands to a byte even for small palettes.
+        Lzw(IntSupplier input,Options options){
+            this.input=input;
+            earlyChange=options.earlyChange();
+            lowBitFirst=options.lowBitFirst();
+            initialWidth=options.unitLength()+1;
+            clear=1<<options.unitLength();
+            reset();
+        }
+        private void reset(){width=initialWidth;nextCode=clear+2;previous=-1;}
         private int code(){
+            if(lowBitFirst){
+                while(bits<width){bitBuffer|=required(input)<<bits;bits+=8;}
+                int result=bitBuffer&((1<<width)-1);
+                bitBuffer>>>=width;
+                bits-=width;
+                return result;
+            }
             while(bits<width){bitBuffer=bitBuffer<<8|required(input);bits+=8;}
             bits-=width;return bitBuffer>>>bits&((1<<width)-1);
         }
         private int expand(int code){
-            while(code>=258){if(position>=output.length-1||code>=nextCode)throw malformed();output[position++]=suffix[code];code=prefix[code];}
-            if(code<0||code>255||position>=output.length)throw malformed();
+            while(code>=clear+2){if(position>=output.length-1||code>=nextCode)throw malformed();output[position++]=suffix[code];code=prefix[code];}
+            if(code<0||code>=clear||position>=output.length)throw malformed();
             output[position++]=(byte)code;return code;
         }
         public int read(){
             while(position==0){
                 if(ended)return -1;
                 int code=code();
-                if(code==256){width=9;nextCode=258;previous=-1;continue;}
-                if(code==257){ended=true;return -1;}
+                if(code==clear){reset();continue;}
+                if(code==clear+1){ended=true;return -1;}
                 int first;
                 if(code==nextCode&&previous>=0&&nextCode<4096){
                     position=1;first=expand(previous);output[0]=(byte)first;

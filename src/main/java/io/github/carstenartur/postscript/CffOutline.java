@@ -7,7 +7,7 @@ import java.util.HashMap;
 import java.util.Map;
 import static io.github.carstenartur.postscript.GraphicsModel.*;
 
-/** Bounded CFF1 Type 2 outlines from explicitly embedded OpenType data.
+/** Bounded Type 2 outlines from embedded OpenType data and CFF1 font sets.
  * Coordinates are unhinted. Charstrings cannot invoke the PostScript VM. */
 final class CffOutline {
     private final byte[] data;
@@ -21,6 +21,7 @@ final class CffOutline {
         int size(){return offsets.length-1;}
     }
     CffOutline(byte[] sfnt,int offset,int size,int glyphCount,int units,boolean cff2,double[] coordinates){
+        face=null;
         this.cff2=cff2;
         data=java.util.Arrays.copyOfRange(sfnt,offset,offset+size);
         Map<Integer,List<Double>> dict;
@@ -73,6 +74,164 @@ final class CffOutline {
             for(int face:fd)if(face>=local.length)throw invalid();
         }else local=new Index[]{local(dict)};
     }
+    // Raw CFF1 font sets have no sfnt name, cmap or horizontal metrics tables.
+    // Adobe Technical Notes 5176 §§5–10, 12–16 and 5177 §4.2.
+    record Face(String name, List<Double> matrix, List<Double> bbox, List<String> glyphs,
+                PsArray encoding, double defaultWidth, double nominalWidth, int count) {}
+    private final Face face;
+    Face face(){return face;}
+
+    static List<CffOutline> fontSet(byte[] bytes, Runnable tick){
+        var result=new ArrayList<CffOutline>();
+        var names=new java.util.HashSet<String>();
+        int total=0;
+        do{
+            var font=new CffOutline(bytes,result.size(),tick);
+            if(!names.add(font.face.name))throw invalid();
+            total+=font.chars.size();
+            if(total>65535)throw new IllegalArgumentException("limitcheck: CFF glyph count");
+            result.add(font);
+        }while(result.size()<result.getFirst().face.count);
+        return result;
+    }
+
+    private CffOutline(byte[] bytes,int which,Runnable tick){
+        data=bytes;
+        cff2=false;
+        store=null;
+        if(u(0)!=1||u(1)!=0||u(2)<4||u(3)<1||u(3)>4)throw invalid();
+        Index names=index(u(2)),top=index(names.end),strings=index(top.end);
+        if(names.size()==0||names.size()!=top.size())throw invalid();
+        if(names.size()>16)throw new IllegalArgumentException("limitcheck: CFF font count");
+        global=index(strings.end);
+        String name=identifier(names,which);
+        // Later faces may revisit a large shared INDEX or Private DICT.
+        if(which!=0)for(int i=0;i<global.end;i++)tick.run();
+        var d=dict(top.offsets[which],top.offsets[which+1]);
+        if(!d.containsKey(18)||d.containsKey(1230)||d.containsKey(1236)||d.containsKey(1237)
+                ||d.containsKey(1220)||d.containsKey(1205)&&required(d,1205)!=0
+                ||d.containsKey(1206)&&required(d,1206)!=2)throw invalid();
+        chars=index(required(d,17));
+        if(chars.size()==0)throw invalid();
+        fd=new int[chars.size()];
+        var priv=privateData(d,tick);
+        local=new Index[]{local(d,priv)};
+        var matrix=d.getOrDefault(1207,List.of(.001,0d,0d,.001,0d,0d));
+        var bbox=d.getOrDefault(5,List.of(0d,0d,0d,0d));
+        if(matrix.size()!=6||bbox.size()!=4)throw invalid();
+        var glyphs=charset(d.containsKey(15)?required(d,15):0,strings,tick);
+        var vector=encoding(d.containsKey(16)?required(d,16):0,glyphs,strings);
+        face=new Face(name,matrix,bbox,glyphs,vector,metric(priv,20),metric(priv,21),names.size());
+    }
+
+    private static double metric(Map<Integer,List<Double>> dict,int key){
+        var values=dict.get(key);
+        if(values==null)return 0;
+        if(values.size()!=1)throw invalid();
+        return values.getFirst();
+    }
+
+    private String identifier(Index source,int slot){
+        if(slot<0||slot>=source.size())throw invalid();
+        int start=source.offsets[slot],end=source.offsets[slot+1];
+        if(end<=start||end-start>127)throw invalid();
+        for(int i=start;i<end;i++){
+            int b=u(i);
+            if(b<33||b>126||"()<>[]{}/%".indexOf(b)>=0)throw invalid();
+        }
+        return new String(data,start,end-start,java.nio.charset.StandardCharsets.US_ASCII);
+    }
+
+    // ISOAdobe SIDs begin with the defined entries of StandardEncoding in code order.
+    private static final List<String> ISO_ADOBE=isoAdobe();
+    private static List<String> isoAdobe(){
+        var names=new ArrayList<String>();
+        names.add(".notdef");
+        for(var value:StandardEncoding.create()){
+            String name=((Interpreter.Name)value).text();
+            if(!name.equals(".notdef"))names.add(name);
+        }
+        var latin=Latin1Encoding.create();
+        for(int code:new int[]{185,172,181,0,208,189,177,222,188,247,166,176,254,190,178,174,45,240,215,179,169})
+            names.add(code==0?"trademark":((Interpreter.Name)latin.get(code)).text());
+        var accents=new java.util.TreeSet<String>();
+        for(int code=192;code<256;code++){
+            String name=((Interpreter.Name)latin.get(code)).text();
+            if(!names.contains(name))accents.add(name);
+        }
+        accents.addAll(List.of("Scaron","scaron","Ydieresis","Zcaron","zcaron"));
+        names.addAll(accents);
+        return List.copyOf(names);
+    }
+    private String glyphName(int sid,Index strings){
+        if(sid<ISO_ADOBE.size())return ISO_ADOBE.get(sid);
+        if(sid<391||sid>64999)throw invalid();
+        return identifier(strings,sid-391);
+    }
+
+    private List<String> charset(int at,Index strings,Runnable tick){
+        var names=new ArrayList<String>();
+        names.add(".notdef");
+        if(at==0){
+            if(chars.size()>ISO_ADOBE.size())throw invalid();
+            return ISO_ADOBE.subList(0,chars.size());
+        }
+        if(at<3)throw invalid(); // Expert charsets are unsupported.
+        int format=u(at++);
+        if(format>2)throw invalid();
+        while(names.size()<chars.size()){
+            int sid=u16(at);at+=2;
+            int extra=format==0?0:format==1?u(at++):u16(at);
+            if(format==2)at+=2;
+            if(extra>=chars.size()-names.size())throw invalid();
+            for(int i=0;i<=extra;i++){
+                tick.run();
+                names.add(glyphName(sid+i,strings));
+            }
+        }
+        if(new java.util.HashSet<>(names).size()!=names.size())throw invalid();
+        return List.copyOf(names);
+    }
+
+    private PsArray encoding(int at,List<String> names,Index strings){
+        if(at==0)return StandardEncoding.create();
+        if(at<2)throw invalid();
+        int flags=u(at++),format=flags&127,count=u(at++),gid=1;
+        if(format>1)throw invalid();
+        Object[] codes=new Object[256];
+        for(int i=0;i<count;i++){
+            int code=u(at++),last=code+(format==0?0:u(at++));
+            if(last>255)throw invalid();
+            for(;code<=last;code++){
+                if(codes[code]!=null||gid>=names.size())throw invalid();
+                codes[code]=new Interpreter.Name(names.get(gid++));
+            }
+        }
+        if((flags&128)!=0){
+            int extra=u(at++);
+            var available=new java.util.HashSet<>(names);
+            for(int i=0;i<extra;i++){
+                int code=u(at++);
+                String name=glyphName(u16(at),strings);at+=2;
+                if(codes[code]!=null||!available.contains(name))throw invalid();
+                codes[code]=new Interpreter.Name(name);
+            }
+        }
+        var missing=new Interpreter.Name(".notdef");
+        for(int i=0;i<codes.length;i++)if(codes[i]==null)codes[i]=missing;
+        return new PsArray(codes);
+    }
+
+    FontMetricsProvider.Glyph type2Glyph(int glyph,boolean outlines,Runnable tick){
+        if(face==null||glyph<0||glyph>=chars.size())throw invalid();
+        var program=new Program(1,local[0]);
+        program.charge=tick;
+        var path=program.outline(glyph);
+        double width=Double.isNaN(program.widthDelta)?face.defaultWidth:face.nominalWidth+program.widthDelta;
+        if(!Double.isFinite(width))throw invalid();
+        return new FontMetricsProvider.Glyph(new Point(width,0),outlines?path:List.of());
+    }
+
     private int u(int at){if(at<0||at>=data.length)throw invalid();return data[at]&255;}
     private int u16(int at){return u(at)*256+u(at+1);}
     private int i32(int at){return u(at)*0x1000000+u(at+1)*0x10000+u(at+2)*256+u(at+3);}
@@ -90,10 +249,20 @@ final class CffOutline {
             throw new IllegalArgumentException("invalidfont: unsupported CFF FontMatrix");
     }
     private int required(Map<Integer,List<Double>> dict,int op){var operands=dict.get(op);if(operands==null||operands.size()!=1)throw invalid();return integer(operands.getFirst());}
-    private Index local(Map<Integer,List<Double>> dict){
-        var priv=dict.get(18);if(priv==null)return new Index(new int[]{0},0);if(priv.size()!=2)throw invalid();
+    private Map<Integer,List<Double>> privateData(Map<Integer,List<Double>> dict,Runnable tick){
+        var priv=dict.get(18);if(priv==null)return Map.of();if(priv.size()!=2)throw invalid();
         int size=integer(priv.get(0)),at=integer(priv.get(1));if(size<0||at<0||at>data.length||size>data.length-at)throw invalid();
-        var p=dict(at,at+size);return p.containsKey(19)?index(Math.addExact(at,required(p,19))):new Index(new int[]{0},0);
+        if(tick!=null)for(int i=0;i<size;i++)tick.run();
+        return dict(at,at+size);
+    }
+    private Index local(Map<Integer,List<Double>> dict){
+        return local(dict,privateData(dict,null));
+    }
+    private Index local(Map<Integer,List<Double>> dict,Map<Integer,List<Double>> p){
+        if(!p.containsKey(19))return new Index(new int[]{0},0);
+        int base=integer(dict.get(18).get(1)),offset=required(p,19);
+        if(offset<0||offset>data.length-base)throw invalid();
+        return index(base+offset);
     }
     private Map<Integer,List<Double>> dict(int at,int end){
         var result=new HashMap<Integer,List<Double>>();var stack=new ArrayList<Double>();
@@ -130,6 +299,8 @@ final class CffOutline {
         private final List<Segment> path=new ArrayList<>();
         private double x,y;
         private boolean open,widthSeen,ended;
+        private double widthDelta=Double.NaN;
+        private Runnable charge;
         private int stems,work=100000;
         private final double[] transientValues=new double[32];
         private int variationIndex;
@@ -153,12 +324,12 @@ final class CffOutline {
             stack.subList(start+count,stack.size()).clear();
         }
         List<Segment> outline(int glyph){run(chars,glyph,0);if(cff2?!stack.isEmpty():!ended)throw invalid();close();return List.copyOf(path);}
-        void tick(){if(--work<0||path.size()>20000)throw new IllegalArgumentException("limitcheck: CFF outline");}
+        void tick(){if(charge!=null)charge.run();if(--work<0||path.size()>20000)throw new IllegalArgumentException("limitcheck: CFF outline");}
         double get(int i){if(i<0||i>=stack.size())throw invalid();return stack.get(i);}
         double pop(){if(stack.isEmpty())throw invalid();return stack.removeLast();}
         void push(double v){if(!Double.isFinite(v)||Math.abs(v)>1e12||stack.size()>=(cff2?513:48))throw invalid();stack.add(v);}
-        void width(int expected){if(!widthSeen){if(stack.size()==expected+1)stack.removeFirst();widthSeen=true;}if(stack.size()!=expected)throw invalid();}
-        void hints(){if(!widthSeen){if(stack.size()%2!=0)stack.removeFirst();widthSeen=true;}if(stack.size()%2!=0)throw invalid();stems+=stack.size()/2;if(stems>2048)throw invalid();stack.clear();}
+        void width(int expected){if(!widthSeen){if(stack.size()==expected+1)widthDelta=stack.removeFirst();widthSeen=true;}if(stack.size()!=expected)throw invalid();}
+        void hints(){if(!widthSeen){if(stack.size()%2!=0)widthDelta=stack.removeFirst();widthSeen=true;}if(stack.size()%2!=0)throw invalid();stems+=stack.size()/2;if(stems>2048)throw invalid();stack.clear();}
         Point pt(double a,double b){if(!Double.isFinite(a)||!Double.isFinite(b)||Math.abs(a)>1e12||Math.abs(b)>1e12)throw invalid();return new Point(a/units,b/units);}
         void close(){if(open){path.add(new Close());open=false;}}
         void move(double a,double b){close();x+=a;y+=b;path.add(new Move(pt(x,y)));open=true;}

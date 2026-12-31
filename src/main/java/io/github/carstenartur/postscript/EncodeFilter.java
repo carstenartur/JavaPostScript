@@ -1,7 +1,7 @@
 package io.github.carstenartur.postscript;
 
 /**
- * Incremental output filters derived from Adobe PLRM, 3rd ed., §§3.13.1–3.13.3.
+ * Incremental output filters derived from Adobe PLRM, 3rd ed., §3.13.
  * Each stage charges the job for every emitted byte, including markers and line breaks.
  */
 final class EncodeFilter implements OutputFile {
@@ -12,10 +12,10 @@ final class EncodeFilter implements OutputFile {
     private boolean open=true,active;
 
     static final java.util.Set<String> NAMES=java.util.Set.of(
-            "NullEncode","ASCIIHexEncode","ASCII85Encode","RunLengthEncode");
+            "NullEncode","ASCIIHexEncode","ASCII85Encode","RunLengthEncode","LZWEncode","FlateEncode","CCITTFaxEncode","DCTEncode");
     static boolean supports(String name){return NAMES.contains(name);}
 
-    EncodeFilter(String name,int recordSize,OutputFile target,boolean closeTarget,Runnable charge){
+    EncodeFilter(String name,int recordSize,OutputFile target,boolean closeTarget,Runnable charge,Factory factory){
         this.target=target;
         this.closeTarget=closeTarget;
         this.charge=charge;
@@ -24,15 +24,17 @@ final class EncodeFilter implements OutputFile {
             case "ASCIIHexEncode" -> new Hex();
             case "ASCII85Encode" -> new Base85();
             case "RunLengthEncode" -> new RunLength(recordSize);
-            default -> throw new IllegalArgumentException("undefined: "+name);
+            default -> factory.create(this::emit);
         };
     }
 
     @Override public boolean isOpen(){return open;}
     boolean isActive(){return active;}
 
+    void abort(){if(open)release();}
     private void release(){
         open=false;
+        encoder.dispose();
         encoder=null;
         target=null;
     }
@@ -80,10 +82,12 @@ final class EncodeFilter implements OutputFile {
         }finally{release();active=false;}
     }
 
-    private interface Encoder {
+    interface Factory { Encoder create(java.util.function.IntConsumer output); }
+    interface Encoder {
         void write(int value);
         default void flush() {}
         default void finish() {}
+        default void dispose() {}
     }
 
     private abstract class Ascii implements Encoder {

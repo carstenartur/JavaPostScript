@@ -254,7 +254,33 @@ completed page synchronously instead of retaining all pages.
 
 Read-only filters support `ASCIIHexDecode`, `ASCII85Decode`, `RunLengthDecode`,
 `FlateDecode` and `LZWDecode` (including `EarlyChange` 0 or 1). Supported sources
-are strings, `currentfile` and other decoding filters. `image` and `imagemask`
+include strings, procedures returning strings, `currentfile` and other decoding filters.
+At Level 3, `LZWDecode` also accepts `UnitLength` from 3 to 8 and Boolean
+`LowBitFirst`. Units smaller than a byte require prediction to be disabled.
+
+Encoding filters accept writable strings, procedures and writable files.
+Close the filter to finish its stream before reading the destination. For
+example, the following Level 2 program leaves `true` after a round trip.
+
+```postscript
+/buffer 128 string def
+buffer /LZWEncode filter dup (ink) writestring closefile
+buffer /LZWDecode filter 4 string readstring pop (ink) eq
+```
+
+- `LZWEncode` and `FlateEncode` support 1, 2, 4 and 8 bits per component
+  in predictor rows. At Level 3, predictor 15 selects a PNG function per row.
+- `CCITTFaxEncode` supports Group 3, mixed coding and Group 4 using compressed
+  modes. Supply a `FaxDecoder` provider such as `PortableJpegDecoder` for
+  `CCITTFaxDecode`. Mixed streams without line tags use the K schedule.
+  The existing host path for bounded Group 4 strips uses explicit Rows.
+- `DCTEncode` writes 8-bit baseline sequential JPEG with one to four
+  components. Supply Columns, Rows and Colors. Sampling factors, QFactor,
+  quantization and Huffman tables can be supplied. The portable decoder
+  supports one, three or four components. Lossy output can differ between
+  encoders even at the same QFactor.
+
+`image` and `imagemask`
 accept ImageType 1 dictionaries; `colorimage` supports interleaved or per-channel
 DeviceGray/RGB/CMYK data. A Ghostscript-compatible extension accepts
 16-bit big-endian image components. For 12- and 16-bit input, profiled CMYK is converted before

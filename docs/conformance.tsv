@@ -333,6 +333,13 @@ version	partial
 vmreclaim	partial
 writehexstring	partial
 writeobject	partial
+beginrearrangedfont	partial
+endrearrangedfont	partial
+beginusematrix	partial
+endusematrix	partial
+addglyph	partial
+removeglyphs	partial
+removeall	partial
 begincmap	partial
 endcmap	partial
 begincodespacerange	partial
@@ -354,6 +361,9 @@ usefont	partial
 ucachestatus	partial
 setucacheparams	partial
 findcolorrendering	partial
+currenttrapparams	partial
+settrapparams	partial
+settrapzone	partial
 currentshared	partial
 setshared	partial
 StartData	partial

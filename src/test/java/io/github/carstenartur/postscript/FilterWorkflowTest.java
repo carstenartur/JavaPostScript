@@ -69,6 +69,11 @@ class FilterWorkflowTest {
             g << /EODString (>) >> /SubFileDecode filter gcheck
             g << /EODString marker >> /SubFileDecode filter gcheck
             """,false,true,false,true);
+        both("""
+            true setglobal /g 1024 string def /p << /Columns 1 /Rows 1 /Colors 1 >> def false setglobal
+            g << /Columns 1 /Rows 1 /Colors 1 >> /DCTEncode filter dup gcheck exch dup 42 write closefile
+            g p /DCTEncode filter dup gcheck exch dup 42 write closefile
+            """,false,true);
         var jpeg=new Interpreter(100000,new PortableTrueType(),100000,1000,1000,new PortableJpegDecoder());
         String ps="""
             true setglobal /g () def /params << >> def false setglobal

@@ -88,6 +88,13 @@ class LanguageLevelTest {
         both(three,"/FlateDecode /Filter resourcestatus /CIDInit /ProcSet findresource /begincmap known",0d,0d,true,true);
     }
 
+    @Test void lzwPackingAndPngPredictionRequireLevelThree(){
+        for(String ps:List.of("() << /UnitLength 4 >> /LZWDecode","() << /LowBitFirst true >> /LZWDecode",
+                "() << /Predictor 15 >> /LZWDecode","32 string << /Predictor 10 >> /LZWEncode"))
+            both(two,"{"+ps+" filter} stopped {clear $error /errorname get /rangecheck eq} if",true);
+        both(three,"<18a2789a> << /UnitLength 3 /LowBitFirst true >> /LZWDecode filter 8 string readstring pop <01020102070707> eq",true);
+    }
+
     @Test void copyPageUsesTheLevelPolicyUnlessExplicitlyOverridden(){
         String ps="0 0 moveto 1 1 lineto stroke copypage showpage";
         for(var vm:List.of(one,two,compat,three.withCopyPageMode(Interpreter.CopyPageMode.RETAIN_LEVEL_1_2)))
