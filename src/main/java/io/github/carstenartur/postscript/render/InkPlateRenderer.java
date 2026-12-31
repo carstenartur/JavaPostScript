@@ -16,32 +16,23 @@ public final class InkPlateRenderer implements PageRenderer<BufferedImage> {
     private final String colorant;
     private final Java2DRenderer rasterizer;
     private final long maxPixels;
+    private final double pixelsPerPoint;
     public InkPlateRenderer(String colorant,double pixelsPerPoint,long maxPixels){
         this.colorant=Objects.requireNonNull(colorant);
         if(colorant.isEmpty()||colorant.equals("None")||colorant.equals("All"))
             throw new IllegalArgumentException("Expected a process or spot colorant");
         this.maxPixels=maxPixels;
+        this.pixelsPerPoint=pixelsPerPoint;
         rasterizer=new Java2DRenderer(pixelsPerPoint,maxPixels);
     }
-    // Negative values leave the earlier mark intact. Zero paints paper white.
-    private double coverage(Ink ink){
-        if(ink.spot()!=null){
-            var spot=ink.spot();
-            int index=spot.names().indexOf(colorant);
-            if(index<0)index=spot.names().indexOf("All");
-            if(index>=0)return spot.tints().get(index);
-            return ink.overprint()?-1:0;
-        }
-        double value=switch(colorant){
-            case "Cyan"->ink.cyan();
-            case "Magenta"->ink.magenta();
-            case "Yellow"->ink.yellow();
-            case "Black"->ink.black();
-            default->ink.overprint()?-1:0;
-        };
-        return value==0&&ink.overprint()&&ink.mode()?-1:value;
-    }
     @Override public BufferedImage render(Page page,Viewport viewport){
+        var result=untrapped(page,viewport);
+        if(!page.trapZones().isEmpty())
+            ProcessTrapping.apply(page,viewport,result,colorant,pixelsPerPoint,maxPixels,rasterizer);
+        return result;
+    }
+
+    BufferedImage untrapped(Page page,Viewport viewport){
         var marks=new ArrayList<Drawing>();
         Threshold screen=null;
         BufferedImage result=null;
@@ -53,8 +44,7 @@ public final class InkPlateRenderer implements PageRenderer<BufferedImage> {
             var raster=mark.raster();
             boolean process=raster!=null&&raster.format()==RasterImage.Format.CMYK8;
             // OPM 1 does not suppress zero process components in sampled images.
-            double tint=coverage(mark.ink());
-            if(process&&java.util.List.of("Cyan","Magenta","Yellow","Black").contains(colorant))tint=0;
+            double tint=mark.ink().plateCoverage(colorant,process);
             if(tint<0)continue;
             Threshold selected=mark.threshold()==null?null:mark.threshold().forPlate(colorant);
             if(marks.isEmpty())screen=selected;

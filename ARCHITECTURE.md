@@ -368,3 +368,10 @@ with cvs and sends bytes through the existing bounded virtual stream.
 `Lexer.Cursor` detects statement boundaries with the same token rules as
 ordinary execution. A cursor tracks its own file validity so the job can
 release completed statements while retained file aliases stay closed.
+
+`SeparationOperators` owns the Trapping ProcSet and routes overprint state
+to the graphics context. `GraphicsModel.Ink` resolves individual plate
+coverage, including sampled CMYK exceptions. Immutable page zones carry
+no interpreter references. Device installation captures default zones.
+The JVM `ProcessTrapping` stage operates on continuous-tone process plates,
+leaving the shared display list and composite preview unchanged.

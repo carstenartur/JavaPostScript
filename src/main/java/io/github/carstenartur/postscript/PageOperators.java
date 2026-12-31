@@ -58,6 +58,7 @@ final class PageOperators {
         boolean legacyCopy=copy&&outer.languageLevel.number()<3;
         if(endPage(legacyCopy?1:0,depth)){
             state.graphics.emitCopies(outputCopies());
+            state.graphics.resetTrapZones();
             if(!copy||outer.copyPageMode==CopyPageMode.ERASE_LEVEL_3)state.graphics.erasePage();
         }
         if(!copy)state.graphics.initGraphics();
@@ -76,6 +77,7 @@ final class PageOperators {
         return true;
     }
     void reactivatePage(int depth){
+        state.graphics.resetTrapZones();
         state.graphics.erasePage();
         pageCount=0;
         beginPage(depth);
@@ -205,7 +207,7 @@ final class PageOperators {
                 }
             }catch(IllegalArgumentException ex){throw new ParameterError(key,ex);}
         }
-        return new PageDevice(size,copies,orientation,duplex,tumble,offset,name,install,begin,end,null,policies,margins,box);
+        return new PageDevice(size,copies,orientation,duplex,tumble,offset,name,install,begin,end,null,policies,margins,box,List.of());
     }
     private void setPageDevice(int depth){
         pageOperationAllowed();

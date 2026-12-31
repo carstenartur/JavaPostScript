@@ -178,10 +178,6 @@ final class HalftoneOperators {
     }
     void execute(Opcode opcode){
         switch(opcode){
-            case SETOVERPRINT -> state.graphics.colors().overprint=bool(state.pop());
-            case CURRENTOVERPRINT -> state.push(state.graphics.colors().overprint);
-            case SETOVERPRINTMODE -> state.graphics.colors().overprintMode=bool(state.pop());
-            case CURRENTOVERPRINTMODE -> state.push(state.graphics.colors().overprintMode);
             case SETSCREEN,SETCOLORSCREEN -> {
                 state.colors.checkColorChange();
                 setScreen(opcode==Opcode.SETCOLORSCREEN);

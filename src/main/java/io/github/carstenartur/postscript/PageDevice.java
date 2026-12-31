@@ -1,12 +1,13 @@
 package io.github.carstenartur.postscript;
 
 import java.util.Map;
+import java.util.List;
 import static io.github.carstenartur.postscript.GraphicsModel.*;
 
 /** Immutable device configuration shared by graphics checkpoints. */
 record PageDevice(PageSize media, int copies, int orientation, Boolean duplex, boolean tumble, Point offset, Interpreter.Name name,
                   Interpreter.Procedure install, Interpreter.Procedure beginPage, Interpreter.Procedure endPage,
-                  Matrix installedMatrix, Policies policies, Point margins, ImagingBox imagingBox) {
+                  Matrix installedMatrix, Policies policies, Point margins, ImagingBox imagingBox,List<TrapZone> defaultZones) {
     // A declaration of expected marks, independent of the actual clipping path.
     record ImagingBox(double left,double bottom,double right,double top) {
         ImagingBox {
@@ -18,7 +19,7 @@ record PageDevice(PageSize media, int copies, int orientation, Boolean duplex, b
         int action(String key){return codes.getOrDefault(key,codes.get("PolicyNotFound"));}
     }
     static final PageDevice DEFAULT=new PageDevice(null,0,0,null,false,new Point(0,0),null,null,null,null,null,
-            new Policies(Map.of("PolicyNotFound",0),null),new Point(0,0),null);
+            new Policies(Map.of("PolicyNotFound",0),null),new Point(0,0),null,List.of());
 
     PageSize pageSize(){return media==null?new PageSize(612,792):media;}
     PageSize physicalPageSize(){
@@ -30,8 +31,8 @@ record PageDevice(PageSize media, int copies, int orientation, Boolean duplex, b
         if(!duplex)return Sides.SIMPLEX;
         return tumble?Sides.SHORT_EDGE:Sides.LONG_EDGE;
     }
-    PageDevice withInstalledMatrix(Matrix matrix){
-        return new PageDevice(media,copies,orientation,duplex,tumble,offset,name,install,beginPage,endPage,matrix,policies,margins,imagingBox);
+    PageDevice withInstallation(Matrix matrix,List<TrapZone> zones){
+        return new PageDevice(media,copies,orientation,duplex,tumble,offset,name,install,beginPage,endPage,matrix,policies,margins,imagingBox,List.copyOf(zones));
     }
     Matrix defaultMatrix(double pixelsPerPoint){
         var size=pageSize();

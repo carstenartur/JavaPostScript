@@ -25,6 +25,9 @@ ProcSet.CIDInit.endrearrangedfont	3	verified	cmap-cid.md	mapcid.mix,mapcid.rotat
 ProcSet.CIDInit.endusematrix	3	verified	cmap-cid.md	mapcid.matrix,mapcid.rotate,mapcid.matrix-end
 ProcSet.CIDInit.usecmap	3	verified	cmap-cid.md	mapcid.inherit,mapcid.late
 ProcSet.CIDInit.usefont	3	verified	cmap-cid.md	mapcid.font,mapcid.mix,mapcid.index
+ProcSet.Trapping.currenttrapparams	3	verified	separations.md	trap.scope,trap.restore,trap.nested,seps.currenttrapparams.fresh,seps.currenttrapparams.copy,seps.currenttrapparams.readonly,seps.currenttrapparams.details
+ProcSet.Trapping.settrapparams	3	verified	separations.md	trap.restore,trap.nested,trap.rejected,trap.type,seps.settrapparams.null,seps.settrapparams.graphics,seps.settrapparams.badscale,seps.settrapparams.unreadable,seps.settrapparams.invalid,seps.settrapparams.missing
+ProcSet.Trapping.settrapzone	3	verified	separations.md	trap.path,seps.settrapzone.empty,seps.settrapzone.state,seps.settrapzone.repeat,seps.settrapzone.params,seps.settrapzone.clear
 language.<<	2	verified	dictionaries-access.md	scope.open.mark,scope.open.nearest
 language.<<	3	verified	dictionaries-access.md	scope.open.mark,scope.open.nearest
 language.=	1	verified	diagnostic-output.md	fileops.diagnostic.equal.procedure,fileops.diagnostic.equal.consume,fileops.diagnostic.equal.late,fileops.diagnostic.equal.composite,fileops.diagnostic.equal.protected,fileops.diagnostic.equal.underflow

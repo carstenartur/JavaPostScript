@@ -228,7 +228,7 @@ final class ResourceManager {
             case "Category" -> implementation(name);
             case "ColorRendering" -> defaultRendering();
             case "ProcSet" -> switch(name){
-                case "Trapping" -> state.trappingProcedures();
+                case "Trapping" -> state.separations.trappingProcedures();
                 case "ColorRendering" -> state.colors.colorRenderingProcedures();
                 case "BitmapFontInit" -> state.cmaps.bitmapProcSet();
                 case "FontSetInit" -> state.cmaps.fontSetProcSet();

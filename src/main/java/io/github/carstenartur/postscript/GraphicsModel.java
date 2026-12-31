@@ -91,6 +91,23 @@ public final class GraphicsModel {
         public Spot{names=List.copyOf(names);tints=List.copyOf(tints);}
     }
     public record Ink(double cyan,double magenta,double yellow,double black,boolean mode,boolean overprint,Spot spot){
+        // Negative values leave the earlier mark intact. Zero paints paper white.
+        public double plateCoverage(String colorant,boolean sampledCmyk){
+            if(spot!=null){
+                int index=spot.names().indexOf(colorant);
+                if(index<0)index=spot.names().indexOf("All");
+                if(index>=0)return spot.tints().get(index);
+                return overprint()?-1:0;
+            }
+            double value=switch(colorant){
+                case "Cyan"->cyan();
+                case "Magenta"->magenta();
+                case "Yellow"->yellow();
+                case "Black"->black();
+                default->overprint()?-1:0;
+            };
+            return value==0&&overprint()&&mode()&&!sampledCmyk?-1:value;
+        }
         public boolean requiresNativeOutput(){return overprint||spot!=null;}
         public Ink(double cyan,double magenta,double yellow,double black,boolean mode){this(cyan,magenta,yellow,black,mode,true,null);}
     }
@@ -150,9 +167,18 @@ public final class GraphicsModel {
         public PageSize {if(!Double.isFinite(width)||!Double.isFinite(height)||width<=0||height<=0||width>20000||height>20000)throw new IllegalArgumentException("rangecheck: page size");}
     }
     public enum Sides { UNSPECIFIED, SIMPLEX, LONG_EDGE, SHORT_EDGE }
-    public record Page(List<Drawing> drawings,PageSize pageSize,Sides sides) {
+    /** Immutable process-plate settings resolved when a zone is submitted. */
+    public record TrapChannel(double stepLimit,double scaling) {}
+    public record TrapZone(List<Segment> path,boolean enabled,double width,double blackWidth,
+                           double blackDensityLimit,double blackColorLimit,TrapChannel defaults,
+                           java.util.Map<String,TrapChannel> channels) {
+        public TrapZone {path=List.copyOf(path);channels=java.util.Map.copyOf(channels);}
+        public TrapChannel channel(String name){return channels.getOrDefault(name,defaults);}
+    }
+    public record Page(List<Drawing> drawings,PageSize pageSize,Sides sides,List<TrapZone> trapZones) {
+        public Page(List<Drawing> drawings,PageSize size,Sides sides){this(drawings,size,sides,List.of());}
         public Page(List<Drawing> drawings,PageSize size){this(drawings,size,Sides.UNSPECIFIED);}
         public Page(List<Drawing> drawings){this(drawings,null);}
-        public Page { java.util.Objects.requireNonNull(sides);drawings=List.copyOf(drawings); }
+        public Page { java.util.Objects.requireNonNull(sides);drawings=List.copyOf(drawings);trapZones=List.copyOf(trapZones); }
     }
 }
