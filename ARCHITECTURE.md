@@ -363,3 +363,8 @@ reports device capabilities from the virtual file store's immutable grants.
 `DiagnosticOperators` centralizes plain and detailed output, stack
 inspection, echo control and prompt dispatch. It shares scalar conversion
 with cvs and sends bytes through the existing bounded virtual stream.
+
+`JobOperators` owns the standalone job boundary and virtual executive.
+`Lexer.Cursor` detects statement boundaries with the same token rules as
+ordinary execution. A cursor tracks its own file validity so the job can
+release completed statements while retained file aliases stay closed.

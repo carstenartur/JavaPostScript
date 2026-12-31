@@ -734,7 +734,7 @@ public final class Interpreter {
         private static final long serialVersionUID=1L;
         LoopExit() {super(null,null,false,false);}
     }
-    private static final class QuitSignal extends RuntimeException {private static final long serialVersionUID=1L;QuitSignal(){super(null,null,false,false);}}
+    static final class QuitSignal extends RuntimeException {private static final long serialVersionUID=1L;QuitSignal(){super(null,null,false,false);}}
     private static final class StopSignal extends RuntimeException {
         private static final long serialVersionUID=1L;
         StopSignal(){super(null,null,false,false);}
@@ -754,6 +754,7 @@ public final class Interpreter {
         final ShadingOperators shadings=new ShadingOperators(this,Interpreter.this);
         final ObjectOperators objects=new ObjectOperators(this,Interpreter.this);
         final DiagnosticOperators diagnostics=new DiagnosticOperators(this,languageLevel);
+        final JobOperators jobs=new JobOperators(this,Interpreter.this);
         final ParameterOperators parameters=new ParameterOperators(this,Interpreter.this);
         final PageOperators pages=new PageOperators(this,Interpreter.this);
         final ComparisonOperators comparisons=new ComparisonOperators(this);
@@ -1295,10 +1296,7 @@ public final class Interpreter {
             var compatibility=new Procedure(List.of(Opcode.POP,internals));
             readOnlyObjects.add(compatibility);
             system.put("internaldict",compatibility);
-            // Like other procedure-based executive entry points, start must not
-            // bind as a primitive in a procedure that later shadows the name.
-            var startProcedure=new Procedure(List.of(Opcode.START));
-            readOnlyObjects.add(startProcedure);system.put("start",startProcedure);
+            jobs.install(system);
             system.put("systemdict",system);system.put("globaldict",global);system.put("shareddict",global);
             system.put("userdict",user);
             if(languageLevel!=LanguageLevel.COMPATIBILITY)system.keySet().removeIf(name->!languageLevel.exposes(encodedName(name)));
@@ -2044,10 +2042,10 @@ public final class Interpreter {
                         CURRENTUSERPARAMS, CURRENTSYSTEMPARAMS, GETUSERPARAM, GETSYSTEMPARAM,
                         SETUSERPARAMS, SETSYSTEMPARAMS, CURRENTDEVPARAMS, SETDEVPARAMS -> parameters.execute(opcode);
                 case ECHO, PROMPT, STACK, PSTACK, PRINT_VALUE, PRINT_LITERAL -> diagnostics.execute(opcode);
-                case STARTJOB, START, EXECUTIVE, QUIT,
-                        CACHESTATUS, CURRENTCACHEPARAMS, SETCACHELIMIT,
+                case STARTJOB, START, EXECUTIVE, QUIT -> jobs.execute(opcode,depth);
+                case CACHESTATUS, CURRENTCACHEPARAMS, SETCACHELIMIT,
                         SETCACHEPARAMS, FINDENCODING, CURRENTPACKING,
-                        SETPACKING, PACKEDARRAY, RAND, SRAND, RRAND -> jobOperator(opcode,depth);
+                        SETPACKING, PACKEDARRAY, RAND, SRAND, RRAND -> runtimeOperator(opcode,depth);
                 case CURRENTTRAPPARAMS -> push(currentTrapParameters());
                 case SETTRAPPARAMS -> setTrapParameters();
                 // No separation engine can consume a zone on these devices.
@@ -2354,12 +2352,8 @@ public final class Interpreter {
                 default -> throw new AssertionError(opcode);
             }
         }
-        private void jobOperator(Opcode opcode,int depth){
+        private void runtimeOperator(Opcode opcode,int depth){
             switch(opcode){
-                case STARTJOB -> {Object password=pop();if(!(password instanceof String||password instanceof PsString||password instanceof Double))throw error("typecheck");bool(pop());push(false);}
-                case START -> {if(depth>=maxExecStack)throw error("execution nesting limit");executeValue(lookup("executive"),depth+1);}
-                case EXECUTIVE -> streams.executive(depth);
-                case QUIT -> throw new QuitSignal();
                 case CACHESTATUS -> glyphBudget.status(stack,nativeFonts.size()+faceCount,cmaps.bitmapCache,stencils);
                 case CURRENTCACHEPARAMS -> fontCache.current(this);
                 case SETCACHELIMIT -> fontCache.setLimit(this);

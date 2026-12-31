@@ -21,7 +21,7 @@ and language-level data.
 
 | Registered names | Partial | Unverified | Verified |
 | ---: | ---: | ---: | ---: |
-| 376 | 14 | 0 | 362 |
+| 376 | 10 | 0 | 366 |
 
 Each verified registry entry has a [review](../conformance/reviews.tsv)
 for every applicable profile. These are project assessments within the
@@ -46,8 +46,8 @@ operand forms and changes in behavior require separate tests.
 
 | Base level in §8.1 | Names | Partial | Unverified | Verified | Dictionary entries |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| 1 | 228 | 3 | 0 | 222 | 3 |
-| 2 | 108 | 2 | 0 | 104 | 2 |
+| 1 | 228 | 0 | 0 | 225 | 3 |
+| 2 | 108 | 1 | 0 | 105 | 2 |
 | 3 | 7 | 0 | 0 | 7 | 0 |
 
 `ConformanceInventoryTest` checks lookup of all 343 names in compiled and
@@ -434,11 +434,10 @@ Level 3 compliance.
 
 ## Execution limits
 
-The bounded
-executive reads one host-provided virtual %stdin stream per invocation.
-It calls prompt once, supports echo on consumed input and writes only to
-authorized %stdout. Start dispatches to executive. This subset has no
-terminal editing, device boot sequence or interactive recovery after errors.
+The [virtual executive](../conformance/job-control.md) reads authorized
+%stdin. Explicit profiles prompt per statement, compatibility mode once
+per stream. Output requires an authorized %stdout. Start dispatches to
+executive. This standalone host has no persistent jobs or terminal editor.
 
 Type 1 color rendering dictionaries support MatrixPQR, TransformPQR,
 RangePQR, MatrixLMN, EncodeLMN, MatrixABC, EncodeABC and RGB or CMYK

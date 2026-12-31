@@ -95,6 +95,9 @@ public final class Lexer {
         private byte[] buffer;
         private int buffered;
         private boolean eof;
+        // File aliases may outlive a statement. Track validity on the cursor
+        // without retaining every completed statement in a job-wide set.
+        boolean fileClosed;
         private final int maxTokens;
         private int i,count;
         public Cursor(String source,int maxTokens) {this(source,maxTokens,1_000_000);}
@@ -295,11 +298,36 @@ public final class Lexer {
         }
         public Token next(){return next(true);}
         Token next(boolean binaryEnabled){return next(binaryEnabled,LanguageLevel.COMPATIBILITY);}
+        // The executive uses a host-backed string cursor. Let the ordinary
+        // scanner consume comments, strings and binary payloads before
+        // interpreting a line break as a statement boundary.
+        String statement(boolean binaryEnabled,LanguageLevel level){
+            if(source==null)throw new IllegalStateException("statement source");
+            int start=i,braces=0;
+            for(Token t;(t=next(binaryEnabled,level,braces==0))!=null;){
+                if(t.kind()==Kind.DELIMITER){
+                    if(t.text().equals("{"))braces++;
+                    else if(t.text().equals("}")&&braces>0)braces--;
+                }
+            }
+            return slice(start,i);
+        }
         Token next(boolean binaryEnabled,LanguageLevel level){
+            return next(binaryEnabled,level,false);
+        }
+        private Token next(boolean binaryEnabled,LanguageLevel level,boolean stopAtLine){
         compact();
         while (available(i)) {
             char c = at(i);
-            if (space(c)) { i++; compact(); continue; }
+            if (space(c)) {
+                if(stopAtLine&&(c==10||c==13)){
+                    consumeTokenSeparator();
+                    return null;
+                }
+                i++;
+                compact();
+                continue;
+            }
             if (c == '%') {
                 while (available(i) && at(i) != '\n' && at(i) != '\r') {i++;compact();}
                 continue;

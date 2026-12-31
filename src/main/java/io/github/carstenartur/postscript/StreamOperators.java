@@ -92,23 +92,6 @@ final class StreamOperators {
         if(state.globalAllocation)state.globalObjects.add(file);else if(state.undoLog.active())state.lifetime.allocated(file);
         return file;
     }
-    boolean echo,executiveActive;
-    void executive(int depth){
-        if(executiveActive)throw error("invalidaccess: recursive executive");
-        var file=openFile("%stdin","r");
-        var previous=state.input;
-        executiveActive=true;
-        try{
-            var cursor=new Lexer.Cursor(()->{
-                int b=file.read();
-                if(b>=0&&echo){state.tick();stdout().write(b);}
-                return b;
-            },outer.limit,outer.maxSourceChars);
-            state.input=cursor;
-            state.executeValue(state.lookup("prompt"),depth+1);
-            outer.executeCursor(state,cursor,depth+1);
-        }finally{resumeInput(previous);executiveActive=false;file.close();}
-    }
     void finishIo(){if(standardOutput!=null)standardOutput.close();}
     VirtualFile stdout(){
         if(standardOutput==null||!standardOutput.isOpen())standardOutput=openFile("%stdout","a");
@@ -119,7 +102,7 @@ final class StreamOperators {
         if(file instanceof EncodeFilter)throw error("invalidaccess");
         if(file instanceof VirtualFile v)return v.peek();
         if(file instanceof DecodeFilter f){var cursor=filterCursors.get(f);return cursor==null?f.peekByte():cursor.peekByte();}
-        if(file instanceof Lexer.Cursor c)return closedInputs.contains(c)?-1:c.peekByte();
+        if(file instanceof Lexer.Cursor c)return c.fileClosed?-1:c.peekByte();
         throw error("typecheck");
     }
     int availableFile(Object value){
@@ -127,11 +110,10 @@ final class StreamOperators {
         if(file instanceof EncodeFilter)throw error("invalidaccess");
         if(file instanceof VirtualFile v)return v.available();
         if(file instanceof DecodeFilter)return -1;
-        if(file instanceof Lexer.Cursor c)return closedInputs.contains(c)?-1:c.bytesAvailable();
+        if(file instanceof Lexer.Cursor c)return c.fileClosed?-1:c.bytesAvailable();
         throw error("typecheck");
     }
     final Map<Lexer.Cursor,Object> fileOwners=new IdentityHashMap<>();
-    private final Set<Lexer.Cursor> closedInputs=Collections.newSetFromMap(new IdentityHashMap<>());
     private Lexer.Cursor invalidInput;
     boolean isFile(Object file){
         return file instanceof FileView||file instanceof OutputFile||file instanceof DecodeFilter||file instanceof Lexer.Cursor;
@@ -140,12 +122,12 @@ final class StreamOperators {
         if(state.input!=null)return fileOwners.getOrDefault(state.input,state.input);
         if(invalidInput==null){
             invalidInput=new Lexer.Cursor("",outer.limit,outer.maxSourceChars);
-            closedInputs.add(invalidInput);
+            invalidInput.fileClosed=true;
         }
         return invalidInput;
     }
     void resumeInput(Lexer.Cursor previous){
-        state.input=previous!=null&&closedInputs.contains(previous)?null:previous;
+        state.input=previous!=null&&previous.fileClosed?null:previous;
     }
     Object fileView(Object value,FileView.Access access,boolean executable){
         if(access.ordinal()<FileView.accessOf(value).ordinal())throw error("invalidaccess");
@@ -166,7 +148,7 @@ final class StreamOperators {
             cursor=v.cursor();
         }else if(source instanceof DecodeFilter f){
             cursor=filterCursors.computeIfAbsent(f,k->new Lexer.Cursor(k::readByte,outer.limit,outer.maxSourceChars));
-        }else if(source instanceof Lexer.Cursor c&&closedInputs.contains(c))return;
+        }else if(source instanceof Lexer.Cursor c&&c.fileClosed)return;
         else throw error("invalidaccess");
         var previous=state.input;
         if(previous==cursor||runInputs.contains(cursor))throw error("invalidaccess");
@@ -179,7 +161,7 @@ final class StreamOperators {
         }finally{
             fileOwners.remove(cursor);
             runInputs.remove(cursor);
-            closedInputs.remove(cursor);
+            cursor.fileClosed=false;
             resumeInput(previous);
             if(source instanceof DecodeFilter f&&!f.isOpen())filterCursors.remove(f);
         }
@@ -191,7 +173,7 @@ final class StreamOperators {
             var cursor=filterCursors.isEmpty()?null:filterCursors.get(filter);
             return cursor==null?filter.readByte():cursor.readByte();
         }
-        if(file instanceof Lexer.Cursor cursor)return closedInputs.contains(cursor)?-1:cursor.readByte();
+        if(file instanceof Lexer.Cursor cursor)return cursor.fileClosed?-1:cursor.readByte();
         throw error("typecheck");
     }
     private Object filterCallback(Procedure callback){
@@ -533,13 +515,13 @@ final class StreamOperators {
         Object file=FileView.stream(reference);
         if(file instanceof OutputFile out)out.close();
         else if(file instanceof DecodeFilter filter){filter.close();filterCursors.remove(filter);}
-        else if(file instanceof Lexer.Cursor c)closedInputs.add(c);
+        else if(file instanceof Lexer.Cursor c)c.fileClosed=true;
         else throw error("typecheck");
         // A nested string or another file may close an enclosing input.
         // Let the string finish but never resume the closed file.
         for(var cursor:runInputs)
-            if(file==FileView.stream(fileOwners.get(cursor)))closedInputs.add(cursor);
-        if(state.input!=null&&closedInputs.contains(state.input))state.input=null;
+            if(file==FileView.stream(fileOwners.get(cursor)))cursor.fileClosed=true;
+        if(state.input!=null&&state.input.fileClosed)state.input=null;
     }
 
     // PLRM §3.13, Table 3.24. AsyncRead permits eager buffering in either
@@ -709,7 +691,7 @@ final class StreamOperators {
             state.restoreDictionaries(saved);
         }
     }
-    boolean isClosed(Lexer.Cursor cursor){return closedInputs.contains(cursor);}
+    boolean isClosed(Lexer.Cursor cursor){return cursor.fileClosed;}
     boolean hasCursor(DecodeFilter filter){return filterCursors.containsKey(filter);}
     Lexer.Cursor tokenCursor(DecodeFilter filter){
         return filterCursors.computeIfAbsent(filter,k->new Lexer.Cursor(k::readByte,outer.limit,outer.maxSourceChars));
