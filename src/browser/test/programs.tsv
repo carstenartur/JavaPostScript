@@ -1520,3 +1520,88 @@ arcop.arcto.missing1	1,2,3	negative	{ 1 0 moveto 2 arcto } stopped { clear $erro
 arcop.arcto.missing2	1,2,3	negative	{ 1 0 moveto 2 4 arcto } stopped { clear $error /errorname get /stackunderflow eq $error /command get /arcto load eq and } { clear false } ifelse newpath
 arcop.arcto.missing3	1,2,3	negative	{ 1 0 moveto 2 4 7 arcto } stopped { clear $error /errorname get /stackunderflow eq $error /command get /arcto load eq and } { clear false } ifelse newpath
 arcop.arcto.missing4	1,2,3	negative	{ 1 0 moveto 2 4 7 9 arcto } stopped { clear $error /errorname get /stackunderflow eq $error /command get /arcto load eq and } { clear false } ifelse newpath
+ink.fill.empty	1,2,3	positive	fill count 0 eq erasepage
+ink.fill.state	1,2,3	positive	2 setlinewidth .5 setgray 2 2 moveto 16 0 rlineto 0 16 rlineto -16 0 rlineto fill currentlinewidth 2 eq currentgray .5 eq and count 1 eq and erasepage
+ink.fill.clear	1,2,3	negative	2 2 moveto 16 0 rlineto 0 16 rlineto -16 0 rlineto fill { currentpoint } stopped { clear $error /errorname get /nocurrentpoint eq } { false } ifelse erasepage
+ink.fill.restore	1,2,3	positive	2 2 moveto 16 0 rlineto 0 16 rlineto -16 0 rlineto gsave fill grestore currentpoint 18 eq exch 2 eq and erasepage
+ink.eofill.empty	1,2,3	positive	eofill count 0 eq erasepage
+ink.eofill.state	1,2,3	positive	2 setlinewidth .5 setgray 2 2 moveto 16 0 rlineto 0 16 rlineto -16 0 rlineto eofill currentlinewidth 2 eq currentgray .5 eq and count 1 eq and erasepage
+ink.eofill.clear	1,2,3	negative	2 2 moveto 16 0 rlineto 0 16 rlineto -16 0 rlineto eofill { currentpoint } stopped { clear $error /errorname get /nocurrentpoint eq } { false } ifelse erasepage
+ink.eofill.restore	1,2,3	positive	2 2 moveto 16 0 rlineto 0 16 rlineto -16 0 rlineto gsave eofill grestore currentpoint 18 eq exch 2 eq and erasepage
+ink.stroke.empty	1,2,3	positive	stroke count 0 eq erasepage
+ink.stroke.state	1,2,3	positive	2 setlinewidth .5 setgray 2 2 moveto 16 0 rlineto 0 16 rlineto -16 0 rlineto stroke currentlinewidth 2 eq currentgray .5 eq and count 1 eq and erasepage
+ink.stroke.clear	1,2,3	negative	2 2 moveto 16 0 rlineto 0 16 rlineto -16 0 rlineto stroke { currentpoint } stopped { clear $error /errorname get /nocurrentpoint eq } { false } ifelse erasepage
+ink.stroke.restore	1,2,3	positive	2 2 moveto 16 0 rlineto 0 16 rlineto -16 0 rlineto gsave stroke grestore currentpoint 18 eq exch 2 eq and erasepage
+ink.clip.empty	1,2,3	positive	clip count 0 eq
+ink.clip.state	1,2,3	positive	2 setlinewidth .5 setgray 2 2 moveto 16 0 rlineto 0 16 rlineto -16 0 rlineto clip currentlinewidth 2 eq currentgray .5 eq and count 1 eq and
+ink.clip.preserve	1,2,3	positive	2 2 moveto 16 0 rlineto 0 16 rlineto -16 0 rlineto clip currentpoint 18 eq exch 2 eq and
+ink.clip.intersection	1,2,3	positive	2 2 moveto 16 0 rlineto 0 16 rlineto -16 0 rlineto clip newpath 6 6 moveto 8 0 rlineto 0 8 rlineto -8 0 rlineto clip currentpoint 14 eq exch 6 eq and
+ink.eoclip.empty	1,2,3	positive	eoclip count 0 eq
+ink.eoclip.state	1,2,3	positive	2 setlinewidth .5 setgray 2 2 moveto 16 0 rlineto 0 16 rlineto -16 0 rlineto eoclip currentlinewidth 2 eq currentgray .5 eq and count 1 eq and
+ink.eoclip.preserve	1,2,3	positive	2 2 moveto 16 0 rlineto 0 16 rlineto -16 0 rlineto eoclip currentpoint 18 eq exch 2 eq and
+ink.eoclip.intersection	1,2,3	positive	2 2 moveto 16 0 rlineto 0 16 rlineto -16 0 rlineto eoclip newpath 6 6 moveto 8 0 rlineto 0 8 rlineto -8 0 rlineto eoclip currentpoint 14 eq exch 6 eq and
+ink.rectfill.single	2,3	positive	1 2 3 4 rectfill count 0 eq erasepage
+ink.rectfill.negative	2,3	positive	10 8 -3 -4 rectfill count 0 eq erasepage
+ink.rectfill.array	2,3	positive	[1 2 3 4 5 6 7 8] rectfill count 0 eq erasepage
+ink.rectfill.empty	2,3	positive	[] rectfill count 0 eq erasepage
+ink.rectfill.packed	2,3	positive	1 2 3 4 4 packedarray rectfill count 0 eq erasepage
+ink.rectfill.procedure	2,3	positive	{1 2 3 4} rectfill count 0 eq erasepage
+ink.rectfill.binary	2,3	positive	<952000040001000200030004> rectfill count 0 eq erasepage
+ink.rectfill.little	2,3	positive	<95a004000100020003000400> rectfill count 0 eq erasepage
+ink.rectfill.fraction	2,3	positive	<952100040001000200030004> rectfill count 0 eq erasepage
+ink.rectfill.keeps	2,3	positive	7 8 moveto 1 2 3 4 rectfill currentpoint 8 eq exch 7 eq and erasepage
+ink.rectfill.missing	2,3	negative	{  rectfill } stopped { clear $error /errorname get /stackunderflow eq $error /command get /rectfill load eq and } { false } ifelse erasepage
+ink.rectfill.short	2,3	negative	{ 1 2 3 rectfill } stopped { clear $error /errorname get /stackunderflow eq $error /command get /rectfill load eq and } { false } ifelse erasepage
+ink.rectfill.type	2,3	negative	{ 1 2 3 false rectfill } stopped { clear $error /errorname get /typecheck eq $error /command get /rectfill load eq and } { false } ifelse erasepage
+ink.rectfill.array-size	2,3	negative	{ [1 2 3] rectfill } stopped { clear $error /errorname get /typecheck eq $error /command get /rectfill load eq and } { false } ifelse erasepage
+ink.rectfill.item	2,3	negative	{ [1 2 false 4] rectfill } stopped { clear $error /errorname get /typecheck eq $error /command get /rectfill load eq and } { false } ifelse erasepage
+ink.rectfill.access	2,3	negative	{ [1 2 3 4] noaccess rectfill } stopped { clear $error /errorname get /invalidaccess eq $error /command get /rectfill load eq and } { false } ifelse erasepage
+ink.rectfill.denied	2,3	negative	{ <952000040001000200030004> noaccess rectfill } stopped { clear $error /errorname get /invalidaccess eq $error /command get /rectfill load eq and } { false } ifelse erasepage
+ink.rectfill.bytes	2,3	negative	{ (abc) rectfill } stopped { clear $error /errorname get /typecheck eq $error /command get /rectfill load eq and } { false } ifelse erasepage
+ink.rectfill.truncated	2,3	negative	{ <95200004> rectfill } stopped { clear $error /errorname get /rangecheck eq $error /command get /rectfill load eq and } { false } ifelse erasepage
+ink.rectfill.format	2,3	negative	{ <95ff0000> rectfill } stopped { clear $error /errorname get /rangecheck eq $error /command get /rectfill load eq and } { false } ifelse erasepage
+ink.rectclip.single	2,3	positive	1 2 3 4 rectclip count 0 eq
+ink.rectclip.negative	2,3	positive	10 8 -3 -4 rectclip count 0 eq
+ink.rectclip.array	2,3	positive	[1 2 3 4 5 6 7 8] rectclip count 0 eq
+ink.rectclip.empty	2,3	positive	[] rectclip count 0 eq
+ink.rectclip.packed	2,3	positive	1 2 3 4 4 packedarray rectclip count 0 eq
+ink.rectclip.procedure	2,3	positive	{1 2 3 4} rectclip count 0 eq
+ink.rectclip.binary	2,3	positive	<952000040001000200030004> rectclip count 0 eq
+ink.rectclip.little	2,3	positive	<95a004000100020003000400> rectclip count 0 eq
+ink.rectclip.fraction	2,3	positive	<952100040001000200030004> rectclip count 0 eq
+ink.rectclip.clears	2,3	negative	7 8 moveto 1 2 3 4 rectclip { currentpoint } stopped { clear $error /errorname get /nocurrentpoint eq } { false } ifelse
+ink.rectclip.missing	2,3	negative	{  rectclip } stopped { clear $error /errorname get /stackunderflow eq $error /command get /rectclip load eq and } { false } ifelse
+ink.rectclip.short	2,3	negative	{ 1 2 3 rectclip } stopped { clear $error /errorname get /stackunderflow eq $error /command get /rectclip load eq and } { false } ifelse
+ink.rectclip.type	2,3	negative	{ 1 2 3 false rectclip } stopped { clear $error /errorname get /typecheck eq $error /command get /rectclip load eq and } { false } ifelse
+ink.rectclip.array-size	2,3	negative	{ [1 2 3] rectclip } stopped { clear $error /errorname get /typecheck eq $error /command get /rectclip load eq and } { false } ifelse
+ink.rectclip.item	2,3	negative	{ [1 2 false 4] rectclip } stopped { clear $error /errorname get /typecheck eq $error /command get /rectclip load eq and } { false } ifelse
+ink.rectclip.access	2,3	negative	{ [1 2 3 4] noaccess rectclip } stopped { clear $error /errorname get /invalidaccess eq $error /command get /rectclip load eq and } { false } ifelse
+ink.rectclip.denied	2,3	negative	{ <952000040001000200030004> noaccess rectclip } stopped { clear $error /errorname get /invalidaccess eq $error /command get /rectclip load eq and } { false } ifelse
+ink.rectclip.bytes	2,3	negative	{ (abc) rectclip } stopped { clear $error /errorname get /typecheck eq $error /command get /rectclip load eq and } { false } ifelse
+ink.rectclip.truncated	2,3	negative	{ <95200004> rectclip } stopped { clear $error /errorname get /rangecheck eq $error /command get /rectclip load eq and } { false } ifelse
+ink.rectclip.format	2,3	negative	{ <95ff0000> rectclip } stopped { clear $error /errorname get /rangecheck eq $error /command get /rectclip load eq and } { false } ifelse
+ink.rectstroke.single	2,3	positive	1 2 3 4 rectstroke count 0 eq erasepage
+ink.rectstroke.negative	2,3	positive	10 8 -3 -4 rectstroke count 0 eq erasepage
+ink.rectstroke.array	2,3	positive	[1 2 3 4 5 6 7 8] rectstroke count 0 eq erasepage
+ink.rectstroke.empty	2,3	positive	[] rectstroke count 0 eq erasepage
+ink.rectstroke.packed	2,3	positive	1 2 3 4 4 packedarray rectstroke count 0 eq erasepage
+ink.rectstroke.procedure	2,3	positive	{1 2 3 4} rectstroke count 0 eq erasepage
+ink.rectstroke.binary	2,3	positive	<952000040001000200030004> rectstroke count 0 eq erasepage
+ink.rectstroke.little	2,3	positive	<95a004000100020003000400> rectstroke count 0 eq erasepage
+ink.rectstroke.fraction	2,3	positive	<952100040001000200030004> rectstroke count 0 eq erasepage
+ink.rectstroke.keeps	2,3	positive	7 8 moveto 1 2 3 4 rectstroke currentpoint 8 eq exch 7 eq and erasepage
+ink.rectstroke.missing	2,3	negative	{  rectstroke } stopped { clear $error /errorname get /stackunderflow eq $error /command get /rectstroke load eq and } { false } ifelse erasepage
+ink.rectstroke.short	2,3	negative	{ 1 2 3 rectstroke } stopped { clear $error /errorname get /stackunderflow eq $error /command get /rectstroke load eq and } { false } ifelse erasepage
+ink.rectstroke.type	2,3	negative	{ 1 2 3 false rectstroke } stopped { clear $error /errorname get /typecheck eq $error /command get /rectstroke load eq and } { false } ifelse erasepage
+ink.rectstroke.array-size	2,3	negative	{ [1 2 3] rectstroke } stopped { clear $error /errorname get /typecheck eq $error /command get /rectstroke load eq and } { false } ifelse erasepage
+ink.rectstroke.item	2,3	negative	{ [1 2 false 4] rectstroke } stopped { clear $error /errorname get /typecheck eq $error /command get /rectstroke load eq and } { false } ifelse erasepage
+ink.rectstroke.access	2,3	negative	{ [1 2 3 4] noaccess rectstroke } stopped { clear $error /errorname get /invalidaccess eq $error /command get /rectstroke load eq and } { false } ifelse erasepage
+ink.rectstroke.denied	2,3	negative	{ <952000040001000200030004> noaccess rectstroke } stopped { clear $error /errorname get /invalidaccess eq $error /command get /rectstroke load eq and } { false } ifelse erasepage
+ink.rectstroke.bytes	2,3	negative	{ (abc) rectstroke } stopped { clear $error /errorname get /typecheck eq $error /command get /rectstroke load eq and } { false } ifelse erasepage
+ink.rectstroke.truncated	2,3	negative	{ <95200004> rectstroke } stopped { clear $error /errorname get /rangecheck eq $error /command get /rectstroke load eq and } { false } ifelse erasepage
+ink.rectstroke.format	2,3	negative	{ <95ff0000> rectstroke } stopped { clear $error /errorname get /rangecheck eq $error /command get /rectstroke load eq and } { false } ifelse erasepage
+ink.rectstroke.pen-single	2,3	positive	matrix currentmatrix 1 2 3 4 [3 0 0 2 0 0] rectstroke matrix currentmatrix 0 get exch 0 get eq erasepage
+ink.rectstroke.pen-array	2,3	positive	matrix currentmatrix [1 2 3 4] [3 0 0 2 0 0] rectstroke matrix currentmatrix 0 get exch 0 get eq erasepage
+ink.rectstroke.pen-bytes	2,3	positive	matrix currentmatrix <952000040001000200030004> [3 0 0 2 0 0] rectstroke matrix currentmatrix 0 get exch 0 get eq erasepage
+ink.rectstroke.pen-access	2,3	negative	{ 1 2 3 4 matrix noaccess rectstroke } stopped { clear $error /errorname get /invalidaccess eq $error /command get /rectstroke load eq and } { false } ifelse erasepage
+ink.rectstroke.pen-type	2,3	negative	{ 1 2 3 4 [1 0 0 false 0 0] rectstroke } stopped { clear $error /errorname get /typecheck eq $error /command get /rectstroke load eq and } { false } ifelse erasepage

@@ -3168,10 +3168,30 @@ public final class Interpreter {
                 copyChunks(target,0,target.length,1);
             }
         }
+        // PLRM §§3.14.5 and 4.6.5. The length counts numbers, not bytes.
+        private double[] rectangleString(String bytes){
+            if(bytes.length()<4||bytes.charAt(0)!=149)throw error("typecheck");
+            int rep=bytes.charAt(1),count=BinaryTokens.intAt(bytes,2,2,(rep&128)!=0);
+            if(count%4!=0)throw error("typecheck");
+            if(count>remaining)throw error("execution limit");
+            if((rep&127)>49)throw error("rangecheck");
+            int width=BinaryTokens.width(rep,true);
+            if(bytes.length()<4+count*width)throw error("rangecheck");
+            double[] values=new double[count];
+            for(int index=0;index<count;index++){
+                tick();
+                try{values[index]=BinaryTokens.number(bytes,4+index*width,rep,true);}
+                catch(IllegalArgumentException ex){throw error("rangecheck");}
+            }
+            return values;
+        }
         double[] rectangleOperands() {
             Object top=pop();
-            if(top instanceof List<?> a) {
-                if(a.size()%4!=0) throw error("rangecheck");
+            if(top instanceof PsString||top instanceof String)return rectangleString(textOperand(top));
+            if(top instanceof List<?>||top instanceof Procedure) {
+                readable(top);
+                var a=arrayItems(top);
+                if(a.size()%4!=0) throw error("typecheck");
                 double[] values=new double[a.size()];
                 for(int i=0;i<values.length;i++) {tick();values[i]=number(a.get(i));}
                 return values;
@@ -4196,9 +4216,21 @@ public final class Interpreter {
             if(!graphics.patternSpace())graphics.paint(paint);
             else {paintPattern(graphics.currentPath(),paint,depth);graphics.clear();}
         }
-        void paintRectangles(double[] values,GraphicsModel.Paint paint,int depth){
-            if(!graphics.patternSpace())graphics.rectPaint(values,paint);
-            else paintPattern(graphics.rectangles(values),paint,depth);
+        private void paintRectangles(GraphicsModel.Paint paint,int depth){
+            GraphicsModel.Matrix pen=null;
+            if(paint==GraphicsModel.Paint.STROKE&&!stack.isEmpty()){
+                Object top=ExecutionOverride.data(stack.peek());
+                if((top instanceof List<?>||top instanceof Procedure)&&arrayItems(top).size()==6)
+                    pen=matrix(pop());
+            }
+            // PLRM §8.2, rectstroke. Build the path with the original CTM.
+            var segments=graphics.rectangles(rectangleOperands());
+            var original=graphics.matrix();
+            try{
+                if(pen!=null)graphics.concat(pen);
+                if(graphics.patternSpace())paintPattern(segments,paint,depth);
+                else graphics.rectPaint(segments,paint);
+            }finally{if(pen!=null)graphics.setMatrix(original);}
         }
         private Opcode pathOpcode(Object value){
             Opcode op=value instanceof Opcode o?o:value instanceof Name n?Opcode.BY_NAME.get(n.text()):value instanceof Command c?c.opcode():null;
@@ -6678,8 +6710,8 @@ public final class Interpreter {
                 case IMAGE -> rasterImage(RasterImage.Format.GRAY8,depth);
                 case COLORIMAGE -> colorImage(depth);
                 case IMAGEMASK -> rasterImage(RasterImage.Format.MASK8,depth);
-                case RECTFILL -> paintRectangles(rectangleOperands(),GraphicsModel.Paint.FILL,depth);
-                case RECTSTROKE -> paintRectangles(rectangleOperands(),GraphicsModel.Paint.STROKE,depth);
+                case RECTFILL -> paintRectangles(GraphicsModel.Paint.FILL,depth);
+                case RECTSTROKE -> paintRectangles(GraphicsModel.Paint.STROKE,depth);
                 case CLIP -> graphics.clip(false);
                 case EOCLIP -> graphics.clip(true);
                 case EOFILL -> paintCurrent(GraphicsModel.Paint.EVEN_ODD_FILL,depth);

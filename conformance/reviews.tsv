@@ -62,6 +62,9 @@ language.cleardictstack	3	verified	dictionaries-access.md	scope.cleardictstack.e
 language.cleartomark	1	verified	operand-logic.md	operand.cleartomark.nearest,operand.cleartomark.missing
 language.cleartomark	2	verified	operand-logic.md	operand.cleartomark.nearest,operand.cleartomark.missing
 language.cleartomark	3	verified	operand-logic.md	operand.cleartomark.nearest,operand.cleartomark.missing
+language.clip	1	verified	painting.md	ink.clip.empty,ink.clip.state,ink.clip.preserve,ink.clip.intersection,ink.clip.rule,ink.clip.open
+language.clip	2	verified	painting.md	ink.clip.empty,ink.clip.state,ink.clip.preserve,ink.clip.intersection,ink.clip.rule,ink.clip.open
+language.clip	3	verified	painting.md	ink.clip.empty,ink.clip.state,ink.clip.preserve,ink.clip.intersection,ink.clip.rule,ink.clip.open
 language.closepath	1	verified	path-construction.md	pathop.closepath.empty,pathop.closepath.missing,pathop.closepath.start,pathop.closepath.repeated,pathop.closepath.resume,pathop.paint.relative,pathop.paint.curves
 language.closepath	2	verified	path-construction.md	pathop.closepath.empty,pathop.closepath.missing,pathop.closepath.start,pathop.closepath.repeated,pathop.closepath.resume,pathop.paint.relative,pathop.paint.curves
 language.closepath	3	verified	path-construction.md	pathop.closepath.empty,pathop.closepath.missing,pathop.closepath.start,pathop.closepath.repeated,pathop.closepath.resume,pathop.paint.relative,pathop.paint.curves
@@ -166,6 +169,12 @@ language.dup	3	verified	operand-logic.md	error.operator,operand.dup.alias,operan
 language.end	1	verified	dictionaries-access.md	scope.begin.shadow,scope.end.repeated,scope.end.base
 language.end	2	verified	dictionaries-access.md	scope.begin.shadow,scope.end.repeated,scope.end.base
 language.end	3	verified	dictionaries-access.md	scope.begin.shadow,scope.end.repeated,scope.end.base
+language.eoclip	1	verified	painting.md	ink.eoclip.empty,ink.eoclip.state,ink.eoclip.preserve,ink.eoclip.intersection,ink.eoclip.rule,ink.eoclip.open
+language.eoclip	2	verified	painting.md	ink.eoclip.empty,ink.eoclip.state,ink.eoclip.preserve,ink.eoclip.intersection,ink.eoclip.rule,ink.eoclip.open
+language.eoclip	3	verified	painting.md	ink.eoclip.empty,ink.eoclip.state,ink.eoclip.preserve,ink.eoclip.intersection,ink.eoclip.rule,ink.eoclip.open
+language.eofill	1	verified	painting.md	ink.eofill.empty,ink.eofill.state,ink.eofill.clear,ink.eofill.restore,ink.eofill.rule,ink.eofill.open
+language.eofill	2	verified	painting.md	ink.eofill.empty,ink.eofill.state,ink.eofill.clear,ink.eofill.restore,ink.eofill.rule,ink.eofill.open
+language.eofill	3	verified	painting.md	ink.eofill.empty,ink.eofill.state,ink.eofill.clear,ink.eofill.restore,ink.eofill.rule,ink.eofill.open
 language.exch	1	verified	operand-logic.md	operand.exch.pair,operand.exch.short
 language.exch	2	verified	operand-logic.md	operand.exch.pair,operand.exch.short
 language.exch	3	verified	operand-logic.md	operand.exch.pair,operand.exch.short
@@ -184,6 +193,9 @@ language.exp	3	verified	numbers-graphics.md	arith.exp.values,arith.exp.type,arit
 language.false	1	verified	operand-logic.md	operand.false.binding,operand.false.shadow
 language.false	2	verified	operand-logic.md	operand.false.binding,operand.false.shadow
 language.false	3	verified	operand-logic.md	operand.false.binding,operand.false.shadow
+language.fill	1	verified	painting.md	ink.fill.empty,ink.fill.state,ink.fill.clear,ink.fill.restore,ink.fill.rule,ink.fill.open
+language.fill	2	verified	painting.md	ink.fill.empty,ink.fill.state,ink.fill.clear,ink.fill.restore,ink.fill.rule,ink.fill.open
+language.fill	3	verified	painting.md	ink.fill.empty,ink.fill.state,ink.fill.clear,ink.fill.restore,ink.fill.rule,ink.fill.open
 language.floor	1	verified	numbers-graphics.md	arith.floor.values,arith.floor.type,arith.floor.stack
 language.floor	2	verified	numbers-graphics.md	arith.floor.values,arith.floor.type,arith.floor.stack
 language.floor	3	verified	numbers-graphics.md	arith.floor.values,arith.floor.type,arith.floor.stack
@@ -326,6 +338,12 @@ language.rcurveto	3	verified	path-construction.md	pathop.curve.controls,pathop.r
 language.readonly	1	verified	dictionaries-access.md	rights.readonly.missing,rights.readonly.type,rights.readonly.alias,rights.readonly.string,rights.readonly.dict,rights.readonly.exec,rights.readonly.file,rights.readonly.write,rights.readonly.raise,rights.readonly.denied
 language.readonly	2	verified	dictionaries-access.md	rights.readonly.missing,rights.readonly.type,rights.readonly.alias,rights.readonly.string,rights.readonly.dict,rights.readonly.exec,rights.readonly.file,rights.readonly.packed,rights.readonly.gstate,rights.readonly.write,rights.readonly.raise,rights.readonly.denied,rights.readonly.output,rights.readonly.product
 language.readonly	3	verified	dictionaries-access.md	rights.readonly.missing,rights.readonly.type,rights.readonly.alias,rights.readonly.string,rights.readonly.dict,rights.readonly.exec,rights.readonly.file,rights.readonly.packed,rights.readonly.gstate,rights.readonly.write,rights.readonly.raise,rights.readonly.denied,rights.readonly.output,rights.readonly.product
+language.rectclip	2	verified	painting.md	ink.rectclip.single,ink.rectclip.negative,ink.rectclip.array,ink.rectclip.empty,ink.rectclip.packed,ink.rectclip.procedure,ink.rectclip.binary,ink.rectclip.little,ink.rectclip.fraction,ink.rectclip.clears,ink.rectclip.missing,ink.rectclip.short,ink.rectclip.type,ink.rectclip.array-size,ink.rectclip.item,ink.rectclip.access,ink.rectclip.denied,ink.rectclip.bytes,ink.rectclip.truncated,ink.rectclip.format,ink.rectclip.union
+language.rectclip	3	verified	painting.md	ink.rectclip.single,ink.rectclip.negative,ink.rectclip.array,ink.rectclip.empty,ink.rectclip.packed,ink.rectclip.procedure,ink.rectclip.binary,ink.rectclip.little,ink.rectclip.fraction,ink.rectclip.clears,ink.rectclip.missing,ink.rectclip.short,ink.rectclip.type,ink.rectclip.array-size,ink.rectclip.item,ink.rectclip.access,ink.rectclip.denied,ink.rectclip.bytes,ink.rectclip.truncated,ink.rectclip.format,ink.rectclip.union
+language.rectfill	2	verified	painting.md	ink.rectfill.single,ink.rectfill.negative,ink.rectfill.array,ink.rectfill.empty,ink.rectfill.packed,ink.rectfill.procedure,ink.rectfill.binary,ink.rectfill.little,ink.rectfill.fraction,ink.rectfill.keeps,ink.rectfill.missing,ink.rectfill.short,ink.rectfill.type,ink.rectfill.array-size,ink.rectfill.item,ink.rectfill.access,ink.rectfill.denied,ink.rectfill.bytes,ink.rectfill.truncated,ink.rectfill.format,ink.rectfill.union,ink.rectfill.render-bytes
+language.rectfill	3	verified	painting.md	ink.rectfill.single,ink.rectfill.negative,ink.rectfill.array,ink.rectfill.empty,ink.rectfill.packed,ink.rectfill.procedure,ink.rectfill.binary,ink.rectfill.little,ink.rectfill.fraction,ink.rectfill.keeps,ink.rectfill.missing,ink.rectfill.short,ink.rectfill.type,ink.rectfill.array-size,ink.rectfill.item,ink.rectfill.access,ink.rectfill.denied,ink.rectfill.bytes,ink.rectfill.truncated,ink.rectfill.format,ink.rectfill.union,ink.rectfill.render-bytes
+language.rectstroke	2	verified	painting.md	ink.rectstroke.single,ink.rectstroke.negative,ink.rectstroke.array,ink.rectstroke.empty,ink.rectstroke.packed,ink.rectstroke.procedure,ink.rectstroke.binary,ink.rectstroke.little,ink.rectstroke.fraction,ink.rectstroke.keeps,ink.rectstroke.missing,ink.rectstroke.short,ink.rectstroke.type,ink.rectstroke.array-size,ink.rectstroke.item,ink.rectstroke.access,ink.rectstroke.denied,ink.rectstroke.bytes,ink.rectstroke.truncated,ink.rectstroke.format,ink.rectstroke.pen-single,ink.rectstroke.pen-array,ink.rectstroke.pen-bytes,ink.rectstroke.pen-access,ink.rectstroke.pen-type,ink.rectstroke.scaled
+language.rectstroke	3	verified	painting.md	ink.rectstroke.single,ink.rectstroke.negative,ink.rectstroke.array,ink.rectstroke.empty,ink.rectstroke.packed,ink.rectstroke.procedure,ink.rectstroke.binary,ink.rectstroke.little,ink.rectstroke.fraction,ink.rectstroke.keeps,ink.rectstroke.missing,ink.rectstroke.short,ink.rectstroke.type,ink.rectstroke.array-size,ink.rectstroke.item,ink.rectstroke.access,ink.rectstroke.denied,ink.rectstroke.bytes,ink.rectstroke.truncated,ink.rectstroke.format,ink.rectstroke.pen-single,ink.rectstroke.pen-array,ink.rectstroke.pen-bytes,ink.rectstroke.pen-access,ink.rectstroke.pen-type,ink.rectstroke.scaled
 language.repeat	1	verified	control-flow.md	flow.repeat.count,flow.repeat.skip,flow.repeat.consume,flow.repeat.nested,flow.repeat.exit,flow.repeat.large,flow.repeat.executeonly,flow.repeat.negative,flow.repeat.real,flow.repeat.fraction,flow.repeat.boolean,flow.repeat.literal,flow.repeat.stack,flow.repeat.skipped-access,flow.repeat.selected-access
 language.repeat	2	verified	control-flow.md	flow.repeat.count,flow.repeat.skip,flow.repeat.consume,flow.repeat.nested,flow.repeat.exit,flow.repeat.large,flow.repeat.executeonly,flow.repeat.packed,flow.repeat.negative,flow.repeat.real,flow.repeat.fraction,flow.repeat.boolean,flow.repeat.literal,flow.repeat.stack,flow.repeat.skipped-access,flow.repeat.selected-access
 language.repeat	3	verified	control-flow.md	flow.repeat.count,flow.repeat.skip,flow.repeat.consume,flow.repeat.nested,flow.repeat.exit,flow.repeat.large,flow.repeat.executeonly,flow.repeat.packed,flow.repeat.negative,flow.repeat.real,flow.repeat.fraction,flow.repeat.boolean,flow.repeat.literal,flow.repeat.stack,flow.repeat.skipped-access,flow.repeat.selected-access
@@ -391,6 +409,9 @@ language.store	3	verified	dictionaries-access.md	scope.store.existing,scope.stor
 language.string	1	verified	arrays-strings.md	bytes.string.empty,bytes.string.initial,bytes.string.independent,bytes.string.restore,bytes.string.capacity,bytes.string.integer,bytes.string.type,bytes.string.size,bytes.string.missing
 language.string	2	verified	arrays-strings.md	bytes.string.empty,bytes.string.initial,bytes.string.independent,bytes.string.vm,bytes.string.restore,bytes.string.capacity,bytes.string.integer,bytes.string.type,bytes.string.size,bytes.string.missing
 language.string	3	verified	arrays-strings.md	bytes.string.empty,bytes.string.initial,bytes.string.independent,bytes.string.vm,bytes.string.restore,bytes.string.capacity,bytes.string.integer,bytes.string.type,bytes.string.size,bytes.string.missing
+language.stroke	1	verified	painting.md	ink.stroke.empty,ink.stroke.state,ink.stroke.clear,ink.stroke.restore,ink.stroke.open,ink.stroke.closed
+language.stroke	2	verified	painting.md	ink.stroke.empty,ink.stroke.state,ink.stroke.clear,ink.stroke.restore,ink.stroke.open,ink.stroke.closed
+language.stroke	3	verified	painting.md	ink.stroke.empty,ink.stroke.state,ink.stroke.clear,ink.stroke.restore,ink.stroke.open,ink.stroke.closed
 language.sub	1	verified	numbers-graphics.md	arith.sub.values,arith.sub.type,arith.sub.stack,arith.sub.promote
 language.sub	2	verified	numbers-graphics.md	arith.sub.values,arith.sub.type,arith.sub.stack,arith.sub.promote
 language.sub	3	verified	numbers-graphics.md	arith.sub.values,arith.sub.type,arith.sub.stack,arith.sub.promote

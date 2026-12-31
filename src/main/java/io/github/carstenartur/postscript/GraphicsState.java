@@ -540,8 +540,15 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
         for(int i=0;i<values.length;i+=4) {
             double x=values[i],y=values[i+1],w=values[i+2],h=values[i+3];
             for(int j=0;j<5;j++) tick.run();
-            result.add(new Move(point(x,y)));result.add(new Line(point(x+w,y)));
-            result.add(new Line(point(x+w,y+h)));result.add(new Line(point(x,y+h)));result.add(new Close());
+            // PLRM §4.6.5 requires the same winding for every subpath.
+            boolean reverse=(w<0)!=(h<0);
+            var horizontal=new Line(point(x+w,y));
+            var vertical=new Line(point(x,y+h));
+            result.add(new Move(point(x,y)));
+            result.add(reverse?vertical:horizontal);
+            result.add(new Line(point(x+w,y+h)));
+            result.add(reverse?horizontal:vertical);
+            result.add(new Close());
         }
         return result;
     }
@@ -550,8 +557,7 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
         clear();
     }
     void rectClip(double[] values) {clipPath(rectangles(values),false);clear();}
-    void rectPaint(double[] values,Paint paint) {
-        var segments=rectangles(values);
+    void rectPaint(List<Segment> segments,Paint paint) {
         if(!nullDevice&&!colors.noInk&&suppressPaint==0&&!segments.isEmpty()){draw(new Drawing(segments,paint,paintColor(),width,matrix,miterLimit,lineCap,lineJoin,dash,dashOffset,clip,null,null,paintInk(),colors.threshold),false);}
     }
     void clipSave(){if(clipSaves.size()>=128)throw new IllegalArgumentException("limitcheck: clip stack");clipSaves.add(new ClipSlot(clip,protectedClip));}

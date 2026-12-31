@@ -25,7 +25,7 @@ charpath	partial
 clear	verified
 cleardictstack	verified
 cleartomark	verified
-clip	implemented-unverified
+clip	verified
 clippath	partial
 closefile	partial
 closepath	verified
@@ -72,8 +72,8 @@ div	verified
 dtransform	verified
 dup	verified
 end	verified
-eoclip	implemented-unverified
-eofill	implemented-unverified
+eoclip	verified
+eofill	verified
 eq	partial
 erasepage	partial
 exch	verified
@@ -85,7 +85,7 @@ exp	verified
 false	verified
 file	partial
 fileposition	partial
-fill	implemented-unverified
+fill	verified
 filter	partial
 findfont	partial
 findresource	partial
@@ -156,9 +156,9 @@ read	partial
 readline	partial
 readonly	verified
 readstring	partial
-rectclip	implemented-unverified
-rectfill	implemented-unverified
-rectstroke	implemented-unverified
+rectclip	verified
+rectfill	verified
+rectstroke	verified
 repeat	verified
 resetfile	partial
 resourceforall	partial
@@ -207,7 +207,7 @@ stopped	verified
 store	verified
 string	verified
 stringwidth	partial
-stroke	implemented-unverified
+stroke	verified
 strokepath	partial
 sub	verified
 systemdict	verified
