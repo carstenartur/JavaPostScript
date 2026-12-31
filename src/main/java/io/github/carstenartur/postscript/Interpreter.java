@@ -207,7 +207,7 @@ public final class Interpreter {
         private transient CommandCache commands;
         // Analysis metadata for a scaled font, never a PostScript dictionary entry.
         private transient String fontSubstitution;
-        private transient boolean registeredFont;
+        private transient boolean registeredFont,cidLeaf;
         private transient boolean definedBitmapFont;
         private transient BitmapFontCache.Glyph bitmapGlyph;
         // Kept with the CharStrings dictionary so scaled and re-encoded copies
@@ -2271,6 +2271,7 @@ public final class Interpreter {
                 for(var entry:source.entrySet()) {tick();result.put(entry.getKey(),entry.getValue());}
                 result.put("FontMatrix",fontArray(m.a(),m.b(),m.c(),m.d(),m.e(),m.f()));
                 result.registeredFont=source.registeredFont;
+                result.cidLeaf=source.cidLeaf;
                 result.readOnly=true;
                 return result;
             }finally{allocationMode(originalMode);}
@@ -3390,6 +3391,7 @@ public final class Interpreter {
             leaf.put("FontType",32d);
             leaf.put("WMode",parent.getOrDefault("WMode",0d));
             leaf.bitmapGlyph=glyph;
+            leaf.cidLeaf=true;
             finishCidFont(leaf,cidMatrix(parent,cid));
             return new CompositeChar(leaf,"A",index,end);
         }
@@ -3696,11 +3698,13 @@ public final class Interpreter {
             if(glyph<0)throw error("invalidfont");
             var leaf=new Dictionary();leaf.putAll(cid);leaf.put("FontType",42d);leaf.put("__CIDGlyph",(double)glyph);leaf.put("WMode",parent.getOrDefault("WMode",0d));
             var m=cidMatrix(parent,cid);
+            leaf.cidLeaf=true;
             finishCidFont(leaf,m);
             return new CompositeChar(leaf,"A",index,code.end());
         }
         private static void finishCidFont(Dictionary leaf,GraphicsModel.Matrix m){
             leaf.put("FontMatrix",List.of(m.a(),m.b(),m.c(),m.d(),m.e(),m.f()));
+            leaf.registeredFont=true;
             leaf.readOnly=true;
         }
         private GraphicsModel.Matrix cidMatrix(Dictionary parent,Dictionary cid){
@@ -3815,6 +3819,7 @@ public final class Interpreter {
             var leaf=new Dictionary();leaf.putAll(definition);if(definition.get("Private") instanceof Dictionary priv)leaf.put("Private",cidPrivate(priv,data));leaf.put("FontType",1d);leaf.put("FontName",new Name("CIDGlyph"));leaf.put("__VerticalCID",vertical);leaf.put("CharStrings",chars);leaf.put("Encoding",List.of(new Name("glyph")));
             var parentMatrix=cidMatrix(parent,cid);
             var m=parentMatrix.concat(matrix(definition.getOrDefault("FontMatrix",List.of(.001,0d,0d,.001,0d,0d))));
+            leaf.cidLeaf=true;
             finishCidFont(leaf,m);
             return new CompositeChar(leaf,String.valueOf((char)0),index,end);
         }
@@ -3940,6 +3945,7 @@ public final class Interpreter {
             combined=combined.concat(matrix(child.get("FontMatrix")));
             var transformed=new Dictionary();for(var entry:child.entrySet()){tick();transformed.put(entry.getKey(),entry.getValue());}
             transformed.put("FontMatrix",List.of(combined.a(),combined.b(),combined.c(),combined.d(),combined.e(),combined.f()));transformed.readOnly=true;
+            transformed.registeredFont=true;
             return new CompositeChar(transformed,String.valueOf((char)character),character,at);
         }
         void showText(String text,int depth) {
@@ -4121,12 +4127,79 @@ public final class Interpreter {
             graphics.move(origin.x()+m.a()*advance.x()+m.c()*advance.y(),
                     origin.y()+m.b()*advance.x()+m.d()*advance.y());
         }
+        // PLRM §8.2. Restore the selected font, but preserve other callback effects.
+        private void invokeTextProcedure(Procedure proc,int depth,Dictionary original){
+            try{runProcedure(proc,depth+1);}
+            finally{currentFont=original;}
+        }
+        private void kernText(int depth){
+            String text=textOperand(pop());
+            var proc=controlProcedure();
+            var original=currentFont;
+            if(original==null||number(original.get("FontType"))==0||original.cidLeaf)
+                throw error("invalidfont");
+            graphics.requireCurrent();
+            looping(()->{
+                for(int i=0;i<text.length();i++){
+                    tick();
+                    showText(text.substring(i,i+1),depth);
+                    if(i+1<text.length()){
+                        push((double)text.charAt(i));
+                        push((double)text.charAt(i+1));
+                        invokeTextProcedure(proc,depth,original);
+                    }
+                }
+            });
+        }
+        private record CidCallback(Dictionary font,int code,String mapped){}
+        private CidCallback cidCallback;
+        private String showOperand(Object operand){
+            String text=textOperand(operand);
+            if(cidCallback==null||currentFont!=cidCallback.font())return text;
+            if(text.length()!=1||text.charAt(0)!=cidCallback.code())throw error("rangecheck");
+            return cidCallback.mapped();
+        }
+        private void mapText(int depth){
+            Object last=pop(),first=pop();
+            String text=textOperand(last instanceof Procedure?first:last);
+            var proc=controlProcedure(last instanceof Procedure?last:first);
+            var original=currentFont;
+            if(original==null)throw error("invalidfont");
+            boolean composite=number(original.get("FontType"))==0;
+            var outerRoot=rootFont;
+            var outerCid=cidCallback;
+            if(rootFont==null)rootFont=original;
+            try{
+                looping(()->{
+                    for(String unit:textUnits(text)){
+                        tick();
+                        var item=composite?compositeChar(original,unit)
+                                :new CompositeChar(original,unit,unit.charAt(0),1);
+                        currentFont=item.font();
+                        int code=item.code();
+                        if(currentFont.cidLeaf){
+                            code=unit.charAt(unit.length()-1);
+                            cidCallback=new CidCallback(currentFont,code,item.text());
+                        }
+                        var width=textWidth(item.text(),item.glyph(),depth+1);
+                        push((double)code);
+                        pushCoordinates(width);
+                        invokeTextProcedure(proc,depth,original);
+                        cidCallback=outerCid;
+                    }
+                });
+            }finally{
+                currentFont=original;
+                rootFont=outerRoot;
+                cidCallback=outerCid;
+            }
+        }
         private void ensureTextFont(){
             if(currentFont==null&&languageLevel!=LanguageLevel.COMPATIBILITY)currentFont=activeFont();
         }
         private void positionedText(Opcode op,int depth){
             Object target=pop();
-            String text=textOperand(pop());
+            String text=showOperand(pop());
             var displacements=numericSequence(target,1);
             int stride=op==Opcode.XYSHOW?2:1;
             var units=textUnits(text);
@@ -4146,7 +4219,8 @@ public final class Interpreter {
             graphics.requireCurrent();
             for(String unit:textUnits(text)){
                 tick();showText(unit,depth);
-                graphics.relativeMove(ax+(textCode(unit)==character?cx:0),ay+(textCode(unit)==character?cy:0));
+                int code=cidCallback!=null&&currentFont==cidCallback.font()?cidCallback.code():textCode(unit);
+                graphics.relativeMove(ax+(code==character?cx:0),ay+(code==character?cy:0));
             }
         }
         void paintTextOutline(GraphicsModel.Point advance,List<GraphicsModel.Segment> outline,int depth){
@@ -5510,7 +5584,7 @@ public final class Interpreter {
         }
         private void fontOperator(Opcode opcode,int depth){
             switch(opcode){
-                case SHOW,ASHOW,WIDTHSHOW,AWIDTHSHOW,XSHOW,YSHOW,XYSHOW,STRINGWIDTH -> ensureTextFont();
+                case SHOW,ASHOW,WIDTHSHOW,AWIDTHSHOW,XSHOW,YSHOW,XYSHOW,STRINGWIDTH,KSHOW,CSHOW -> ensureTextFont();
                 default -> { /* no implicit font selection */ }
             }
             switch(opcode){
@@ -5580,13 +5654,13 @@ public final class Interpreter {
                     currentFont=font(candidate);
                 }
                 case SHOW -> {
-                    String text=textOperand(pop());
+                    String text=showOperand(pop());
                     graphics.requireCurrent();
                     showText(text,depth);
                 }
-                case ASHOW -> {String text=textOperand(pop());double ay=stack.popNumber(),ax=stack.popNumber();spacedText(text,ax,ay,-1,0,0,depth);}
+                case ASHOW -> {String text=showOperand(pop());double ay=stack.popNumber(),ax=stack.popNumber();spacedText(text,ax,ay,-1,0,0,depth);}
                 case WIDTHSHOW, AWIDTHSHOW -> {
-                    String text=textOperand(pop());double ax=0,ay=0;
+                    String text=showOperand(pop());double ax=0,ay=0;
                     if(opcode==Opcode.AWIDTHSHOW){ay=stack.popNumber();ax=stack.popNumber();}
                     int code=integer(pop());double cy=stack.popNumber(),cx=stack.popNumber();
                     if(currentFont==null)throw error("invalidfont");
@@ -5595,25 +5669,8 @@ public final class Interpreter {
                     spacedText(text,ax,ay,code,cx,cy,depth);
                 }
                 case XSHOW,YSHOW,XYSHOW -> positionedText(opcode,depth);
-                case KSHOW -> {
-                    String text=textOperand(pop());var proc=procedure(pop());
-                    if(currentFont!=null&&number(currentFont.get("FontType"))==0)throw error("invalidfont");
-                    looping(()->{
-                        for(int i=0;i<text.length();i++){
-                            tick();showText(text.substring(i,i+1),depth);
-                            if(i+1<text.length()){push((double)text.charAt(i));push((double)text.charAt(i+1));runProcedure(proc,depth+1);}
-                        }
-                    });
-                }
-                case CSHOW -> {
-                    Object last=pop(),first=pop();String text=textOperand(last instanceof Procedure?first:last);var proc=procedure(last instanceof Procedure?last:first);
-                    looping(()->{
-                        for(String unit:textUnits(text)){
-                            tick();var width=textWidth(unit,depth);
-                            push((double)textCode(unit));push(width.x());push(width.y());runProcedure(proc,depth+1);
-                        }
-                    });
-                }
+                case KSHOW -> kernText(depth);
+                case CSHOW -> mapText(depth);
                 case CHARPATH -> {bool(pop());charPath(textOperand(pop()));}
                 case STRINGWIDTH -> pushCoordinates(textWidth(textOperand(pop()),depth));
                 case GLYPHSHOW -> {if(!(pop() instanceof Name n)) throw error("typecheck");glyphShow(n,depth);}
@@ -7172,8 +7229,9 @@ public final class Interpreter {
         }
         // PLRM §§3.3.2 and 8.2. Validate even an unselected branch or
         // a loop body with zero iterations. Execute-only procedures are valid.
-        private Procedure controlProcedure(){
-            var proc=procedure(pop());
+        private Procedure controlProcedure(){return controlProcedure(pop());}
+        private Procedure controlProcedure(Object value){
+            var proc=procedure(value);
             if(noAccessObjects.contains(proc))throw error("invalidaccess");
             return proc;
         }

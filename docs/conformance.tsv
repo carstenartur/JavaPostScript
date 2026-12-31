@@ -39,7 +39,7 @@ count	verified
 countdictstack	verified
 countexecstack	partial
 counttomark	verified
-cshow	partial
+cshow	verified
 currentcmykcolor	partial
 currentcolor	partial
 currentcolorspace	partial
@@ -119,7 +119,7 @@ initmatrix	verified
 invertmatrix	verified
 itransform	verified
 known	verified
-kshow	partial
+kshow	verified
 le	verified
 length	verified
 lineto	verified

@@ -15,9 +15,14 @@ The [external checks](../integration/eps/README.md) exercise public documents.
 The [WasmTex comparison](../benchmarks/eps-interop/README.md) uses the binary
 package as an external comparator only.
 
-The [implementation inventory](conformance.tsv) matches all 376 names in
-the interpreter registry, including constants and delimiters. It records
-233 as `partial`, 47 as `implemented-unverified` and 96 as `verified`.
+The [implementation inventory](conformance.tsv) includes constants and
+delimiters. The JVM inventory test checks both tables against the registry
+and language-level data.
+
+| Registered names | Partial | Unverified | Verified |
+| ---: | ---: | ---: | ---: |
+| 376 | 198 | 0 | 178 |
+
 Each verified registry entry has a [review](../conformance/reviews.tsv)
 for every applicable profile. These are project assessments within the
 documented implementation limits. The inventory also supports `missing`.
@@ -41,8 +46,8 @@ operand forms and changes in behavior require separate tests.
 
 | Base level in §8.1 | Names | Partial | Unverified | Verified | Dictionary entries |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| 1 | 228 | 95 | 43 | 87 | 3 |
-| 2 | 108 | 94 | 4 | 8 | 2 |
+| 1 | 228 | 65 | 0 | 160 | 3 |
+| 2 | 108 | 89 | 0 | 17 | 2 |
 | 3 | 7 | 6 | 0 | 1 | 0 |
 
 `ConformanceInventoryTest` checks lookup of all 343 names in compiled and
@@ -163,7 +168,8 @@ shared differential predicates.
   `FontMetricsProvider.protectedOutlines` (default false).
 - [Text measurement and positioning](../conformance/text-positioning.md)
   includes numeric arrays and encoded number strings for xshow, yshow
-  and xyshow. Kerning and character callbacks remain partial.
+  and xyshow. [Kerning and character mapping](../conformance/text-callbacks.md)
+  cover kshow and cshow for supported font mappings.
   Charpath supports filled Type 1 / host
   outlines including supported nested composite mappings. Stroked fonts and
   full cache semantics remain open. Named Type 1 seac components use

@@ -45,9 +45,10 @@ execution continue to apply in every mode.
 | [Graphics state, line parameters and device colors](graphics-state.md) | 8 | 24 |
 | [Font directories, selection and glyph widths](font-directory.md) | 5 | 14 |
 | [Text measurement and positioning](text-positioning.md) | 8 | 21 |
-| Total | 176 | 510 |
+| [Kerning and character mapping callbacks](text-callbacks.md) | 2 | 5 |
+| Total | 178 | 515 |
 
-The reviews cover 510 of 1,104 matrix rows within the documented host
+The reviews cover 515 of 1,104 matrix rows within the documented host
 limits. A feature group can remain open even after review of individual
 operators. Row counts do not measure the fraction of the language implemented.
 
@@ -73,9 +74,9 @@ Use a hex string for arbitrary bytes. No external fonts or files are needed.
 
 | LanguageLevel | Positive | Expected error | Graphics | Total runs per engine |
 | --- | ---: | ---: | ---: | ---: |
-| 1 | 709 | 657 | 33 | 1,399 |
-| 2 | 971 | 832 | 52 | 1,855 |
-| 3 | 989 | 839 | 58 | 1,886 |
+| 1 | 720 | 666 | 34 | 1,420 |
+| 2 | 996 | 850 | 54 | 1,900 |
+| 3 | 1,014 | 857 | 60 | 1,931 |
 
 A predicate must leave exactly one
 Boolean true. A negative case uses stopped and checks the expected error name.
@@ -119,11 +120,12 @@ local Ghostscript process with no display. It prints a TSV report and keeps
 differences visible. Use a trusted checkout. The command needs an installed
 `gs` and is independent of the product and its dependencies.
 
-Ghostscript 10.05.1 matched 1,794 of 1,828 Level 3 predicates. The 34
+Ghostscript 10.05.1 matched 1,836 of 1,871 Level 3 predicates. The 35
 differences fall into these groups.
 
 | Cases | What differs |
 | ---: | --- |
+| 1 | Error name for an inaccessible procedure passed to cshow (see the [callback review](text-callbacks.md)) |
 | 1 | Sign extension on a negative right shift (see the [bitshift review](operand-logic.md)) |
 | 1 | Smoothness after initgraphics (see the [graphics review](numbers-graphics.md)) |
 | 1 | Empty read-only procedure passed to astore (see the [array review](arrays-strings.md)) |
