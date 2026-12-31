@@ -909,7 +909,6 @@ public final class Interpreter {
             finally{streams.fileOwners.remove(cursor);streams.resumeInput(previous);}
         }
         int objectFormat=languageLevel==LanguageLevel.LEVEL_1?0:2;
-        final long started=System.nanoTime();
         // A restore reverts references but does not restore bytes in surviving strings.
         void writeText(PsString target,int start,String text){
             if(start<0||start>target.length()-text.length())throw error("rangecheck");
@@ -1071,7 +1070,6 @@ public final class Interpreter {
         }
         final ArrayList<Procedure> executionFrames=new ArrayList<>(16);
         final Dictionary system=new Dictionary(Opcode.BY_NAME.size()+8),global=new Dictionary(),user=new Dictionary();
-        final Dictionary status=new Dictionary();
         final HandlerDictionary errorHandlers=new HandlerDictionary();
         private record ParameterDetail(String key,Object value){}
         private ParameterDetail pendingParameter;
@@ -1298,20 +1296,9 @@ public final class Interpreter {
             if(languageLevel!=LanguageLevel.COMPATIBILITY)
                 system.put("findfont",builtInProcedure(Opcode.FINDFONT));
             system.put("true",Boolean.TRUE);system.put("false",Boolean.FALSE);system.put("null",NullValue.INSTANCE);
-            system.put("languagelevel",(double)languageLevel.number());
-            system.put("product",systemString("JavaPostScript"));
-            system.put("revision",0.0);
-            system.put("version",systemString("0.1"));
-            system.put("productversion",systemString("0.1.0-alpha.6"));
-            status.put("product",system.get("product"));
-            status.put("version",system.get("version"));
-            // Legacy image prologs query this procedure before selecting RGB planes.
-            var processColors=new Procedure(List.of(3d));
-            readOnlyObjects.add(processColors);
-            status.put("processcolors",processColors);
+            parameters.installIdentity(system);
             fontManager.visibleFonts.readOnly=true;
             system.put("FontDirectory",fontManager.visibleFonts);fontManager.globalFonts.readOnly=true;globalObjects.add(fontManager.globalFonts);system.put("GlobalFontDirectory",fontManager.globalFonts);system.put("SharedFontDirectory",fontManager.globalFonts);
-            system.put("statusdict",status);
             installErrors();
             var encoding=Latin1Encoding.create();
             readOnlyObjects.add(encoding);
@@ -2075,10 +2062,10 @@ public final class Interpreter {
                         SETCHARWIDTH, SETCACHEDEVICE, SETCACHEDEVICE2 -> textOperators.execute(opcode,depth);
                 case DEFINEUSEROBJECT, EXECUSEROBJECT, UNDEFINEUSEROBJECT, DEFINEUSERNAME,
                         CURRENTOBJECTFORMAT, SETOBJECTFORMAT, PRINTOBJECT, WRITEOBJECT -> objects.execute(opcode,depth);
-                case CURRENTUSERPARAMS, CURRENTSYSTEMPARAMS, GETUSERPARAM, GETSYSTEMPARAM,
+                case PRODUCT, VERSION, REVISION, SERIALNUMBER, LANGUAGELEVEL, REALTIME, USERTIME, STATUSDICT,
+                        CURRENTUSERPARAMS, CURRENTSYSTEMPARAMS, GETUSERPARAM, GETSYSTEMPARAM,
                         SETUSERPARAMS, SETSYSTEMPARAMS, CURRENTDEVPARAMS, SETDEVPARAMS -> parameters.execute(opcode);
-                case PRODUCT, VERSION, REVISION, SERIALNUMBER,
-                        LANGUAGELEVEL, REALTIME, USERTIME, STARTJOB, ECHO, PROMPT, START, EXECUTIVE, QUIT,
+                case STARTJOB, ECHO, PROMPT, START, EXECUTIVE, QUIT,
                         CACHESTATUS, CURRENTCACHEPARAMS, SETCACHELIMIT,
                         SETCACHEPARAMS, FINDENCODING, CURRENTPACKING,
                         SETPACKING, PACKEDARRAY, RAND, SRAND, RRAND -> jobOperator(opcode,depth);
@@ -2094,7 +2081,7 @@ public final class Interpreter {
                         WRITE, WRITESTRING, PRINT,
                         WRITEHEXSTRING, STACK, PSTACK, PRINT_VALUE, PRINT_LITERAL, DELETEFILE,
                         RENAMEFILE, FILENAMEFORALL, FLUSHFILE, FLUSH -> files.execute(opcode,depth);
-                case SYSTEMDICT, STATUSDICT, ISOLATIN1ENCODING, GLOBALDICT, USERDICT, KNOWN, WHERE, UNDEF,
+                case SYSTEMDICT, ISOLATIN1ENCODING, GLOBALDICT, USERDICT, KNOWN, WHERE, UNDEF,
                         STORE, LOAD, DICT_OPEN, DICT_CLOSE, ARRAY_CLOSE -> lookupOperator(opcode);
                 case STRING, ARRAY, ALOAD, ASTORE, LENGTH, MAXLENGTH, SEARCH, ANCHORSEARCH, GETINTERVAL,
                         PUTINTERVAL, GET, PUT -> compositeOperator(opcode);
@@ -2390,11 +2377,6 @@ public final class Interpreter {
         }
         private void jobOperator(Opcode opcode,int depth){
             switch(opcode){
-                case PRODUCT -> push(system.get("product"));
-                case VERSION -> push(system.get("version"));
-                case REVISION,SERIALNUMBER -> push(0.0);
-                case LANGUAGELEVEL -> push((double)languageLevel.number());
-                case REALTIME,USERTIME -> push((double)java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime()-started));
                 case STARTJOB -> {Object password=pop();if(!(password instanceof String||password instanceof PsString||password instanceof Double))throw error("typecheck");bool(pop());push(false);}
                 case ECHO -> streams.echo=bool(pop());
                 case PROMPT -> printText(stack.size()==0?"PS>":"PS<"+stack.size()+">");
@@ -2539,7 +2521,6 @@ public final class Interpreter {
         private void lookupOperator(Opcode opcode){
             switch(opcode){
                 case SYSTEMDICT -> push(system);
-                case STATUSDICT -> push(status);
                 case ISOLATIN1ENCODING -> push(system.get("ISOLatin1Encoding"));
                 case GLOBALDICT -> push(global);
                 case USERDICT -> push(user);

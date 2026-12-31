@@ -24,9 +24,18 @@ public final class VirtualFileSystem {
         private final Set<String> writable;
         private final Map<String,byte[]> outputs=new HashMap<>();
         private final int maximumBytes;
+        private final boolean ramWrite;
         Store(Map<String,byte[]> inputs,Set<String> writable,int maximumBytes){
             if(maximumBytes<=0)throw new IllegalArgumentException("file limit");
             this.maximumBytes=maximumBytes;this.writable=Set.copyOf(writable);
+            boolean named=false;
+            for(String name:this.writable){
+                if(!name.startsWith("%")||name.startsWith("%ram%")&&name.length()>5){
+                    named=true;
+                    break;
+                }
+            }
+            ramWrite=named;
             long total=0;
             for(var entry:inputs.entrySet()){
                 byte[] data=Objects.requireNonNull(entry.getValue());
@@ -48,6 +57,7 @@ public final class VirtualFileSystem {
             return data==null?-1:data.length;
         }
         synchronized boolean exists(String name){return outputs.containsKey(name)||inputs.containsKey(name);}
+        boolean writableRam(){return ramWrite;}
         boolean writable(String name){return writable.contains(name);}
         int maximumBytes(){return maximumBytes;}
         synchronized java.util.List<String> names(){

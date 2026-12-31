@@ -1,5 +1,6 @@
 package io.github.carstenartur.postscript;
 
+import java.util.List;
 import io.github.carstenartur.postscript.Interpreter.State;
 import static io.github.carstenartur.postscript.Interpreter.State.*;
 import static io.github.carstenartur.postscript.Interpreter.*;
@@ -7,12 +8,35 @@ import io.github.carstenartur.postscript.Interpreter.Dictionary;
 
 /** Per-job user, system and virtual device parameters (PLRM Appendix C). */
 final class ParameterOperators {
+    private static final long CLOCK_ORIGIN=System.nanoTime();
+    private final long started=System.nanoTime();
+    private final Dictionary status=new Dictionary();
     private final State state;
     private final Interpreter outer;
 
     ParameterOperators(State state,Interpreter outer){
         this.state=state;
         this.outer=outer;
+    }
+
+    void installIdentity(Dictionary system){
+        system.put("languagelevel",(double)outer.languageLevel().number());
+        system.put("product",state.systemString("JavaPostScript"));
+        system.put("revision",0.0);
+        system.put("version",state.systemString("0.1"));
+        system.put("productversion",state.systemString("0.1.0-alpha.6"));
+        status.put("product",system.get("product"));
+        status.put("version",system.get("version"));
+        // Legacy image prologs query this procedure before selecting RGB planes.
+        var processColors=new Procedure(List.of(3d));
+        state.readOnlyObjects.add(processColors);
+        status.put("processcolors",processColors);
+        system.put("statusdict",status);
+    }
+
+    // PLRM §8.2. Narrow after conversion to get signed integer wraparound.
+    static int milliseconds(long nanos){
+        return (int)(nanos/1_000_000L);
     }
 
     // Appendix C.2. Read at most 100 bytes even for a much longer source.
@@ -48,7 +72,7 @@ final class ParameterOperators {
         return Math.max(used,bounded(value,0,(int)Math.min(state.hardVm,Integer.MAX_VALUE)));
     }
 
-    private Dictionary userParams(){
+    private Dictionary userParams(boolean includeName){
         var d=new Dictionary();
         d.put("MaxFontItem",(double)state.fontCache.upper());
         d.put("MinFontCompress",(double)state.fontCache.lower());
@@ -59,7 +83,7 @@ final class ParameterOperators {
         d.put("MaxGlobalVM",(double)state.maxGlobalVm);
         d.put("VMThreshold",(double)state.vmThreshold);
         d.put("VMReclaim",(double)state.vmReclaim);
-        d.put("JobName",jobName());
+        if(includeName)d.put("JobName",jobName());
         d.put("MaxUPathItem",(double)state.userPaths.userPathItem);
         d.put("MaxPatternItem",0d);
         return d;
@@ -110,6 +134,14 @@ final class ParameterOperators {
         state.jobName=name;
         state.userPaths.userPathItem=pathItem;
     }
+    private String deviceName(){
+        String name=state.textOperand(state.pop());
+        return switch(name){
+            case "%stdin%","%stdout%","%stderr%" -> name.substring(0,name.length()-1);
+            default -> name;
+        };
+    }
+
     private Dictionary deviceParams(String device){
         boolean ram=device.equals("%ram%");
         boolean input=device.equals("%stdin");
@@ -118,7 +150,9 @@ final class ParameterOperators {
         d.put("Mounted",!ram||state.ramMounted);
         d.put("HasNames",ram);
         d.put("Searchable",ram);
-        d.put("Writeable",!input&&outer.fileSystem!=null);
+        var files=outer.fileSystem;
+        d.put("Writeable",files!=null&&!input&&(ram
+                ?state.ramMounted&&files.writableRam():files.writable(device)));
         d.put("FileSystem",ram);
         return d;
     }
@@ -167,12 +201,19 @@ final class ParameterOperators {
 
     void execute(Opcode opcode){
         switch(opcode){
-            case CURRENTUSERPARAMS -> state.push(state.allocated(userParams()));
+            case PRODUCT,VERSION,REVISION,LANGUAGELEVEL -> state.push(state.system.get(opcode.text));
+            case STATUSDICT -> state.push(status);
+            case SERIALNUMBER -> state.push(0d);
+            case REALTIME,USERTIME -> {
+                long origin=opcode==Opcode.REALTIME?CLOCK_ORIGIN:started;
+                state.push((double)milliseconds(System.nanoTime()-origin));
+            }
+            case CURRENTUSERPARAMS -> state.push(state.allocated(userParams(true)));
             case CURRENTSYSTEMPARAMS -> state.push(state.allocated(systemParams()));
-            case CURRENTDEVPARAMS -> state.push(state.allocated(deviceParams(state.textOperand(state.pop()))));
+            case CURRENTDEVPARAMS -> state.push(state.allocated(deviceParams(deviceName())));
             case GETUSERPARAM,GETSYSTEMPARAM -> {
                 String key=state.dictionaryKey(state.pop());
-                var d=opcode==Opcode.GETUSERPARAM?userParams():systemParams();
+                var d=opcode==Opcode.GETUSERPARAM?userParams(key.equals("JobName")):systemParams();
                 if(!d.containsKey(key))throw error("undefined");
                 state.push(d.get(key));
             }
@@ -180,7 +221,7 @@ final class ParameterOperators {
             case SETSYSTEMPARAMS -> setSystemParameters(operand());
             case SETDEVPARAMS -> {
                 var d=operand();
-                setDeviceParameters(state.textOperand(state.pop()),d);
+                setDeviceParameters(deviceName(),d);
             }
             default -> throw new AssertionError(opcode);
         }
