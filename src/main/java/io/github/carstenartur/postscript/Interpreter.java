@@ -1794,7 +1794,7 @@ public final class Interpreter {
             catch(IllegalArgumentException ex){
                 String message=ex.getMessage();if(message==null)throw ex;
                 String name=message.split("[: ]",2)[0];
-                if(!(ex instanceof PsNumbers.LiteralOverflow||ex instanceof BitmapFontCache.Full||ex instanceof GraphicsState.PathLimit)&&!CATCHABLE.contains(name))throw ex;
+                if(!(ex instanceof PsNumbers.LiteralOverflow||ex instanceof BitmapFontCache.Full||ex instanceof GraphicsState.PathLimit||ex instanceof GraphicsState.SaveLimit)&&!CATCHABLE.contains(name))throw ex;
                 if(stoppedDepth==0&&!errorHandlers.custom(name))throw ex;
                 if(name.equals("stackoverflow")){
                     stackOverflow(before,op,depth);
@@ -2674,6 +2674,7 @@ public final class Interpreter {
             saveCmapState();
             var save=new VmSave(token,lifetime.checkpoint(),checkpoint,currentFont,new ArrayList<>(savedFonts),allocatedUnits,packing,globalAllocation,objectFormat,userLimits());
             vmSaves.add(save);
+            graphics.enterSavedState();
             push(save);
         }
         private int validateRestore(VmSave save) {
@@ -5027,9 +5028,16 @@ public final class Interpreter {
             graphics.colors().customComponents=boxed(inputs);
         }
         void operator(Opcode opcode,int depth) {protectedOperator(opcode,depth);}
+        private VmSave graphicsBoundary(boolean all){
+            // PLRM §8.2. A save is a persistent graphics boundary. Only
+            // gsave frames created inside it may be popped by grestore.
+            VmSave save=vmSaves.isEmpty()?null:vmSaves.getLast();
+            if(!all&&save!=null&&savedFonts.size()>save.fontStack().size())return null;
+            return save;
+        }
         private void restoreGraphics(boolean all,int depth){
-            VmSave save=all&&!vmSaves.isEmpty()?vmSaves.getLast():null;
-            if(all&&save==null&&savedFonts.isEmpty())return;
+            VmSave save=graphicsBoundary(all);
+            if(save==null&&savedFonts.isEmpty()&&(all||languageLevel!=LanguageLevel.COMPATIBILITY))return;
             var target=save==null?graphics.restoreTarget(all):save.graphics().state();
             boolean switching=deactivateFor(target,depth);
             if(save!=null){
@@ -6385,7 +6393,10 @@ public final class Interpreter {
                     if(switching)reactivatePage(depth);
                 }
                 case CLIPSAVE -> graphics.clipSave();
-                case CLIPRESTORE -> graphics.clipRestore();
+                case CLIPRESTORE -> {
+                    var boundary=graphicsBoundary(false);
+                    graphics.clipRestore(boundary==null?null:boundary.graphics().state());
+                }
                 case NULLDEVICE -> {if(glyphMetrics!=null||paintingPattern)throw error("invalidaccess");graphics.nullDevice();}
                 case SETBBOX -> {double y1=stack.popNumber(),x1=stack.popNumber(),y0=stack.popNumber(),x0=stack.popNumber();graphics.setBounds(x0,y0,x1,y1);}
                 case CURRENTSTROKEADJUST -> push(graphics.strokeAdjust());

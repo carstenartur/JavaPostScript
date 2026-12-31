@@ -253,9 +253,15 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
         saved.clear();saved.addAll(checkpoint.stack);
         apply(checkpoint.state);
     }
+    static final class SaveLimit extends IllegalArgumentException {
+        private static final long serialVersionUID=1L;
+        SaveLimit(){super("limitcheck");}
+    }
+    void enterSavedState(){clipSaves.clear();}
     void save() {
-        if(saved.size()>=128) throw new IllegalArgumentException("limitcheck");
+        if(saved.size()>=128)throw new SaveLimit();
         saved.push(snapshot());
+        enterSavedState();
     }
     Saved restoreTarget(boolean all){
         if(saved.isEmpty())throw new IllegalArgumentException("invalidrestore");
@@ -561,8 +567,14 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
         if(!nullDevice&&!colors.noInk&&suppressPaint==0&&!segments.isEmpty()){draw(new Drawing(segments,paint,paintColor(),width,matrix,miterLimit,lineCap,lineJoin,dash,dashOffset,clip,null,null,paintInk(),colors.threshold),false);}
     }
     void clipSave(){if(clipSaves.size()>=128)throw new IllegalArgumentException("limitcheck: clip stack");clipSaves.add(new ClipSlot(clip,protectedClip));}
-    void clipRestore(){
-        if(clipSaves.isEmpty())return;
+    void clipRestore(Saved boundary){
+        if(clipSaves.isEmpty()){
+            // PLRM §8.2, cliprestore. Borrow the saved clip without
+            // consuming a graphics frame or its own clip stack.
+            var target=boundary==null?saved.peek():boundary;
+            if(target!=null){clip=target.clip();protectedClip=target.protectedClip();}
+            return;
+        }
         var savedClip=clipSaves.removeLast();
         clip=savedClip.value();protectedClip=savedClip.protectedClip();
     }

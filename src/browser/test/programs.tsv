@@ -1605,3 +1605,64 @@ ink.rectstroke.pen-array	2,3	positive	matrix currentmatrix [1 2 3 4] [3 0 0 2 0 
 ink.rectstroke.pen-bytes	2,3	positive	matrix currentmatrix <952000040001000200030004> [3 0 0 2 0 0] rectstroke matrix currentmatrix 0 get exch 0 get eq erasepage
 ink.rectstroke.pen-access	2,3	negative	{ 1 2 3 4 matrix noaccess rectstroke } stopped { clear $error /errorname get /invalidaccess eq $error /command get /rectstroke load eq and } { false } ifelse erasepage
 ink.rectstroke.pen-type	2,3	negative	{ 1 2 3 4 [1 0 0 false 0 0] rectstroke } stopped { clear $error /errorname get /typecheck eq $error /command get /rectstroke load eq and } { false } ifelse erasepage
+style.gsave.nest	1,2,3	positive	1 setlinewidth gsave 3 setlinewidth gsave 4 setlinewidth grestore currentlinewidth 3 eq grestore currentlinewidth 1 eq and
+style.gsave.save	1,2,3	positive	2 setlinewidth save 4 setlinewidth grestore currentlinewidth 2 eq 8 setlinewidth grestore currentlinewidth 2 eq and exch restore
+style.gsave.mixed	1,2,3	positive	1 setlinewidth gsave 2 setlinewidth save 3 setlinewidth gsave 4 setlinewidth grestore currentlinewidth 3 eq grestore currentlinewidth 2 eq and exch restore grestore currentlinewidth 1 eq and
+style.gsave.path	1,2,3	positive	1 2 moveto gsave 5 6 translate newpath 4 5 moveto grestore currentpoint 2 eq exch 1 eq and
+style.gsave.dictionary	1,2,3	positive	/n 1 def gsave /n 3 def 7 grestore 7 eq n 3 eq and
+style.gsave.font	1,2,3	positive	/Courier findfont setfont currentfont gsave /Helvetica findfont setfont grestore currentfont eq
+style.gsave.color	1,2,3	positive	.25 setgray gsave 1 0 0 setrgbcolor grestore currentgray .25 eq
+style.gsave.line	1,2,3	positive	[2 3] 1 setdash 3 setflat gsave [] 0 setdash 7 setflat grestore currentflat 3 eq currentdash 1 eq exch 0 get 2 eq and and
+style.grestore.nest	1,2,3	positive	1 setlinewidth gsave 3 setlinewidth gsave 4 setlinewidth grestore currentlinewidth 3 eq grestore currentlinewidth 1 eq and
+style.grestore.save	1,2,3	positive	2 setlinewidth save 4 setlinewidth grestore currentlinewidth 2 eq 8 setlinewidth grestore currentlinewidth 2 eq and exch restore
+style.grestore.mixed	1,2,3	positive	1 setlinewidth gsave 2 setlinewidth save 3 setlinewidth gsave 4 setlinewidth grestore currentlinewidth 3 eq grestore currentlinewidth 2 eq and exch restore grestore currentlinewidth 1 eq and
+style.grestore.path	1,2,3	positive	1 2 moveto gsave 5 6 translate newpath 4 5 moveto grestore currentpoint 2 eq exch 1 eq and
+style.grestore.dictionary	1,2,3	positive	/n 1 def gsave /n 3 def 7 grestore 7 eq n 3 eq and
+style.grestore.font	1,2,3	positive	/Courier findfont setfont currentfont gsave /Helvetica findfont setfont grestore currentfont eq
+style.grestore.color	1,2,3	positive	.25 setgray gsave 1 0 0 setrgbcolor grestore currentgray .25 eq
+style.grestore.line	1,2,3	positive	[2 3] 1 setdash 3 setflat gsave [] 0 setdash 7 setflat grestore currentflat 3 eq currentdash 1 eq exch 0 get 2 eq and and
+style.gsave.stack	1,2,3	positive	3 gsave count 1 eq exch 3 eq and grestore
+style.grestore.empty	1,2,3	positive	grestore grestore count 0 eq
+style.setgray.low	1,2,3	positive	0 2 sub setgray currentgray 0 eq
+style.setgray.high	1,2,3	positive	2 setgray currentgray 1 eq
+style.setgray.real	1,2,3	positive	.25 setgray currentgray dup type /realtype eq exch .25 eq and
+style.setgray.rgb	1,2,3	positive	1 0 0 setrgbcolor currentgray .3 sub abs .0001 lt
+style.setgray.reset	1,2,3	positive	.25 setgray initgraphics currentgray 0 eq
+style.setgray.path	1,2,3	positive	1 2 moveto .75 setgray currentgray pop currentpoint 2 eq exch 1 eq and
+style.setgray.space	2,3	positive	1 0 0 setrgbcolor .25 setgray currentcolorspace 0 get /DeviceGray eq
+style.setgray.cmyk	2,3	positive	1 0 0 .5 setcmykcolor currentgray .2 sub abs .0001 lt
+style.currentgray.low	1,2,3	positive	0 2 sub setgray currentgray 0 eq
+style.currentgray.high	1,2,3	positive	2 setgray currentgray 1 eq
+style.currentgray.real	1,2,3	positive	.25 setgray currentgray dup type /realtype eq exch .25 eq and
+style.currentgray.rgb	1,2,3	positive	1 0 0 setrgbcolor currentgray .3 sub abs .0001 lt
+style.currentgray.reset	1,2,3	positive	.25 setgray initgraphics currentgray 0 eq
+style.currentgray.path	1,2,3	positive	1 2 moveto .75 setgray currentgray pop currentpoint 2 eq exch 1 eq and
+style.currentgray.space	2,3	positive	1 0 0 setrgbcolor .25 setgray currentcolorspace 0 get /DeviceGray eq
+style.currentgray.cmyk	2,3	positive	1 0 0 .5 setcmykcolor currentgray .2 sub abs .0001 lt
+style.setrgbcolor.range	1,2,3	positive	0 1 sub .5 2 setrgbcolor currentrgbcolor 1 eq exch .5 eq and exch 0 eq and
+style.setrgbcolor.gray	1,2,3	positive	.25 setgray currentrgbcolor .25 eq exch .25 eq and exch .25 eq and
+style.setrgbcolor.types	1,2,3	positive	1 0 0 setrgbcolor currentrgbcolor type /realtype eq exch type /realtype eq and exch type /realtype eq and
+style.setrgbcolor.saved	1,2,3	positive	1 0 0 setrgbcolor gsave .5 setgray grestore currentrgbcolor 0 eq exch 0 eq and exch 1 eq and
+style.setrgbcolor.order	1,2,3	positive	.75 .5 .25 setrgbcolor currentrgbcolor .25 eq exch .5 eq and exch .75 eq and
+style.setrgbcolor.space	2,3	positive	1 0 0 setrgbcolor currentcolorspace 0 get /DeviceRGB eq
+style.setrgbcolor.cmyk	2,3	positive	1 0 0 0 setcmykcolor currentrgbcolor 1 eq exch 1 eq and exch 0 eq and
+style.currentrgbcolor.range	1,2,3	positive	0 1 sub .5 2 setrgbcolor currentrgbcolor 1 eq exch .5 eq and exch 0 eq and
+style.currentrgbcolor.gray	1,2,3	positive	.25 setgray currentrgbcolor .25 eq exch .25 eq and exch .25 eq and
+style.currentrgbcolor.types	1,2,3	positive	1 0 0 setrgbcolor currentrgbcolor type /realtype eq exch type /realtype eq and exch type /realtype eq and
+style.currentrgbcolor.saved	1,2,3	positive	1 0 0 setrgbcolor gsave .5 setgray grestore currentrgbcolor 0 eq exch 0 eq and exch 1 eq and
+style.currentrgbcolor.order	1,2,3	positive	.75 .5 .25 setrgbcolor currentrgbcolor .25 eq exch .5 eq and exch .75 eq and
+style.currentrgbcolor.space	2,3	positive	1 0 0 setrgbcolor currentcolorspace 0 get /DeviceRGB eq
+style.currentrgbcolor.cmyk	2,3	positive	1 0 0 0 setcmykcolor currentrgbcolor 1 eq exch 1 eq and exch 0 eq and
+style.setgray.missing0	1,2,3	negative	{  setgray } stopped { clear $error /errorname get /stackunderflow eq $error /command get /setgray load eq and } { false } ifelse
+style.setgray.type0	1,2,3	negative	{ false  setgray } stopped { clear $error /errorname get /typecheck eq $error /command get /setgray load eq and } { false } ifelse
+style.setrgbcolor.missing0	1,2,3	negative	{  setrgbcolor } stopped { clear $error /errorname get /stackunderflow eq $error /command get /setrgbcolor load eq and } { false } ifelse
+style.setrgbcolor.type0	1,2,3	negative	{ false 0 0  setrgbcolor } stopped { clear $error /errorname get /typecheck eq $error /command get /setrgbcolor load eq and } { false } ifelse
+style.setrgbcolor.missing1	1,2,3	negative	{ 0  setrgbcolor } stopped { clear $error /errorname get /stackunderflow eq $error /command get /setrgbcolor load eq and } { false } ifelse
+style.setrgbcolor.type1	1,2,3	negative	{ 0 false 0  setrgbcolor } stopped { clear $error /errorname get /typecheck eq $error /command get /setrgbcolor load eq and } { false } ifelse
+style.setrgbcolor.missing2	1,2,3	negative	{ 0 0  setrgbcolor } stopped { clear $error /errorname get /stackunderflow eq $error /command get /setrgbcolor load eq and } { false } ifelse
+style.setrgbcolor.type2	1,2,3	negative	{ 0 0 false  setrgbcolor } stopped { clear $error /errorname get /typecheck eq $error /command get /setrgbcolor load eq and } { false } ifelse
+style.setflat.save	1,2,3	positive	1.25 setflat save 3 setflat grestore currentflat 1.25 eq exch restore
+style.setflat.zero	1,2,3	positive	0 setflat currentflat .2 sub abs .0001 lt
+style.setdash.long	1,2,3	positive	[1 2 3 4 5 6 7 8 9 10 11 12] 37 setdash currentdash 37 eq exch length 12 eq and
+style.setdash.save	1,2,3	positive	[1 2] 2 setdash save [] 0 setdash grestore currentdash 2 eq exch 1 get 2 eq and exch restore
+style.setdash.atomic	1,2,3	negative	[1 2] 3 setdash { [0 0] 1 setdash } stopped { clear currentdash 3 eq exch 1 get 2 eq and } { false } ifelse

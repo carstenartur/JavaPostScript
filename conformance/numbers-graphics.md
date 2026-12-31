@@ -50,9 +50,9 @@ calculator language and lexical conversion have separate requirements.
   negative width and projecting caps.
 - [GraphicsParameterSemanticsTest](../src/test/java/io/github/carstenartur/postscript/GraphicsParameterSemanticsTest.java)
   exercises VM restore, inaccessible arrays, job-selected stack
-  overflow on each getter, and numeric output types. Global graphics
-  state allocation, full setdash limits, mutation of installed patterns,
-  other color operations, curve approximation, automatic stroke adjustment
+  overflow on each getter, and numeric output types. The [graphics state review](graphics-state.md)
+  covers dash limits, mutation and device colors. Global graphics state
+  allocation, curve approximation, automatic stroke adjustment
   and shading tolerances remain open. The query reviews cover state
   retrieval independently of device-specific rasterization.
 
