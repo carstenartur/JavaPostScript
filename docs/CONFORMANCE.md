@@ -21,7 +21,7 @@ and language-level data.
 
 | Registered names | Partial | Unverified | Verified |
 | ---: | ---: | ---: | ---: |
-| 376 | 185 | 0 | 191 |
+| 376 | 184 | 0 | 192 |
 
 Each verified registry entry has a [review](../conformance/reviews.tsv)
 for every applicable profile. These are project assessments within the
@@ -46,7 +46,7 @@ operand forms and changes in behavior require separate tests.
 
 | Base level in §8.1 | Names | Partial | Unverified | Verified | Dictionary entries |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| 1 | 228 | 58 | 0 | 167 | 3 |
+| 1 | 228 | 57 | 0 | 168 | 3 |
 | 2 | 108 | 83 | 0 | 23 | 2 |
 | 3 | 7 | 6 | 0 | 1 | 0 |
 
@@ -392,7 +392,7 @@ Level 3 compliance.
 
 ## Additional implementation boundaries
 
-- Type 1 and embedded TrueType cache counters use logical bytes per glyph and path segment. Limits
+- [Glyph cache usage](../conformance/cache-status.md) includes native and embedded outlines, CID bitmaps and Type 3 masks in logical bytes. Limits
   and reclaim invalidate caches. They do not measure JVM heap usage.
 - HalftoneType 3 threshold matrices are preserved as PDF Type 6 halftones.
   Physical output depends on the viewer and printer. The preview stays contone.

@@ -241,3 +241,13 @@ registration, derivation and the selected current/root pair. FontCacheParameters
 keeps cache admission policy separate from cached glyphs. Both belong to one
 Interpreter.State. The state supplies VM allocation, undo, dictionary access,
 operand stack and execution budget. No public API exposes those internals.
+
+TextOperators handles the show family, callbacks, measurement, charpath,
+composite traversal and glyph builders. It uses FontManager for selection
+and registration state. It calls the job state for PostScript procedure
+execution, graphics and access checks. The graphics paint entry points
+offer paths to the active charpath collector before painting.
+
+GlyphBudget accounts for outlines and masks across font formats. Its
+counters are the source for cachestatus and CurFontCache. All of these
+classes are portable Java and are instantiated per job.
