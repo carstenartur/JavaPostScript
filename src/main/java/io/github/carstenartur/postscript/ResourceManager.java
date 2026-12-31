@@ -199,15 +199,19 @@ final class ResourceManager {
         if(defaultRendering==null){
             defaultRendering=new Dictionary();
             defaultRendering.put("ColorRenderingType",1d);
-            var pass=state.builtInProcedure(5d,1d,Opcode.ROLL,Opcode.POP,Opcode.POP,Opcode.POP,Opcode.POP);
-            var transforms=new PsArray(new Object[]{pass,pass,pass});
-            var white=new PsArray(new Object[]{.95047,1d,1.08883});
-            for(var array:List.of(transforms,white)){
-                state.globalObjects.add(array);
-                state.makeReadonly(array);
+            // Legacy jobs copy the default and add only an adaptation matrix.
+            // Adding a WhitePoint to such a copy would switch off the sRGB preview.
+            if(languageLevel!=LanguageLevel.COMPATIBILITY){
+                var pass=state.builtInProcedure(5d,1d,Opcode.ROLL,Opcode.POP,Opcode.POP,Opcode.POP,Opcode.POP);
+                var transforms=new PsArray(new Object[]{pass,pass,pass});
+                var white=new PsArray(new Object[]{.95047,1d,1.08883});
+                for(var array:List.of(transforms,white)){
+                    state.globalObjects.add(array);
+                    state.makeReadonly(array);
+                }
+                defaultRendering.put("WhitePoint",white);
+                defaultRendering.put("TransformPQR",transforms);
             }
-            defaultRendering.put("WhitePoint",white);
-            defaultRendering.put("TransformPQR",transforms);
             defaultRendering.readOnly=true;
             state.globalObjects.add(defaultRendering);
         }

@@ -212,6 +212,7 @@ public final class Interpreter {
         transient Dictionary originalFont;
         transient GraphicsModel.Matrix fontScale;
         transient boolean definedBitmapFont;
+        transient PatternOperators.Instance patternInstance;
         transient BitmapFontCache.Glyph bitmapGlyph;
         // Kept with the CharStrings dictionary so scaled and re-encoded copies
         // share the program without exposing host objects as PostScript values.
@@ -244,7 +245,7 @@ public final class Interpreter {
     public enum CopyPageMode { RETAIN_LEVEL_1_2, ERASE_LEVEL_3 }
     private final CopyPageMode copyPageMode;
     final LanguageLevel languageLevel;
-    private final ClipPathResolver clipResolver;
+    final ClipPathResolver clipResolver;
     final RasterDevice rasterDevice;
     /** Transform between retained page points and a top-down raster. The optional
      * initial translation is discarded by initmatrix and device resets. */
@@ -259,7 +260,7 @@ public final class Interpreter {
             return new GraphicsModel.Matrix(pixelsPerPoint,0,0,-pixelsPerPoint,-x*pixelsPerPoint,height+y*pixelsPerPoint);
         }
     }
-    record PatternPaint(Map<?,Object> definition,GraphicsModel.Matrix matrix,boolean uncolored) {}
+    record PatternPaint(Dictionary definition,GraphicsModel.Matrix matrix,boolean uncolored) {}
     public Interpreter(int limit) {this(limit,(name,text)->{throw error("unsupported font metrics: "+name);});}
     public Interpreter(int limit,FontMetricsProvider fontMetrics) {this(limit,fontMetrics,1_000_000,limit,limit);}
     public Interpreter(int limit,FontMetricsProvider fontMetrics,int maxSourceChars,int maxImageSamples,int maxImagePixels) {
@@ -747,6 +748,8 @@ public final class Interpreter {
     }
     final class State {
         final Dictionary errorDictionary=new Dictionary();
+        final PatternOperators patterns=new PatternOperators(this,Interpreter.this);
+        final ShadingOperators shadings=new ShadingOperators(this,Interpreter.this);
         final ColorOperators colors=new ColorOperators(this,Interpreter.this);
         final ImageOperators images=new ImageOperators(this,Interpreter.this);
         final StreamOperators streams=new StreamOperators(this,Interpreter.this);
@@ -1817,12 +1820,14 @@ public final class Interpreter {
                 throw error("limitcheck: logical VM budget");
             if(shared)globalUnits+=units;else allocatedUnits+=units;
         }
-        <T> T allocated(T value) {
+        <T> T allocated(T value) {return allocated(value,globalAllocation);}
+        <T> T allocatedLocal(T value) {return allocated(value,false);}
+        <T> T allocated(T value,boolean shared) {
             long units=32+(value instanceof PsString str?str.length():value instanceof List<?> list?8L*list.size():value instanceof Procedure p?8L*p.body().size():32);
             // Logical VM accounting uses two eight-unit references per dictionary slot.
             if(value instanceof Dictionary dictionary)units+=16L*dictionary.declaredCapacity;
-            reserveVm(units,globalAllocation);
-            if(globalAllocation) {
+            reserveVm(units,shared);
+            if(shared) {
                 if(!(value instanceof PsArray||value instanceof PackedArray||value instanceof PsString||value instanceof Dictionary||value instanceof Procedure)) throw error("unsupported: global VM allocation");
                 tick();globalObjects.add(value);return value;
             }
@@ -2148,80 +2153,11 @@ public final class Interpreter {
         final long[] operatorPairs=Boolean.getBoolean("postscript.operatorPairs")?new long[opcodeCount*opcodeCount]:null;
         int previousOpcode=-1;
         final long[] boundPairs=operatorPairs==null?null:new long[opcodeCount*opcodeCount];
-        boolean paintingPattern;
-        boolean uncoloredPattern;
-        void selectPattern(Object value){
-            if(paintingPattern)throw error("unsupported: recursive pattern");
-            if(!(value instanceof Dictionary d)||!d.containsKey("PatternMatrix"))throw error("typecheck");
-            if(integer(d.get("PatternType"))==2){
-                graphics.setPatternSpace(null);
-                graphics.setPattern(new PatternPaint(d,matrix(d.get("PatternMatrix")),false));
-                return;
-            }
-            int paintType=integer(d.get("PaintType"));var base=graphics.patternBase();
-            if(paintType==2){
-                if(base==null&&!graphics.patternSpace())base=graphics.space();
-                if(base==null)throw error("rangecheck: uncolored pattern requires a base color space");
-                colors.popDeviceColor(base);
-                graphics.setPatternSpace(base);
-            }else if(paintType!=1||base!=null)throw error("rangecheck: pattern paint type");
-            graphics.setPattern(new PatternPaint(d,matrix(d.get("PatternMatrix")),paintType==2));
-        }
-        void paintPattern(List<GraphicsModel.Segment> target,GraphicsModel.Paint paint,int depth){
-            if(paintingPattern)throw error("unsupported: recursive pattern");
-            var pattern=graphics.pattern();
-            if(pattern==null)throw error("undefinedresult: pattern not selected");
-            if(paint==GraphicsModel.Paint.STROKE){
-                if(clipResolver==null)throw error("unsupported: pattern stroke requires outline provider");
-                var stroke=new GraphicsModel.Drawing(target,paint,graphics.color(),graphics.width(),graphics.matrix(),graphics.miterLimit(),graphics.lineCap(),graphics.lineJoin(),graphics.dash(),graphics.dashOffset());
-                target=clipResolver.stroke(stroke,Math.min(limit,100000));paint=GraphicsModel.Paint.FILL;
-            }
-            if(target.isEmpty())return;
-            var d=pattern.definition();
-            if(integer(d.get("PatternType"))==2){
-                var checkpoint=graphics.checkpoint();
-                try{
-                    graphics.clipPath(target,paint==GraphicsModel.Paint.EVEN_ODD_FILL);
-                    graphics.clearPattern();
-                    graphics.setMatrix(pattern.matrix());
-                    if(!(d.get("Shading") instanceof Dictionary shading))throw error("typecheck");
-                    readable(shading);
-                    shade(shading);
-                }finally{graphics.restoreCheckpoint(checkpoint);}
-                return;
-            }
-            double[] box=numberArray(d.get("BBox"),4);
-            if(box[2]<=box[0]||box[3]<=box[1])throw error("rangecheck");
-            double sx=Math.abs(number(d.get("XStep"))),sy=Math.abs(number(d.get("YStep")));
-            var saved=graphics.checkpoint();var savedFont=fontManager.selection();var userFontStack=new ArrayList<>(fontManager.savedFonts);
-            try{
-                var bounds=graphics.pageBounds(target);if(!Double.isFinite(bounds[0]))return;
-                var clipBounds=graphics.clipBounds();bounds[0]=Math.max(bounds[0],clipBounds[0]);bounds[1]=Math.max(bounds[1],clipBounds[1]);bounds[2]=Math.min(bounds[2],clipBounds[2]);bounds[3]=Math.min(bounds[3],clipBounds[3]);
-                if(bounds[0]>=bounds[2]||bounds[1]>=bounds[3])return;
-                graphics.clipPath(target,paint==GraphicsModel.Paint.EVEN_ODD_FILL);
-                graphics.setMatrix(pattern.matrix());var inv=graphics.inverseMatrix();var cover=ShadingPainter.transformedBounds(bounds,inv);
-                double firstX=Math.floor((cover[0]-box[2])/sx)+1,lastX=Math.ceil((cover[2]-box[0])/sx)-1;
-                double firstY=Math.floor((cover[1]-box[3])/sy)+1,lastY=Math.ceil((cover[3]-box[1])/sy)-1;
-                double nx=lastX-firstX+1,ny=lastY-firstY+1;
-                if(nx<=0||ny<=0)return;
-                if(!Double.isFinite(nx*ny)||nx*ny>Math.min(limit,4096)||Math.abs(firstX)>1e12||Math.abs(lastX)>1e12||Math.abs(firstY)>1e12||Math.abs(lastY)>1e12)throw error("limitcheck: tiles");
-                var tileCheckpoint=graphics.checkpoint();var proc=procedure(d.get("PaintProc"));
-                paintingPattern=true;uncoloredPattern=pattern.uncolored();
-                for(int y=0;y<(int)ny;y++)for(int x=0;x<(int)nx;x++){
-                    tick();graphics.restoreCheckpoint(tileCheckpoint);fontManager.restoreSelection(savedFont,userFontStack);
-                    graphics.clearPattern();
-                    // The saved underlying device space retains all original components.
-                    graphics.setMatrix(pattern.matrix().concat(new GraphicsModel.Matrix(1,0,0,1,(firstX+x)*sx,(firstY+y)*sy)));
-                    graphics.tileClip(new double[]{box[0],box[1],box[2]-box[0],box[3]-box[1]},uncoloredPattern);
-                    push(d);runProcedure(proc,depth+1);
-                }
-            }finally{paintingPattern=false;uncoloredPattern=false;graphics.restoreCheckpoint(saved);fontManager.restoreSelection(savedFont,userFontStack);}
-        }
         void paintCurrent(GraphicsModel.Paint paint,int depth){
             if(textOperators.collectCurrentPath(paint)){
                 graphics.clear();
             }else if(!graphics.patternSpace())graphics.paint(paint);
-            else {paintPattern(graphics.currentPath(),paint,depth);graphics.clear();}
+            else {patterns.paintPattern(graphics.currentPath(),paint,depth);graphics.clear();}
         }
         private void paintRectangles(GraphicsModel.Paint paint,int depth){
             GraphicsModel.Matrix pen=null;
@@ -2236,7 +2172,7 @@ public final class Interpreter {
             try{
                 if(pen!=null)graphics.concat(pen);
                 if(textOperators.collectPath(segments,paint))return;
-                if(graphics.patternSpace())paintPattern(segments,paint,depth);
+                if(graphics.patternSpace())patterns.paintPattern(segments,paint,depth);
                 else graphics.rectPaint(segments,paint);
             }finally{if(pen!=null)graphics.setMatrix(original);}
         }
@@ -2351,245 +2287,11 @@ public final class Interpreter {
             if(integer(form.get("FormType"))!=1)throw error("rangecheck: form type");
             var box=numberArray(form.get("BBox"),4);if(box[2]<box[0]||box[3]<box[1])throw error("rangecheck");
             var m=matrix(form.get("Matrix"));var saved=graphics.checkpoint();var font=fontManager.selection();var fonts=new ArrayList<>(fontManager.savedFonts);
-            boolean previous=paintingPattern;
-            try{graphics.concat(m);graphics.rectClip(new double[]{box[0],box[1],box[2]-box[0],box[3]-box[1]});graphics.clear();paintingPattern=true;push(form);runProcedure(procedure(form.get("PaintProc")),depth+1);}
-            finally{paintingPattern=previous;graphics.restoreCheckpoint(saved);fontManager.restoreSelection(font,fonts);}
+            boolean previous=patterns.paintingPattern;
+            try{graphics.concat(m);graphics.rectClip(new double[]{box[0],box[1],box[2]-box[0],box[3]-box[1]});graphics.clear();patterns.paintingPattern=true;push(form);runProcedure(procedure(form.get("PaintProc")),depth+1);}
+            finally{patterns.paintingPattern=previous;graphics.restoreCheckpoint(saved);fontManager.restoreSelection(font,fonts);}
         }
-        void shade(Dictionary d){
-            if(paintingPattern&&uncoloredPattern)throw error("invalidaccess");
-            int type=integer(d.get("ShadingType"));
-            if(type<1||type>7)throw error("unsupported shading type");
-            Object spaceValue=d.get("ColorSpace");
-            if(spaceValue instanceof List<?> array&&array.size()==1){readable(array);spaceValue=array.getFirst();}
-            if(!(spaceValue instanceof Name name))throw error("typecheck");
-            GraphicsState.Space space;try{space=GraphicsState.Space.valueOf(name.text());}catch(IllegalArgumentException ex){throw error("rangecheck: shading color space");}
-            int components=switch(space){case DeviceGray->1;case DeviceRGB->3;case DeviceCMYK->4;};
-            if(type>=4){
-                var fn=d.containsKey("Function")?shadingFunction(d.get("Function"),components,1,0):null;
-                int values=fn==null?components:1;
-                if(type>=6)patchShade(d,type,space,values,fn);
-                else meshShade(d,type,space,values,fn);
-                return;
-            }
-            var function=shadingFunction(d.get("Function"),components,type==1?2:1,0);
-            double[] domain=d.containsKey("Domain")?numberArray(d.get("Domain"),type==1?4:2):type==1?new double[]{0,1,0,1}:new double[]{0,1};
-            for(int k=0;k<domain.length;k+=2)if(domain[k]>=domain[k+1])throw error("rangecheck");
-            boolean[] extend={false,false};
-            if(d.containsKey("Extend")){if(!(d.get("Extend") instanceof List<?> list)||list.size()!=2)throw error("typecheck");extend[0]=bool(list.get(0));extend[1]=bool(list.get(1));}
-            double[] coords=type==1?new double[0]:numberArray(d.get("Coords"),type==2?4:6);
-            var saved=graphics.checkpoint();
-            try{
-                prepareShading(d);
-                var bounds=graphics.clipBounds();
-                if(bounds[0]>=bounds[2]||bounds[1]>=bounds[3])return;
-                if(type==1){
-                    var matrix=d.containsKey("Matrix")?matrix(d.get("Matrix")):GraphicsModel.Matrix.identity();
-                    var combined=graphics.matrix().concat(matrix);
-                    double det=combined.a()*combined.d()-combined.b()*combined.c();
-                    if(det==0||!Double.isFinite(det))throw error("undefinedresult: shading matrix");
-                    graphics.shade(new ContinuousShading(type,space.name(),List.of(),boxed(domain),false,false,function,combined,cmykTransform));return;
-                }
-                if(type==2&&PsNumbers.equal(coords[0],coords[2])&&PsNumbers.equal(coords[1],coords[3])||type==3&&(coords[2]<0||coords[5]<0||PsNumbers.equal(coords[0],coords[3])&&PsNumbers.equal(coords[1],coords[4])&&PsNumbers.equal(coords[2],coords[5])))throw error("rangecheck");
-                graphics.shade(new ContinuousShading(type,space.name(),boxed(coords),boxed(domain),extend[0],extend[1],function,graphics.matrix(),cmykTransform));
-            }finally{graphics.restoreCheckpoint(saved);}
-        }
-        private static void validateMeshPrecision(int coordinate,int component,int flag,boolean flagged,String kind){
-            if(!validSampleBits(coordinate)&&coordinate!=24&&coordinate!=32||
-                    !validSampleBits(component)||flagged&&flag!=2&&flag!=4&&flag!=8)
-                throw error("rangecheck: "+kind+" precision");
-        }
-        private static boolean validSampleBits(int bits){
-            return switch(bits){case 1,2,4,8,12,16 -> true;default -> false;};
-        }
-        private byte[] meshData(Object source,String kind,String sourceLabel){
-            int maximum=Math.min(maxImageSamples,limit);
-            if(streams.isFile(source)){
-                var data=new java.io.ByteArrayOutputStream();
-                for(int b;(b=streams.readFile(source))>=0;){
-                    tick();
-                    if(data.size()>=maximum)throw error("limitcheck: "+kind+" data");
-                    data.write(b);
-                }
-                return data.toByteArray();
-            }
-            if(!(source instanceof PsString||source instanceof String))throw error("typecheck: "+sourceLabel);
-            String text=textOperand(source);
-            if(text.length()>maximum)throw error("limitcheck: "+kind+" data");
-            byte[] data=new byte[text.length()];
-            for(int i=0;i<data.length;i++){tick();data[i]=(byte)text.charAt(i);}
-            return data;
-        }
-        void patchShade(Dictionary d,int type,GraphicsState.Space space,int values,ContinuousShading.Function fn){
-            int points=type==6?12:16;
-            Object source=d.get("DataSource");List<?> array=source instanceof List<?> list?list:null;
-            byte[] binary=null;int bc=0,bv=0,bf=0;double[] decode=null;
-            if(array!=null)readable(array);
-            else{
-                bc=integer(d.get("BitsPerCoordinate"));bv=integer(d.get("BitsPerComponent"));bf=integer(d.get("BitsPerFlag"));
-                validateMeshPrecision(bc,bv,bf,true,"patch");
-                decode=numberArray(d.get("Decode"),4+2*values);
-                binary=meshData(source,"patch","patch source");
-            }
-            var patches=new ArrayList<PatchShading.Patch>();long at=0, end=array!=null?array.size():(long)binary.length*8;
-            while(at<end){
-                tick();if(patches.size()>=Math.min(limit,4096))throw error("limitcheck: patch count");
-                if(array==null&&end-at<bf)throw error("rangecheck: patch flag");
-                int flag=array!=null?integer(array.get((int)at++)):(int)meshBits(binary,at,bf);
-                if(array==null)at+=bf;
-                if(flag<0||flag>3||flag!=0&&patches.isEmpty())throw error("rangecheck: patch flag");
-                var control=new ArrayList<GraphicsModel.Point>();var colors=new ArrayList<List<Double>>();
-                if(flag!=0){
-                    var last=patches.getLast();
-                    for(int i=0;i<4;i++)control.add(last.points().get((flag*3+i)%12));
-                    colors.add(last.colors().get(flag));colors.add(last.colors().get((flag+1)%4));
-                }
-                long needed=array!=null?2L*(points-control.size())+(4L-colors.size())*values:2L*bc*(points-control.size())+(4L-colors.size())*values*bv;
-                if(needed>end-at)throw error("rangecheck: incomplete patch");
-                while(control.size()<points){
-                    tick();double x,y;
-                    if(array!=null){x=number(array.get((int)at++));y=number(array.get((int)at++));}
-                    else{x=meshDecode(meshBits(binary,at,bc),bc,decode[0],decode[1]);at+=bc;y=meshDecode(meshBits(binary,at,bc),bc,decode[2],decode[3]);at+=bc;}
-                    control.add(new GraphicsModel.Point(x,y));
-                }
-                while(colors.size()<4){
-                    var channels=new ArrayList<Double>();for(int j=0;j<values;j++){
-                        double v;if(array!=null)v=number(array.get((int)at++));else{v=meshDecode(meshBits(binary,at,bv),bv,decode[4+2*j],decode[5+2*j]);at+=bv;}
-                        channels.add(fn==null?Math.clamp(v,0,1):v);
-                    }colors.add(channels);
-                }
-                if(array==null)at=(at+7)&~7L;
-                patches.add(new PatchShading.Patch(control,colors));
-            }
-            if(patches.isEmpty())return;
-            var saved=graphics.checkpoint();
-            try{
-                prepareShading(d);
-                graphics.shade(new PatchShading(type,space.name(),patches,fn,graphics.matrix(),cmykTransform));
-            }finally{graphics.restoreCheckpoint(saved);}
-        }
-        private void prepareShading(Dictionary d){
-            graphics.clearPattern();
-            if(!d.containsKey("BBox"))return;
-            double[] b=numberArray(d.get("BBox"),4);
-            if(b[2]<b[0]||b[3]<b[1])throw error("rangecheck");
-            graphics.rectClip(new double[]{b[0],b[1],b[2]-b[0],b[3]-b[1]});
-        }
-        record MeshPoint(int flag,MeshShading.Vertex vertex){}
-        void meshShade(Dictionary d,int type,GraphicsState.Space space,int values,ContinuousShading.Function fn){
-            var input=new ArrayList<MeshPoint>();Object source=d.get("DataSource");
-            int max=Math.min(limit,100000);
-            if(source instanceof List<?> list){
-                readable(list);int stride=(type==4?3:2)+values;
-                if(list.size()%stride!=0||list.size()/stride>max)throw error("rangecheck: mesh vertices");
-                for(int i=0;i<list.size();){
-                    tick();int flag=type==4?integer(list.get(i++)):0;
-                    double x=number(list.get(i++)),y=number(list.get(i++));
-                    var channels=new ArrayList<Double>();for(int j=0;j<values;j++){double v=number(list.get(i++));channels.add(fn==null?Math.clamp(v,0,1):v);}
-                    input.add(new MeshPoint(flag,new MeshShading.Vertex(x,y,channels)));
-                }
-            }else{
-                int bc=integer(d.get("BitsPerCoordinate")),bv=integer(d.get("BitsPerComponent")),bf=type==4?integer(d.get("BitsPerFlag")):0;
-                validateMeshPrecision(bc,bv,bf,type==4,"mesh");
-                double[] decode=numberArray(d.get("Decode"),4+2*values);
-                byte[] bytes=meshData(source,"mesh","mesh data source");
-                int stride=(bf+2*bc+values*bv+7)/8;
-                if(bytes.length%stride!=0||bytes.length/stride>max)throw error("rangecheck: mesh data length");
-                for(int at=0;at<bytes.length;at+=stride){
-                    tick();long offset=(long)at*8;int flag=type==4?(int)meshBits(bytes,offset,bf):0;offset+=bf;
-                    double x=meshDecode(meshBits(bytes,offset,bc),bc,decode[0],decode[1]);offset+=bc;
-                    double y=meshDecode(meshBits(bytes,offset,bc),bc,decode[2],decode[3]);offset+=bc;
-                    var channels=new ArrayList<Double>();for(int j=0;j<values;j++){double v=meshDecode(meshBits(bytes,offset,bv),bv,decode[4+2*j],decode[5+2*j]);channels.add(fn==null?Math.clamp(v,0,1):v);offset+=bv;}
-                    input.add(new MeshPoint(flag,new MeshShading.Vertex(x,y,channels)));
-                }
-            }
-            var triangles=new ArrayList<MeshShading.Triangle>();
-            if(type==4){
-                MeshShading.Vertex a=null,b=null,c=null;
-                for(int i=0;i<input.size();){
-                    tick();var point=input.get(i++);
-                    if(point.flag()==0){
-                        if(i+1>=input.size())throw error("rangecheck: incomplete mesh triangle");
-                        a=point.vertex();b=input.get(i++).vertex();c=input.get(i++).vertex();
-                    }else if(a!=null&&point.flag()==1){a=b;b=c;c=point.vertex();}
-                    else if(a!=null&&point.flag()==2){b=c;c=point.vertex();}
-                    else throw error("rangecheck: mesh flag");
-                    triangles.add(new MeshShading.Triangle(a,b,c));
-                }
-            }else{
-                int columns=integer(d.get("VerticesPerRow"));
-                if(columns<2||input.size()%columns!=0||input.size()/columns<2)throw error("rangecheck: mesh rows");
-                for(int j=0;j<input.size()/columns-1;j++)for(int i=0;i<columns-1;i++){
-                    tick();int n=j*columns+i;var a=input.get(n).vertex();var b=input.get(n+1).vertex();var c=input.get(n+columns).vertex();var e=input.get(n+columns+1).vertex();
-                    if(triangles.size()>max-2)throw error("limitcheck: mesh triangles");
-                    triangles.add(new MeshShading.Triangle(a,b,c));triangles.add(new MeshShading.Triangle(b,c,e));
-                }
-            }
-            if(triangles.isEmpty())return;
-            var saved=graphics.checkpoint();
-            try{
-                prepareShading(d);
-                graphics.shade(new MeshShading(space.name(),triangles,fn,graphics.matrix(),cmykTransform));
-            }finally{graphics.restoreCheckpoint(saved);}
-        }
-        long meshBits(byte[] data,long offset,int count){
-            long v=0;for(int i=0;i<count;i++){long pos=offset+i;v=(v<<1)|((data[(int)(pos>>>3)]>>>(7-(int)(pos&7)))&1);}return v;
-        }
-        double meshDecode(long value,int bits,double lo,double hi){return finite(lo+(hi-lo)*value/(double)((1L<<bits)-1));}
         List<Double> boxed(double[] values){var result=new ArrayList<Double>(values.length);for(double v:values)result.add(v);return List.copyOf(result);}
-        ContinuousShading.Function shadingFunction(Object value,int components,int inputs,int depth){
-            tick();if(depth>8)throw error("limitcheck: shading function nesting");
-            if(value instanceof List<?> list){
-                if(depth!=0||list.size()!=components)throw error("rangecheck: function channels");
-                var channels=new ArrayList<ContinuousShading.Function>();
-                for(var entry:list){
-                    if(!(entry instanceof Dictionary))throw error("typecheck");
-                    var channel=shadingFunction(entry,1,inputs,depth+1);
-                    if(!channels.isEmpty()&&!channel.domain().equals(channels.getFirst().domain()))throw error("rangecheck: function channel domains");
-                    channels.add(channel);
-                }
-                return new ContinuousShading.Channels(channels.getFirst().domain(),channels);
-            }
-            if(!(value instanceof Dictionary d))throw error("typecheck");
-            int type=integer(d.get("FunctionType"));
-            double[] domain=numberArray(d.get("Domain"),inputs*2);
-            for(int i=0;i<domain.length;i+=2)if(domain[i]>=domain[i+1])throw error("rangecheck");
-            double[] range=d.containsKey("Range")?numberArray(d.get("Range"),components*2):new double[0];
-            for(int i=0;i<range.length;i+=2)if(range[i]>range[i+1])throw error("rangecheck");
-            if(type==0){
-                if(range.length==0)throw error("rangecheck: sampled function range");
-                double[] sizes=numberArray(d.get("Size"),inputs);
-                int n=integer(sizes[0]),m=inputs==2?integer(sizes[1]):1,bits=integer(d.get("BitsPerSample"));
-                if(n<1||n>65536||m<1||m>65536||!ContinuousShading.samplePrecision(bits))throw error("rangecheck");
-                if(integer(d.getOrDefault("Order",1.0))!=1)throw error("unsupported: sampled function order");
-                double[] encode=d.containsKey("Encode")?numberArray(d.get("Encode"),inputs*2):inputs==1?new double[]{0,n-1}:new double[]{0,n-1,0,m-1};
-                double[] decode=d.containsKey("Decode")?numberArray(d.get("Decode"),components*2):range;
-                long length=((long)n*m*components*bits+7)/8;
-                if(length>maxImageSamples||length>limit)throw error("limitcheck: function samples");
-                Object source=d.get("DataSource");if(!(source instanceof String||source instanceof PsString||streams.isFile(source)))throw error("typecheck: function data source");
-                byte[] data=new byte[(int)length];images.readSamples(source,depth,data);
-                return inputs==1?new ContinuousShading.Sampled(boxed(domain),boxed(range),n,bits,boxed(encode),boxed(decode),data):new ContinuousShading.SampledGrid(boxed(domain),boxed(range),n,m,bits,boxed(encode),boxed(decode),data);
-            }
-            if(type==4){
-                if(range.length==0)throw error("rangecheck: calculator range");
-                return new CalculatorFunction(boxed(domain),boxed(range),calculatorBlock(procedure(d.get("Function")),0,new int[]{0}));
-            }
-            if(inputs!=1)throw error("unsupported: multidimensional shading function");
-            if(type==2){
-                double[] c0=d.containsKey("C0")?numberArray(d.get("C0"),components):new double[]{0};
-                double[] c1=d.containsKey("C1")?numberArray(d.get("C1"),components):new double[]{1};
-                double n=number(d.get("N"));
-                if(c0.length!=components||c1.length!=components||n<=0||domain[0]<0&&!PsNumbers.integral(n)||!Double.isFinite(Math.pow(domain[0],n))||!Double.isFinite(Math.pow(domain[1],n)))throw error("rangecheck");
-                return new ContinuousShading.Exponential(boxed(domain),boxed(range),boxed(c0),boxed(c1),n);
-            }
-            if(type==3){
-                if(!(d.get("Functions") instanceof List<?> functions)||functions.isEmpty()||functions.size()>64)throw error("rangecheck");
-                double[] bounds=numberArray(d.get("Bounds"),functions.size()-1),encode=numberArray(d.get("Encode"),2*functions.size());
-                double previous=domain[0];for(double b:bounds){if(b<=previous||b>=domain[1])throw error("rangecheck");previous=b;}
-                var parsed=new ArrayList<ContinuousShading.Function>();for(var child:functions)parsed.add(shadingFunction(child,components,inputs,depth+1));
-                return new ContinuousShading.Stitching(boxed(domain),boxed(range),parsed,boxed(bounds),boxed(encode));
-            }
-            throw error("unsupported shading function: "+type);
-        }
         CalculatorFunction.Block calculatorBlock(Procedure procedure,int depth,int[] count){
             return calculatorBlock(procedure,depth,count,false);
         }
@@ -2739,8 +2441,8 @@ public final class Interpreter {
                         SETPAGEDEVICE, STROKE, STROKEPATH, FILL, RECTCLIP, IMAGE, COLORIMAGE, IMAGEMASK,
                         RECTFILL, RECTSTROKE, CLIP, EOCLIP, EOFILL -> pageOperator(opcode,depth);
                 case CURRENTLINEWIDTH, CURRENTMITERLIMIT, CURRENTLINECAP, CURRENTLINEJOIN,
-                        SETLINECAP, SETDASH, CURRENTDASH, SETLINEJOIN, SETMITERLIMIT, SETLINEWIDTH,
-                        SETPATTERN, SHFILL, MAKEPATTERN -> lineAndPatternOperator(opcode,depth);
+                        SETLINECAP, SETDASH, CURRENTDASH, SETLINEJOIN, SETMITERLIMIT, SETLINEWIDTH -> lineOperator(opcode);
+                case SETPATTERN, SHFILL, MAKEPATTERN -> patterns.execute(opcode);
                 case CURRENTGRAY, CURRENTCMYKCOLOR, CURRENTCOLORSPACE, SETTRANSFER, CURRENTTRANSFER,
                         SETCOLORTRANSFER, CURRENTCOLORTRANSFER, SETBLACKGENERATION, CURRENTBLACKGENERATION,
                         SETUNDERCOLORREMOVAL, CURRENTUNDERCOLORREMOVAL, SETOVERPRINT, CURRENTOVERPRINT,
@@ -3554,7 +3256,7 @@ public final class Interpreter {
                     var boundary=graphicsBoundary(false);
                     graphics.clipRestore(boundary==null?null:boundary.graphics().state());
                 }
-                case NULLDEVICE -> {if(textOperators.buildingGlyph()||paintingPattern)throw error("invalidaccess");graphics.nullDevice();}
+                case NULLDEVICE -> {if(textOperators.buildingGlyph()||patterns.paintingPattern)throw error("invalidaccess");graphics.nullDevice();}
                 case SETBBOX -> {double y1=stack.popNumber(),x1=stack.popNumber(),y0=stack.popNumber(),x0=stack.popNumber();graphics.setBounds(x0,y0,x1,y1);}
                 case CURRENTSTROKEADJUST -> push(graphics.strokeAdjust());
                 case SETSTROKEADJUST -> graphics.strokeAdjust(bool(pop()));
@@ -3652,7 +3354,7 @@ public final class Interpreter {
         private Procedure defaultInstall,defaultBeginPage,defaultEndPage;
 
         private void pageOperationAllowed(){
-            if(textOperators.buildingGlyph()||paintingPattern)throw error("invalidaccess");
+            if(textOperators.buildingGlyph()||patterns.paintingPattern)throw error("invalidaccess");
             if(inPageProcedure)throw error("undefined");
         }
         private void pageProcedure(Procedure procedure,int depth){
@@ -3863,7 +3565,7 @@ public final class Interpreter {
             switch(opcode){
                 case SHOWPAGE, COPYPAGE -> outputPage(opcode==Opcode.COPYPAGE,depth);
                 case ERASEPAGE -> {
-                    if(textOperators.buildingGlyph()||paintingPattern)throw error("invalidaccess");
+                    if(textOperators.buildingGlyph()||patterns.paintingPattern)throw error("invalidaccess");
                     if(graphics.hasPageDevice())graphics.erasePage();
                 }
                 case INITCLIP -> graphics.initClip();
@@ -3890,7 +3592,7 @@ public final class Interpreter {
             readOnlyObjects.add(p);
             return p;
         }
-        private void lineAndPatternOperator(Opcode opcode,int depth){
+        private void lineOperator(Opcode opcode){
             switch(opcode){
                 case CURRENTLINEWIDTH -> stack.pushReal(graphics.width());
                 case CURRENTMITERLIMIT -> stack.pushReal(graphics.miterLimit());
@@ -3914,33 +3616,6 @@ public final class Interpreter {
                 case SETLINEJOIN -> graphics.lineJoin(integer(pop()));
                 case SETMITERLIMIT -> graphics.miterLimit(stack.popNumber());
                 case SETLINEWIDTH -> graphics.width(stack.popNumber());
-                case SETPATTERN -> {colors.checkColorChange();selectPattern(pop());}
-                case SHFILL -> {Object shading=pop();if(!(shading instanceof Dictionary d))throw error("typecheck");shade(d);}
-                case MAKEPATTERN -> {
-                    var transform=matrix(pop());
-                    if(!(pop() instanceof Dictionary source)) throw error("typecheck");
-                    readable(source);
-                    if(number(source.get("PatternType"))==2){
-                        if(languageLevel==LanguageLevel.LEVEL_2)throw error("rangecheck");
-                        if(!(source.get("Shading") instanceof Dictionary))throw error("typecheck");
-                    }else{
-                        if(number(source.get("PatternType"))!=1) throw error("rangecheck");
-                        double paintType=number(source.get("PaintType")),tilingType=number(source.get("TilingType"));
-                        if((paintType!=1&&paintType!=2)||(tilingType!=1&&tilingType!=2&&tilingType!=3)) throw error("rangecheck");
-                        if(!(source.get("BBox") instanceof List<?> box)||box.size()!=4) throw error("typecheck");
-                        for(Object value:box) number(value);
-                        if(number(source.get("XStep"))==0||number(source.get("YStep"))==0) throw error("rangecheck");
-                        procedure(source.get("PaintProc"));
-                    }
-                    var result=allocated(new Dictionary());
-                    for(var entry:source.entrySet()) {tick();result.put(entry.getKey(),entry.getValue());}
-                    var m=graphics.matrix().concat(transform);
-                    var patternMatrix=allocated(new ArrayList<>(List.of(m.a(),m.b(),m.c(),m.d(),m.e(),m.f())));
-                    readOnlyObjects.add(patternMatrix);
-                    result.put("PatternMatrix",patternMatrix);
-                    result.readOnly=true;
-                    push(result);
-                }
                 default -> throw new AssertionError(opcode);
             }
         }

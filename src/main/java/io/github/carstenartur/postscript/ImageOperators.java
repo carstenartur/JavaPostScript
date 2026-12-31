@@ -268,7 +268,7 @@ final class ImageOperators {
                 target.add(new GraphicsModel.Line(placement.apply(start,y+1)));
                 target.add(new GraphicsModel.Close());
             }
-            state.paintPattern(target,GraphicsModel.Paint.FILL,depth);
+            state.patterns.paintPattern(target,GraphicsModel.Paint.FILL,depth);
         }else state.graphics.image(RasterImage.takeOwnership(width,height,format,samples,placement,outer.maxImagePixels).withInterpolation(interpolate));
     }
     void readSamples(Object source,int depth,byte[] data){

@@ -281,3 +281,10 @@ tint transforms and color rendering for one job. GraphicsState stores the
 selected components and immutable transfer tables across save boundaries.
 Explicit profiles execute procedure callbacks on the same operand and
 execution stacks as other operators. ColorAdaptation handles the PQR math.
+
+PatternOperators manages local pattern instances, tile placement and nested
+painting. GraphicsState captures tile attributes without retaining the
+construction path or clip. ShadingOperators validates dictionaries and
+builds continuous, mesh and patch drawings. For axial and radial gradients
+in non-device spaces it calls ColorOperators during interpretation and stores
+sampled alternate components. No renderer needs a live interpreter for replay.
