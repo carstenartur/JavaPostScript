@@ -16,7 +16,6 @@ jobs:
           java-version: '25'
           cache: maven
       - run: python3 scripts/check-action-pins.py
-      - run: python3 scripts/check-document-core.py
       - run: mvn -B install
       - run: bash scripts/build-plugins.sh
       - name: Prepare desktop integration tests

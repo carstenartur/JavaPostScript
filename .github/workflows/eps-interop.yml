@@ -78,7 +78,7 @@ jobs:
           mvn -B -ntp -DskipTests package
           app=$(mktemp -d)
           mkdir -p "$app/plugins"
-          cp target/java-postscript-imageio-*.jar "$app/plugins/JavaPostScript_ImageIO.jar"
+          cp target/java-postscript-imageio-*-standalone.jar "$app/plugins/JavaPostScript_ImageIO.jar"
           ij="$HOME/.m2/repository/net/imagej/ij/1.54p/ij-1.54p.jar"
           timeout 75s xvfb-run -a java -Xmx384m -Duser.home="$app" -Dplugins.dir="$app" -cp "$ij" integration/MenuTest.java "$PWD/integration/pages.ps"
       - name: Test npm archive and GlyphTeX adapter

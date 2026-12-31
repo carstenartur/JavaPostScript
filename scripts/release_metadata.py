@@ -2,6 +2,8 @@
 import argparse
 import hashlib
 import json
+import os
+import re
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
@@ -12,6 +14,10 @@ URL = "https://github.com/carstenartur/JavaPostScript"
 ORCID = "https://orcid.org/0009-0005-1047-6381"
 PROJECT_DOI = "10.5281/zenodo.25680025"
 PLUGINS = ("java-postscript-fop", "java-postscript-imageio")
+GROUP = "io.github.carstenartur"
+CORE_VERSION = POM.findtext("{*}properties/{*}document.version")
+CORE_MODULES = tuple("document-" + suffix for suffix in
+                     ("core", "render", "pdf", "svg", "desktop", "analysis", "print"))
 AUTHOR = "Carsten Hammer"
 TITLE = "JavaPostScript"
 DESCRIPTION = "Java 25 interpreter for rendering EPS and PostScript on the JVM and in browsers."
@@ -68,9 +74,35 @@ def check(write=False):
             POM.findtext("{*}licenses/{*}license/{*}name") != "MIT License" or
             PACKAGE["repository"]["url"] != f"git+{URL}.git" or POM.findtext("{*}scm/{*}url") != URL):
         raise SystemExit("Check publication identity, license and repository links")
-    if any(d.findtext("{*}scope") != "test" for d in POM.findall("{*}dependencies/{*}dependency")) or any(
-            PACKAGE.get(key) for key in ("dependencies", "optionalDependencies", "bundledDependencies", "peerDependencies")):
+    check_core()
+    if any(PACKAGE.get(key) for key in ("dependencies", "optionalDependencies", "bundledDependencies", "peerDependencies")):
         raise SystemExit("Review changed runtime dependencies before staging")
+
+
+def check_core():
+    if not CORE_VERSION or not re.fullmatch(r"[0-9]+[.][0-9]+[.][0-9]+(?:-alpha[.][0-9]+)?", CORE_VERSION):
+        raise SystemExit("Require a fixed Document Core release")
+    bom, = POM.findall("{*}dependencyManagement/{*}dependencies/{*}dependency")
+    if (bom.findtext("{*}groupId"), bom.findtext("{*}artifactId"), bom.findtext("{*}version"),
+            bom.findtext("{*}type"), bom.findtext("{*}scope")) != (
+            GROUP, "document-bom", "${document.version}", "pom", "import"):
+        raise SystemExit("Invalid Document Core BOM")
+    deps = [(d.findtext("{*}groupId"), d.findtext("{*}artifactId"), d.findtext("{*}version"))
+            for d in POM.findall("{*}dependencies/{*}dependency") if d.findtext("{*}scope") != "test"]
+    if sorted(deps) != sorted((GROUP, name, None) for name in CORE_MODULES):
+        raise SystemExit("Review changed runtime dependencies before staging")
+
+
+def core_jars():
+    jars = tuple(Path(part).resolve(strict=True) for part in
+                 (ROOT / "target/core.cp").read_text().strip().split(os.pathsep))
+    if sorted(p.name for p in jars) != sorted(f"{name}-{CORE_VERSION}.jar" for name in CORE_MODULES):
+        raise SystemExit("Unexpected Document Core class path")
+    return jars
+
+
+def core_classpath():
+    return os.pathsep.join(map(str, core_jars()))
 
 
 def component(group, name, version, license_id, ecosystem="maven"):
@@ -87,8 +119,11 @@ def inventory(path):
                             POM.findtext("{*}version"), "MIT")
         interpreter = product
         for module in PLUGINS:
-            if path.name == f"{module}-{interpreter['version']}.jar":
+            if path.stem.removesuffix("-standalone") == f"{module}-{interpreter['version']}":
                 product = component(interpreter["group"], module, interpreter["version"], "MIT")
+                if path.stem.endswith("-standalone"):
+                    product["purl"] += "?classifier=standalone"
+                    product["bom-ref"] = product["purl"]
                 components.append(interpreter)
                 edges[product["purl"]] = [interpreter["purl"]]
         edges[interpreter["purl"]] = []
@@ -110,13 +145,14 @@ def inventory(path):
         product["description"] = "Conservative input inventory. Tree shaking may remove classes. See THIRD_PARTY_NOTICES.md."
     else:
         raise ValueError(path)
-    core = component("io.github.carstenartur", "document-core", "0.1.0-alpha.2-SNAPSHOT", "MIT")
-    core["externalReferences"] = [{"type": "vcs", "url":
-        "https://github.com/carstenartur/afp/tree/3e39a2565d4f2f31da0fd353160ce39510ebfa0b/document-core"}]
-    components.append(core)
     owner = interpreter if path.suffix == ".jar" else product
-    edges[owner["purl"]].append(core["bom-ref"])
-    edges[core["bom-ref"]] = []
+    for name in CORE_MODULES:
+        core = component(GROUP, name, CORE_VERSION, "MIT")
+        core["externalReferences"] = [{"type": "vcs", "url":
+            "https://github.com/carstenartur/document-core"}]
+        components.append(core)
+        edges[owner["purl"]].append(core["bom-ref"])
+        edges[core["bom-ref"]] = []
     product["hashes"] = [{"alg": "SHA-256", "content": hashlib.sha256(path.read_bytes()).hexdigest()}]
     product["authors"] = [{"name": AUTHOR}]
     product["externalReferences"] = [{"type": "vcs", "url": URL}]

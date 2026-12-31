@@ -92,8 +92,8 @@ jobs:
           tags=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v$VERSION" --jq '.[].ref')
           test -z "$tags"
           zip -q "../JavaPostScript-$VERSION.zip" ./*
-          gh release create "v$VERSION" "../JavaPostScript-$VERSION.zip" "java-postscript-fop-$VERSION.jar" \
-            "java-postscript-imageio-$VERSION.jar" SHA256SUMS --repo "$GITHUB_REPOSITORY" \
+          gh release create "v$VERSION" "../JavaPostScript-$VERSION.zip" "java-postscript-fop-$VERSION-standalone.jar" \
+            "java-postscript-imageio-$VERSION-standalone.jar" SHA256SUMS --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" --prerelease --title "JavaPostScript $VERSION" \
             --notes "Unsigned alpha packages. Extract the ZIP and run \`sha256sum -c SHA256SUMS\`. [Release notes](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/docs/RELEASE-NOTES.md)"
 

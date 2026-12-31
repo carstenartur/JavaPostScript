@@ -5,6 +5,7 @@ import io.github.carstenartur.document.analysis.PrintInput;
 import io.github.carstenartur.document.analysis.PrintJob;
 import io.github.carstenartur.document.analysis.ResourceAudit;
 import io.github.carstenartur.document.analysis.ResourceInspector;
+import io.github.carstenartur.document.spi.Descriptor;
 import io.github.carstenartur.postscript.Interpreter;
 import io.github.carstenartur.postscript.VirtualFileSystem;
 import java.io.IOException;
@@ -15,6 +16,11 @@ import java.util.Set;
 /** Desktop-only provider for explicit local PS input. Each invocation has an independent VM. */
 public final class PostScriptInput implements PrintInput {
     @Override public String format() { return "ps"; }
+
+    @Override public Descriptor descriptor() {
+        return new Descriptor("postscript", format(), Descriptor.API_VERSION, Set.of("default"),
+                Set.of(Descriptor.Effect.EXECUTE_CODE));
+    }
 
     private static Interpreter interpreter() throws IOException {
         int budget=Integer.getInteger("postscript.maxSteps",120_000_000);

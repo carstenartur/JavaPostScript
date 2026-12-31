@@ -18,11 +18,11 @@ jobs:
       - run: |
           cc -std=c17 -O2 -Wall -Wextra -Werror benchmarks/libgs_batch.c -lgs -o target/libgs-batch
           mkdir -p target/libgs-results
-          javac -Xlint:all -Werror -cp target/classes -d target/classes benchmarks/JavaBatch.java
+          javac -Xlint:all -Werror -cp "target/classes:$(cat target/core.cp)" -d target/classes benchmarks/JavaBatch.java
           for input in target/corpus/*.eps; do
             name=$(basename "$input" .eps)
             target/libgs-batch "$input" "target/libgs-results/$name.png" > "target/libgs-results/$name.tsv"
-            java -Djava.awt.headless=true -cp target/classes JavaBatch "$input" "target/libgs-results/$name-java.png" > "target/libgs-results/$name-java.tsv"
+            java -Djava.awt.headless=true -cp "target/classes:$(cat target/core.cp)" JavaBatch "$input" "target/libgs-results/$name-java.png" > "target/libgs-results/$name-java.tsv"
             gs -q -dSAFER -dBATCH -dNOPAUSE -dEPSCrop -sDEVICE=png16m -r72 -dGraphicsAlphaBits=4 -dTextAlphaBits=4 -sOutputFile="target/libgs-results/$name-reference.png" "$input"
           done
           python3 - <<'PY'

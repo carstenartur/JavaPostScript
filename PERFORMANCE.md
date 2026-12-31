@@ -53,13 +53,11 @@ from packing. This switch does not change zlib or the ImageIO profiles.
 
 ## Short-lived EPS previews on JDK 25
 
-The training script takes both a JavaPostScript JAR and a document-core
-JAR. Use the matching thin artifacts from the [joint reactor](DEVELOPMENT.md)
-and an unused cache path. For sibling checkouts, run from JavaPostScript
+After `mvn package`, the training script reads the Document Core class
+path from `target/core.cp`. Choose an unused cache path.
 
 ```sh
-python3 scripts/train-raster-cache.py target/java-postscript-0.1.0-alpha.6.jar target/preview.aot \
-  --core ../afp/document-core/target/document-core-0.1.0-alpha.2-SNAPSHOT.jar
+python3 scripts/train-raster-cache.py target/java-postscript-0.1.0-alpha.6.jar target/preview.aot
 ```
 
 The script runs EpsRasterCli on the bundled EPS, checks the PNG against

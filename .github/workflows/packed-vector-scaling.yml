@@ -25,7 +25,7 @@ jobs:
             for entry in false:1 true:1 true:2 false:2; do
               enabled=${entry%:*}
               trial=${entry#*:}
-              /usr/bin/time -f '%M' -o "$base.rss" java -Djava.awt.headless=true -Dpostscript.packedPaths="$enabled" -cp target/classes io.github.carstenartur.postscript.render.EpsRasterCli "$base.eps" "$base-$enabled-$trial.png"
+              /usr/bin/time -f '%M' -o "$base.rss" java -Djava.awt.headless=true -Dpostscript.packedPaths="$enabled" -cp "target/classes:$(cat target/core.cp)" io.github.carstenartur.postscript.render.EpsRasterCli "$base.eps" "$base-$enabled-$trial.png"
               printf '%s\t%s\t%s\t%s\n' "$n" "$enabled" "$trial" "$(cat "$base.rss")" >> target/scaling/rss.tsv
             done
             for image in "$base"-*.png; do cmp "$base-false-1.png" "$image"; done

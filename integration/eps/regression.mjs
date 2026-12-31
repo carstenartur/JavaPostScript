@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
+import { delimiter } from 'node:path';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { convertEpsToPdf, inspectEps, standardLatinFonts } from '../../browser/index.js';
 
+const javaPath = ['target/classes', (await readFile('target/core.cp', 'utf8')).trim()].join(delimiter);
 const groups = JSON.parse(await readFile(new URL('./cases.json', import.meta.url)));
 const dir = 'target/eps-regression';
 const fontPath = process.env.POSTSCRIPT_SANS;
@@ -32,7 +34,7 @@ for (const {group,files} of groups) {
       const out = dir + '/' + name + '.' + engine;
       try {
         if (engine === 'java') {
-          execFileSync('java',['-Xmx256m','-Djava.awt.headless=true','-cp','target/classes',
+          execFileSync('java',['-Xmx256m','-Djava.awt.headless=true','-cp',javaPath,
             'io.github.carstenartur.postscript.render.EpsPdfCli',file,out+'.pdf'],{timeout:15000});
         } else {
           const fonts = name === 'import_eps_text.eps' ? mapped : undefined;

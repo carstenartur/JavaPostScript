@@ -1,4 +1,4 @@
-"""Stage the initial standalone plugin repository from a verified GitHub release."""
+"""Stage the thin plugin repository from a verified GitHub release."""
 import hashlib
 from pathlib import Path
 import subprocess
@@ -27,13 +27,13 @@ def pom(module, version, base):
     project = ET.Element(f'{{{NS}}}project')
     for key, value in [('modelVersion', '4.0.0'), ('groupId', GROUP), ('artifactId', module),
                        ('version', version), ('name', plugin.findtext('{*}name')),
-                       ('description', plugin.findtext('{*}name') + ' with the bundled Java 25 interpreter')]:
+                       ('description', plugin.findtext('{*}name') + ' for the Java 25 interpreter')]:
         ET.SubElement(project, f'{{{NS}}}' + key).text = value
-    for key in ('url', 'licenses', 'developers', 'scm'):
+    for key in ('url', 'licenses', 'developers', 'scm', 'repositories'):
         project.append(base.find('{*}' + key))
     dependencies = ET.SubElement(project, f'{{{NS}}}dependencies')
     for dep in plugin.findall('{*}dependencies/{*}dependency'):
-        if dep.findtext('{*}scope') == 'provided':
+        if dep.findtext('{*}scope') != 'test':
             dependencies.append(dep)
     ET.indent(project)
     return ET.tostring(project, encoding='UTF-8', xml_declaration=True)
@@ -57,6 +57,14 @@ def stage(release, output):
     base = ET.parse(ROOT / 'pom.xml')
     version = base.findtext('{*}version')
     sums = (release / 'SHA256SUMS').read_text().splitlines()
+    # Thin plugins need the corresponding interpreter and its dependency metadata.
+    artifact = base.findtext('{*}artifactId')
+    for ext in ('.jar', '.pom', '-sources.jar', '-javadoc.jar'):
+        name = f'{artifact}-{version}{ext}'
+        data = (release / name).read_bytes()
+        if hashlib.sha256(data).hexdigest() + '  ' + name not in sums:
+            raise SystemExit('Interpreter checksum mismatch')
+        write(output / GROUP.replace('.', '/') / artifact / version / name, data)
     for module in ('java-postscript-imageio', 'java-postscript-fop'):
         stem = module + '-' + version
         directory = output / GROUP.replace('.', '/') / module
@@ -67,15 +75,15 @@ def stage(release, output):
         write(directory / version / (stem + '.pom'), pom(module, version, base))
         with tempfile.TemporaryDirectory() as tmp:
             src, docs = Path(tmp) / 'src', Path(tmp) / 'api'
-            for root in ('src/main/java', 'document-core/src/main/java', module + '/src/main/java'):
-                for source in (ROOT / root).rglob('*.java'):
-                    path = src / source.relative_to(ROOT / root)
-                    path.parent.mkdir(parents=True, exist_ok=True)
-                    path.write_bytes(source.read_bytes())
+            sources = ROOT / module / "src/main/java"
+            for source in sources.rglob('*.java'):
+                path = src / source.relative_to(sources)
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(source.read_bytes())
             cp = (ROOT / module / 'target/deps.txt').read_text().strip()
             subprocess.run(['javadoc', '-quiet', '-Werror', '-notimestamp', '-Xdoclint:all,-missing',
                             '-classpath', cp, '-d', docs,
-                            *(p for p in sorted(src.rglob('*.java')) if p.name != 'VectorRgb.java')], check=True)
+                            *(p for p in sorted(src.rglob('*.java')))], check=True)
             for kind, folder in [('sources', src), ('javadoc', docs)]:
                 write(directory / version / f'{stem}-{kind}.jar', classifier(folder, (ROOT / 'LICENSE').read_bytes()))
         write(directory / 'maven-metadata.xml', f"""<?xml version="1.0" encoding="UTF-8"?>

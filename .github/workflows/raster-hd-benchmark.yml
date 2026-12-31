@@ -25,7 +25,7 @@ jobs:
             input=target/raster-scaling/$name.eps
             python3 corpus/generate-raster.py "$w" "$h" "$input"
             for trial in 1 2 3; do
-              /usr/bin/time -f '%M' -o results/rss.tmp java -Xmx1g -Djava.awt.headless=true -Dpostscript.maxInputBytes=60000000 -Dpostscript.maxSteps=150000000 -Dpostscript.maxImageSamples=25000000 -Dpostscript.maxImagePixels=9000000 -cp target/classes io.github.carstenartur.postscript.render.EpsRasterCli "$input" target/hd.png
+              /usr/bin/time -f '%M' -o results/rss.tmp java -Xmx1g -Djava.awt.headless=true -Dpostscript.maxInputBytes=60000000 -Dpostscript.maxSteps=150000000 -Dpostscript.maxImageSamples=25000000 -Dpostscript.maxImagePixels=9000000 -cp "target/classes:$(cat target/core.cp)" io.github.carstenartur.postscript.render.EpsRasterCli "$input" target/hd.png
               printf '%s\tjava\t%s\t%s\n' "$name" "$trial" "$(cat results/rss.tmp)" >> results/rss.tsv
               /usr/bin/time -f '%M' -o results/rss.tmp gs -q -dSAFER -dBATCH -dNOPAUSE -dEPSCrop -sDEVICE=png16m -r72 -sOutputFile=target/hd.png "$input"
               printf '%s\tgs\t%s\t%s\n' "$name" "$trial" "$(cat results/rss.tmp)" >> results/rss.tsv

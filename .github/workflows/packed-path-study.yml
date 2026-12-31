@@ -19,8 +19,8 @@ jobs:
       - run: |
           mkdir -p results
           for input in target/corpus/*.eps; do
-            java -Djava.awt.headless=true -Dpostscript.packedPaths=false -cp target/classes io.github.carstenartur.postscript.render.EpsRasterCli "$input" results/off.png
-            java -Djava.awt.headless=true -Dpostscript.packedPaths=true -cp target/classes io.github.carstenartur.postscript.render.EpsRasterCli "$input" results/on.png
+            java -Djava.awt.headless=true -Dpostscript.packedPaths=false -cp "target/classes:$(cat target/core.cp)" io.github.carstenartur.postscript.render.EpsRasterCli "$input" results/off.png
+            java -Djava.awt.headless=true -Dpostscript.packedPaths=true -cp "target/classes:$(cat target/core.cp)" io.github.carstenartur.postscript.render.EpsRasterCli "$input" results/on.png
             cmp results/off.png results/on.png
             echo "Identical PNG: $input"
           done

@@ -8,9 +8,14 @@ baa4d8ea0925a53e2c2d7eedf69d2a5c3ae330fc.
 
 For an ImageIO-only application keep just java-postscript-imageio.
 For a FOP-only application keep java-postscript-fop and your existing FOP
-runtime. Each plugin bundles the interpreter. Keep their versions aligned
+runtime. Each alpha.5 plugin bundles the interpreter. Keep their versions aligned
 when installing both. Only use them with trusted input. ImageIO can execute
 PostScript automatically when opening a file. See [security](../../SECURITY.md).
+
+To test the current thin plugins together, run `mvn clean install` and
+`bash scripts/build-plugins.sh` from the repository root. This overrides
+`jps.version` for the local consumer and checks for duplicate classes.
+The commands below use the published alpha.5 versions.
 
 Run from this directory on Linux or macOS with Maven 3.9.11:
 

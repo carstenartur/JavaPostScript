@@ -34,13 +34,13 @@ See [security considerations](../SECURITY.md).
 
 ## Software bills of materials
 
-The ZIP contains a core binary JAR, its POM, sources and Javadoc JARs,
-two plugin JARs, the npm tarball and four CycloneDX 1.6 JSON inventories.
-Each inventory identifies the SHA-256 of one runtime artifact.
+Current source builds stage a thin interpreter, its POM, sources and
+Javadoc, seven shared JARs, thin and standalone versions of both plugins
+and the npm tarball. The six CycloneDX 1.6 inventories each identify a
+runtime artifact by SHA-256.
 
-- The standalone Java core contains the bundled MIT document-core sources.
-  It has no third-party runtime JAR dependency. The optional
-  [joint reactor](../DEVELOPMENT.md) uses a separate document-core JAR.
+- The Java inventory records the MIT [Document Core modules](../DEVELOPMENT.md).
+  The ZIP includes their exact Maven binaries.
 - The [FOP](../java-postscript-fop/README.md) and
   [ImageIO](../java-postscript-imageio/README.md) inventories describe the
   respective plugin artifacts. Host applications are separate installations.

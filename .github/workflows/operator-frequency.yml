@@ -18,7 +18,7 @@ jobs:
       - run: |
           printf 'document\topcode\tcount\n' > target/operator-frequency.tsv
           for name in gnuplot-lines matplotlib-lines graphviz-graph inkscape-shapes dvips-typesetting; do
-            java -Djava.awt.headless=true -Dpostscript.operatorCounts=true -cp target/classes io.github.carstenartur.postscript.render.EpsRasterCli "target/corpus/$name.eps" target/operator.png 2>target/operator.tmp
+            java -Djava.awt.headless=true -Dpostscript.operatorCounts=true -cp "target/classes:$(cat target/core.cp)" io.github.carstenartur.postscript.render.EpsRasterCli "target/corpus/$name.eps" target/operator.png 2>target/operator.tmp
             awk -F '\t' -v doc="$name" '$1=="postscript.operator" {print doc "\t" $2 "\t" $3; n++} END {if(!n)exit 1}' target/operator.tmp >> target/operator-frequency.tsv
           done
           cat target/operator-frequency.tsv

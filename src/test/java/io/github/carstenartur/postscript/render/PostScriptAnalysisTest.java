@@ -6,6 +6,8 @@ import io.github.carstenartur.document.analysis.PrintJob;
 import io.github.carstenartur.document.analysis.PrintTool;
 import io.github.carstenartur.document.analysis.JobComparison;
 import io.github.carstenartur.document.analysis.PrintInput;
+import io.github.carstenartur.document.spi.PluginCatalog;
+import io.github.carstenartur.document.spi.Descriptor;
 import java.io.ByteArrayOutputStream;
 import io.github.carstenartur.postscript.Interpreter;
 import java.io.ByteArrayInputStream;
@@ -14,6 +16,7 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 import static io.github.carstenartur.document.analysis.PrintJob.Appearance.*;
@@ -74,6 +77,19 @@ class PostScriptAnalysisTest {
         assertEquals(3,out.toString(StandardCharsets.UTF_8).lines().count());
         assertThrows(IllegalArgumentException.class,()->PrintTool.run(new String[]{"analyze","ps",
                 input.toString(),"--mono","-1"},out));
+    }
+
+    @Test void serviceEntriesDeclarePostScriptExecution() {
+        var catalog = PluginCatalog.discover(getClass().getClassLoader());
+        assertThrows(IllegalArgumentException.class, () -> catalog.input("ps"));
+        var provider = catalog.input("ps", "default", "postscript", Set.of(Descriptor.Effect.EXECUTE_CODE));
+        assertInstanceOf(PostScriptInput.class, provider);
+        var descriptor = provider.descriptor();
+        assertEquals(PrintInput.require("ps").descriptor(), descriptor);
+        assertEquals("postscript", descriptor.id());
+        assertEquals(Set.of(Descriptor.Effect.EXECUTE_CODE), descriptor.effects());
+        assertEquals("pdf", catalog.output("pdf").descriptor().format());
+        assertEquals("svg", catalog.output("svg").descriptor().format());
     }
 
     @Test void resourceComparisonDetectsOverprintOnWhite() throws IOException {

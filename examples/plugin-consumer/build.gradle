@@ -3,11 +3,21 @@ repositories {
     exclusiveContent {
         forRepository {
             maven {
+                url = uri('https://raw.githubusercontent.com/carstenartur/document-core/maven/')
+                mavenContent { releasesOnly() }
+            }
+        }
+        filter { includeModuleByRegex('io[.]github[.]carstenartur', 'document-.*') }
+    }
+    exclusiveContent {
+        forRepository {
+            maven {
                 url = uri('https://raw.githubusercontent.com/carstenartur/JavaPostScript/maven-repository/')
                 mavenContent { releasesOnly() }
             }
         }
         filter {
+            includeModule('io.github.carstenartur', 'java-postscript')
             includeModule('io.github.carstenartur', 'java-postscript-imageio')
             includeModule('io.github.carstenartur', 'java-postscript-fop')
         }

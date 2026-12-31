@@ -67,6 +67,10 @@ edit the line width and render again to see the changed pixels and work per line
 [Playground guide](demo/README.md) ·
 [Java inspection example](docs/USER_GUIDE.md#trace-a-drawing-to-its-source).
 
+The [current source build](DEVELOPMENT.md) uses thin Maven artifacts
+and the versioned MIT Document Core modules. The alpha.6 downloads below
+retain their original packaging.
+
 ## Use the standalone JAR
 
 Install a Java 25 runtime and download
@@ -122,15 +126,15 @@ The [browser guide](browser/README.md) covers the typed API and worker entry poi
 ## Convert your first EPS
 
 Use JDK 25 and Maven 3.9 or later. Run these commands in a POSIX shell
-from a directory where you can clone the repository. The standalone JAR includes the shared MIT
-[document-core sources](docs/document-core.md). Conversion needs neither
+from a directory where you can clone the repository. Maven resolves the shared MIT
+[Document Core modules](docs/document-core.md). Conversion needs neither
 a sibling checkout nor a Ghostscript installation.
 
 ```sh
 git clone https://github.com/carstenartur/JavaPostScript.git
 cd JavaPostScript
 mvn -B clean verify
-CP=target/classes
+CP="target/classes:$(cat target/core.cp)"
 java -cp "$CP" io.github.carstenartur.postscript.render.EpsRasterCli corpus/raster-operators.eps target/example.png
 java -cp "$CP" io.github.carstenartur.postscript.render.EpsPdfCli corpus/raster-operators.eps target/example.pdf
 ```
@@ -162,7 +166,7 @@ using the streaming API described in the [user guide](docs/USER_GUIDE.md).
 | Browser or worker | [npm API](browser/README.md) | `renderSvg`, `openRasterDocument` and `convertEpsToPdf` support JavaScript and Wasm GC. |
 | Shared SVG and low-level PDF | [Raw TeaVM exports](docs/document-core.md) | Separate from the typed npm API. |
 | Portable document conversion | [Job lifecycle, capabilities and budgets](docs/document-core.md#portable-jobs) | AFP and JavaPostScript share the document-core page contract. |
-| JVM with AFP | [Shared library build](DEVELOPMENT.md) | Build both thin JARs with one copy of document-core. |
+| JVM with AFP | [Shared library build](DEVELOPMENT.md) | Use both thin JARs with one set of shared modules. |
 
 ## Rendering at 600 dpi
 

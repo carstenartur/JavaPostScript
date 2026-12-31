@@ -13,7 +13,7 @@ jar=$(find "$tmp" -path '*/jars/ij-1*.jar' -print -quit)
 test -n "$jar"
 app=$(dirname "$(dirname "$jar")")
 ls "$app"/jars/fiji*.jar
-cp java-postscript-imageio/target/java-postscript-imageio-*.jar "$app/plugins/JavaPostScript_ImageIO.jar"
+cp java-postscript-imageio/target/java-postscript-imageio-*-standalone.jar "$app/plugins/JavaPostScript_ImageIO.jar"
 fixture="$PWD/java-postscript-imageio/integration"
 mkdir "$tmp/classes" "$tmp/home"
 cd "$app"

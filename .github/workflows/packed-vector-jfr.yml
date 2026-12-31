@@ -25,7 +25,7 @@ jobs:
           for enabled in false true; do
             java -jar target/*-benchmarks.jar '.*WarmPngBenchmark.convert' -p=document=gnuplot-vector-stress.eps -f 1 -wi 5 -i 5 -w 2s -r 2s -prof gc -jvmArgsAppend "-Dpostscript.packedPaths=$enabled -XX:StartFlightRecording=filename=$(pwd)/target/profiles/$enabled.jfr,settings=profile,dumponexit=true"
             java benchmarks/JfrHotspots.java "target/profiles/$enabled.jfr" | tee "target/profiles/$enabled.hotspots.txt"
-            java -Djava.awt.headless=true -Dpostscript.packedPaths="$enabled" -cp target/classes benchmarks/RetainedPage.java target/corpus/gnuplot-vector-stress.eps > "target/profiles/$enabled.heap.txt"
+            java -Djava.awt.headless=true -Dpostscript.packedPaths="$enabled" -cp "target/classes:$(cat target/core.cp)" benchmarks/RetainedPage.java target/corpus/gnuplot-vector-stress.eps > "target/profiles/$enabled.heap.txt"
             head -40 "target/profiles/$enabled.heap.txt"
             grep "^Total" "target/profiles/$enabled.heap.txt"
             jfr summary "target/profiles/$enabled.jfr" > "target/profiles/$enabled.summary.txt"

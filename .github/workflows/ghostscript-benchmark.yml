@@ -39,7 +39,7 @@ jobs:
             for trial in 1 2 3; do
               for engine in java gs; do
                 if [ "$engine" = java ]; then
-                  cmd=(java -Djava.awt.headless=true -cp target/classes io.github.carstenartur.postscript.render.EpsRasterCli "$input" target/process-rss.png)
+                  cmd=(java -Djava.awt.headless=true -cp "target/classes:$(cat target/core.cp)" io.github.carstenartur.postscript.render.EpsRasterCli "$input" target/process-rss.png)
                 else
                   cmd=(gs -q -dSAFER -dBATCH -dNOPAUSE -dEPSCrop -sDEVICE=png16m -r72 -dGraphicsAlphaBits=4 -dTextAlphaBits=4 -sOutputFile=target/process-rss.png "$input")
                 fi

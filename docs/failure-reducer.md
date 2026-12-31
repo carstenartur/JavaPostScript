@@ -1,11 +1,11 @@
 # Reducing a failing PostScript file
 
 When a job fails, isolate its uncaught interpreter error before preparing a
-test case. From a standalone build, run the local JVM tool with the operator
+test case. From a source build, run the local JVM tool with the operator
 and error reported by the debugger.
 
 ```sh
-java -cp target/classes io.github.carstenartur.postscript.render.ReduceCli \
+java -cp "target/classes:$(cat target/core.cp)" io.github.carstenartur.postscript.render.ReduceCli \
   job.ps reduced.ps --error undefinedresult --operator div --trials 96
 ```
 
