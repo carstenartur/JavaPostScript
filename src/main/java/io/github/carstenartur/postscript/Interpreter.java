@@ -2510,7 +2510,7 @@ public final class Interpreter {
                 else if(value instanceof PsString str&&executableStrings.contains(str))runString(str,depth);
                 else if(value instanceof Opcode op) operator(op,depth);
                 else if(value instanceof Command cmd) {if(depth>=127)throw error("limitcheck");command(cmd,depth+1);}
-                else push(value);
+                else literal(value,depth);
                 return;
             }
             if(command.opcode()==Opcode.UNKNOWN||command.opcode().procedureSetOperator()||!languageLevel.exposes(name)){
@@ -4860,7 +4860,13 @@ public final class Interpreter {
             switch(opcode){
                 case DUP -> stack.duplicate();
                 case COUNT -> push((double)stack.size());
-                case INDEX -> {int n=size(pop());if(n>=stack.size()) throw error("stackunderflow");stack.index(n);}
+                case INDEX -> {
+                    int n=integer(pop());
+                    if(n<0)throw error("rangecheck");
+                    // Compare before adding one, including for the largest integer.
+                    if(n>=stack.size())throw error("stackunderflow");
+                    stack.index(n);
+                }
                 case COPY -> {
                     Object target=pop();
                     if(target instanceof Double){int n=size(target);for(int i=0;i<n;i++)tick();stack.copy(n);}
@@ -4893,9 +4899,13 @@ public final class Interpreter {
                     }
                 }
                 case ROLL -> {
-                    double shift=stack.popNumber();
-                    if(!PsNumbers.integral(shift)||shift<Integer.MIN_VALUE||shift>Integer.MAX_VALUE) throw error("rangecheck");
-                    int n=size(pop());for(int i=0;i<n;i++) tick();stack.roll(n,(int)shift);
+                    if(stack.size()<2)throw error("stackunderflow");
+                    int shift=integer(pop()),n=integer(pop());
+                    if(n<0)throw error("rangecheck");
+                    // Only charge for an existing span. A missing span is a language error.
+                    if(n>stack.size())throw error("stackunderflow");
+                    for(int i=0;i<n;i++)tick();
+                    stack.roll(n,shift);
                 }
                 case EXCH -> stack.exchange();
                 case POP -> stack.discard();
@@ -4980,6 +4990,27 @@ public final class Interpreter {
                 default -> throw new AssertionError(opcode);
             }
         }
+        // PLRM §8.2. Ordered comparisons accept numbers or two readable byte
+        // strings. Names participate in equality only. Charge long common
+        // prefixes to the job without copying both string intervals.
+        private int orderedComparison(Object a,Object b){
+            if(PsNumbers.numeric(a)&&PsNumbers.numeric(b))
+                return Double.compare(number(a)+0d,number(b)+0d);
+            if(a instanceof PsString left&&b instanceof PsString right){
+                readable(left);
+                readable(right);
+                int length=Math.min(left.length(),right.length());
+                for(int index=0;index<length;index++){
+                    tick();
+                    int difference=left.get(index)-right.get(index);
+                    if(difference!=0)return difference;
+                }
+                return left.length()-right.length();
+            }
+            if(!(a instanceof PsString||a instanceof String)||!(b instanceof PsString||b instanceof String))
+                throw error("typecheck");
+            return textOperand(a).compareTo(textOperand(b));
+        }
         private void comparisonOperator(Opcode opcode){
             switch(opcode){
                 case EQ, NE -> {
@@ -4997,8 +5028,7 @@ public final class Interpreter {
                 }
                 case LE, GE, LT, GT -> {
                     Object b=pop(),a=pop();
-                    int cmp=PsNumbers.numeric(a)&&PsNumbers.numeric(b)
-                        ? Double.compare(number(a)+0d,number(b)+0d) : textOperand(a).compareTo(textOperand(b));
+                    int cmp=orderedComparison(a,b);
                     push(switch(opcode){case LE->cmp<=0;case GE->cmp>=0;case LT->cmp<0;default->cmp>0;});
                 }
                 case AND, OR, XOR -> {
@@ -5012,7 +5042,8 @@ public final class Interpreter {
                 }
                 case NOT -> {Object a=pop();if(a instanceof Boolean b) push(!b);else push((double)~integer(a));}
                 case BITSHIFT -> {
-                    int shift=integer(pop()),value=integer(pop());
+                    Object count=pop(),operand=pop();
+                    int shift=integer(count),value=integer(operand);
                     push((double)(shift>=32||shift<=-32?0:shift>=0?value<<shift:value>>>-shift));
                 }
                 default -> throw new AssertionError(opcode);

@@ -17,9 +17,10 @@ package as an external comparator only.
 
 The [implementation inventory](conformance.tsv) matches all 376 names in
 the interpreter registry, including constants and delimiters. It records
-257 as `partial` and 119 as `implemented-unverified`. Neither status
-certifies full operator semantics. The inventory also supports `missing`
-and `verified` entries.
+257 as `partial`, 96 as `implemented-unverified` and 23 as `verified`.
+Each verified registry entry has a [review](../conformance/reviews.tsv)
+for every applicable profile. These are project assessments within the
+documented implementation limits. The inventory also supports `missing`.
 Verification requires documented specification semantics, operand variants,
 error conditions, boundary cases and differential tests where applicable.
 The inventory test prevents registered names from silently escaping tracking.
@@ -38,11 +39,11 @@ The [level table](language-levels.tsv) joins the [project index](plrm-8.1.txt)
 to PLRM §8.1 and Appendix A. A name is grouped by its base level. Later
 operand forms and changes in behavior require separate tests.
 
-| Base level in §8.1 | Names | Registry, partial | Registry, unverified | Dictionary entries |
-| --- | ---: | ---: | ---: | ---: |
-| 1 | 228 | 114 | 111 | 3 |
-| 2 | 108 | 98 | 8 | 2 |
-| 3 | 7 | 7 | 0 | 0 |
+| Base level in §8.1 | Names | Partial | Unverified | Verified | Dictionary entries |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | 228 | 114 | 88 | 23 | 3 |
+| 2 | 108 | 98 | 8 | 0 | 2 |
+| 3 | 7 | 7 | 0 | 0 | 0 |
 
 `ConformanceInventoryTest` checks lookup of all 343 names in compiled and
 streaming jobs after initializing UserObjects. The audit separately tracks
