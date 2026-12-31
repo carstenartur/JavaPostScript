@@ -11,6 +11,7 @@ trap 'rm -rf "$tmp"' EXIT
 mkdir "$tmp/home"
 cp="$tmp:$app/jars/*:$app/jars/linux64/*:$app/plugins/*"
 javac -proc:none -cp "$cp" -d "$tmp" fiji/Check*.java "$fixture"/{MenuTest,FijiTest}.java
+scripts="$PWD/fiji"
 cd "$app"
 java -cp plugins/JavaPostScript_ImageIO.jar jpsfiji.postscript.imageio.RenderWorker 144 2 < "$site/pages.ps" |
     java -cp "$cp" jpsfiji.postscript.imageio.CheckPacket
@@ -25,3 +26,7 @@ run_test() {
 }
 run_test CheckMeasurement "$site/measure.ijm" "$site/ruler.eps"
 run_test FijiTest "$site/pages.ps"
+java -cp plugins/JavaPostScript_ImageIO.jar jpsfiji.postscript.imageio.RenderWorker 144 1 < "$site/ruler.eps" |
+    java -cp "$cp" jpsfiji.postscript.imageio.CheckPreview "$site/ruler.png"
+python3 "$scripts/landing.py" "$site"
+python3 "$scripts/check_page.py" "$site"
