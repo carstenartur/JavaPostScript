@@ -17,6 +17,8 @@ final class VirtualFile implements OutputFile {
     private boolean dirty,eof;
     private final Lexer.Cursor cursor;
     private boolean open=true;
+    private Runnable closeSource;
+    void closeSourceWithFile(Runnable action){closeSource=action;}
 
     VirtualFile(VirtualFileSystem.Store policy,String name,String mode,int tokenLimit,int inputLimit,
                 boolean autoClose,IntConsumer charge){
@@ -86,7 +88,7 @@ final class VirtualFile implements OutputFile {
     }
     int available(){
         if(!input)throw new IllegalArgumentException("invalidaccess");
-        if(!open||eof)return -1;
+        if(!open||eof&&autoClose)return -1;
         return cursor.bytesAvailable();
     }
     @Override public void write(int value){
@@ -149,6 +151,9 @@ final class VirtualFile implements OutputFile {
         // A filter can close its source or target while this scanner is active.
         cursor.seek(cursor.position()+cursor.bytesAvailable());
         open=false;
+        var action=closeSource;
+        closeSource=null;
+        if(action!=null)action.run();
     }
     void abort(){open=false;}
 }

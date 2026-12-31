@@ -263,3 +263,8 @@ with findencoding. FontManager supplies the live font directories and
 CMapOperators installs streamed font resources through the same registry.
 The interpreter provides VM write barriers and procedure execution to all
 three components on the JVM and both TeaVM targets.
+
+StreamOperators owns each job's stream registry, filter construction,
+file operators, cursor aliases and cleanup. The VM calls it to check active
+callbacks before restore and to reclaim streams. Decoders and encoders
+continue to share the interpreter's execution and storage budgets.
