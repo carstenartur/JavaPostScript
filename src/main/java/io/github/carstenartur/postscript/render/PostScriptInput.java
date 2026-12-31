@@ -3,6 +3,8 @@ package io.github.carstenartur.postscript.render;
 import io.github.carstenartur.document.DocumentJob;
 import io.github.carstenartur.document.analysis.PrintInput;
 import io.github.carstenartur.document.analysis.PrintJob;
+import io.github.carstenartur.document.analysis.ResourceAudit;
+import io.github.carstenartur.document.analysis.ResourceInspector;
 import io.github.carstenartur.postscript.Interpreter;
 import io.github.carstenartur.postscript.VirtualFileSystem;
 import java.io.IOException;
@@ -24,6 +26,20 @@ public final class PostScriptInput implements PrintInput {
 
     @Override public DocumentJob.Source source(InputStream input,double width,double height) throws IOException {
         return PostScriptSource.analysis(interpreter(),input,width,height,true,page->{});
+    }
+
+    @Override public String inspect(InputStream input,double width,double height) throws IOException {
+        var fonts=new PostScriptSource.TextCapture() {
+            private ResourceAudit current=new ResourceAudit();
+            @Override public void runStart(int drawing) {}
+            @Override public void accept(PostScriptPage page) {}
+            @Override public void font(String name,boolean substitute,int mapped,int missing) {
+                current.font(name,substitute,mapped,missing);
+            }
+            @Override public void erased() { current=new ResourceAudit(); }
+        };
+        var job=PostScriptSource.analysis(interpreter(),input,width,height,true,fonts);
+        return ResourceInspector.inspect(job,()->fonts.current);
     }
 
     @Override public PrintJob analyze(InputStream input,double width,double height,int dpi,boolean plates)

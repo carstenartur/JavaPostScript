@@ -14,13 +14,29 @@ import java.util.Objects;
 public record ExecutionProfile(Interpreter.DebugFrame frame, List<DrawingTrace> drawings,
         Memory memory, int budget, int work, List<Line> lines, List<Resource> resources,
         boolean truncated, String reason, String graphicsJson, long elapsedNanos,
-        List<Hotspot> procedures, List<Hotspot> operators) {
+        List<Hotspot> procedures, List<Hotspot> operators,
+        List<CallPath> paths, List<VmSample> timeline, boolean pathsTruncated) {
     public ExecutionProfile {
         drawings = List.copyOf(drawings);
         lines = List.copyOf(lines);
         resources = List.copyOf(resources);
         procedures = List.copyOf(procedures);
         operators = List.copyOf(operators);
+        paths = List.copyOf(paths);
+        timeline = List.copyOf(timeline);
+    }
+
+    /** Parent and procedure are zero-based indices. The top-level frame uses -1 for both. */
+    public record CallPath(int parent, int procedure, int selfWork, long selfNanos) {}
+    /** Logical VM usage at a sampled instruction boundary, indexed by cumulative work. */
+    public record VmSample(int work, long vm, int offset) {}
+
+    public ExecutionProfile(Interpreter.DebugFrame frame, List<DrawingTrace> drawings,
+            Memory memory, int budget, int work, List<Line> lines, List<Resource> resources,
+            boolean truncated, String reason, String graphicsJson, long elapsedNanos,
+            List<Hotspot> procedures, List<Hotspot> operators) {
+        this(frame, drawings, memory, budget, work, lines, resources, truncated, reason, graphicsJson,
+                elapsedNanos, procedures, operators, List.of(), List.of(), false);
     }
 
     public ExecutionProfile(Interpreter.DebugFrame frame, List<DrawingTrace> drawings,

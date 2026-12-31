@@ -284,6 +284,45 @@ public final class BrowserApi {
                         io.github.carstenartur.document.analysis.JobReports.pageJson(side))).pages();
     }
 
+    @org.teavm.jso.JSFunctor
+    public interface ReviewSink extends org.teavm.jso.JSObject { void accept(String json,String metadata); }
+
+    /** Opt in to local search, imposition and object locations without changing report exports. */
+    @JSExport public static int reviewPages(String source,int budget,int columns,int rows,
+                                            double dpi,ReviewSink callback) throws java.io.IOException {
+        validateDevice(source,budget,columns,rows,dpi,600_000_000);
+        if (callback==null) throw new IllegalArgumentException("Expected a review callback");
+        var scan=new RasterJob(source,budget,columns,rows,dpi);
+        var vm=rasterInterpreter(budget,scan.source.length,(long)columns*rows,scan.device);
+        var study=new ViewerStudy(callback);
+        var input=PostScriptSource.analysis(vm,new java.io.ByteArrayInputStream(scan.source),
+                scan.width,scan.height,false,study.capture);
+        return io.github.carstenartur.document.analysis.JobAnalyzer.scan(input,
+                new DocumentJob.Limits(10000,500_000_000L,8_000_000_000L,4_000_000),
+                columns,rows,study).pages();
+    }
+
+    /** Align page fingerprints for two identical raster viewports. */
+    @JSExport public static String alignPrintPages(String first,String second) {
+        var matches=io.github.carstenartur.document.analysis.PageAlignment.align(
+                fingerprints(first),fingerprints(second));
+        var json=new StringBuilder("[");
+        for (var pair:matches) {
+            if (json.length()>1) json.append(',');
+            json.append('[').append(pair.left()).append(',').append(pair.right())
+                    .append(",\"").append(pair.kind().name()).append("\",").append(pair.ambiguous()).append(']');
+        }
+        return json.append(']').toString();
+    }
+
+    private static java.util.List<String> fingerprints(String values) {
+        if (values==null || values.isEmpty() || values.length()>640_000 || values.length()%64!=0)
+            throw new IllegalArgumentException("Invalid page fingerprint count");
+        var keys=new java.util.ArrayList<String>(values.length()/64);
+        for (int i=0;i<values.length();i+=64) keys.add(values.substring(i,i+64));
+        return keys;
+    }
+
     /** Inspect a selected page without re-executing the input. */
     @JSExport public static String selectedAnalysis() throws java.io.IOException {
         if (cached == null || job == null) throw new IllegalStateException("Select a job page first");

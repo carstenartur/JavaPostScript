@@ -1,3 +1,4 @@
+import {profileCharts} from './profile-charts.js';
 // Opt-in replay results. Keep only the current measurements, never the source or SVG.
 const format = new Intl.NumberFormat('en-US').format;
 const ms = nanos => nanos > 0 && nanos < 1000 ? '<0.001' : format(nanos / 1e6);
@@ -154,7 +155,8 @@ export function profilePanel(container, reveal) {
     + 'Use Self for the work done directly in each body or operator.');
   const hint = node('p','Choose a line to show it in the editor. Resource counts include requests. '
     + 'An arrow shows the resolved name. JSON includes procedure names, resource names and line data.');
-  panel.append(header,summary,memory,note,notice,tables,hint);
+  const charts=profileCharts(reveal);
+  panel.append(header,summary,memory,note,notice,charts.host,tables,hint);
   container.append(panel);
 
   function order(reset) {
@@ -173,6 +175,7 @@ export function profilePanel(container, reveal) {
   function clear() {
     panel.hidden = true;
     snapshot = undefined;
+    charts.update();
     summary.textContent = filter.value = '';
     memory.replaceChildren();
     lines.set([]);
@@ -201,6 +204,7 @@ export function profilePanel(container, reveal) {
       metric('Glyph cache · bytes',report.glyphBytes,report.glyphLimit),
       metric('Path cache · bytes',report.pathBytes,report.pathLimit));
     notice.hidden = !report.truncated;
+    charts.update(snapshot);
     order(false);
     search(false);
     procedures.update(false);

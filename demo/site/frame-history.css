@@ -1,0 +1,14 @@
+#timeline{background:white;border:1px solid #c9cfc5;border-radius:10px;padding:10px 14px;margin:0 0 16px;font-size:14px}
+#timeline summary{color:#006759;font-weight:650;cursor:pointer}
+#timeline .tools{margin:10px 0}
+#frameCount{color:#466164;font-weight:400}
+#timeline label{max-width:100%}
+#timeline select{margin:0;max-width:min(270px,100%)}
+#frameRange{width:100%;margin:0;accent-color:#006957}
+#frameChanges{white-space:pre-wrap;overflow-wrap:anywhere;max-height:14em;overflow:auto;background:#f5f4ed;padding:8px 12px;border-radius:5px}
+#framePixels{display:flex;gap:6px;list-style:none;padding:0;overflow:auto;margin:0}
+#framePixels button{display:flex;gap:6px;align-items:center;font:13px monospace;white-space:nowrap;padding:6px}
+#framePixels canvas{width:14px;height:14px;border:1px solid #849b94}
+#framePixels [aria-current]{background:#e5f5ec;border-color:#006957}
+#framePick[aria-pressed=true]{color:white;background:#006957}
+#image.tracking{cursor:crosshair}

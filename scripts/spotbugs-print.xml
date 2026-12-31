@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: MIT -->
+<FindBugsFilter>
+  <!-- ProductionProfileTest verifies that PrintJob.Side rejects zero and
+       negative page numbers before the odd-side rule can run. -->
+  <Match>
+    <Class name="io.github.carstenartur.document.analysis.Preflight"/>
+    <Method name="accept" params="io.github.carstenartur.document.analysis.PrintJob$Side" returns="void"/>
+    <Bug pattern="IM_BAD_CHECK_FOR_ODD"/>
+  </Match>
+  <!-- Duplex pairing compares declared media dimensions exactly. Invalid
+       dimensions (including NaN and signed zero) are rejected up front.
+       ProductionProfileTest exercises both axes one ULP apart. -->
+  <Match>
+    <Class name="io.github.carstenartur.document.print.SheetPlan$Builder"/>
+    <Method name="place" params="io.github.carstenartur.document.print.SheetPlan$Media,double,double"
+            returns="io.github.carstenartur.document.print.SheetPlan$Position"/>
+    <Bug pattern="FE_FLOATING_POINT_EQUALITY"/>
+  </Match>
+</FindBugsFilter>

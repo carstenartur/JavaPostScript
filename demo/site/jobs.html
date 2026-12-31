@@ -6,6 +6,12 @@
 <title>Print jobs · JavaPostScript</title>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="jobs.css">
+<link rel="stylesheet" href="timing-view.css">
+<link rel="stylesheet" href="form-view.css">
+<link rel="stylesheet" href="text-tools.css">
+<link rel="stylesheet" href="sheet-view.css">
+<link rel="stylesheet" href="press-view.css">
+<link rel="stylesheet" href="compare-job.css">
 <script type="module" src="jobs.js"></script>
 <header><strong>JavaPostScript</strong>
 <nav><a href="./">Playground</a><a href="https://github.com/carstenartur/JavaPostScript/blob/main/demo/README.md#print-jobs">Guide</a></nav></header>
@@ -72,6 +78,32 @@
 <div id="contents"></div>
 <p id="confidence"></p>
 </details>
+<details id="profileCheck" hidden></details>
+<details id="pressView" hidden>
+<summary>Color review &amp; ink</summary>
+<div>
+<label>Max. visible color % <input id="colorLimit" required type="number" step="any" min="0" max="100" value="0.5"></label>
+<select id="tracePages" aria-label="Sides to check for color"></select>
+<output id="savings"></output>
+<p id="colorBounds"></p>
+<select id="proofMode" aria-label="Proof mode">
+<option value="Trace">Highlight color</option><option value="Gray">Grayscale</option>
+<option value="Heat">Ink heatmap</option><option>Cyan</option><option>Magenta</option><option>Yellow</option><option>Black</option>
+</select>
+<label>Ink limit % <input id="inkLimit" required type="number" step="any" min="0" max="400" value="150"></label>
+<button id="proof">Preview selected view</button>
+<output id="peak"></output>
+<p>Heatmap shows high coverage in green, excess in pink. RGB estimate at 72 dpi, up to 200% with neutral replacement. Verify spot inks separately.</p>
+<canvas id="inkTrend" width="360" height="80" aria-label="Average ink per output side, from 0 to 200%. Current page in pink."></canvas>
+<label>g/m² per solid plate <input id="inkRate" type="number" step="any" min="0" max="10000"></label>
+<output id="weight"></output>
+<p>Possible sources, including covered marks. Isolate up to 16 paints at their outer call site. Preview only.</p>
+<div id="origins"></div>
+</div></details>
+<details id="sheetView" hidden></details>
+<details id="timingView" hidden></details>
+<details id="formView" hidden></details>
+<div id="textTools"></div>
 <details id="technical" hidden>
 <summary>DSC structure</summary>
 <p id="technicalInfo"></p>
@@ -94,10 +126,36 @@
 <p id="empty">Choose Preview to view this job.</p>
 </div>
 <details id="comparison">
-<summary>Compare this page</summary>
+<summary>Compare this page or entire jobs</summary>
 <p>Choose a second trusted PS file. Compare runs the same output page on the same paper and highlights changed pixels in pink.</p>
-<label>Second file <input id="second" type="file" accept=".ps,application/postscript"></label>
+<label>Second file <input id="second" type="file" accept=".ps,.json,application/postscript,application/json"></label>
 <div class="bar"><button id="compare">Compare</button><button id="remove">Remove file</button></div>
+<div id="jobReview">
+<h3>Compare entire jobs</h3>
+<p>Choose another PS file or a PS or AFP comparison manifest. Manifests contain page fingerprints only. Review takes place on this device.</p>
+<label>Ignore rectangles · left, top, width, height in pixels
+<input type="text" id="ignoreBoxes" maxlength="800" placeholder="10,20,80,40; 140,20,60,40"></label>
+<label>RGB tolerance per channel <input type="number" id="pairTolerance" min="0" max="255" value="0" required></label>
+<div class="bar"><button id="compareJobs" disabled>Compare all pages</button>
+<button id="saveManifest" disabled>Save first manifest</button>
+<button id="cancelReview" hidden>Cancel comparison</button></div>
+<p id="reviewStatus" role="status"></p>
+<div id="reviewResult" hidden>
+<label>Differences <select id="pairs"></select></label>
+<div class="bar"><button id="pairPrevious">Previous difference</button>
+<button id="pairNext">Next difference</button>
+<button id="saveReview">Save HTML report</button></div>
+<div id="pairDisplay" hidden>
+<label>Display <select id="pairMode"><option value="overlay">Highlight changes</option>
+<option value="split">Split view</option><option value="both">Side by side</option></select></label>
+<label id="dividerLabel" hidden>Split position <input type="range" id="pairDivider" min="0" max="100" value="50"></label>
+<label>Zoom <select id="pairZoom"><option value="fit">Fit</option><option value="1">100%</option><option value="2">200%</option></select></label>
+<p id="pairLabel"></p>
+<div id="pairPanes"><div><canvas id="pairFirst" role="img" aria-label="Comparison preview"></canvas></div>
+<div hidden><canvas id="pairSecond" role="img" aria-label="Second page"></canvas></div></div>
+</div>
+</div>
+</div>
 </details>
 </section>
 <section id="pageDetails" aria-label="Selected page analysis" hidden>

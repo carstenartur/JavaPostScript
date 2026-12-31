@@ -1,0 +1,11 @@
+#textTools{border-top:1px solid #dee4df;overflow-wrap:anywhere}
+#textTools form:not([hidden]){display:grid;gap:8px;margin:6px 14px}
+#textTools input,#textTools select{width:100%;min-width:0}
+#textTools input[type=checkbox]{width:auto;min-height:auto}
+#textTools p{font-size:14px;margin:8px 14px;color:#466164}
+#textTools .textMatches{max-height:32vh;overflow:auto}
+#textTools .textMatches button{display:block;width:100%;text-align:left;overflow-wrap:anywhere;border:0;border-top:1px solid #dee4df;border-radius:0;font-size:14px}
+#textTools mark{background:#ffdf80;color:#412900}
+#desk #paper,#textHighlight{grid-area:1/1}
+#textHighlight{z-index:1;pointer-events:none;max-height:max(42vh,calc(100dvh - 26rem));max-width:100%;width:auto;height:auto;min-width:0}
+@media(max-width:720px){#textHighlight{max-height:55vh}}

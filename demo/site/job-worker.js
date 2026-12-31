@@ -33,12 +33,14 @@ async function startEngine(data) {
 }
 
 function scan(budget) {
-  let batch = [], length = 0, update = 0;
+  let batch = [], extra = 0, length = 0, update = 0;
   // Stream only the new rows. The final message confirms trailer success.
-  const count = vm.analyzePages(source, budget, width, height, 72, row => {
+  const count = vm.reviewPages(source, budget, width, height, 72, (row,metadata) => {
     length += row.length;
     if (length > 8_000_000) throw new Error('Analysis report exceeds the browser limit.');
-    batch.push(JSON.parse(row));
+    extra += metadata.length;
+    if (extra > 24_000_000) throw new Error('Review data exceeds the browser limit.');
+    batch.push({...JSON.parse(row),...JSON.parse(metadata)});
     if (performance.now() >= update) {
       self.postMessage({batch});
       batch = [];
@@ -102,6 +104,12 @@ self.onmessage = async ({data}) => {
       if (data.scan) return scan(data.trusted ? 600_000_000 : 120_000_000);
       if (data.trusted) vm.openTrustedRasterJob(source, 600_000_000, width, height, 72);
       else vm.openRasterJob(source, 120_000_000, width, height, 72);
+      if (data.indexJob) {
+        source = undefined;
+        const {indexJob} = await import('./compare-job-index.js');
+        return self.postMessage(await indexJob(vm,width,height,data.indexJob,
+          indexed => self.postMessage({indexed})));
+      }
       navigate = jobNavigator(vm);
       source = undefined;
     }

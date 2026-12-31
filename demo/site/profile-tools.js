@@ -26,6 +26,8 @@ export function profileTools(reveal) {
       for (const group of [data.report.resources,data.report.procedures,data.report.operators]) {
         for (const row of group) row.line = row.offset < 0 ? 0 : source.line(source.toEditor(row.offset));
       }
+      for (const box of data.report.objects ?? [])
+        box[6] = box[1]<0 ? 0 : source.line(source.toEditor(box[1]));
       const current = {svg:data.svg, step:data.step, report:data.report, engine, viewport,
         complete:!data.next && !data.failure};
       panel.update(current);

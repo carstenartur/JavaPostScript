@@ -5,6 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; img-src blob:; style-src 'self'; base-uri 'none'; form-action 'none'">
 <title>PostScript playground · JavaPostScript</title>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="frame-history.css">
 <script type="module" src="app.js"></script>
 <header><strong>JavaPostScript</strong><nav><a id="openJobs" hidden href="jobs.html">Print jobs</a>
 <a href="https://github.com/carstenartur/JavaPostScript/blob/main/docs/CONFORMANCE.md">Operators</a>
@@ -18,7 +19,7 @@
 <button id="open">Open PS / EPS</button>
 <label>Example <select id="example"><option>Orbit</option><option>Signal</option><option>Steps</option><option>Stack lab</option><option>Profile lab</option><option hidden id="local" disabled>Local file</option></select></label>
 <label>Engine <select id="engine"><option value="js">JavaScript</option><option value="wasm">WebAssembly GC</option></select></label>
-<label class="toggle"><input id="debug" type="checkbox" aria-controls="controls inspector"> Debug</label>
+<label class="toggle"><input id="debug" type="checkbox" aria-controls="controls inspector timeline"> Debug</label>
 <label class="toggle"><input id="trace" type="checkbox" aria-controls="drawingTools"> Inspect drawings</label>
 <label class="toggle"><input id="profile" type="checkbox" aria-controls="profileArea"> Profile</label>
 <button id="share" type="button" hidden>Copy debug link</button>
@@ -37,6 +38,24 @@
 <button id="until" title="Place the caret on a token to stop before its next execution">Run to cursor</button>
 <span id="position"></span>
 </div>
+<details id="timeline" hidden>
+<summary>Frame history <span id="frameCount"></span></summary>
+<div class="tools">
+<label>Compare <select id="frameFrom"></select></label>
+<label>with <select id="frameTo"></select></label>
+<button id="frameReplay">Replay selected step</button>
+<button id="frameSource">Show next instruction</button>
+<button id="frameClear">Clear history</button>
+</div>
+<input type="range" min="0" max="0" value="0" id="frameRange" aria-label="Recorded frame">
+<pre id="frameChanges"></pre>
+<div class="tools">
+<button id="framePick" aria-pressed="false">Track pixel</button>
+<button id="frameTrace" hidden>Inspect current paint</button>
+<span id="frameHint" role="status"></span>
+</div>
+<ol id="framePixels" aria-label="Pixel history"></ol>
+</details>
 <div id="conditionTools" class="tools" hidden>
 <label>Pause on <select id="trigger">
 <option value="NONE">No condition</option>

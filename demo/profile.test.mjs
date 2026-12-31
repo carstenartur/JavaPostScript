@@ -55,6 +55,16 @@ export async function testProfile(browser,url,engine) {
     assert.ok(report.elapsedNanos >= 0);
     assert.equal(report.procedures.find(p => p.name === 'repeat').calls,4);
     assert.equal(report.operators.find(op => op.name === 'rectstroke').calls,4);
+    assert.equal(report.paths.reduce((sum,path)=>sum+path[2],0),report.work);
+    assert.ok(report.timeline.some(point=>point[1]===8032));
+    await get('profileCharts').evaluate(panel=>panel.open=true);
+    await get('profileChart').waitFor();
+    await get('profileChartMode').selectOption('vm');
+    assert.match(await get('profileChartInfo').textContent(),/8,032 VM/);
+    await get('profileChartMode').selectOption('object');
+    assert.match(await get('profileChartInfo').textContent(),/4 of 4 drawings/);
+    assert.ok(await get('profileChartJump').isEnabled());
+    await get('profileCharts').evaluate(panel=>panel.open=false);
     await get('profileSort').selectOption('elapsedNanos');
     await get('profileOperatorsSort').selectOption('calls');
     assert.match(await get('profileOperators').innerText(),/rectstroke/);

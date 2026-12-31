@@ -27,7 +27,7 @@ final class ProfileCollector {
     private static final class Counter {
         final String name;
         final int offset;
-        int calls, work;
+        int calls, work, index;
         long nanos, childWork, childNanos;
         Counter(String name, int offset) {
             this.name = name;
@@ -45,12 +45,14 @@ final class ProfileCollector {
     private static final class Call {
         final Call parent;
         final Counter procedure;
+        final ProfileHistory.Path path;
         final int startWork;
         final long startNanos;
         Cost line;
         Counter operator;
         String name;
-        Call(Call parent, Counter procedure, int work, long nanos) {
+        Call(Call parent, Counter procedure, int work, long nanos, ProfileHistory.Path path) {
+            this.path = path;
             this.parent = parent;
             this.procedure = procedure;
             this.startWork = work;
@@ -65,7 +67,8 @@ final class ProfileCollector {
     private final LinkedHashMap<Integer,Cost> lines = new LinkedHashMap<>();
     private final LinkedHashMap<Body,Counter> procedures = new LinkedHashMap<>();
     private final LinkedHashMap<Opcode,Counter> operators = new LinkedHashMap<>();
-    private Call call = new Call(null, null, 0, 0);
+    private final ProfileHistory history = new ProfileHistory();
+    private Call call = new Call(null, null, 0, 0, history.root);
     private long elapsedNanos, sampledAt;
     private final long threshold;
     private final DrawingHitTester.Probe probe;
@@ -139,10 +142,18 @@ final class ProfileCollector {
                 truncated = true;
                 key = new Body(-1, "(other procedures)");
             }
-            procedure = procedures.computeIfAbsent(key, k -> new Counter(k.name(), k.offset()));
+            procedure = procedures.computeIfAbsent(key, k -> {
+                var added = new Counter(k.name(), k.offset());
+                added.index = procedures.size();
+                return added;
+            });
         }
         procedure.calls++;
-        call = new Call(call, procedure, work, elapsedNanos);
+        // Once a call is folded into its parent, fold the entire subtree.
+        // Reusing a known child here could credit it to an unrelated sibling.
+        boolean folded = call.parent != null && call.path == call.parent.path;
+        var path = folded ? call.path : history.enter(call.path, procedure.index);
+        call = new Call(call, procedure, work, elapsedNanos, path);
     }
 
     void leave(int remaining) {
@@ -168,6 +179,7 @@ final class ProfileCollector {
             int units = used - work;
             long nanos = Math.max(0L, now - sampledAt);
             elapsedNanos += nanos;
+            call.path.charge(units, nanos);
             call.line.work += units;
             call.line.nanos += nanos;
             if (call.procedure != null) {
@@ -186,6 +198,7 @@ final class ProfileCollector {
     boolean boundary(int remaining, long vm, int stack, GraphicsState graphics,
                      Opcode next, Object watched, boolean enabled) {
         sample(remaining);
+        history.sample(work, vm, previousOffset);
         int drawings = graphics.drawingCount();
         int pages = graphics.emittedPages();
         if (active != null) {
@@ -256,7 +269,7 @@ final class ProfileCollector {
                 cost.work, cost.growth, cost.released, cost.nanos)));
         return new ExecutionProfile(frame, traces, memory, budget, work, summary, resources.entries(),
                 truncated || resources.truncated(), reason, graphicsJson, elapsedNanos,
-                totals(procedures), totals(operators));
+                totals(procedures), totals(operators), history.paths(), history.timeline(), history.truncated);
     }
 
     private static List<Hotspot> totals(LinkedHashMap<?,Counter> counters) {

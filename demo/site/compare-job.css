@@ -1,0 +1,11 @@
+#jobReview{border-top:1px solid #d5e0dc;margin-top:12px;padding:14px;min-width:0}
+#jobReview h3{margin:0 0 8px;font-size:17px}
+#comparison #jobReview :is(p,label,.bar){margin:10px 0}
+#comparison #jobReview .bar{display:flex;flex-wrap:wrap}
+#jobReview select,#jobReview input{max-width:100%;width:100%;display:block;margin-left:0}
+#jobReview output,#reviewStatus,#pairLabel{overflow-wrap:anywhere}
+#pairPanes{display:flex;gap:8px;align-items:flex-start}
+#pairPanes>div{flex:1;min-width:0;max-height:70vh;overflow:auto;background:white;border:1px solid #d5e0dc}
+#pairPanes canvas{display:block;width:100%;height:auto}
+#pairPanes[data-zoom="1"] canvas{width:auto;max-width:none}
+#pairPanes[data-zoom="2"] canvas{width:var(--double);max-width:none}
