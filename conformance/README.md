@@ -31,13 +31,17 @@ execution continue to apply in every mode.
 
 ## Reviewed bindings
 
-[Operand stack, logic and ordering](operand-logic.md) covers 23
-bindings and 69 rows. [Arithmetic and graphics parameters](numbers-graphics.md)
-covers 31 bindings and 90 rows. [Arrays and strings](arrays-strings.md)
-covers 14 bindings and 39 rows. Together they account for 198
-of the 1,104 matrix rows. Verification describes the specified operators
-within the documented host limits. A feature group can remain open even
-after individual operators have been reviewed.
+| Review | Bindings | Profile requirements |
+| --- | ---: | ---: |
+| [Operand stack, logic and ordering](operand-logic.md) | 23 | 69 |
+| [Arithmetic and graphics parameters](numbers-graphics.md) | 31 | 90 |
+| [Arrays and strings](arrays-strings.md) | 14 | 39 |
+| [Dictionaries, access and enumeration](dictionaries-access.md) | 28 | 80 |
+| Total | 96 | 278 |
+
+The reviews cover 278 of 1,104 matrix rows within the documented host
+limits. A feature group can remain open even after review of individual
+operators. Row counts do not measure the fraction of the language implemented.
 
 The last column of the matrix and [reviews.tsv](reviews.tsv) links each
 verified binding to a comma-separated list of shared test IDs. The audit
@@ -61,9 +65,9 @@ Use a hex string for arbitrary bytes. No external fonts or files are needed.
 
 | LanguageLevel | Positive | Expected error | Graphics | Total runs per engine |
 | --- | ---: | ---: | ---: | ---: |
-| 1 | 195 | 237 | 8 | 440 |
-| 2 | 284 | 286 | 15 | 585 |
-| 3 | 302 | 293 | 19 | 614 |
+| 1 | 276 | 312 | 8 | 596 |
+| 2 | 396 | 379 | 15 | 790 |
+| 3 | 414 | 386 | 19 | 819 |
 
 A predicate must leave exactly one
 Boolean true. A negative case uses stopped and checks the expected error name.
@@ -107,7 +111,7 @@ local Ghostscript process with no display. It prints a TSV report and keeps
 differences visible. Use a trusted checkout. The command needs an installed
 `gs` and is independent of the product and its dependencies.
 
-Ghostscript 10.05.1 matched 568 of 595 Level 3 predicates. The 27
+Ghostscript 10.05.1 matched 770 of 800 Level 3 predicates. The 30
 differences fall into these groups.
 
 | Cases | What differs |
@@ -115,6 +119,7 @@ differences fall into these groups.
 | 1 | Sign extension on a negative right shift (see the [bitshift review](operand-logic.md)) |
 | 1 | Smoothness after initgraphics (see the [graphics review](numbers-graphics.md)) |
 | 1 | Empty read-only procedure passed to astore (see the [array review](arrays-strings.md)) |
+| 3 | Inaccessible string keys for load and get, and null as a get key (see the [dictionary review](dictionaries-access.md)) |
 | 6 | Trapping procedure set availability |
 | 5 | Rearranged font support and error behavior |
 | 2 | LZW unit sizes and packing (PLRM Table 3.17) |

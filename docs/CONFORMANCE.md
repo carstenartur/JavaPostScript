@@ -17,7 +17,7 @@ package as an external comparator only.
 
 The [implementation inventory](conformance.tsv) matches all 376 names in
 the interpreter registry, including constants and delimiters. It records
-244 as `partial`, 64 as `implemented-unverified` and 68 as `verified`.
+233 as `partial`, 47 as `implemented-unverified` and 96 as `verified`.
 Each verified registry entry has a [review](../conformance/reviews.tsv)
 for every applicable profile. These are project assessments within the
 documented implementation limits. The inventory also supports `missing`.
@@ -41,8 +41,8 @@ operand forms and changes in behavior require separate tests.
 
 | Base level in §8.1 | Names | Partial | Unverified | Verified | Dictionary entries |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| 1 | 228 | 106 | 56 | 63 | 3 |
-| 2 | 108 | 94 | 8 | 4 | 2 |
+| 1 | 228 | 95 | 43 | 87 | 3 |
+| 2 | 108 | 94 | 4 | 8 | 2 |
 | 3 | 7 | 6 | 0 | 1 | 0 |
 
 `ConformanceInventoryTest` checks lookup of all 343 names in compiled and
@@ -62,13 +62,21 @@ different procedures, in particular StartData.
 | FontSetInit | 1 of 1 | Binary CFF1 font sets with named Type 2 glyphs |
 | Trapping | 3 of 3 | Output devices do not generate trap marks |
 
-### Behavior covered by the new tests
+### Tested language behavior
 
+- **Dictionaries** (§§3.3.9, 3.4 and 8.2). Explicit profiles use the
+  first pair when a dictionary literal repeats a key. Compatibility
+  mode keeps the last pair. Composite keys use shared storage identity.
+  Level 1 fixes the capacity of dictionaries created with `dict`.
+  Levels 2 and 3 permit growth within the logical VM budget.
+  See the [dictionary review](../conformance/dictionaries-access.md).
 - **Access attributes** (§§3.3.2 and 8.2). For arrays, procedures,
   strings and files, readonly, executeonly and noaccess restrict the returned
   reference. Other references keep their rights and share the same data.
-  Dictionaries share their access state. Executable conversion preserves
-  restrictions. An executable file can run with read access disabled.
+  Dictionaries share their access state. A read-only dictionary
+  rejects `noaccess`. Output-only files reject `executeonly`.
+  Executable conversion preserves restrictions.
+  An executable file can run with read access disabled.
 - **Numbers and control flow** (PLRM §§3.2, 8.2). Radix literals in bases
   2 through 36 use all 32 bits. A decimal integer outside the signed range
   can become a real. Out-of-range radix patterns signal limitcheck.
@@ -178,7 +186,9 @@ shared differential predicates.
   disabling them via `$error /recordstacks` and report offending parameters
   for supported parameter dictionaries via `errorinfo`. Overflow at a
   recoverable job-selected operand limit preserves the previous stack as
-  an array. Hard interpreter limits remain in force. The execution stack
+  an array. Dictionary stack overflow saves the prior dictionary stack
+  and returns to the permanent dictionaries before invoking the handler.
+  Hard interpreter limits remain in force. The execution stack
   models active procedures. Complete continuations and printer-specific
   errors remain open. Explicit `handleerror` can report text or binary to
   host-authorized virtual stdout. The host controls job termination.
