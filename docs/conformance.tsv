@@ -21,7 +21,7 @@ bind	partial
 bitshift	verified
 bytesavailable	partial
 ceiling	verified
-charpath	partial
+charpath	verified
 clear	verified
 cleardictstack	verified
 cleartomark	verified
@@ -101,7 +101,7 @@ ge	verified
 get	verified
 getinterval	verified
 globaldict	verified
-glyphshow	partial
+glyphshow	verified
 grestore	verified
 grestoreall	partial
 gsave	verified
@@ -295,7 +295,7 @@ quit	partial
 realtime	partial
 renamefile	partial
 revision	partial
-rootfont	partial
+rootfont	verified
 search	verified
 serialnumber	partial
 setbbox	partial

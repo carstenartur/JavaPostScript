@@ -48,9 +48,10 @@ execution continue to apply in every mode.
 | [Kerning and character mapping callbacks](text-callbacks.md) | 2 | 5 |
 | [Font derivation and selection](font-derivation.md) | 3 | 8 |
 | [Font registration and lookup](font-registration.md) | 2 | 6 |
-| Total | 183 | 529 |
+| [Named glyphs, outlines and root fonts](glyph-paths.md) | 3 | 7 |
+| Total | 186 | 536 |
 
-The reviews cover 529 of 1,104 matrix rows within the documented host
+The reviews cover 536 of 1,104 matrix rows within the documented host
 limits. A feature group can remain open even after review of individual
 operators. Row counts do not measure the fraction of the language implemented.
 
@@ -76,9 +77,9 @@ Use a hex string for arbitrary bytes. No external fonts or files are needed.
 
 | LanguageLevel | Positive | Expected error | Graphics | Total runs per engine |
 | --- | ---: | ---: | ---: | ---: |
-| 1 | 757 | 698 | 36 | 1,491 |
-| 2 | 1,061 | 888 | 57 | 2,006 |
-| 3 | 1,079 | 895 | 63 | 2,037 |
+| 1 | 765 | 703 | 37 | 1,505 |
+| 2 | 1,083 | 898 | 60 | 2,041 |
+| 3 | 1,101 | 905 | 66 | 2,072 |
 
 A predicate must leave exactly one
 Boolean true. A negative case uses stopped and checks the expected error name.
@@ -122,7 +123,7 @@ local Ghostscript process with no display. It prints a TSV report and keeps
 differences visible. Use a trusted checkout. The command needs an installed
 `gs` and is independent of the product and its dependencies.
 
-Ghostscript 10.05.1 matched 1,936 of 1,974 Level 3 predicates. The 38
+Ghostscript 10.05.1 matched 1,968 of 2,006 Level 3 predicates. The 38
 differences fall into these groups.
 
 | Cases | What differs |
