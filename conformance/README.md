@@ -52,9 +52,10 @@ execution continue to apply in every mode.
 | [Type 3 cache devices](glyph-cache.md) | 2 | 5 |
 | [Font cache parameters](font-parameters.md) | 3 | 7 |
 | [Glyph cache usage](cache-status.md) | 1 | 3 |
-| Total | 192 | 551 |
+| [CMaps, CID fonts and glyph registration](cmap-cid.md) | 27 | 27 |
+| Total | 219 | 578 |
 
-The reviews cover 551 of 1,104 matrix rows within the documented host
+The reviews cover 578 of 1,104 matrix rows within the documented host
 limits. A feature group can remain open even after review of individual
 operators. Row counts do not measure the fraction of the language implemented.
 
@@ -82,7 +83,7 @@ Use a hex string for arbitrary bytes. No external fonts or files are needed.
 | --- | ---: | ---: | ---: | ---: |
 | 1 | 779 | 713 | 38 | 1,530 |
 | 2 | 1,120 | 921 | 63 | 2,104 |
-| 3 | 1,138 | 928 | 69 | 2,135 |
+| 3 | 1,164 | 958 | 69 | 2,191 |
 
 A predicate must leave exactly one
 Boolean true. A negative case uses stopped and checks the expected error name.
@@ -126,11 +127,12 @@ local Ghostscript process with no display. It prints a TSV report and keeps
 differences visible. Use a trusted checkout. The command needs an installed
 `gs` and is independent of the product and its dependencies.
 
-Ghostscript 10.05.1 matched 2,028 of 2,066 Level 3 predicates. The 38
+Ghostscript 10.05.1 matched 2,053 of 2,122 Level 3 predicates. The 69
 differences fall into these groups.
 
 | Cases | What differs |
 | ---: | --- |
+| 31 | CMap and CID programs including malformed construction, rearrangements and external font registration (see [case groups](cmap-cid.md)) |
 | 2 | Missing FontBBox and read-only input for definefont (see [font registration](font-registration.md)) |
 | 1 | Calling a redefined findfont for an already registered selectfont key (see [font derivation](font-derivation.md)) |
 | 1 | Error name for an inaccessible procedure passed to cshow (see the [callback review](text-callbacks.md)) |
