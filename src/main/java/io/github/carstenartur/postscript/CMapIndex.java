@@ -6,8 +6,19 @@ import java.util.List;
 
 /** Immutable lookup tables built once when composing a CID font. */
 final class CMapIndex {
-    record Range(int length,long first,long last,int cid,int font,boolean notdef) {}
-    record Code(int cid,int font,int end) {}
+    // A name selects a single glyph directly. A code is the first byte in a
+    // consecutive run of selectors interpreted through a base font's Encoding.
+    record Base(int code,Interpreter.Name name) {
+        Base offset(long delta){return delta==0?this:new Base(Math.toIntExact(code+delta),null);}
+    }
+    record Range(int length,long first,long last,int cid,int font,boolean notdef,Base base) {
+        Range(int length,long first,long last,int cid,int font,boolean notdef){
+            this(length,first,last,cid,font,notdef,null);
+        }
+    }
+    record Code(int cid,int font,int end,Base base) {
+        Code(int cid,int font,int end){this(cid,font,end,null);}
+    }
 
     private static final class Table {
         private final List<Range> ranges;
@@ -36,7 +47,8 @@ final class CMapIndex {
         }
         private static Range part(Range r,long first,long last){
             int cid=r.notdef()||r.cid()<0?r.cid():Math.toIntExact(r.cid()+first-r.first());
-            return new Range(r.length(),first,last,cid,r.font(),r.notdef());
+            return new Range(r.length(),first,last,cid,r.font(),r.notdef(),
+                    r.base()==null?null:r.base().offset(first-r.first()));
         }
         Range find(long code,Runnable tick) {
             int low=0,high=ranges.size()-1;
@@ -82,6 +94,7 @@ final class CMapIndex {
             if(w==null||w.space.find(value,tick)==null)continue;
             int end=start+i+1;
             var r=w.normal.find(value,tick);
+            if(r!=null&&r.base()!=null)return new Code(-1,r.font(),end,r.base().offset(value-r.first()));
             if(r!=null)return new Code(r.cid()+(int)(value-r.first()),r.font(),end);
             return fallback(w,value,end,tick);
         }

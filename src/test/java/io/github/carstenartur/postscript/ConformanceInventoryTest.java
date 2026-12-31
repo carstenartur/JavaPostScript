@@ -16,6 +16,23 @@ class ConformanceInventoryTest {
   for(String name:names) assertTrue(rows.containsKey(name)&&!rows.get(name).equals("missing"),"Untracked "+name);
   for(var entry:rows.entrySet()) if(!entry.getValue().equals("missing")) assertTrue(names.contains(entry.getKey()),"Unregistered "+entry.getKey());
  }
+ @Test void procedureSetBindingsResolveInBothModes() throws Exception {
+  var job=new StringBuilder();
+  var expected=new ArrayList<String>();
+  for(String row:Files.readAllLines(Path.of("docs/language-levels.tsv")).stream().skip(1).toList()){
+   String[] fields=row.split("\\t");
+   if(!fields[2].startsWith("ProcSet.")||fields[3].equals("gap"))continue;
+   String owner=fields[2].substring("ProcSet.".length());
+   expected.add(owner+"."+fields[0]);
+   job.append("/").append(owner).append(" /ProcSet findresource /").append(fields[0]).append(" get xcheck ");
+  }
+  assertFalse(expected.isEmpty());
+  var interpreter=new Interpreter(100000,new PortableTrueType());
+  for(var result:List.of(interpreter.executeObjects(job.toString()),interpreter.executeStreaming(job.toString()))){
+   assertEquals(expected.size(),result.size());
+   for(int i=0;i<result.size();i++)assertEquals(Boolean.TRUE,result.get(i),expected.get(i));
+  }
+ }
  @Test void transcribedNamesResolveInRunningInterpreter() throws Exception {
   var names=new LinkedHashSet<String>();
   for(String line:Files.readAllLines(Path.of("docs/plrm-8.1.txt"))){

@@ -337,6 +337,10 @@ begincmap	partial
 endcmap	partial
 begincodespacerange	partial
 endcodespacerange	partial
+beginbfchar	partial
+endbfchar	partial
+beginbfrange	partial
+endbfrange	partial
 begincidchar	partial
 endcidchar	partial
 begincidrange	partial

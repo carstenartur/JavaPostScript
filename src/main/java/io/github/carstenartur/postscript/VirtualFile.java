@@ -3,7 +3,7 @@ package io.github.carstenartur.postscript;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 
-final class VirtualFile {
+final class VirtualFile implements OutputFile {
     private final VirtualFileSystem.Store policy;
     private final String name,source;
     private final int outputLimit;
@@ -30,12 +30,12 @@ final class VirtualFile {
         }else throw new IllegalArgumentException("invalidfileaccess");
     }
     private static final class Output extends ByteArrayOutputStream {void overwrite(int index,int value){buf[index]=(byte)value;}}
-    boolean isOpen(){return open;}
+    @Override public boolean isOpen(){return open;}
     Lexer.Cursor cursor(){if(!open||cursor==null)throw new IllegalArgumentException("invalidaccess");return cursor;}
     int read(){return cursor().readByte();}
     int peek(){return cursor().peekByte();}
     int available(){return open&&cursor!=null?source.length()-cursor.position():0;}
-    void write(int value){
+    @Override public void write(int value){
         if(!open||output==null)throw new IllegalArgumentException("invalidaccess");
         if(append)outputPosition=output.size();
         if(outputPosition==output.size()){if(output.size()>=outputLimit)throw new IllegalArgumentException("limitcheck: virtual file output");output.write(value);}
@@ -46,8 +46,8 @@ final class VirtualFile {
     void seek(int position){if(!open)throw new IllegalArgumentException("invalidaccess");if(output==null)cursor().seek(position);else{if(position<0||position>output.size())throw new IllegalArgumentException("rangecheck");outputPosition=position;}}
     void reset(){if(output!=null)throw new IllegalArgumentException("invalidaccess");seek(0); }
     boolean isOutput(){return output!=null;}
-    void flush(){if(!open||output==null)throw new IllegalArgumentException("invalidaccess");policy.commit(name,output.toByteArray());}
-    void close(){
+    @Override public void flush(){if(!open||output==null)throw new IllegalArgumentException("invalidaccess");policy.commit(name,output.toByteArray());}
+    @Override public void close(){
         if(!open)return;
         if(output!=null)flush();
         open=false;

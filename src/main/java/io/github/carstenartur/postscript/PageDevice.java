@@ -3,8 +3,8 @@ package io.github.carstenartur.postscript;
 import static io.github.carstenartur.postscript.GraphicsModel.*;
 
 /** Immutable device configuration shared by graphics checkpoints. */
-record PageDevice(PageSize media, int copies, int orientation, Boolean duplex, boolean tumble, Point offset) {
-    static final PageDevice DEFAULT=new PageDevice(null,0,0,null,false,new Point(0,0));
+record PageDevice(PageSize media, int copies, int orientation, Boolean duplex, boolean tumble, Point offset, Interpreter.Name name) {
+    static final PageDevice DEFAULT=new PageDevice(null,0,0,null,false,new Point(0,0),null);
 
     PageSize pageSize(){return media==null?new PageSize(612,792):media;}
     PageSize physicalPageSize(){

@@ -28,6 +28,8 @@ for workers and fonts.
 
 **Experimental release [0.1.0-alpha.6](https://github.com/carstenartur/JavaPostScript/releases/tag/v0.1.0-alpha.6).**
 The interpreter supports a [subset of PostScript Levels 1–3](docs/CONFORMANCE.md).
+The [language-level inventory](docs/CONFORMANCE.md#language-level-inventory)
+distinguishes names, tested behavior and gaps in the current source tree.
 Test representative documents for text layout, color and geometry.
 PostScript is executable input. [Isolate untrusted jobs](SECURITY.md).
 
