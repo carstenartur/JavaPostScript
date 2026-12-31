@@ -8,8 +8,9 @@ import java.util.HashMap;
 
 import static io.github.carstenartur.postscript.Interpreter.error;
 
-/** Ordinary spot screens on a square pixel lattice (PLRM §7.4). */
-record SpotScreen(int dx,int dy) {
+/** Screen frequencies in cycles per pixel along the two device axes.
+ * Both components have the same denominator (PLRM §§7.4.4 and C.3). */
+record SpotScreen(int dx,int dy,int denominator,int period) {
     private static final int MAX_PERIOD=256;
     static final class CellLimit extends IllegalArgumentException {
         private static final long serialVersionUID=1L;
@@ -21,32 +22,54 @@ record SpotScreen(int dx,int dy) {
         Sample(double value){spot=value;}
     }
 
-    static SpotScreen quantize(Screen screen,double dpi){
+    static SpotScreen quantize(Screen screen,double dpi,boolean accurate){
         double side=Math.max(1,dpi/screen.frequency());
         if(side>64)throw new CellLimit();
         double angle=Math.toRadians(screen.angle()%360);
-        var cell=new SpotScreen((int)Math.round(side*Math.cos(angle)),(int)Math.round(side*Math.sin(angle)));
-        if(cell.period()>MAX_PERIOD)throw new CellLimit();
-        return cell;
+        double x=Math.cos(angle),y=Math.sin(angle);
+        int a=(int)Math.round(side*x),b=(int)Math.round(side*y);
+        int area=a*a+b*b;
+        // An ordinary cell has integer sides in device space. Its least
+        // horizontal repeat projects onto integer multiples of both sides.
+        var ordinary=new SpotScreen(a,b,area,area/gcd(Math.abs(a),Math.abs(b)));
+        if(!accurate){
+            if(ordinary.period>MAX_PERIOD)throw new CellLimit();
+            return ordinary;
+        }
+        // Fit a repeated field of cells. Minimize the displacement in
+        // frequency space over feasible periods, including the ordinary
+        // cell when that is already the best fit.
+        double u=x/side,v=y/side;
+        SpotScreen best=null;
+        double error=Double.POSITIVE_INFINITY;
+        for(int p=1;p<=MAX_PERIOD;p++){
+            int i=(int)Math.round(p*u),j=(int)Math.round(p*v);
+            if(i==0&&j==0)continue;
+            double du=u-(double)i/p,dv=v-(double)j/p;
+            double distance=du*du+dv*dv;
+            if(distance<error){
+                error=distance;
+                best=new SpotScreen(i,j,p,p);
+                if(error<1e-24)break;
+            }
+        }
+        if(best==null)throw new CellLimit();
+        return best;
     }
-    private int area(){return dx*dx+dy*dy;}
-    double frequency(double dpi){return dpi/Math.sqrt(area());}
+    double frequency(double dpi){return dpi*Math.hypot(dx,dy)/denominator;}
     double angle(){return Math.toDegrees(Math.atan2(dy,dx));}
 
-    // A horizontal or vertical period is the smallest translation that
-    // projects to integer multiples of both orthogonal cell vectors.
-    private int period(){
-        int a=Math.abs(dx),b=Math.abs(dy);
+    private static int gcd(int a,int b){
         while(b>0){
             int next=a%b;
             a=b;
             b=next;
         }
-        return area()/a;
+        return a;
     }
 
     Threshold build(State state,Screen screen){
-        int n=area(),side=period(),depth=state.executionFrames.size();
+        int n=denominator,side=period,depth=state.executionFrames.size();
         var phases=new HashMap<Integer,Sample>();
         var order=new ArrayList<Sample>(n);
         var tile=new Sample[side*side];
@@ -74,9 +97,9 @@ record SpotScreen(int dx,int dy) {
         }
         // A low spot value whitens first, hence needs more ink to print.
         order.sort((a,b)->Double.compare(b.spot,a.spot));
-        for(int i=0;i<n;i++)order.get(i).threshold=(char)Math.max(1,Math.round(255*(i+.5)/n));
+        for(int i=0;i<order.size();i++)order.get(i).threshold=(char)(256-Math.max(1,Math.round(255*(i+.5)/order.size())));
         var values=new StringBuilder(tile.length);
         for(var sample:tile)values.append(sample.threshold);
-        return new Threshold(side,side,values.toString());
+        return Threshold.gray(side,side,values.toString());
     }
 }

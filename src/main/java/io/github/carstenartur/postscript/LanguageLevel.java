@@ -85,6 +85,7 @@ public enum LanguageLevel {
                 default -> { /* Same supported instances as the current implementation. */ }
             }
         }
+        if(this==LEVEL_3&&category.equals("HalftoneType"))return List.of(1,2,3,4,5,6,10,16);
         return ResourceCapabilities.types(category);
     }
 }

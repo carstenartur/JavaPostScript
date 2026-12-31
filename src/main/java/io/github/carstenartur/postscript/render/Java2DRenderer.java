@@ -194,6 +194,7 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
             var edge=coverage==StrokeCoverage.PREVIEW?new BasicStroke((float)(0.25/pixelsPerPoint),0,1):null;
             var originalClip=g.getClip();
             Clip previousClip=null,scanClip=null;
+            ClipWindow rectangles=null;
             var strokes=new StrokePainter();
             io.github.carstenartur.postscript.GraphicsModel.Color previousColor=null;
             long shadingPixels=0;
@@ -239,7 +240,16 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
                 }
                 if(d.clip()!=previousClip){
                     g.setClip(originalClip);
-                    for(var c=d.clip();c!=null;c=c.parent()) g.clip(path(c.path(),c.evenOdd()));
+                    var current=d.clip();
+                    if(current!=null&&current.pixelCoverage()){
+                        if(rectangles==null)rectangles=new ClipWindow();
+                        if(rectangles.installRectangles(g,current,(int)w,(int)h))current=null;
+                    }
+                    for(var c=current;c!=null;c=c.parent()){
+                        var outline=path(c.path(),c.evenOdd());
+                        if(c.pixelCoverage())RasterClip.apply(g,outline,(int)w,(int)h);
+                        else g.clip(outline);
+                    }
                     if(contour!=null){contour.dispose();contour=null;}
                     previousClip=d.clip();
                 }

@@ -56,31 +56,57 @@ final class FontSetLoader {
         set.readOnly=true;
         state.resourceManager.install("FontSet",key,set);
         for(var entry:members.entrySet()){
-            state.fontManager.registerFont(entry.getKey(),entry.getValue(),state.globalAllocation);
+            var font=entry.getValue();
+            if(font.containsKey("CIDFontType"))state.resourceManager.install("CIDFont",entry.getKey(),font);
+            else state.fontManager.registerFont(entry.getKey(),font,state.globalAllocation);
         }
         state.clearNativeFonts();
         state.leave();
     }
 
+    private PsString literal(String value){
+        var result=state.allocated(new PsString(value.length()));
+        for(int i=0;i<value.length();i++)result.set(i,value.charAt(i));
+        state.makeReadonly(result);
+        return result;
+    }
+
     private Dictionary prepareFace(CffOutline program){
         var face=program.face();
-        var chars=state.allocated(new Dictionary(face.glyphs().size()));
-        chars.cffProgram=program;
-        for(int gid=0;gid<face.glyphs().size();gid++){
+        var font=state.allocated(new Dictionary());
+        var cid=program.cidFace();
+        int glyphCount=cid==null?face.glyphs().size():cid.glyphs().size();
+        for(int gid=0;gid<glyphCount;gid++){
             state.tick();
             program.type2Glyph(gid,false,state::tick);
-            chars.put(face.glyphs().get(gid),(double)gid);
         }
-        chars.readOnly=true;
-        var font=state.allocated(new Dictionary());
-        font.put("FontType",2d);
+        if(cid!=null){
+            var system=state.allocated(new Dictionary());
+            system.put("Registry",literal(cid.registry()));
+            system.put("Ordering",literal(cid.ordering()));
+            system.put("Supplement",(double)cid.supplement());
+            system.readOnly=true;
+            font.cffProgram=program;
+            font.put("FontType",9d);
+            font.put("CIDFontType",0d);
+            font.put("CIDFontName",new Name(face.name()));
+            font.put("CIDSystemInfo",system);
+            font.put("CIDCount",(double)cid.count());
+        }else{
+            var chars=state.allocated(new Dictionary(face.glyphs().size()));
+            chars.cffProgram=program;
+            for(int gid=0;gid<glyphCount;gid++)chars.put(face.glyphs().get(gid),(double)gid);
+            chars.readOnly=true;
+            font.put("FontType",2d);
+            font.put("FontName",new Name(face.name()));
+            font.put("CharStrings",chars);
+            font.put("Encoding",state.allocated(face.encoding()));
+            state.makeReadonly(font.get("Encoding"));
+        }
         font.put("PaintType",0d);
-        font.put("FontName",new Name(face.name()));
-        font.put("CharStrings",chars);
         font.put("FontMatrix",state.allocated(new PsArray(face.matrix().toArray())));
         font.put("FontBBox",state.allocated(new PsArray(face.bbox().toArray())));
-        font.put("Encoding",state.allocated(face.encoding()));
-        for(String field:List.of("FontMatrix","FontBBox","Encoding"))state.makeReadonly(font.get(field));
+        for(String field:List.of("FontMatrix","FontBBox"))state.makeReadonly(font.get(field));
         state.fontManager.finishBuiltInFont(font);
         return font;
     }

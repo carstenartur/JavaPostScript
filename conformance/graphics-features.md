@@ -23,9 +23,10 @@ physical raster coordinates and ink plates in `GraphicsFeatureTest`.
   handles by the same offsets preserves the endpoint derivatives, also
   where a closed curve repeats its start. Oblique segments with no such
   neighbors keep their direction. A 600 dpi hit test distinguishes a
-  one-pixel diagonal from the unadjusted third-pixel width. Nonuniform
-  pens and resolution-independent output retain continuous geometry.
-  Exact raster coverage for such pens is still open under §7.5.
+  one-pixel diagonal from the unadjusted third-pixel width. For single
+  straight segments, the width of a nonuniform pen is projected onto
+  the device normal. See [raster clip coverage](raster-clip.md) for
+  limitations on compound paths. Vector output retains continuous geometry.
 - Ordinary and encoded user paths share the same hit tests. Reusing an
   encoded path before, during and after a reflected transform checks that
   caching cannot bind it to an earlier matrix. Truncated encodings and

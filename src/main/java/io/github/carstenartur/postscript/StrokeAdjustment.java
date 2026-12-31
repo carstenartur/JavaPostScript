@@ -5,7 +5,7 @@ import java.util.List;
 
 import static io.github.carstenartur.postscript.GraphicsModel.*;
 
-/** PLRM §7.5.2. Fit circular-pen strokes at the specified raster resolution. */
+/** PLRM §7.5.2. Fit stroke widths at the specified raster resolution. */
 record StrokeAdjustment(List<Segment> path,double width) {
     // All coordinates are in page points. The origin of the raster can be
     // fractional. Odd widths put the center on a pixel center, even widths
@@ -18,9 +18,19 @@ record StrokeAdjustment(List<Segment> path,double width) {
     static StrokeAdjustment fit(List<Segment> path,double width,Matrix pen,Interpreter.RasterDevice raster,Runnable tick){
         double scale=raster.pixelsPerPoint();
         double sx=Math.hypot(pen.a(),pen.b()),sy=Math.hypot(pen.c(),pen.d());
-        // A single replacement width requires a circular pen.
-        if(sx<=0||!Double.isFinite(sx)||!PsNumbers.equal(sx,sy)||
-                !PsNumbers.equal(pen.a()*pen.c()+pen.b()*pen.d(),0))return null;
+        if(!PsNumbers.equal(sx,sy)||!PsNumbers.equal(pen.a()*pen.c()+pen.b()*pen.d(),0)){
+            // For a straight centerline the support of an elliptical pen
+            // along the device normal n is proportional to |transpose(M)n|.
+            // Adjusting width alone leaves the dash metric and CTM intact.
+            if(path.size()!=2||!(path.get(0) instanceof Move start)||!(path.get(1) instanceof Line end))
+                return null;
+            double dx=end.point().x()-start.point().x(),dy=end.point().y()-start.point().y();
+            double len=Math.hypot(dx,dy);
+            if(!(len>0)||!Double.isFinite(len))return null;
+            double nx=-dy/len,ny=dx/len;
+            sx=Math.hypot(pen.a()*nx+pen.b()*ny,pen.c()*nx+pen.d()*ny);
+        }
+        if(!(sx>0)||!Double.isFinite(sx))return null;
         double requested=width*sx*scale;
         if(!Double.isFinite(requested)||requested>Integer.MAX_VALUE)return null;
         int pixels=Math.max(1,(int)Math.floor(requested+.5));

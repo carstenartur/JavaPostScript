@@ -121,7 +121,7 @@ final class CompositeMapping {
                 if(at==text.length())break;
             }
             List<Integer> selectors=modal==null?List.of():modal.selected;
-            int end=type==0?at+1:resolve(root,text,at,selectors).end();
+            int end=type==0?at+1:resolve(root,text,at,selectors,0).end();
             units.add(new Unit(text.substring(at,end),selectors));
             at=end;
         }
@@ -129,15 +129,33 @@ final class CompositeMapping {
     }
 
     CompositeChar resolve(Dictionary root,Unit unit){
-        return resolve(root,unit.bytes(),0,unit.selectors());
+        return resolve(root,unit.bytes(),0,unit.selectors(),0);
     }
 
-    private CompositeChar resolve(Dictionary parent,String source,int start,List<Integer> selectors){
-        if(integer(parent.get("FMapType"))==9)return state.cmaps.cmapChar(parent,source,start,0);
+    // A CMap replacement is one bounded code, independent of the outer
+    // input. Count all mapping types against the same recursion budget.
+    CompositeChar replacement(Dictionary parent,String bytes,int depth){
+        var nested=resolve(parent,bytes,0,List.of(),depth);
+        if(nested.end()!=bytes.length())throw error("rangecheck: composite target");
+        return nested;
+    }
+
+    private CompositeChar resolve(Dictionary parent,String source,int start,List<Integer> selectors,int depth){
+        if(integer(parent.get("FMapType"))==9)return state.cmaps.cmapChar(parent,source,start,depth);
         int at=start+1,character=source.charAt(start);
         var child=parent;var combined=GraphicsModel.Matrix.identity();
         for(int level=0;number(child.get("FontType"))==0;level++){
-            state.tick();if(level>=16)throw error("limitcheck: composite font depth");
+            state.tick();if(level+depth>=16)throw error("limitcheck: composite font depth");
+            if(mapping(child)==9){
+                var mapped=placed(parent,child,combined);
+                // The parent consumes a selector and passes a residual byte.
+                // For 1/7, 9/7 or SubsVector this need not be the original byte.
+                if(character==source.charAt(at-1))
+                    return state.cmaps.cmapChar(mapped,source,at-1,depth+level);
+                String bytes=(char)character+source.substring(at,at+Math.min(3,source.length()-at));
+                var item=state.cmaps.cmapChar(mapped,bytes,0,depth+level);
+                return new CompositeChar(item.font(),item.text(),item.code(),at-1+item.end(),item.glyph());
+            }
             if(!(FontManager.mappingVector(child) instanceof List<?> descendants)||!(child.get("Encoding") instanceof List<?> encoding))throw error("invalidfont");
             int type=integer(child.get("FMapType")),code=character,selector;
             if(level<selectors.size())selector=selectors.get(level);
@@ -153,12 +171,22 @@ final class CompositeMapping {
             combined=combined.concat(state.matrix(child.get("FontMatrix")));
             child=child(descendants,encoding,selector);
         }
-        combined=combined.concat(state.matrix(child.get("FontMatrix")));
-        var transformed=new Dictionary();for(var entry:child.entrySet()){state.tick();transformed.put(entry.getKey(),entry.getValue());}
-        transformed.put("FontMatrix",List.of(combined.a(),combined.b(),combined.c(),combined.d(),combined.e(),combined.f()));transformed.readOnly=true;
+        return new CompositeChar(placed(parent,child,combined),String.valueOf((char)character),character,at);
+    }
+
+    private Dictionary placed(Dictionary parent,Dictionary child,GraphicsModel.Matrix ancestors){
+        var combined=ancestors.concat(state.matrix(child.get("FontMatrix")));
+        var transformed=new Dictionary();
+        for(var entry:child.entrySet()){
+            state.tick();
+            transformed.put(entry.getKey(),entry.getValue());
+        }
+        transformed.originalFont=child.originalFont;
+        transformed.put("FontMatrix",List.of(combined.a(),combined.b(),combined.c(),combined.d(),combined.e(),combined.f()));
+        transformed.readOnly=true;
         // PLRM §5.10.2. The root chooses metrics throughout the font hierarchy.
         if(languageLevel!=LanguageLevel.COMPATIBILITY)transformed.put("WMode",parent.getOrDefault("WMode",0d));
         transformed.registeredFont=true;
-        return new CompositeChar(transformed,String.valueOf((char)character),character,at);
+        return transformed;
     }
 }

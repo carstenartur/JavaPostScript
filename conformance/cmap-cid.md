@@ -35,6 +35,6 @@ Ghostscript prints an unsupported rearrangement diagnostic and rejects
 several synthetic resources. It accepts some malformed contexts rejected by
 this interpreter. The byte-box and prefix cases use PLRM pp. 388–390 as
 their oracle. Other differences warrant independent cross-checks. The
-broader CID feature remains open, including nested stateful mappings and
-unsupported embedded font formats. The implementation retains job budgets
+[composite and CID review](font-traversal.md) adds coverage of nested
+modal parents, compact CID font sets and transformed bitmap fallback. The implementation retains job budgets
 and the 10,000-range and 16-level nesting limits.

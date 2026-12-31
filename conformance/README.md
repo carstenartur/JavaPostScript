@@ -81,20 +81,21 @@ execution continue to apply in every mode.
 
 ## Behavior across bindings
 
-Of 1,104 matrix rows, 1,086 are verified within the documented host
-limits. Three device rows are unavailable. [Fifteen remain open](remaining.md).
+Of 1,104 matrix rows, 1,094 are verified within the documented host
+limits. Three device rows are unavailable. [Seven remain open](remaining.md).
 Compared with the 169 open rows after the encoding and eexec review,
-151 now have positive verification and three have a device assessment.
+159 now have positive verification and three have a device assessment.
 These counts measure review decisions, not a fraction of the language
 implemented.
 
 | Cross-operator review | Verified rows |
 | --- | ---: |
 | [Execution, VM, binary input, files and parameters](runtime-boundaries.md) | 53 |
-| [Paths, graphics, images, functions and shading](graphics-features.md) | 34 |
-| [Font interactions](font-interactions.md), [builders](font-builders.md) and [encodings](font-repertoire.md) | 29 |
-| [Devices, color pipeline](output-pipeline.md) and [screens](halftones.md) | 17 |
-| Total | 133 |
+| [Filter and decoder parameters](filter-parameters.md) | 2 |
+| [Paths, graphics, images, functions and shading](graphics-features.md) and [raster clips](raster-clip.md) | 35 |
+| [Font interactions](font-interactions.md), [builders](font-builders.md), [encodings](font-repertoire.md) and [descendant selection](font-traversal.md) | 32 |
+| [Devices, color pipeline](output-pipeline.md) and [screens](halftones.md) | 19 |
+| Total | 141 |
 
 The last column of the matrix and [reviews.tsv](reviews.tsv) links each
 verified binding to a comma-separated list of shared test IDs. The audit
@@ -119,8 +120,8 @@ Use a hex string for arbitrary bytes. No external fonts or files are needed.
 | LanguageLevel | Positive | Expected error | Graphics | Total runs per engine |
 | --- | ---: | ---: | ---: | ---: |
 | 1 | 1,019 | 822 | 68 | 1,909 |
-| 2 | 1,768 | 1,309 | 132 | 3,209 |
-| 3 | 1,883 | 1,416 | 191 | 3,490 |
+| 2 | 1,790 | 1,325 | 133 | 3,248 |
+| 3 | 1,940 | 1,445 | 194 | 3,579 |
 
 A predicate must leave exactly one
 Boolean true. A negative case uses stopped and checks the expected error name.
@@ -164,14 +165,17 @@ local Ghostscript process with no display. It prints a TSV report and keeps
 differences visible. Use a trusted checkout. The command needs an installed
 `gs` and is independent of the product and its dependencies.
 
-Ghostscript 10.05.1 matched 3,033 of 3,299 Level 3 predicates.
+Ghostscript 10.05.1 matched 3,077 of 3,385 Level 3 predicates.
 The earlier 2,958 predicates retained their results, including 163
-differences. Of 341 new predicates, 238 matched. The remaining 103
-differences appear in the first five rows below. Two earlier readline
+differences. Of 427 new predicates, 282 matched. The remaining 145
+differences appear in the first eight rows below. Two earlier readline
 cases needed separate local comparisons after a timeout. Both matched.
 
 | Cases | What differs |
 | ---: | --- |
+| 23 | Composite selection, bitmap and compact CID resources |
+| 11 | Precise screens and file-backed threshold handling |
+| 8 | External JPEG table input, malformed parameters and restart policy |
 | 29 | Execution, input, resource, file and parameter cases in audit and fileops.audit |
 | 21 | Additional font dictionaries, programs and glyph builders |
 | 17 | Cross-operator graphics and global page callback access |

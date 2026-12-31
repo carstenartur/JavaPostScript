@@ -98,7 +98,9 @@ different procedures, in particular StartData.
 - **Font sets** (§5.8.1 and Adobe Technical Notes 5176 and 5177).
   FontSetInit StartData reads a binary CFF1 stream with up to 16 faces and
   65,535 glyphs in total. Tests check widths, outlines, re-encoding, lookup
-  and restore. CID-keyed and synthetic font sets, Expert encodings, stroked
+  and restore. [CID-keyed CFF1](../conformance/font-traversal.md) supports
+  horizontal widths, sparse CID charsets and FDSelect 0 and 3.
+  Synthetic font sets, Expert encodings, stroked
   outlines, Chameleon and the virtual font set file system remain outside
   this path. The CIDInit procedure of the same name reads CIDFont data.
 - [Trapping and overprint](../conformance/separations.md) (§§4.8.5, 6.3).
@@ -152,9 +154,11 @@ shared differential predicates.
 
 ## Current tested extensions
 
-- DCTDecode: optional host codec; bounded 8-bit one-/three-/four-component JPEG.
+- [DCTDecode](../conformance/filter-parameters.md) uses a host codec.
+  The portable implementation accepts one to four components for 8-bit
+  baseline JPEG. Separate or interleaved pairs are returned as raw samples.
   CMYK and YCCK Adobe APP14 cases are differentially tested. Twelve-bit JPEG
-  and full DCT parameter semantics are not supported. An independent portable
+  and progressive two-component input are unsupported. An independent portable
   decoder supports 8-bit sequential/interleaved and progressive Huffman scans,
   including DC/AC first and refinement passes, EOB runs and restart parsing.
   Baseline and progressive Gray/RGB were compared with the JDK decoder;
@@ -162,8 +166,9 @@ shared differential predicates.
   YCCK were also compared independently. Arithmetic coding and lossless JPEG
   are unsupported; chroma interpolation and IDCT rounding can differ.
 - Flate/LZW prediction: TIFF Predictor 2 and PNG Predictors 10–15, with
-  supported packed samples and bounded row state. The remaining filter
-  parameter and malformed-stream variants require specification review.
+  supported packed samples and bounded row state. The shared
+  [parameter checks](../conformance/filter-parameters.md) cover invalid
+  selectors, incomplete rows and seekable snapshots.
 - Path flattening and reversal still need further differential cases.
   Arc controls use a cubic approximation. CopyPage and graphics restoration
   are partial. Level 1 protects charpath outlines from path enumeration.
@@ -288,6 +293,7 @@ shared differential predicates.
   accepts one to four bytes per code with a byte-sized residual for the descendant.
   Root FMapTypes 3, 7 and 8 select descendants by escape, double escape
   and shift codes. A Type 3 mapping can nest under mapping 3 or 7.
+  Fixed or modal mappings may lead to a CMap at Level 3.
   [Font interactions](../conformance/font-interactions.md) covers writing
   modes and selector changes. Other features include Type 42 embedded glyf-based TrueType
   (portable unhinted outlines and desktop host provider),
@@ -296,7 +302,7 @@ shared differential predicates.
   accepts OpenType CFF1 outlines (unhinted Type 2, local/global subroutines,
   CID-keyed CFF FDSelect 0/3 parsing). Full PostScript CID resource/CMap
   composition (beyond the bounded CID implementations described
-  below), mixed modal and CMap traversal, CFF2 hint variation and CFF1 composite endchar,
+  below), CFF2 hint variation and CFF1 composite endchar,
   nonstandard CFF FontMatrix, stroked glyph paths, advanced variation metrics, sfnt
   padding variants, and full font-cache/device semantics remain open.
 - Radix notation supports bases 2–36. Values share the double numeric model
@@ -430,7 +436,9 @@ Level 3 compliance.
 
 - [Glyph cache usage](../conformance/cache-status.md) includes native and embedded outlines, CID bitmaps and Type 3 masks in logical bytes. Limits
   and reclaim invalidate caches. They do not measure JVM heap usage.
-- [Screen and overprint operators](../conformance/halftones.md) support halftone types 1–5.
+- [Screen and overprint operators](../conformance/halftones.md) support halftone types 1–5
+  and Level 3 file-backed types 6, 10 and 16. The virtual raster device
+  can fit high-precision screens and defer spot sampling until painting.
   Type 3 thresholds become PDF Type 6. Type 4 and all-threshold Type 5
   screens retain individual plate thresholds in InkPlateRenderer.
   Composite PDF uses the gray or default threshold for all components.

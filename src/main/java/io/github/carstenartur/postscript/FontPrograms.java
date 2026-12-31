@@ -67,14 +67,16 @@ final class FontPrograms {
     void dependOn(Dictionary target){fontDependencies.add(target);}
     void invalidateFontDictionary(Dictionary target){if(fontDependencies.contains(target))clearNativeFonts();}
     private final Map<FontMetricsProvider.EmbeddedFont,Map<Long,FontMetricsProvider.Glyph>> outlinesByFace=new IdentityHashMap<>();
+    private final Map<CffOutline,Map<Integer,FontMetricsProvider.Glyph>> cffGlyphs=new IdentityHashMap<>();
     private int sfntCount;
-    int faceCount(){return nativeFonts.size()+sfntCount;}
+    int faceCount(){return nativeFonts.size()+sfntCount+cffGlyphs.size();}
     void clearNativeFonts(){
         state.glyphBudget.reset(state.fontCache.size(),state.fontCache.upper());
         state.glyphBudget.retain(state.cmaps.bitmapCache,state.stencils);
         if(!nativeFonts.isEmpty())nativeFonts.clear();
         if(!trueTypeFonts.isEmpty())trueTypeFonts.clear();
         if(!outlinesByFace.isEmpty())outlinesByFace.clear();
+        if(!cffGlyphs.isEmpty())cffGlyphs.clear();
         if(!fontDependencies.isEmpty())fontDependencies.clear();
         sfntCount=0;
     }
@@ -114,6 +116,23 @@ final class FontPrograms {
         }
         var program=new Type1FontProgram(glyphs,subrs,lenIV,outer.limit,state.glyphBudget);nativeFonts.put(font,program);return program;
     }
+    // CFF indices are local to the immutable face. Cache glyph space
+    // before applying a reencoding, metric override, or derived matrix.
+    FontMetricsProvider.Glyph cffGlyph(CffOutline face,int glyph,boolean outline){
+        var cache=cffGlyphs.get(face);
+        int key=outline?glyph:~glyph;
+        if(glyph<0)throw error("invalidfont: CFF glyph index");
+        var result=cache==null?null:cache.get(key);
+        if(result==null){
+            result=face.type2Glyph(glyph,outline,state::tick);
+            if(cache==null&&faceCount()>=GlyphBudget.FACE_LIMIT)clearNativeFonts();
+            if(state.glyphBudget.reserve(result.path().size()))
+                cffGlyphs.computeIfAbsent(face,unused->new HashMap<>()).put(key,result);
+        }
+        for(int i=result.path().size();i>0;i--)state.tick();
+        return result;
+    }
+
     FontMetricsProvider.Glyph embeddedGlyph(int glyph,boolean outline){
         if(!(state.fontManager.currentFont.get("sfnts") instanceof List<?> sfnts))throw error("invalidfont");
         int faceIndex=state.fontManager.currentFont.containsKey("FontIndex")?integer(state.fontManager.currentFont.get("FontIndex")):0;

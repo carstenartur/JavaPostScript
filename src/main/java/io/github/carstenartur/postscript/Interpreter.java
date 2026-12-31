@@ -1475,10 +1475,10 @@ public final class Interpreter {
         private final PsArray solidDash=new PsArray(new Object[0]);
         // The reference carries access attributes. Equality and mutations use the shared value.
         record UserLimits(int operands,int dictionaries,int execution,long local,long global,
-                                  int threshold,int reclaim,String job,int pathItem,int lower,int upper,boolean idioms) {}
+                                  int threshold,int reclaim,String job,int pathItem,int lower,int upper,boolean idioms,boolean accurateScreens) {}
         UserLimits userLimits(){
             return new UserLimits(stack.limit(),maxDictStack,maxExecStack,maxLocalVm,maxGlobalVm,
-                    vmThreshold,vmReclaim,jobName,userPaths.userPathItem,fontCache.lower(),fontCache.upper(),idiomRecognition);
+                    vmThreshold,vmReclaim,jobName,userPaths.userPathItem,fontCache.lower(),fontCache.upper(),idiomRecognition,halftones.accurateScreens);
         }
         void restoreLimits(UserLimits saved){
             stack.limit(saved.operands());
@@ -1490,6 +1490,7 @@ public final class Interpreter {
             vmReclaim=saved.reclaim();
             jobName=saved.job();
             idiomRecognition=saved.idioms();
+            halftones.accurateScreens=saved.accurateScreens();
             userPaths.userPathItem=saved.pathItem();
             fontCache.thresholds(this,saved.lower(),saved.upper());
         }

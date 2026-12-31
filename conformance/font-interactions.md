@@ -64,22 +64,16 @@ The test IDs are shared across the JVM, JavaScript and Wasm GC suites.
   missing operands and a noninteger count. This host loads in-memory CFF1
   streams. It does not offer a resource file system.
 
+* **Composite fonts and CID.** See [composite and CID traversal](font-traversal.md)
+  for mixed mappings, bitmap substitution and compact CID resources.
+
 ## Outstanding format and device checks
 
-* **Composite fonts.** CompositeMapping tracks one selection path per
-  string. It handles FMapType 7 selectors beyond 255, nested escape
-  ascents, shifts, the root escape byte, root writing mode and incomplete
-  sequences. Both xshow and stringwidth use the same path. The treatment
-  of a repeated escape at the root needs independent confirmation. Mixed
-  modal and CMap traversal also remains open.
 * **Level 3 base formats and font types.** CFF and Type 42 have positive
-  and malformed tests. Coverage of CID-keyed font sets, Expert encodings
+  and malformed tests. Coverage of Expert encodings
   and additional cache selectors remains incomplete. The PLRM describes
   Chameleon as undocumented. Type 14 is not advertised.
-* **CID.** A CMap selects a second descendant. Removing its bitmap changes
-  the width from 5 to 3 through CID 0. A missing descendant fails during
-  composition. The remaining cross-format cases include composite CFF
-  resources and deeper alternate mappings. See [CMap and CID](cmap-cid.md).
+
 ## Independent comparison
 
 Ghostscript 10.05.1, run externally with conformance/compare.py settings,

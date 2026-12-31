@@ -131,7 +131,7 @@ both JVM preview modes. In top-down raster coordinates the filled
 rectangle spans 2.5 through 7.5 on both axes. It contributes coverage to
 six rows and columns. The image occupies five rows and columns, including
 the low centre and excluding the high one. Clipping a larger image to
-the rectangle yields the same 25 black pixels on this device. A
+the rectangle covers the same 36 pixels as filling that rectangle. A
 one-pixel stroke centred at 5 spans rows 4 and 5. The tests compare
 coverage membership because the preview modes can differ in alpha at
 the line ends. A separate case overlays a stroke on the clipped image
@@ -140,9 +140,11 @@ and checks both switch settings at Levels 2 and 3.
 ## Evidence still required
 
 - [Ordinary screens](halftones.md) cover the Level 1 interface and
-  types 1–5 on the plate renderer. Deferred high-precision screens
-  remain open at Levels 2 and 3, as do file-backed Level 3 thresholds.
-- The clip and fill do not agree on the half-pixel boundary described
-  above. The scan conversion rows stay open at all three levels.
+  types 1–5 on the plate renderer. High-precision screens
+  are tested at both levels. Level 3 file-backed screens are covered in the same report.
+- [Raster clip coverage](raster-clip.md) now matches the half-pixel
+  rectangle, including separate intersections of nested clip layers.
+  Native clipping remains a fallback on highly complex paths. Exact
+  agreement with all antialiased fill and stroke boundaries is open.
   [Stroke adjustment](graphics-features.md) now supports oblique segments
-  and cubic paths with circular pens. Nonuniform pens still need review.
+  and cubic paths with circular pens. Nonuniform pens on compound paths still need review.

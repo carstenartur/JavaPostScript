@@ -22,6 +22,7 @@ final class CffOutline {
     }
     CffOutline(byte[] sfnt,int offset,int size,int glyphCount,int units,boolean cff2,double[] coordinates){
         face=null;
+        cid=null;
         this.cff2=cff2;
         data=java.util.Arrays.copyOfRange(sfnt,offset,offset+size);
         Map<Integer,List<Double>> dict;
@@ -42,6 +43,7 @@ final class CffOutline {
             dict=dict(top.offsets[0],top.offsets[1]);
             store=null;
         }
+        var shared=new LocalIndexes(data.length,null);
         validateMatrix(dict,1.0/units);
         chars=index(required(dict,17));
         if(chars.size()!=glyphCount)throw invalid();
@@ -49,44 +51,55 @@ final class CffOutline {
         if(dict.containsKey(1236)||dict.containsKey(1237)){
             Index fonts=index(required(dict,1236));if(fonts.size()<1||fonts.size()>256)throw invalid();
             local=new Index[fonts.size()];
-            for(int i=0;i<local.length;i++){var face=dict(fonts.offsets[i],fonts.offsets[i+1]);validateMatrix(face,1);local[i]=local(face);}
+            for(int i=0;i<local.length;i++){var face=dict(fonts.offsets[i],fonts.offsets[i+1]);validateMatrix(face,1);local[i]=local(face,privateData(face,null),shared);}
             if(cff2&&fonts.size()==1&&!dict.containsKey(1237))return;
-            int at=required(dict,1237),format=u(at++);
-            if(format==0){for(int i=0;i<fd.length;i++)fd[i]=u(at++);}
-            else if(cff2&&format==4){
-                int ranges=i32(at);at+=4;
-                if(ranges<1||ranges>glyphCount||i32(at)!=0)throw invalid();
-                at+=4;
-                int start=0;
-                for(int r=0;r<ranges;r++){
-                    int face=u16(at),end=i32(at+2);at+=6;
-                    if(end<=start||end>glyphCount)throw invalid();
-                    java.util.Arrays.fill(fd,start,end,face);start=end;
-                }
-                if(start!=glyphCount)throw invalid();
-            }
-            else if(format==3){
-                int ranges=u16(at);at+=2;if(ranges<1||ranges>glyphCount)throw invalid();
-                int start=u16(at);at+=2;if(start!=0)throw invalid();
-                for(int r=0;r<ranges;r++){int face=u(at++),end=u16(at);at+=2;if(end<=start||end>glyphCount)throw invalid();java.util.Arrays.fill(fd,start,end,face);start=end;}
-                if(start!=glyphCount)throw invalid();
-            }else throw invalid();
-            for(int face:fd)if(face>=local.length)throw invalid();
-        }else local=new Index[]{local(dict)};
+            selectDictionaries(required(dict,1237));
+        }else local=new Index[]{local(dict,privateData(dict,null),shared)};
     }
+
+    private void selectDictionaries(int at){
+        int format=u(at++),glyphCount=fd.length;
+        if(format==0){for(int i=0;i<fd.length;i++)fd[i]=u(at++);}
+        else if(cff2&&format==4){
+            int ranges=i32(at);at+=4;
+            if(ranges<1||ranges>glyphCount||i32(at)!=0)throw invalid();
+            at+=4;
+            int start=0;
+            for(int r=0;r<ranges;r++){
+                int face=u16(at),end=i32(at+2);at+=6;
+                if(end<=start||end>glyphCount)throw invalid();
+                java.util.Arrays.fill(fd,start,end,face);start=end;
+            }
+            if(start!=glyphCount)throw invalid();
+        }
+        else if(format==3){
+            int ranges=u16(at);at+=2;if(ranges<1||ranges>glyphCount)throw invalid();
+            int start=u16(at);at+=2;if(start!=0)throw invalid();
+            for(int r=0;r<ranges;r++){int face=u(at++),end=u16(at);at+=2;if(end<=start||end>glyphCount)throw invalid();java.util.Arrays.fill(fd,start,end,face);start=end;}
+            if(start!=glyphCount)throw invalid();
+        }else throw invalid();
+        for(int face:fd)if(face>=local.length)throw invalid();
+    }
+
     // Raw CFF1 font sets have no sfnt name, cmap or horizontal metrics tables.
     // Adobe Technical Notes 5176 §§5–10, 12–16 and 5177 §4.2.
     record Face(String name, List<Double> matrix, List<Double> bbox, List<String> glyphs,
                 PsArray encoding, double defaultWidth, double nominalWidth, int count) {}
+    record Widths(double defaultWidth,double nominalWidth){}
+    record CidFace(String registry,String ordering,int supplement,int count,
+                   Map<Integer,Integer> glyphs,List<Widths> widths){}
+    private final CidFace cid;
     private final Face face;
     Face face(){return face;}
+    CidFace cidFace(){return cid;}
 
     static List<CffOutline> fontSet(byte[] bytes, Runnable tick){
         var result=new ArrayList<CffOutline>();
         var names=new java.util.HashSet<String>();
         int total=0;
+        var shared=new LocalIndexes(bytes.length,tick);
         do{
-            var font=new CffOutline(bytes,result.size(),tick);
+            var font=new CffOutline(bytes,result.size(),tick,shared);
             if(!names.add(font.face.name))throw invalid();
             total+=font.chars.size();
             if(total>65535)throw new IllegalArgumentException("limitcheck: CFF glyph count");
@@ -95,7 +108,7 @@ final class CffOutline {
         return result;
     }
 
-    private CffOutline(byte[] bytes,int which,Runnable tick){
+    private CffOutline(byte[] bytes,int which,Runnable tick,LocalIndexes shared){
         data=bytes;
         cff2=false;
         store=null;
@@ -108,17 +121,45 @@ final class CffOutline {
         // Later faces may revisit a large shared INDEX or Private DICT.
         if(which!=0)for(int i=0;i<global.end;i++)tick.run();
         var d=dict(top.offsets[which],top.offsets[which+1]);
-        if(!d.containsKey(18)||d.containsKey(1230)||d.containsKey(1236)||d.containsKey(1237)
-                ||d.containsKey(1220)||d.containsKey(1205)&&required(d,1205)!=0
+        if(d.containsKey(1220)||d.containsKey(1205)&&required(d,1205)!=0
                 ||d.containsKey(1206)&&required(d,1206)!=2)throw invalid();
         chars=index(required(d,17));
         if(chars.size()==0)throw invalid();
         fd=new int[chars.size()];
-        var priv=privateData(d,tick);
-        local=new Index[]{local(d,priv)};
         var matrix=d.getOrDefault(1207,List.of(.001,0d,0d,.001,0d,0d));
         var bbox=d.getOrDefault(5,List.of(0d,0d,0d,0d));
         if(matrix.size()!=6||bbox.size()!=4)throw invalid();
+        if(d.containsKey(1230)){
+            // CID-keyed CFF1 uses ROS and a CID charset. Font DICTs select
+            // private metrics and local subroutines for each glyph index.
+            if(d.containsKey(16)||d.containsKey(18))throw invalid();
+            var ros=d.get(1230);
+            if(ros.size()!=3||integer(ros.get(2))<0)throw invalid();
+            int count=d.containsKey(1234)?required(d,1234):8720;
+            if(count<1||count>65536)throw invalid();
+            var fonts=index(required(d,1236));
+            if(fonts.size()<1||fonts.size()>256)throw invalid();
+            local=new Index[fonts.size()];
+            var widths=new ArrayList<Widths>();
+            for(int i=0;i<local.length;i++){
+                for(int pos=fonts.offsets[i];pos<fonts.offsets[i+1];pos++)tick.run();
+                var font=dict(fonts.offsets[i],fonts.offsets[i+1]);
+                validateMatrix(font,1);
+                var priv=privateData(font,tick);
+                local[i]=local(font,priv,shared);
+                widths.add(new Widths(metric(priv,20),metric(priv,21)));
+            }
+            selectDictionaries(required(d,1237));
+            cid=new CidFace(identifier(strings,integer(ros.get(0))-391),
+                    identifier(strings,integer(ros.get(1))-391),integer(ros.get(2)),count,
+                    cidCharset(required(d,15),count,tick),List.copyOf(widths));
+            face=new Face(name,matrix,bbox,List.of(),null,0,0,names.size());
+            return;
+        }
+        if(!d.containsKey(18)||d.containsKey(1236)||d.containsKey(1237))throw invalid();
+        cid=null;
+        var priv=privateData(d,tick);
+        local=new Index[]{local(d,priv,shared)};
         var glyphs=charset(d.containsKey(15)?required(d,15):0,strings,tick);
         var vector=encoding(d.containsKey(16)?required(d,16):0,glyphs,strings);
         face=new Face(name,matrix,bbox,glyphs,vector,metric(priv,20),metric(priv,21),names.size());
@@ -167,6 +208,26 @@ final class CffOutline {
         if(sid<ISO_ADOBE.size())return ISO_ADOBE.get(sid);
         if(sid<391||sid>64999)throw invalid();
         return identifier(strings,sid-391);
+    }
+
+    private Map<Integer,Integer> cidCharset(int at,int count,Runnable tick){
+        if(at<3)throw invalid();
+        int format=u(at++);
+        if(format>2)throw invalid();
+        var result=new HashMap<Integer,Integer>();
+        result.put(0,0);
+        for(int gid=1;gid<chars.size();){
+            int first=u16(at);
+            at+=2;
+            int extra=format==0?0:format==1?u(at++):u16(at);
+            if(format==2)at+=2;
+            if(extra>=chars.size()-gid||first+extra>=count)throw invalid();
+            for(int code=first;code<=first+extra;code++){
+                tick.run();
+                if(result.put(code,gid++)!=null)throw invalid();
+            }
+        }
+        return Map.copyOf(result);
     }
 
     private List<String> charset(int at,Index strings,Runnable tick){
@@ -224,10 +285,13 @@ final class CffOutline {
 
     FontMetricsProvider.Glyph type2Glyph(int glyph,boolean outlines,Runnable tick){
         if(face==null||glyph<0||glyph>=chars.size())throw invalid();
-        var program=new Program(1,local[0]);
+        int which=fd[glyph];
+        var program=new Program(1,local[which]);
         program.charge=tick;
         var path=program.outline(glyph);
-        double width=Double.isNaN(program.widthDelta)?face.defaultWidth:face.nominalWidth+program.widthDelta;
+        double fallback=cid==null?face.defaultWidth:cid.widths.get(which).defaultWidth;
+        double nominal=cid==null?face.nominalWidth:cid.widths.get(which).nominalWidth;
+        double width=Double.isNaN(program.widthDelta)?fallback:nominal+program.widthDelta;
         if(!Double.isFinite(width))throw invalid();
         return new FontMetricsProvider.Glyph(new Point(width,0),outlines?path:List.of());
     }
@@ -255,14 +319,34 @@ final class CffOutline {
         if(tick!=null)for(int i=0;i<size;i++)tick.run();
         return dict(at,at+size);
     }
-    private Index local(Map<Integer,List<Double>> dict){
-        return local(dict,privateData(dict,null));
+    // Distinct Font DICTs can point at the same local Subrs INDEX. Parse
+    // each offset table once per payload. Overlapping tables must not turn
+    // a small font set into hundreds of separate large offset arrays.
+    private static final class LocalIndexes {
+        final Map<Integer,Index> byOffset=new HashMap<>();
+        final Runnable tick;
+        int remaining;
+        LocalIndexes(int bytes,Runnable tick){
+            remaining=Math.min(bytes,1_000_000);
+            this.tick=tick;
+        }
     }
-    private Index local(Map<Integer,List<Double>> dict,Map<Integer,List<Double>> p){
+
+    private Index local(Map<Integer,List<Double>> dict,Map<Integer,List<Double>> p,LocalIndexes shared){
         if(!p.containsKey(19))return new Index(new int[]{0},0);
         int base=integer(dict.get(18).get(1)),offset=required(p,19);
         if(offset<0||offset>data.length-base)throw invalid();
-        return index(base+offset);
+        int address=base+offset;
+        var existing=shared.byOffset.get(address);
+        if(existing!=null)return existing;
+        int count=cff2?i32(address):u16(address);
+        if(count<0||count>65535)throw invalid();
+        if(count>shared.remaining)throw new IllegalArgumentException("limitcheck: CFF local subroutines");
+        shared.remaining-=count;
+        if(shared.tick!=null)for(int i=0;i<count;i++)shared.tick.run();
+        var result=index(address);
+        shared.byOffset.put(address,result);
+        return result;
     }
     private Map<Integer,List<Double>> dict(int at,int end){
         var result=new HashMap<Integer,List<Double>>();var stack=new ArrayList<Double>();

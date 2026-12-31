@@ -81,6 +81,32 @@ class FontSetInitTest {
                 "false setglobal restore "+SELECT+"(A) stringwidth"));
     }
 
+    @Test void sharedSubroutineTablesAreChargedOnce(){
+        // Two faces refer to a single INDEX with 256 empty entries. A
+        // second table starting at its offSize would claim 257 more.
+        var data=new StringBuilder(fixture());
+        data.setCharAt(38,(char)(139+89));
+        data.replace(64,69,new String(new int[]{247,192,20,139+30,19},0,5));
+        data.append(new String(new int[]{247,192,20,139+5,19},0,5));
+        data.append((char)1).append((char)0).append(String.valueOf((char)1).repeat(262));
+        assertEquals(List.of(3d,0d),vm.executeStreaming(load(data.toString())+SELECT+"(B) stringwidth"));
+        data.setCharAt(92,(char)(139+7));
+        fails("limitcheck",load(data.toString()));
+    }
+
+    @Test void cacheKeysDistinguishFacesOutlinesAndSelectors(){
+        String program=load(fixture())+"""
+                /entries { cachestatus pop pop 5 1 roll pop pop pop pop } def
+                /Tri 10 selectfont (AA) stringwidth pop entries
+                0 0 moveto (A) show /A glyphshow currentpoint pop entries
+                /Alt 10 selectfont (BC) stringwidth pop entries
+                /Alt 20 selectfont (B) stringwidth pop entries
+                """;
+        assertEquals(List.of(10d,1d,10d,2d,10d,3d,10d,3d),vm.executeStreaming(program));
+        assertEquals(List.of(10d,0d,10d,0d,10d,0d,10d,0d),
+                vm.executeStreaming("0 setcachelimit "+program));
+    }
+
     @Test void rejectsBadDataAndUnsupportedFormats(){
         String data=fixture();
         fails("invalidfont",load("\2"+data.substring(1)));

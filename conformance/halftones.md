@@ -22,8 +22,7 @@ halftones probes. These cover eight operators and 18 level-specific rows.
   Ghostscript 10.05.1 failed to render a type 5 PDF dictionary containing
   multiple type 6 streams in the independent round-trip test. Per-plate
   screening is available through InkPlateRenderer.
-- Deferred high-precision AccurateScreens, per-spot transfer overrides
-  inside halftones and file-backed or proprietary types remain unsupported.
+- Proprietary types 9 and 100 remain unsupported.
   The portable composite preview remains continuous tone. Overprint mode
   extensions remain confined to the compatibility profile.
 
@@ -58,3 +57,87 @@ For those levels the tests also check the achieved frequency and angle
 of a type 1 dictionary, the four component orders before and after a
 type 2 round trip, and the 45-degree pattern of a type 5 Cyan screen
 across a translation with a distinct type 3 default for Magenta.
+
+## Accurate screens
+
+Adobe PLRM third edition §§7.4.4, 7.4.6 and C.2 distinguish ordinary
+screen installation from deferred sampling. A type 1 or 2 dictionary
+requests it with AccurateScreens. On setscreen and setcolorscreen,
+the AccurateScreens user parameter controls subsequent procedure
+installations. The parameter is initially false, participates in
+save/restore and is independent of the graphics state.
+
+The implementation searches periods from 1 to 256 pixels for the closest
+pair of horizontal and vertical frequency components on a square raster.
+The requested cell side must fit within 64 device pixels. Frequencies
+above one cycle per pixel are capped before fitting. ActualFrequency
+and ActualAngle are written at installation. The interpreter runs the
+spot procedure on first use and retains one immutable tile for each
+installed screen, shared across gsave/grestore. Replacing an unused
+screen discards its pending callback. A recursive paint from the same
+spot procedure raises undefinedresult. Sampling and callbacks consume
+the job budget. No procedure or interpreter state escapes into a page.
+
+The original precision programs cover replacing a screen, deferred
+errors, restoration, four-component and mixed installations. At 600 dpi
+OutputDeviceTest checks a frequency of 93.75 lines per inch with cosine
+4/5 and sine 3/5. Each 32-pixel period therefore advances four cycles
+along one axis and three along the other. The test compares all 1,024
+threshold decisions against this independently computed phase.
+
+## Threshold files and gray levels
+
+PLRM [§7.4.5](https://www.adobe.com/jp/print/postscript/pdfs/PLRM.pdf#page=503)
+defines the threshold as a gray value. A bilevel pixel prints when its
+gray value is strictly below the threshold, with zero treated as one.
+The explicit language profiles use this convention. The compatibility
+profile and the original three- and four-argument Threshold constructors
+keep the older ink-density comparison. OutputDeviceTest compares samples
+0, 0x8080, 0x8081 and 0xFFFF on a plate of gray value 128. For a 16-bit
+threshold the least corresponding 8-bit gray level is the sample divided
+by 257 and rounded up. This preserves the strict comparison at all 256
+levels represented by this device.
+
+Level 3 adds types 6, 10 and 16 to the reported HalftoneType instances.
+Type 6 reads a rectangle of bytes. Type 10 reads a pair of squares from
+a string or file. Type 16 reads one or two rectangles of big-endian
+16-bit samples. FileHalftone computes translations for the two rectangles
+and expands one rectangular repeat of the resulting screen. The input
+limit is one million bytes and the expanded two-rectangle repeat is
+bounded to 65,536 pixels. Both also obey the job budget.
+
+An original file supplies the requested byte count at installation.
+The returned dictionary has a separate circular replay stream with the
+original access level, always no-access for type 16. Reinstalling from a
+partially read replay stream retains the original phase. The shared
+threshold cases check short data, wrong types, visibility by level,
+missing dimensions, access, nested type 5 and repeated reads. Type 9
+and 100 require proprietary device support. The virtual device does
+not advertise them. Optional four-cell aggregation remains unavailable.
+
+## Native plate transfer and review scope
+
+The Level 2 review covers ordinary and accurate procedure screens and
+types 1 through 5. The Level 3 review adds file-backed and angled
+thresholds and named DeviceN screens. Both reviews concern the virtual
+device and its documented limits. The reference is PLRM third edition
+[§7.3](https://www.adobe.com/jp/print/postscript/pdfs/PLRM.pdf#page=493)
+and §§7.4.4–7.4.7.
+
+ToneMapping retains one sampled curve for each named component. The
+interpreter subtracts the tint from one, applies the curve, then stores
+the complementary ink coverage for plate rendering. This conversion
+precedes the threshold decision. The corresponding requested red,
+green, blue and gray functions supply the user defaults for cyan,
+magenta, yellow and black. A type 5 screen uses Default for omitted
+colorants. An explicit primary component with no TransferFunction
+inherits its user curve. Changing that curve after installation affects
+only the components entitled to inherit it.
+
+OutputDeviceTest checks a cyan inversion, a magenta component without
+an override and a black fallback at two tints, independently for a
+vector fill and a sampled CMYK image. It also checks separately
+controlled Silver and Gold inks, a single Separation, the currentcolor
+round trip, gsave/grestore, and all four type 4 thresholds. The plate
+adapter still requires explicit native ink data. Arbitrary host color
+conversions cannot be reversed to reconstruct the original colorants.

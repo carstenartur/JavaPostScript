@@ -81,10 +81,23 @@ public final class GraphicsModel {
         if(path instanceof PackedPath||path instanceof TextPath)return path;
         return Boolean.getBoolean("postscript.packedPaths")?new PackedPath(path):List.copyOf(path);
     }
+    // Keep the original geometry for clippath and resolution-independent
+    // writers. Like TextPath, this tag affects only device rasterization.
+    private static final class CoveragePath extends java.util.AbstractList<Segment> implements java.util.RandomAccess {
+        private final List<Segment> data;
+        CoveragePath(List<Segment> path){data=immutablePath(path);}
+        @Override public Segment get(int index){return data.get(index);}
+        @Override public int size(){return data.size();}
+    }
     public record Clip(List<Segment> path,boolean evenOdd,Clip parent,boolean stencilTile) {
         public Clip(List<Segment> path,boolean evenOdd,Clip parent){this(path,evenOdd,parent,false);}
-        @Override public List<Segment> path(){return readPath(path);}
-        public Clip {path=immutablePath(path);}
+        static Clip forPainting(List<Segment> path,boolean evenOdd,Clip parent,boolean stencil,LanguageLevel profile){
+            return new Clip(profile==LanguageLevel.COMPATIBILITY?path:new CoveragePath(path),evenOdd,parent,stencil);
+        }
+        /** Rasterize this clip by pixel intersection before combining with its parent. */
+        public boolean pixelCoverage(){return path instanceof CoveragePath;}
+        @Override public List<Segment> path(){return readPath(path instanceof CoveragePath p?p.data:path);}
+        public Clip {if(!(path instanceof CoveragePath))path=immutablePath(path);}
     }
     /** Native process inks and named colorants for vector marks. */
     public record Spot(List<String> names,List<Double> tints,String alternate,CalculatorFunction transform,boolean separation){
@@ -111,8 +124,16 @@ public final class GraphicsModel {
         public boolean requiresNativeOutput(){return overprint||spot!=null;}
         public Ink(double cyan,double magenta,double yellow,double black,boolean mode){this(cyan,magenta,yellow,black,mode,true,null);}
     }
-    public record Threshold(int width,int height,String values,java.util.Map<String,Threshold> plates) {
+    /** Screen samples are gray thresholds for explicit language profiles.
+     * The original constructors retain the ink-density convention. */
+    public record Threshold(int width,int height,String values,java.util.Map<String,Threshold> plates,boolean grayLevels) {
         public Threshold {plates=java.util.Map.copyOf(plates);}
+        public Threshold(int width,int height,String values,java.util.Map<String,Threshold> plates){
+            this(width,height,values,plates,false);
+        }
+        static Threshold gray(int width,int height,String values){
+            return new Threshold(width,height,values,java.util.Map.of(),true);
+        }
         public Threshold(int width,int height,String values){this(width,height,values,java.util.Map.of());}
         public Threshold forPlate(String name){return plates.getOrDefault(name,this);}
     }

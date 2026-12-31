@@ -91,16 +91,20 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
         List<Screen> screens=List.of();
         Object halftone,rendering,customSpace;
         List<Double> customComponents=List.of();
-        Spot spot;Threshold threshold;boolean noInk;
-        ColorSetup copy(){var c=new ColorSetup();c.requested=requested;c.transfer=transfer;c.screenTransfer=screenTransfer;c.black=black;c.under=under;c.overprint=overprint;c.overprintMode=overprintMode;c.screens=screens;c.halftone=halftone;c.rendering=rendering;c.customSpace=customSpace;c.customComponents=customComponents;c.spot=spot;c.threshold=threshold;c.noInk=noInk;return c;}
+        Spot spot;ScreenPattern screenPattern;boolean noInk;
+        Threshold threshold(){return screenPattern==null?null:screenPattern.resolve();}
+        ColorSetup copy(){var c=new ColorSetup();c.requested=requested;c.transfer=transfer;c.screenTransfer=screenTransfer;c.black=black;c.under=under;c.overprint=overprint;c.overprintMode=overprintMode;c.screens=screens;c.halftone=halftone;c.rendering=rendering;c.customSpace=customSpace;c.customComponents=customComponents;c.spot=spot;c.screenPattern=screenPattern;c.noInk=noInk;return c;}
     }
     private ColorSetup colors=new ColorSetup();
     ColorSetup colors(){return colors;}
     Color paintColor(){return colors.transfer.isIdentity()?color:colors.transfer.color(color,space==Space.DeviceGray);}
     private Ink paintInk(){
-        // Native process CMYK overprint is retained only when no host/profile conversion or transfer changes the display color.
-        if(colors.spot!=null&&colors.transfer.isIdentity()&&cmykTransform==null)return new Ink(0,0,0,0,colors.overprintMode,colors.overprint,colors.spot);
-        return space==Space.DeviceCMYK&&cmykTransform==null&&colors.transfer.isIdentity()?new Ink(cyan,magenta,yellow,black,colors.overprintMode,colors.overprint,null):null;
+        if(cmykTransform!=null||colors.screenTransfer==null&&!colors.transfer.isIdentity())return null;
+        Ink ink;
+        if(colors.spot!=null)ink=new Ink(0,0,0,0,colors.overprintMode,colors.overprint,colors.spot);
+        else if(space==Space.DeviceCMYK)ink=new Ink(cyan,magenta,yellow,black,colors.overprintMode,colors.overprint,null);
+        else return null;
+        return colors.screenTransfer==null?ink:colors.screenTransfer.ink(ink,colors.requested);
     }
     private PageDevice device=PageDevice.DEFAULT;
     PageDevice device(){return device;}
@@ -260,7 +264,7 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
         drawings.clear();runs.clear();runStarts.clear();units=0;unmapped=false;atPageBoundary=false;}
     void initClip(){
         protectedClip=false;
-        clip=!nullDevice&&device.media()==null?null:new Clip(devicePath(),false,null);
+        clip=!nullDevice&&device.media()==null?null:Clip.forPainting(devicePath(),false,null,false,profile);
     }
     void initGraphics(){
         // PLRM §8.2 preserves the clipping stack and device-dependent state.
@@ -631,7 +635,7 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
             }
         }
         return new Drawing(segments,paint,paintColor(),penWidth,matrix,miterLimit,lineCap,lineJoin,dash,dashOffset,
-                clip,null,null,paintInk(),colors.threshold);
+                clip,null,null,paintInk(),colors.threshold());
     }
     void rectPaint(List<Segment> segments,Paint paint) {
         if(!nullDevice&&!colors.noInk&&suppressPaint==0&&!segments.isEmpty()){draw(pathDrawing(segments,paint),false);}
@@ -673,9 +677,9 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
         int depth=0;
         for(var c=clip;c!=null;c=c.parent()) {tick.run();if(++depth>=128) throw new IllegalArgumentException("limitcheck");}
         for(int n=segments.size();n>0;n--) tick.run();
-        clip=new Clip(segments,evenOdd,clip,stencil);
+        clip=Clip.forPainting(segments,evenOdd,clip,stencil,profile);
     }
-    void shade(Shading shade){if(!nullDevice&&suppressPaint==0){draw(Drawing.shade(colors.transfer.isIdentity()?shade:new TransferredShading(shade,colors.transfer),clip).withThreshold(colors.threshold),false);}}
+    void shade(Shading shade){if(!nullDevice&&suppressPaint==0){draw(Drawing.shade(colors.transfer.isIdentity()?shade:new TransferredShading(shade,colors.transfer),clip).withThreshold(colors.threshold()),false);}}
     /** Keep all actual emissions in one place. Non-painting operations never reach this hook. */
     void draw(Drawing drawing,boolean usesCurrentPath){
         if (pageSink instanceof Interpreter.AnalysisSink sink) sink.paintOrigin(drawings.size(),sourceOffset);
@@ -699,13 +703,14 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
     void image(RasterImage raster){
         boolean stencil=raster.format()==RasterImage.Format.MASK8;
         if(nullDevice||colors.noInk&&stencil||suppressPaint!=0)return;
-        var image=colors.transfer.raster(raster);
+        var image=raster.format()==RasterImage.Format.CMYK8&&colors.screenTransfer!=null
+                ?colors.screenTransfer.raster(raster,colors.requested):colors.transfer.raster(raster);
         Ink ink=switch(image.format()){
             case CMYK8 -> new Ink(0,0,0,0,colors.overprintMode,colors.overprint,null);
             case MASK8 -> paintInk();
             default -> null;
         };
-        draw(Drawing.image(image,paintColor(),clip,ink).withThreshold(colors.threshold),false);
+        draw(Drawing.image(image,paintColor(),clip,ink).withThreshold(colors.threshold()),false);
     }
     private static final class GlyphBox {
         private double minX=Double.POSITIVE_INFINITY,minY=Double.POSITIVE_INFINITY;
@@ -736,7 +741,7 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
         }
         if(!nullDevice&&!colors.noInk&&suppressPaint==0&&!outline.isEmpty()){
             draw(new Drawing(new TextPath(outline,m,box.bounds()),Paint.FILL,paintColor(),width,m,miterLimit,
-                    lineCap,lineJoin,dash,dashOffset,clip,null,null,paintInk(),colors.threshold),false);
+                    lineCap,lineJoin,dash,dashOffset,clip,null,null,paintInk(),colors.threshold()),false);
         }
     }
     void paint(Paint paint){paint(paint,false);}
