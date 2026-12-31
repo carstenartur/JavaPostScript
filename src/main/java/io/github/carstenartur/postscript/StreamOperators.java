@@ -329,7 +329,7 @@ final class StreamOperators {
         };
         registerFilter(new DecodeFilter(bytes,state::tick,expected,""),source,closeSource,null);
     }
-    private OutputFile outputFile(Object item){
+    OutputFile outputFile(Object item){
         if(!isFile(item))throw error("typecheck");
         if(!FileView.writable(item)||!(FileView.stream(item) instanceof OutputFile out)||!out.isOpen())
             throw error("invalidaccess");
@@ -806,12 +806,6 @@ final class StreamOperators {
                 String value=state.textOperand(state.pop());Object file=opcode==Opcode.PRINT?stdout():state.pop();
                 var v=outputFile(file);
                 for(int i=0;i<value.length();i++){state.tick();v.write(value.charAt(i)&255);}
-            }
-            case CURRENTOBJECTFORMAT -> state.push((double)state.objectFormat);
-            case SETOBJECTFORMAT -> {int format=integer(state.pop());if(format<0||format>4)throw error("rangecheck");state.objectFormat=format;}
-            case PRINTOBJECT,WRITEOBJECT -> {
-                int tag=integer(state.pop());Object value=state.popReference();Object file=opcode==Opcode.PRINTOBJECT?stdout():state.pop();
-                state.outputObject(outputFile(file),value,tag);
             }
             case WRITEHEXSTRING -> {
                 String value=state.textOperand(state.pop());var v=outputFile(state.pop());

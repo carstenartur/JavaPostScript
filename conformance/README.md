@@ -62,9 +62,10 @@ execution continue to apply in every mode.
 | [Graphics state objects and clip restoration](graphics-snapshots.md) | 12 | 26 |
 | [User paths and hit tests](user-paths.md) | 16 | 32 |
 | [Virtual memory and save boundaries](vm-management.md) | 11 | 25 |
-| Total | 298 | 747 |
+| [User objects and binary object sequences](object-sequences.md) | 6 | 12 |
+| Total | 304 | 759 |
 
-The reviews cover 747 of 1,104 matrix rows within the documented host
+The reviews cover 759 of 1,104 matrix rows within the documented host
 limits. A feature group can remain open even after review of individual
 operators. Row counts do not measure the fraction of the language implemented.
 
@@ -91,8 +92,8 @@ Use a hex string for arbitrary bytes. No external fonts or files are needed.
 | LanguageLevel | Positive | Expected error | Graphics | Total runs per engine |
 | --- | ---: | ---: | ---: | ---: |
 | 1 | 826 | 740 | 41 | 1,607 |
-| 2 | 1,358 | 1,069 | 86 | 2,513 |
-| 3 | 1,424 | 1,126 | 109 | 2,659 |
+| 2 | 1,384 | 1,099 | 86 | 2,569 |
+| 3 | 1,450 | 1,156 | 109 | 2,715 |
 
 A predicate must leave exactly one
 Boolean true. A negative case uses stopped and checks the expected error name.
@@ -136,7 +137,7 @@ local Ghostscript process with no display. It prints a TSV report and keeps
 differences visible. Use a trusted checkout. The command needs an installed
 `gs` and is independent of the product and its dependencies.
 
-Ghostscript 10.05.1 matched 2,442 of 2,550 Level 3 predicates. The 108
+Ghostscript 10.05.1 matched 2,494 of 2,606 Level 3 predicates. The 112
 differences fall into these groups.
 
 | Cases | What differs |
@@ -145,6 +146,7 @@ differences fall into these groups.
 | 3 | Source lifetime in reusable streams (see [filter construction](stream-filters.md)) |
 | 3 | Image source access, nonstandard component depth and unequal procedure buffers (see [image operators](image-operators.md)) |
 | 6 | Device color queries, color space access and tint, black generation and undercolor removal (see [color transformations](color-transformations.md)) |
+| 4 | Binary output graphs and unsupported objects (see [object sequences](object-sequences.md)) |
 | 7 | User path syntax, bounds, cache limit and transformed strokes (see [case groups](user-paths.md)) |
 | 8 | Global snapshots, graphics and clipping boundaries, smoothness and null device (see [graphics state](graphics-snapshots.md)) |
 | 3 | Screen query after dictionary installation and invalid type 4 or 5 entries (see [screens](halftones.md)) |

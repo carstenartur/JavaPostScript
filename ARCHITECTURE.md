@@ -313,3 +313,10 @@ restore validation and the graphics boundary shared with grestore and
 cliprestore. The execution loop records pending procedure cells independently
 of debugger frames. `VmUndoLog` and `VmObjectLifetime` retain responsibility
 for undoing mutations and tracking allocation epochs.
+
+### User objects and binary sequences
+
+`ObjectOperators` owns user object lookup, job-local binary names, token
+decoding and structured output. `BinaryObjectReader` and `BinaryObjectWriter`
+handle record layout. Stream permissions and file ownership remain with
+`StreamOperators`. The interpreter dispatches the same Java code for all targets.

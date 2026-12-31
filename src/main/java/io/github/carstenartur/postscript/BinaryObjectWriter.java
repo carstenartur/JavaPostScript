@@ -9,12 +9,17 @@ import java.util.Set;
 /** Encodes record graphs independently of file handles and execution stacks. */
 final class BinaryObjectWriter {
     private BinaryObjectWriter(){}
+    static final class GraphLimit extends IllegalArgumentException {
+        private static final long serialVersionUID=1L;
+        GraphLimit(){super("limitcheck");}
+    }
     private static IllegalArgumentException error(String message){return new IllegalArgumentException(message);}
     record BinaryRecord(int type,int tag,int length,int value){}
     private record Slice(int record,PsString value){}
-    static byte[] encode(Object root,int tag,int objectFormat,int maxSourceChars, Runnable tick,java.util.function.Consumer<Object> readable,Set<PsString> executableStrings){
+    static byte[] encode(Object root,int tag,int objectFormat,int maxSourceChars, Runnable tick,java.util.function.Consumer<Object> readable,Set<PsString> executableStrings,boolean strict){
         if(objectFormat==0)throw error("undefined");
         if(tag<0||tag>255)throw error("rangecheck");
+        if(strict)height(root,0,new IdentityHashMap<>(),tick,readable);
         boolean little=(objectFormat&1)==0;
         var objects=new ArrayList<Object>();objects.add(root);
         List<BinaryRecord> records=new ArrayList<>();var layout=new BinaryArrayLayout();var offsets=new IdentityHashMap<Object,Integer>();
@@ -63,7 +68,7 @@ final class BinaryObjectWriter {
                 data=8*objects.size();offsets.put(value,data);objects.addAll(array);
             }
             if(bytes!=null&&(type==3||type==131||type==6)){
-                int index=BinaryTokens.index(bytes);
+                int index=strict?-1:BinaryTokens.index(bytes);
                 if(index>=0){data=index;length=65535;bytes=null;}
                 else{
                     Integer offset=names.putIfAbsent(bytes,strings.size());
@@ -110,6 +115,27 @@ final class BinaryObjectWriter {
         }
         byte[] data=strings.toByteArray();out.write(data,0,data.length);return out.toByteArray();
     }
+    // Strict structured output allows sharing but rejects cycles (PLRM §8.2).
+    // Remember completed heights to bound work even for heavily shared graphs.
+    private static int height(Object ref,int depth,IdentityHashMap<Object,Integer> heights,
+                              Runnable tick,java.util.function.Consumer<Object> readable){
+        tick.run();
+        Object value=ExecutionOverride.data(ref);
+        if(value instanceof Opcode||value instanceof PackedArray||value instanceof Procedure p&&p.isPacked())
+            throw error("typecheck");
+        if(!(value instanceof List<?>||value instanceof Procedure))return 0;
+        readable.accept(value);
+        Integer known=heights.get(value);
+        if(depth>=128||known!=null&&(known<0||depth+known>128))throw new GraphLimit();
+        if(known!=null)return known;
+        heights.put(value,-1);
+        int height=1;
+        List<?> cells=value instanceof Procedure p?p.binaryBody():(List<?>)value;
+        for(Object item:cells)height=Math.max(height,1+height(item,depth+1,heights,tick,readable));
+        heights.put(value,height);
+        return height;
+    }
+
     static void writeBinaryInt(java.io.ByteArrayOutputStream out,int n,int count,boolean little){
         for(int i=0;i<count;i++)out.write(n>>>(8*(little?i:count-1-i))&255);
     }

@@ -17,8 +17,8 @@ public final class Interpreter {
         static Object data(Object reference){return reference instanceof ExecutionOverride tag?tag.value:reference;}
         static boolean isExecutableNull(Object reference){return reference instanceof ExecutionOverride tag&&tag.value==NullValue.INSTANCE;}
     }
-    private record LiteralString(String text) {}
-    private record BinaryLiteral(String bytes,boolean execute) {}
+    record LiteralString(String text) {}
+    record BinaryLiteral(String bytes,boolean execute) {}
     public static final class Procedure {
         private List<Object> body;
         private Instructions instructions;
@@ -29,6 +29,7 @@ public final class Interpreter {
             return (PsArray)body;
         }
         List<Object> binaryBody(){return body;}
+        boolean isPacked(){return packed;}
         private final String standardHandler;
         public Procedure(List<Object> body) {
             this(body,null);
@@ -39,7 +40,7 @@ public final class Interpreter {
             // Build instructions on first execution, after materialization or binding.
         }
         public List<Object> body() {return body instanceof PsArray?Collections.unmodifiableList(body):body;}
-        private void replaceBody(List<Object> replacement) {
+        void replaceBody(List<Object> replacement) {
             body=replacement instanceof PsArray?replacement:List.copyOf(replacement);
             instructions=null;
         }
@@ -751,6 +752,7 @@ public final class Interpreter {
         final Dictionary errorDictionary=new Dictionary();
         final PatternOperators patterns=new PatternOperators(this,Interpreter.this);
         final ShadingOperators shadings=new ShadingOperators(this,Interpreter.this);
+        final ObjectOperators objects=new ObjectOperators(this,Interpreter.this);
         final VmOperators vmOperators=new VmOperators(this,Interpreter.this);
         final UserPathOperators userPaths=new UserPathOperators(this,Interpreter.this);
         final GraphicsStateOperators snapshots=new GraphicsStateOperators(this,Interpreter.this);
@@ -899,56 +901,7 @@ public final class Interpreter {
             try{runSource(cursor,depth+1);}
             finally{streams.fileOwners.remove(cursor);streams.resumeInput(previous);}
         }
-        final Dictionary binaryNames=new Dictionary();
-        String userBinaryName(int index){
-            Object name=binaryNames.get(Integer.toString(index));
-            if(!(name instanceof Name n))throw error("undefined: binary user name");
-            return n.text();
-        }
         int objectFormat=languageLevel==LanguageLevel.LEVEL_1?0:2;
-        Object binaryValue(String bytes){
-            if(objectFormat==0)throw BinaryTokens.syntax();
-            int type=bytes.charAt(0);
-            return switch(type){
-                case 128,129,130,131 -> decodeSequence(bytes);
-                case 132,133 -> (double)BinaryTokens.intAt(bytes,1,4,type==133);
-                case 134,135 -> (double)(short)BinaryTokens.intAt(bytes,1,2,type==135);
-                case 136 -> (double)(byte)bytes.charAt(1);
-                case 137 -> BinaryTokens.number(bytes,2,bytes.charAt(1),false);
-                case 138,139,140 -> finite(Float.intBitsToFloat(BinaryTokens.intAt(bytes,1,4,type==139||type==140)));
-                case 141 -> {int b=bytes.charAt(1);if(b>1)throw BinaryTokens.syntax();yield b!=0;}
-                case 142,143,144 -> materializeObject(new LiteralString(bytes.substring(type==142?2:3)),0);
-                case 145,146,147,148 -> {String name=type<147?BinaryTokens.name(bytes.charAt(1)):userBinaryName(bytes.charAt(1));yield type==145||type==147?new Name(name):Command.of(name);}
-                case 149 -> {
-                    int rep=bytes.charAt(1),width=BinaryTokens.width(rep,true),n=BinaryTokens.intAt(bytes,2,2,(rep&128)!=0);
-                    if(n>limit||n>remaining)throw error("limitcheck: binary number array");
-                    var a=new Object[n];for(int j=0;j<n;j++){tick();a[j]=BinaryTokens.number(bytes,4+j*width,rep,true);}yield allocated(new PsArray(a));
-                }
-                default -> throw BinaryTokens.syntax();
-            };
-        }
-        Procedure decodeSequence(String bytes){
-            return new BinaryObjectReader(bytes,limit,remaining,new BinaryObjectReader.Runtime(){
-                @Override public void tick(){State.this.tick();}
-                @Override public int remaining(){return State.this.remaining;}
-                @Override public String userBinaryName(int index){return State.this.userBinaryName(index);}
-                @Override public Object lookup(String key){return State.this.lookup(key);}
-                @Override public PsString stringAccess(PsString value,boolean exec){return State.this.stringAccess(value,exec);}
-                @Override public PsString view(PsString value,int start,int n){return stringView(value,start,n);}
-                @Override public <T> T allocate(T value){return allocated(value);}
-                @Override public void complete(Procedure p,List<Object> body){
-                    p.replaceBody(body);allocated(p);runtimeProcedures.put(p,p);
-                }
-            }).decode();
-        }
-        void runBinary(BinaryLiteral literal,int depth){
-            Object value=binaryValue(literal.bytes());
-            if(literal.execute()&&(value instanceof Procedure||value instanceof Command))executeValue(value,depth);
-            else push(value);
-        }
-        void outputObject(OutputFile file,Object value,int tag){
-            byte[] bytes=BinaryObjectWriter.encode(value,tag,objectFormat,maxSourceChars,this::tick,this::readable,executableStrings);for(byte b:bytes){tick();file.write(b&255);}
-        }
         final long started=System.nanoTime();
         // A restore reverts references but does not restore bytes in surviving strings.
         void writeText(PsString target,int start,String text){
@@ -1043,10 +996,6 @@ public final class Interpreter {
             printText("(");for(int i=0;i<value.length();i++){tick();char c=value.charAt(i);if(c=='('||c==')'||c=='\\')printText("\\"+c);else if(c<32||c>126){int v=c&255;printText("\\"+(char)('0'+(v>>6))+(char)('0'+((v>>3)&7))+(char)('0'+(v&7)));}else printText(String.valueOf(c));}printText(")");
         }
         void printText(String text){var file=streams.stdout();for(int i=0;i<text.length();i++){tick();file.write(text.charAt(i)&255);}}
-        List<?> userObjects(){
-            var value=user.get("UserObjects");if(value==null)return List.of();
-            if(!(value instanceof List<?> array))throw error("typecheck");readable(array);return array;
-        }
         private void readToken(Lexer.Cursor cursor,ArrayDeque<List<Object>> frames,Lexer.Token token){
             var original=cursor.literalSource(token);
             if(original==null){parseToken(frames,token);return;}
@@ -1232,7 +1181,7 @@ public final class Interpreter {
             catch(IllegalArgumentException ex){
                 String message=ex.getMessage();if(message==null)throw ex;
                 String name=message.split("[: ]",2)[0];
-                if(!(ex instanceof PsNumbers.LiteralOverflow||ex instanceof BitmapFontCache.Full||ex instanceof GraphicsState.PathLimit||ex instanceof GraphicsState.SaveLimit)&&!CATCHABLE.contains(name))throw ex;
+                if(!(ex instanceof PsNumbers.LiteralOverflow||ex instanceof BitmapFontCache.Full||ex instanceof GraphicsState.PathLimit||ex instanceof GraphicsState.SaveLimit||ex instanceof BinaryObjectWriter.GraphLimit)&&!CATCHABLE.contains(name))throw ex;
                 if(stoppedDepth==0&&!errorHandlers.custom(name))throw ex;
                 if(name.equals("stackoverflow")){
                     stackOverflow(before,op,depth);
@@ -1325,7 +1274,7 @@ public final class Interpreter {
                     case null,default->new Name("unknown");
                 };
                 if(objectFormat!=0&&Boolean.TRUE.equals(errorDictionary.get("binary")))
-                    outputObject(streams.stdout(),List.of(new Name("Error"),name,command,false),250);
+                    objects.outputObject(streams.stdout(),List.of(new Name("Error"),name,command,false),250);
                 else{
                     printText("Error /");
                     printText(valueText(name));
@@ -1495,7 +1444,7 @@ public final class Interpreter {
                 return resolved;
             }
             if(item instanceof Procedure p)return materialize(p,depth);
-            if(item instanceof BinaryLiteral binary)return binaryValue(binary.bytes());
+            if(item instanceof BinaryLiteral binary)return objects.binaryValue(binary.bytes());
             if(item instanceof LiteralString literal){
                 String text=literal.text();var value=allocated(new PsString(text.length()));
                 for(int j=0;j<text.length();j++)value.set(j,text.charAt(j)&255);return value;
@@ -1530,7 +1479,7 @@ public final class Interpreter {
             if(item instanceof Double value){
                 if(stack.size()==stack.limit())literalOverflow(value,depth);else push(value.doubleValue());
             }
-            else if(item instanceof BinaryLiteral binary)runBinary(binary,depth);
+            else if(item instanceof BinaryLiteral binary)objects.runBinary(binary,depth);
             else if(FileView.executable(item))executeValue(item,depth);
             else if(item instanceof Command cmd) {
                 try {command(cmd,depth);} catch(IllegalArgumentException e){if(input==null)throw e;throw new IllegalArgumentException(e.getMessage()+" [operator "+cmd.text()+"]",e);}
@@ -1607,7 +1556,7 @@ public final class Interpreter {
                     }
                     case Instructions.OBJECT -> {
                         Object item=body.operands[i];
-                        if(item instanceof BinaryLiteral binary)runBinary(binary,depth);
+                        if(item instanceof BinaryLiteral binary)objects.runBinary(binary,depth);
                         else if(FileView.executable(item))executeValue(item,depth);
                         else if(item instanceof PsString str&&executableStrings.contains(str))runString(str,depth);
                         else literal(materializeObject(item,depth+1),depth);
@@ -2186,11 +2135,6 @@ public final class Interpreter {
                 case FONTSET_STARTDATA -> cmaps.startFontSetData();
                 case ROOTFONT, FONTDIRECTORY, DEFINEFONT, SCALEFONT, MAKEFONT, SETFONT, CURRENTFONT,
                         FINDFONT, SELECTFONT, UNDEFINEFONT -> fontManager.execute(opcode,depth);
-                case DEFINEUSERNAME -> {
-                    Object name=pop();int index=parameterInt(pop(),0,65535);
-                    if(!(name instanceof Name n))throw error("typecheck");
-                    mutations.put(binaryNames,Integer.toString(index),n);
-                }
                 case COMPOSEFONT, STARTDATA, BEGINCMAP, ENDCMAP, USEFONT,
                         BEGINREARRANGEDFONT, ENDREARRANGEDFONT, BEGINUSEMATRIX, ENDUSEMATRIX,
                         USECMAP, BEGINBFCHAR, ENDBFCHAR, BEGINBFRANGE, ENDBFRANGE, BEGINCIDCHAR, BEGINCIDRANGE, BEGINCODESPACERANGE, BEGINNOTDEFCHAR,
@@ -2199,8 +2143,9 @@ public final class Interpreter {
                 case SHOW, ASHOW, WIDTHSHOW,
                         AWIDTHSHOW, XSHOW, YSHOW, XYSHOW, KSHOW, CSHOW, CHARPATH, STRINGWIDTH, GLYPHSHOW,
                         SETCHARWIDTH, SETCACHEDEVICE, SETCACHEDEVICE2 -> textOperators.execute(opcode,depth);
-                case DEFINEUSEROBJECT,
-                        EXECUSEROBJECT, UNDEFINEUSEROBJECT, PRODUCT, VERSION, REVISION, SERIALNUMBER,
+                case DEFINEUSEROBJECT, EXECUSEROBJECT, UNDEFINEUSEROBJECT, DEFINEUSERNAME,
+                        CURRENTOBJECTFORMAT, SETOBJECTFORMAT, PRINTOBJECT, WRITEOBJECT -> objects.execute(opcode,depth);
+                case PRODUCT, VERSION, REVISION, SERIALNUMBER,
                         LANGUAGELEVEL, REALTIME, USERTIME, STARTJOB, ECHO, PROMPT, START, EXECUTIVE, QUIT,
                         CACHESTATUS, CURRENTCACHEPARAMS, SETCACHELIMIT,
                         SETCACHEPARAMS, CURRENTUSERPARAMS, CURRENTSYSTEMPARAMS, GETUSERPARAM,
@@ -2215,8 +2160,8 @@ public final class Interpreter {
                 case DEFINERESOURCE, FINDRESOURCE, RESOURCESTATUS, UNDEFINERESOURCE, RESOURCEFORALL -> resourceManager.execute(opcode,depth);
                 case EEXEC, FILTER, CLOSEFILE, CURRENTFILE, READ, READSTRING, READHEXSTRING, FILE, RUN,
                         BYTESAVAILABLE, STATUS, FILEPOSITION, SETFILEPOSITION, RESETFILE, TOKEN, READLINE,
-                        WRITE, WRITESTRING, PRINT, CURRENTOBJECTFORMAT, SETOBJECTFORMAT, PRINTOBJECT,
-                        WRITEOBJECT, WRITEHEXSTRING, STACK, PSTACK, PRINT_VALUE, PRINT_LITERAL, DELETEFILE,
+                        WRITE, WRITESTRING, PRINT,
+                        WRITEHEXSTRING, STACK, PSTACK, PRINT_VALUE, PRINT_LITERAL, DELETEFILE,
                         RENAMEFILE, FILENAMEFORALL, FLUSHFILE, FLUSH -> streams.execute(opcode,depth);
                 case SYSTEMDICT, STATUSDICT, ISOLATIN1ENCODING, GLOBALDICT, USERDICT, KNOWN, WHERE, UNDEF,
                         STORE, LOAD, DICT_OPEN, DICT_CLOSE, ARRAY_CLOSE -> lookupOperator(opcode);
@@ -2597,19 +2542,6 @@ public final class Interpreter {
         }
         private void parameterOperator(Opcode opcode,int depth){
             switch(opcode){
-                case DEFINEUSEROBJECT -> {
-                    Object value=popReference();int index=integer(pop());if(index<0||index>=limit)throw error("rangecheck");
-                    var array=userObjects();if(index>=array.size()){
-                        int capacity=(int)Math.min(limit,((index+10L)/10)*10);Object[] items=new Object[capacity];Arrays.fill(items,NullValue.INSTANCE);
-                        for(int i=0;i<array.size();i++){tick();items[i]=array.get(i);}
-                        array=allocated(new PsArray(items));putDictionary(user,"UserObjects",array);
-                    }
-                    setArray(array,index,value);
-                }
-                case EXECUSEROBJECT,UNDEFINEUSEROBJECT -> {
-                    int index=integer(pop());var array=userObjects();if(index<0||index>=array.size())throw error("rangecheck");
-                    if(opcode==Opcode.UNDEFINEUSEROBJECT)setArray(array,index,NullValue.INSTANCE);else executeValue(array.get(index),depth);
-                }
                 case PRODUCT -> push(system.get("product"));
                 case VERSION -> push(system.get("version"));
                 case REVISION,SERIALNUMBER -> push(0.0);

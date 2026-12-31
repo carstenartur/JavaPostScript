@@ -260,7 +260,7 @@ currentcolortransfer	verified
 currentdevparams	partial
 currentgstate	verified
 currenthalftone	verified
-currentobjectformat	partial
+currentobjectformat	verified
 currentoverprint	verified
 currentoverprintmode	partial
 currentscreen	verified
@@ -270,10 +270,10 @@ currentsystemparams	partial
 currenttransfer	verified
 currentundercolorremoval	verified
 currentuserparams	partial
-defineuserobject	partial
+defineuserobject	verified
 deletefile	partial
 execform	partial
-execuserobject	partial
+execuserobject	verified
 filenameforall	partial
 findencoding	verified
 getsystemparam	partial
@@ -308,7 +308,7 @@ setcolortransfer	verified
 setdevparams	partial
 setgstate	verified
 sethalftone	verified
-setobjectformat	partial
+setobjectformat	verified
 setoverprint	verified
 setoverprintmode	partial
 setscreen	verified
@@ -324,7 +324,7 @@ uappend	verified
 ucache	verified
 ueofill	verified
 ufill	verified
-undefineuserobject	partial
+undefineuserobject	verified
 upath	verified
 usertime	partial
 ustroke	verified
@@ -332,7 +332,7 @@ ustrokepath	verified
 version	partial
 vmreclaim	verified
 writehexstring	partial
-writeobject	partial
+writeobject	verified
 beginrearrangedfont	verified
 endrearrangedfont	verified
 beginusematrix	verified

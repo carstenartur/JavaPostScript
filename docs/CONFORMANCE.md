@@ -21,7 +21,7 @@ and language-level data.
 
 | Registered names | Partial | Unverified | Verified |
 | ---: | ---: | ---: | ---: |
-| 376 | 78 | 0 | 298 |
+| 376 | 72 | 0 | 304 |
 
 Each verified registry entry has a [review](../conformance/reviews.tsv)
 for every applicable profile. These are project assessments within the
@@ -47,7 +47,7 @@ operand forms and changes in behavior require separate tests.
 | Base level in §8.1 | Names | Partial | Unverified | Verified | Dictionary entries |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | 1 | 228 | 41 | 0 | 184 | 3 |
-| 2 | 108 | 28 | 0 | 78 | 2 |
+| 2 | 108 | 22 | 0 | 84 | 2 |
 | 3 | 7 | 0 | 0 | 7 | 0 |
 
 `ConformanceInventoryTest` checks lookup of all 343 names in compiled and
@@ -352,13 +352,15 @@ shared differential predicates.
   Type 3 threshold screens on a plate. Separate and row-interleaved ImageType 3 masks
   can use a bounded common grid. Row interleaving requires an integral
   ratio in either direction between mask and data row counts.
-- Format zero disables binary token recognition in streaming input and
+- [User objects and binary formats](../conformance/object-sequences.md) share a job-local operator module.
+  Format zero disables binary token recognition in streaming input and
   token. Pretokenized programs retain their original token boundaries.
   Binary-object input and output support short and extended-length sequences,
   numeric/name/string/boolean/null/mark/array/procedure records in formats 1–4,
   including nested arrays. Binary scalar tokens, homogeneous numeric arrays and
-  standard indexed system names are supported. Output uses system indices
-  for the 226 known names. Repeated non-indexed names share a byte range,
+  standard indexed system names are supported. Compatibility output uses system indices
+  for the 226 known names. Strict levels write textual names and reject cyclic
+  arrays, packed arrays and operators on output. Repeated non-indexed names share a byte range,
   separate from mutable strings. Use tag zero for Ghostscript input. Nonzero
   response tags are accepted by this reader for local round trips.
   For real numbers, native real tokens choose the
@@ -366,7 +368,7 @@ shared differential predicates.
   literal arrays are supported. Executable array cycles survive decoding and bind.
   Overlapping string and literal array intervals preserve aliasing on input and output.
   Unreferenced gaps in backing strings are excluded from serialization.
-  Bound operators use immediate name lookup at decode time. A redefined name
+  In compatibility mode bound operators use immediate name lookup at decode time. A redefined name
   at the receiver can still change semantics. Literal and executable views share storage
   across cvx, cvlit, getinterval and binary sequences. A write invalidates
   compiled code for the next invocation. A running frame reads subsequent
