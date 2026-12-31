@@ -64,7 +64,7 @@ cvs	verified
 cvx	verified
 def	verified
 defaultmatrix	verified
-definefont	partial
+definefont	verified
 defineresource	partial
 dict	verified
 dictstack	verified
@@ -87,7 +87,7 @@ file	partial
 fileposition	partial
 fill	verified
 filter	partial
-findfont	partial
+findfont	verified
 findresource	partial
 flattenpath	partial
 floor	verified
