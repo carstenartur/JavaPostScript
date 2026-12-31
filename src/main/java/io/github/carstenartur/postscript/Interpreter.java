@@ -229,6 +229,29 @@ public final class Interpreter {
         boolean readOnly;
         void writable() {if(readOnly) throw error("invalidaccess");}
     }
+    // PLRM §§3.7.2 and 8.2. A reference to the local FontDirectory must
+    // keep seeing changes to both layers, including VM undo operations.
+    private static final class FontLayer extends Dictionary {
+        private static final long serialVersionUID=1L;
+        private final Dictionary visible;
+        private final Dictionary local;
+        private Dictionary shared;
+        FontLayer(Dictionary visible,Dictionary local){
+            this.visible=visible;
+            this.local=local;
+        }
+        @Override public Object put(Object key,Object value){
+            var old=super.put(key,value);
+            if(local==null||!local.containsKey(key))visible.put(key,value);
+            return old;
+        }
+        @Override public Object remove(Object key){
+            var old=super.remove(key);
+            if(shared!=null&&shared.containsKey(key))visible.put(key,shared.get(key));
+            else if(local==null||!local.containsKey(key))visible.remove(key);
+            return old;
+        }
+    }
     private final int limit;
     private final int maxSourceChars,maxImageSamples,maxImagePixels;
     private final FontMetricsProvider fontMetrics;
@@ -1666,7 +1689,9 @@ public final class Interpreter {
         }
         final ArrayList<Procedure> executionFrames=new ArrayList<>(16);
         final Dictionary system=new Dictionary(Opcode.BY_NAME.size()+8),global=new Dictionary(),user=new Dictionary();
-        final Dictionary fonts=new Dictionary(),globalFonts=new Dictionary();
+        final Dictionary visibleFonts=new Dictionary();
+        final FontLayer fonts=new FontLayer(visibleFonts,null);
+        final FontLayer globalFonts=new FontLayer(visibleFonts,fonts);
         final Dictionary status=new Dictionary();
         final HandlerDictionary errorHandlers=new HandlerDictionary();
         final Dictionary errorDictionary=new Dictionary(),resources=new Dictionary(),globalResources=new Dictionary();
@@ -1991,9 +2016,6 @@ public final class Interpreter {
             }
             return initialFont;
         }
-        // dvips uses a dictionary itself as an anonymous bitmap font key.
-        final Map<Dictionary,Object> localFontKeys=new IdentityHashMap<>();
-        final Map<Dictionary,Object> globalFontKeys=new IdentityHashMap<>();
         private static final class GlyphMetrics {
             double x,y;
             boolean defined,cacheable;
@@ -2199,12 +2221,7 @@ public final class Interpreter {
             if (label != null) graphics.resource("substitution",label);
         }
         Dictionary findFont(Object key) {
-            if(key instanceof Dictionary dictionary){
-                var value=globalAllocation?globalFontKeys.get(dictionary):
-                        localFontKeys.getOrDefault(dictionary,globalFontKeys.get(dictionary));
-                return font(value);
-            }
-            Object id=operandKey(key);
+            Object id=lookupKey(key);
             Object value=globalAllocation?globalFonts.get(id):fonts.getOrDefault(id,globalFonts.get(id));
             if(!(id instanceof String name))return font(value);
             if (substitutions != null) substitutions.remove(name);
@@ -2293,7 +2310,9 @@ public final class Interpreter {
             var processColors=new Procedure(List.of(3d));
             readOnlyObjects.add(processColors);
             status.put("processcolors",processColors);
-            system.put("FontDirectory",fonts);globalFonts.readOnly=true;globalObjects.add(globalFonts);system.put("GlobalFontDirectory",globalFonts);system.put("SharedFontDirectory",globalFonts);
+            fonts.shared=globalFonts;
+            visibleFonts.readOnly=true;
+            system.put("FontDirectory",visibleFonts);globalFonts.readOnly=true;globalObjects.add(globalFonts);system.put("GlobalFontDirectory",globalFonts);system.put("SharedFontDirectory",globalFonts);
             system.put("statusdict",status);
             installErrors();
             var encoding=Latin1Encoding.create();
@@ -2548,7 +2567,7 @@ public final class Interpreter {
         private void allocationMode(boolean shared){
             if(globalAllocation==shared)return;
             globalAllocation=shared;
-            system.put("FontDirectory",shared?globalFonts:fonts);
+            system.put("FontDirectory",shared?globalFonts:visibleFonts);
             commands.invalidate("FontDirectory");
         }
         private final Set<Object> globalObjects=Collections.newSetFromMap(new IdentityHashMap<>());
@@ -2564,11 +2583,6 @@ public final class Interpreter {
             if(globalObject(target)&&!canStoreGlobally(value))throw error("invalidaccess");
         }
         String dictionaryKey(Object key){if(key instanceof Name n)return n.text();if(key instanceof String s){readable(s);return s;}if(key instanceof PsString s){readable(s);return s.toString();}throw error("typecheck");}
-        private Object operandKey(Object key){
-            if(PsNumbers.numeric(key))return new NumericKey(key);
-            if(key instanceof Boolean)return new IdentityKey(key);
-            return dictionaryKey(key);
-        }
         private static String encodedName(Object key){
             if(key instanceof String text)return text;
             throw error("typecheck");
@@ -5470,7 +5484,7 @@ public final class Interpreter {
         }
         private void fontOperator(Opcode opcode,int depth){
             switch(opcode){
-                case FONTDIRECTORY -> push(globalAllocation?globalFonts:fonts);
+                case FONTDIRECTORY -> push(globalAllocation?globalFonts:visibleFonts);
                 case COMPOSEFONT -> {Object children=pop(),map=pop(),name=pop();push(composedFont(name,map,children));}
                 case DEFINEUSERNAME -> {
                     Object name=pop();int index=parameterInt(pop(),0,65535);
@@ -5513,16 +5527,10 @@ public final class Interpreter {
                         int type=integer(font.get("FontType"));
                         if(type!=1&&type!=3&&!(languageLevel==LanguageLevel.LEVEL_2&&type==0))throw error("invalidfont");
                     }
-                    if(key instanceof Dictionary dictionary){
-                        if(globalObject(font))checkGlobalReference(globalFonts,dictionary);
-                        installFontId(font);
-                        if(globalObject(font))globalFontKeys.put(dictionary,font);
-                        else mutations.put(localFontKeys,dictionary,font);
-                    }else{
-                        Object name=operandKey(key);
-                        installFontId(font);
-                        if(globalObject(font))globalFonts.put(name,font);else mutations.put(fonts,name,font);
-                    }
+                    Object name=lookupKey(key);
+                    if(globalObject(font))checkEntry(globalFonts,name,font);
+                    installFontId(font);
+                    if(globalObject(font))globalFonts.put(name,font);else mutations.put(fonts,name,font);
                     clearNativeFonts();makeReadonly(font);push(font);
                 }
                 case SCALEFONT -> {
@@ -5533,7 +5541,14 @@ public final class Interpreter {
                     var transform=matrix(pop());
                     push(transformedFont(font(pop()),transform));
                 }
-                case SETFONT -> currentFont=font(pop());
+                case SETFONT -> {
+                    Object value=pop();
+                    if(!(value instanceof Dictionary candidate))throw error("typecheck");
+                    readable(candidate);
+                    if(languageLevel!=LanguageLevel.COMPATIBILITY&&!candidate.registeredFont)
+                        throw error("invalidfont");
+                    currentFont=font(candidate);
+                }
                 case SHOW -> showText(textOperand(pop()),depth);
                 case ASHOW -> {String text=textOperand(pop());double ay=stack.popNumber(),ax=stack.popNumber();spacedText(text,ax,ay,-1,0,0,depth);}
                 case WIDTHSHOW, AWIDTHSHOW -> {
@@ -5593,16 +5608,10 @@ public final class Interpreter {
                     currentFont=transformedFont(source,m);
                 }
                 case UNDEFINEFONT -> {
-                    Object key=pop();
+                    Object name=lookupKey(pop());
                     clearNativeFonts();
-                    if(key instanceof Dictionary dictionary){
-                        if(globalAllocation)globalFontKeys.remove(dictionary);
-                        mutations.remove(localFontKeys,dictionary);
-                    }else{
-                        Object name=operandKey(key);
-                        if(globalAllocation)globalFonts.remove(name);
-                        mutations.remove(fonts,name);
-                    }
+                    if(globalAllocation)globalFonts.remove(name);
+                    mutations.remove(fonts,name);
                 }
                 default -> throw new AssertionError(opcode);
             }

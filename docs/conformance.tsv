@@ -46,7 +46,7 @@ currentcolorspace	partial
 currentdash	verified
 currentdict	verified
 currentfile	partial
-currentfont	implemented-unverified
+currentfont	verified
 currentglobal	partial
 currentgray	verified
 currentmatrix	verified
@@ -93,7 +93,7 @@ flattenpath	partial
 floor	verified
 flush	partial
 flushfile	partial
-FontDirectory	implemented-unverified
+FontDirectory	verified
 for	verified
 forall	verified
 gcheck	partial
@@ -178,12 +178,12 @@ scalefont	partial
 selectfont	partial
 setcachedevice	partial
 setcachedevice2	partial
-setcharwidth	implemented-unverified
+setcharwidth	verified
 setcmykcolor	partial
 setcolor	partial
 setcolorspace	partial
 setdash	verified
-setfont	implemented-unverified
+setfont	verified
 setglobal	partial
 setgray	verified
 setlinecap	verified
@@ -218,7 +218,7 @@ true	verified
 truncate	verified
 type	verified
 undef	verified
-undefinefont	implemented-unverified
+undefinefont	verified
 undefineresource	partial
 userdict	verified
 vmstatus	partial
