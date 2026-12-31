@@ -825,3 +825,193 @@ entries.copy.global-dict	2,3	negative	{ 1 dict dup /q [] put globaldict copy } s
 entries.copy.gstate-access	2,3	negative	{ gstate gstate readonly copy } stopped { clear $error /errorname get /invalidaccess eq } { clear false } ifelse
 entries.copy.packed-proc	2,3	negative	true setpacking { [1] {4} copy } stopped { clear $error /errorname get /typecheck eq } { clear false } ifelse false setpacking
 entries.forall.retained	1,2,3	positive	1 dict dup 0.0 8 put dup 0 7 put { 7 eq exch type /realtype eq and } forall
+affine.matrix.identity	1,2,3	positive	matrix aload pop 0 eq exch 0 eq and exch 1 eq and exch 0 eq and exch 0 eq and exch 1 eq and
+affine.matrix.components	1,2,3	positive	matrix true exch { type /realtype eq and } forall
+affine.matrix.fresh	1,2,3	positive	/a matrix def /b matrix def a 3 8 put a b ne b 3 get 1 eq and a length 6 eq and a wcheck and a xcheck not and
+affine.matrix.alias	1,2,3	positive	/a matrix def a cvx 2 8 put a 2 get 8 eq
+affine.matrix.allocation	2,3	positive	false setglobal matrix gcheck not true setglobal matrix gcheck false setglobal and
+affine.initmatrix.default	1,2,3	positive	2 3 matrix defaultmatrix transform 3 -2 translate 2 5 scale initmatrix 2 3 transform 3 -1 roll eq 3 1 roll eq and
+affine.initmatrix.state	1,2,3	positive	7 setlinewidth 3 5 translate 1 4 moveto initmatrix currentlinewidth 7 eq currentpoint 9 eq exch 4 eq and and
+affine.initmatrix.restore	1,2,3	positive	matrix setmatrix 3 -2 translate gsave initmatrix grestore 3 4 transform 2 eq exch 6 eq and
+affine.identmatrix.replace	1,2,3	positive	6 array identmatrix aload pop 0 eq exch 0 eq and exch 1 eq and exch 0 eq and exch 0 eq and exch 1 eq and
+affine.identmatrix.identity	1,2,3	positive	6 array dup identmatrix eq
+affine.identmatrix.procedure	1,2,3	positive	{1 2 3 4 5 6} identmatrix dup xcheck exch aload pop 0 eq exch 0 eq and exch 1 eq and exch 0 eq and exch 0 eq and exch 1 eq and and
+affine.identmatrix.restore	1,2,3	positive	/a [6 5 4 3 2 1] def save a identmatrix pop restore a aload pop 1 eq exch 2 eq and exch 3 eq and exch 4 eq and exch 5 eq and exch 6 eq and
+affine.currentmatrix.snapshot	1,2,3	positive	[2 1 -1 3 4 5] setmatrix 6 array currentmatrix initmatrix aload pop 5 eq exch 4 eq and exch 3 eq and exch -1 eq and exch 1 eq and exch 2 eq and
+affine.currentmatrix.alias	1,2,3	positive	/a 8 array def /b a 1 6 getinterval def [2 1 -1 3 4 5] setmatrix b currentmatrix b eq a 0 get null eq and a 1 get 2 eq and a 6 get 5 eq and a 7 get null eq and
+affine.currentmatrix.components	1,2,3	positive	[2 1 -1 3 4 5] setmatrix 6 array currentmatrix true exch { type /realtype eq and } forall
+affine.defaultmatrix.unchanged	1,2,3	positive	matrix defaultmatrix /a exch def matrix setmatrix 7 11 translate 6 array defaultmatrix /b exch def true 0 1 5 { dup a exch get exch b exch get eq and } for 1 2 transform 13 eq exch 8 eq and and
+affine.defaultmatrix.initial	1,2,3	positive	matrix currentmatrix /a exch def 6 array defaultmatrix /b exch def true 0 1 5 { dup a exch get exch b exch get eq and } for
+affine.defaultmatrix.components	1,2,3	positive	6 array defaultmatrix true exch { type /realtype eq and } forall
+affine.setmatrix.snapshot	1,2,3	positive	/a [2 1 -1 3 4 5] def a setmatrix a 0 0 put 3 2 transform 14 eq exch 8 eq and
+affine.setmatrix.procedure	1,2,3	positive	{2 1 -1 3 4 5} readonly setmatrix 3 2 transform 14 eq exch 8 eq and
+affine.setmatrix.packed	2,3	positive	2 1 -1 3 4 5 6 packedarray cvx setmatrix 3 2 transform 14 eq exch 8 eq and
+affine.setmatrix.singular	1,2,3	positive	[0 0 0 0 4 3] setmatrix 8 9 transform 3 eq exch 4 eq and
+affine.concat.order	1,2,3	positive	[2 0 0 3 1 4] setmatrix [1 0 0 1 -2 6] concat 3 4 transform 34 eq exch 3 eq and
+affine.concat.procedure	1,2,3	positive	matrix setmatrix {2 1 -1 3 4 5} concat 3 2 transform 14 eq exch 8 eq and
+affine.concat.packed	2,3	positive	matrix setmatrix 2 1 -1 3 4 5 6 packedarray concat 3 2 transform 14 eq exch 8 eq and
+affine.concatmatrix.order	1,2,3	positive	[1 0 0 1 -2 6] [2 0 0 3 1 4] 6 array concatmatrix aload pop 22 eq exch -3 eq and exch 3 eq and exch 0 eq and exch 0 eq and exch 2 eq and
+affine.concatmatrix.same	1,2,3	positive	/a [2 0 0 3 1 4] def a dup dup concatmatrix a eq a aload pop 16 eq exch 3 eq and exch 9 eq and exch 0 eq and exch 0 eq and exch 4 eq and and
+affine.concatmatrix.overlap	1,2,3	positive	/a [1 0 0 1 -2 6 0] def a 0 6 getinterval {2 0 0 3 1 4} a 1 6 getinterval concatmatrix aload pop 22 eq exch -3 eq and exch 3 eq and exch 0 eq and exch 0 eq and exch 2 eq and
+affine.concatmatrix.packed	2,3	positive	2 1 -1 3 4 5 6 packedarray matrix 6 array concatmatrix aload pop 5 eq exch 4 eq and exch 3 eq and exch -1 eq and exch 1 eq and exch 2 eq and
+affine.concatmatrix.components	1,2,3	positive	matrix matrix 6 array concatmatrix true exch { type /realtype eq and } forall
+affine.invertmatrix.alias	1,2,3	positive	/a [2 1 0 2 4 8] def a a invertmatrix a eq a aload pop -3 eq exch -2 eq and exch 0.5 eq and exch 0 eq and exch -0.25 eq and exch 0.5 eq and and
+affine.invertmatrix.procedure	1,2,3	positive	{2 1 0 2 4 8} readonly {0 1 2 3 4 5} invertmatrix aload pop -3 eq exch -2 eq and exch 0.5 eq and exch 0 eq and exch -0.25 eq and exch 0.5 eq and
+affine.invertmatrix.packed	2,3	positive	2 1 -1 3 4 5 6 packedarray 6 array invertmatrix 8 14 3 -1 roll transform 2 sub abs .0001 lt exch 3 sub abs .0001 lt and
+affine.invertmatrix.components	1,2,3	positive	matrix 6 array invertmatrix true exch { type /realtype eq and } forall
+affine.invertmatrix.singular	1,2,3	negative	{ [1 2 3 6 7 8] matrix invertmatrix } stopped { clear $error /errorname get /undefinedresult eq $error /command get /invertmatrix load eq and } { clear false } ifelse
+affine.setmatrix.length	1,2,3	negative	{ 7 array setmatrix } stopped { clear $error /errorname get /rangecheck eq $error /command get /setmatrix load eq and } { clear false } ifelse
+affine.setmatrix.entry	1,2,3	negative	{ [1 2 3 4 5 false] setmatrix } stopped { clear $error /errorname get /typecheck eq $error /command get /setmatrix load eq and } { clear false } ifelse
+affine.setmatrix.unreadable	1,2,3	negative	{ [2 1 -1 3 4 5] noaccess setmatrix } stopped { clear $error /errorname get /invalidaccess eq $error /command get /setmatrix load eq and } { clear false } ifelse
+affine.setmatrix.executeonly	1,2,3	negative	{ {2 1 -1 3 4 5} executeonly setmatrix } stopped { clear $error /errorname get /invalidaccess eq $error /command get /setmatrix load eq and } { clear false } ifelse
+affine.setmatrix.type	1,2,3	negative	{ true setmatrix } stopped { clear $error /errorname get /typecheck eq $error /command get /setmatrix load eq and } { clear false } ifelse
+affine.setmatrix.stack	1,2,3	negative	{ setmatrix } stopped { clear $error /errorname get /stackunderflow eq $error /command get /setmatrix load eq and } { clear false } ifelse
+affine.concat.length	1,2,3	negative	{ 7 array concat } stopped { clear $error /errorname get /rangecheck eq $error /command get /concat load eq and } { clear false } ifelse
+affine.concat.entry	1,2,3	negative	{ [1 2 3 4 5 false] concat } stopped { clear $error /errorname get /typecheck eq $error /command get /concat load eq and } { clear false } ifelse
+affine.concat.unreadable	1,2,3	negative	{ [2 1 -1 3 4 5] noaccess concat } stopped { clear $error /errorname get /invalidaccess eq $error /command get /concat load eq and } { clear false } ifelse
+affine.concat.executeonly	1,2,3	negative	{ {2 1 -1 3 4 5} executeonly concat } stopped { clear $error /errorname get /invalidaccess eq $error /command get /concat load eq and } { clear false } ifelse
+affine.concat.type	1,2,3	negative	{ true concat } stopped { clear $error /errorname get /typecheck eq $error /command get /concat load eq and } { clear false } ifelse
+affine.concat.stack	1,2,3	negative	{ concat } stopped { clear $error /errorname get /stackunderflow eq $error /command get /concat load eq and } { clear false } ifelse
+affine.concatmatrix.length	1,2,3	negative	{ 7 array matrix matrix concatmatrix } stopped { clear $error /errorname get /rangecheck eq $error /command get /concatmatrix load eq and } { clear false } ifelse
+affine.concatmatrix.entry	1,2,3	negative	{ [1 2 3 4 5 false] matrix matrix concatmatrix } stopped { clear $error /errorname get /typecheck eq $error /command get /concatmatrix load eq and } { clear false } ifelse
+affine.concatmatrix.unreadable	1,2,3	negative	{ [2 1 -1 3 4 5] noaccess matrix matrix concatmatrix } stopped { clear $error /errorname get /invalidaccess eq $error /command get /concatmatrix load eq and } { clear false } ifelse
+affine.concatmatrix.executeonly	1,2,3	negative	{ {2 1 -1 3 4 5} executeonly matrix matrix concatmatrix } stopped { clear $error /errorname get /invalidaccess eq $error /command get /concatmatrix load eq and } { clear false } ifelse
+affine.concatmatrix.type	1,2,3	negative	{ true matrix matrix concatmatrix } stopped { clear $error /errorname get /typecheck eq $error /command get /concatmatrix load eq and } { clear false } ifelse
+affine.concatmatrix.stack	1,2,3	negative	{ matrix matrix concatmatrix } stopped { clear $error /errorname get /stackunderflow eq $error /command get /concatmatrix load eq and } { clear false } ifelse
+affine.invertmatrix.length	1,2,3	negative	{ 7 array matrix invertmatrix } stopped { clear $error /errorname get /rangecheck eq $error /command get /invertmatrix load eq and } { clear false } ifelse
+affine.invertmatrix.entry	1,2,3	negative	{ [1 2 3 4 5 false] matrix invertmatrix } stopped { clear $error /errorname get /typecheck eq $error /command get /invertmatrix load eq and } { clear false } ifelse
+affine.invertmatrix.unreadable	1,2,3	negative	{ [2 1 -1 3 4 5] noaccess matrix invertmatrix } stopped { clear $error /errorname get /invalidaccess eq $error /command get /invertmatrix load eq and } { clear false } ifelse
+affine.invertmatrix.executeonly	1,2,3	negative	{ {2 1 -1 3 4 5} executeonly matrix invertmatrix } stopped { clear $error /errorname get /invalidaccess eq $error /command get /invertmatrix load eq and } { clear false } ifelse
+affine.invertmatrix.type	1,2,3	negative	{ true matrix invertmatrix } stopped { clear $error /errorname get /typecheck eq $error /command get /invertmatrix load eq and } { clear false } ifelse
+affine.invertmatrix.stack	1,2,3	negative	{ matrix invertmatrix } stopped { clear $error /errorname get /stackunderflow eq $error /command get /invertmatrix load eq and } { clear false } ifelse
+affine.concatmatrix.second	1,2,3	negative	{ matrix matrix noaccess matrix concatmatrix } stopped { clear $error /errorname get /invalidaccess eq $error /command get /concatmatrix load eq and } { clear false } ifelse
+affine.translate.current	1,2,3	positive	matrix setmatrix 5 2 translate -4 9 translate 3 2 transform 13 eq exch 4 eq and
+affine.translate.explicit	1,2,3	positive	matrix setmatrix -4 9 6 array translate aload pop 9 eq exch -4 eq and exch 1 eq and exch 0 eq and exch 0 eq and exch 1 eq and 3 2 transform 2 sub abs .0001 lt exch 3 sub abs .0001 lt and and
+affine.translate.procedure	1,2,3	positive	-4 9 {1 2 3 4 5 6} translate dup xcheck exch aload pop 9 eq exch -4 eq and exch 1 eq and exch 0 eq and exch 0 eq and exch 1 eq and and
+affine.translate.components	1,2,3	positive	-4 9 6 array translate true exch { type /realtype eq and } forall
+affine.translate.stack	1,2,3	negative	{ 1 translate } stopped { clear $error /errorname get /stackunderflow eq $error /command get /translate load eq and } { clear false } ifelse
+affine.translate.missing	1,2,3	negative	{ 1 matrix translate } stopped { clear $error /errorname get /stackunderflow eq $error /command get /translate load eq and } { clear false } ifelse
+affine.translate.type	1,2,3	negative	{ 1 2 false translate } stopped { clear $error /errorname get /typecheck eq $error /command get /translate load eq and } { clear false } ifelse
+affine.translate.coordinate	1,2,3	negative	{ false 2 matrix translate } stopped { clear $error /errorname get /typecheck eq $error /command get /translate load eq and } { clear false } ifelse
+affine.scale.current	1,2,3	positive	matrix setmatrix 5 2 translate -4 0 scale 3 2 transform 2 eq exch -7 eq and
+affine.scale.explicit	1,2,3	positive	matrix setmatrix -4 0 6 array scale aload pop 0 eq exch 0 eq and exch 0 eq and exch 0 eq and exch 0 eq and exch -4 eq and 3 2 transform 2 sub abs .0001 lt exch 3 sub abs .0001 lt and and
+affine.scale.procedure	1,2,3	positive	-4 0 {1 2 3 4 5 6} scale dup xcheck exch aload pop 0 eq exch 0 eq and exch 0 eq and exch 0 eq and exch 0 eq and exch -4 eq and and
+affine.scale.components	1,2,3	positive	-4 0 6 array scale true exch { type /realtype eq and } forall
+affine.scale.stack	1,2,3	negative	{ 1 scale } stopped { clear $error /errorname get /stackunderflow eq $error /command get /scale load eq and } { clear false } ifelse
+affine.scale.missing	1,2,3	negative	{ 1 matrix scale } stopped { clear $error /errorname get /stackunderflow eq $error /command get /scale load eq and } { clear false } ifelse
+affine.scale.type	1,2,3	negative	{ 1 2 false scale } stopped { clear $error /errorname get /typecheck eq $error /command get /scale load eq and } { clear false } ifelse
+affine.scale.coordinate	1,2,3	negative	{ false 2 matrix scale } stopped { clear $error /errorname get /typecheck eq $error /command get /scale load eq and } { clear false } ifelse
+affine.rotate.current	1,2,3	positive	matrix setmatrix 5 2 translate -90 rotate 3 2 transform -1 eq exch 7 eq and
+affine.rotate.explicit	1,2,3	positive	matrix setmatrix -90 6 array rotate aload pop 0 eq exch 0 eq and exch 0 eq and exch 1 eq and exch -1 eq and exch 0 eq and 3 2 transform 2 sub abs .0001 lt exch 3 sub abs .0001 lt and and
+affine.rotate.procedure	1,2,3	positive	-90 {1 2 3 4 5 6} rotate dup xcheck exch aload pop 0 eq exch 0 eq and exch 0 eq and exch 1 eq and exch -1 eq and exch 0 eq and and
+affine.rotate.components	1,2,3	positive	-90 6 array rotate true exch { type /realtype eq and } forall
+affine.rotate.stack	1,2,3	negative	{ rotate } stopped { clear $error /errorname get /stackunderflow eq $error /command get /rotate load eq and } { clear false } ifelse
+affine.rotate.missing	1,2,3	negative	{ matrix rotate } stopped { clear $error /errorname get /stackunderflow eq $error /command get /rotate load eq and } { clear false } ifelse
+affine.rotate.type	1,2,3	negative	{ 2 false rotate } stopped { clear $error /errorname get /typecheck eq $error /command get /rotate load eq and } { clear false } ifelse
+affine.rotate.coordinate	1,2,3	negative	{ false matrix rotate } stopped { clear $error /errorname get /typecheck eq $error /command get /rotate load eq and } { clear false } ifelse
+affine.rotate.turns	1,2,3	positive	450 matrix rotate aload pop 0 eq exch 0 eq and exch 0 eq and exch -1 eq and exch 1 eq and exch 0 eq and
+affine.rotate.degrees	1,2,3	positive	2 0 30 matrix rotate transform 1 sub abs .0001 lt exch 3 sqrt sub abs .0001 lt and
+affine.identmatrix.stack	1,2,3	negative	{ identmatrix } stopped { clear $error /errorname get /stackunderflow eq $error /command get /identmatrix load eq and } { clear false } ifelse
+affine.identmatrix.type	1,2,3	negative	{ false identmatrix } stopped { clear $error /errorname get /typecheck eq $error /command get /identmatrix load eq and } { clear false } ifelse
+affine.identmatrix.short	1,2,3	negative	{ 5 array identmatrix } stopped { clear $error /errorname get /rangecheck eq $error /command get /identmatrix load eq and } { clear false } ifelse
+affine.identmatrix.long	1,2,3	negative	{ 7 array identmatrix } stopped { clear $error /errorname get /rangecheck eq $error /command get /identmatrix load eq and } { clear false } ifelse
+affine.identmatrix.readonly	1,2,3	negative	{ 6 array readonly identmatrix } stopped { clear $error /errorname get /invalidaccess eq $error /command get /identmatrix load eq and } { clear false } ifelse
+affine.identmatrix.noaccess	1,2,3	negative	{ {0 1 2 3 4 5} noaccess identmatrix } stopped { clear $error /errorname get /invalidaccess eq $error /command get /identmatrix load eq and } { clear false } ifelse
+affine.identmatrix.packed-target	2,3	negative	{ 2 1 -1 3 4 5 6 packedarray identmatrix } stopped { clear $error /errorname get /typecheck eq $error /command get /identmatrix load eq and } { clear false } ifelse
+affine.currentmatrix.stack	1,2,3	negative	{ currentmatrix } stopped { clear $error /errorname get /stackunderflow eq $error /command get /currentmatrix load eq and } { clear false } ifelse
+affine.currentmatrix.type	1,2,3	negative	{ false currentmatrix } stopped { clear $error /errorname get /typecheck eq $error /command get /currentmatrix load eq and } { clear false } ifelse
+affine.currentmatrix.short	1,2,3	negative	{ 5 array currentmatrix } stopped { clear $error /errorname get /rangecheck eq $error /command get /currentmatrix load eq and } { clear false } ifelse
+affine.currentmatrix.long	1,2,3	negative	{ 7 array currentmatrix } stopped { clear $error /errorname get /rangecheck eq $error /command get /currentmatrix load eq and } { clear false } ifelse
+affine.currentmatrix.readonly	1,2,3	negative	{ 6 array readonly currentmatrix } stopped { clear $error /errorname get /invalidaccess eq $error /command get /currentmatrix load eq and } { clear false } ifelse
+affine.currentmatrix.noaccess	1,2,3	negative	{ {0 1 2 3 4 5} noaccess currentmatrix } stopped { clear $error /errorname get /invalidaccess eq $error /command get /currentmatrix load eq and } { clear false } ifelse
+affine.currentmatrix.packed-target	2,3	negative	{ 2 1 -1 3 4 5 6 packedarray currentmatrix } stopped { clear $error /errorname get /typecheck eq $error /command get /currentmatrix load eq and } { clear false } ifelse
+affine.defaultmatrix.stack	1,2,3	negative	{ defaultmatrix } stopped { clear $error /errorname get /stackunderflow eq $error /command get /defaultmatrix load eq and } { clear false } ifelse
+affine.defaultmatrix.type	1,2,3	negative	{ false defaultmatrix } stopped { clear $error /errorname get /typecheck eq $error /command get /defaultmatrix load eq and } { clear false } ifelse
+affine.defaultmatrix.short	1,2,3	negative	{ 5 array defaultmatrix } stopped { clear $error /errorname get /rangecheck eq $error /command get /defaultmatrix load eq and } { clear false } ifelse
+affine.defaultmatrix.long	1,2,3	negative	{ 7 array defaultmatrix } stopped { clear $error /errorname get /rangecheck eq $error /command get /defaultmatrix load eq and } { clear false } ifelse
+affine.defaultmatrix.readonly	1,2,3	negative	{ 6 array readonly defaultmatrix } stopped { clear $error /errorname get /invalidaccess eq $error /command get /defaultmatrix load eq and } { clear false } ifelse
+affine.defaultmatrix.noaccess	1,2,3	negative	{ {0 1 2 3 4 5} noaccess defaultmatrix } stopped { clear $error /errorname get /invalidaccess eq $error /command get /defaultmatrix load eq and } { clear false } ifelse
+affine.defaultmatrix.packed-target	2,3	negative	{ 2 1 -1 3 4 5 6 packedarray defaultmatrix } stopped { clear $error /errorname get /typecheck eq $error /command get /defaultmatrix load eq and } { clear false } ifelse
+affine.concatmatrix.destination	1,2,3	negative	{ matrix matrix false concatmatrix } stopped { clear $error /errorname get /typecheck eq $error /command get /concatmatrix load eq and } { clear false } ifelse
+affine.concatmatrix.short	1,2,3	negative	{ matrix matrix 5 array concatmatrix } stopped { clear $error /errorname get /rangecheck eq $error /command get /concatmatrix load eq and } { clear false } ifelse
+affine.concatmatrix.long	1,2,3	negative	{ matrix matrix 7 array concatmatrix } stopped { clear $error /errorname get /rangecheck eq $error /command get /concatmatrix load eq and } { clear false } ifelse
+affine.concatmatrix.readonly	1,2,3	negative	{ matrix matrix 6 array readonly concatmatrix } stopped { clear $error /errorname get /invalidaccess eq $error /command get /concatmatrix load eq and } { clear false } ifelse
+affine.concatmatrix.noaccess	1,2,3	negative	{ matrix matrix {0 1 2 3 4 5} noaccess concatmatrix } stopped { clear $error /errorname get /invalidaccess eq $error /command get /concatmatrix load eq and } { clear false } ifelse
+affine.concatmatrix.packed-target	2,3	negative	{ matrix matrix 2 1 -1 3 4 5 6 packedarray concatmatrix } stopped { clear $error /errorname get /typecheck eq $error /command get /concatmatrix load eq and } { clear false } ifelse
+affine.invertmatrix.destination	1,2,3	negative	{ matrix false invertmatrix } stopped { clear $error /errorname get /typecheck eq $error /command get /invertmatrix load eq and } { clear false } ifelse
+affine.invertmatrix.short	1,2,3	negative	{ matrix 5 array invertmatrix } stopped { clear $error /errorname get /rangecheck eq $error /command get /invertmatrix load eq and } { clear false } ifelse
+affine.invertmatrix.long	1,2,3	negative	{ matrix 7 array invertmatrix } stopped { clear $error /errorname get /rangecheck eq $error /command get /invertmatrix load eq and } { clear false } ifelse
+affine.invertmatrix.readonly	1,2,3	negative	{ matrix 6 array readonly invertmatrix } stopped { clear $error /errorname get /invalidaccess eq $error /command get /invertmatrix load eq and } { clear false } ifelse
+affine.invertmatrix.noaccess	1,2,3	negative	{ matrix {0 1 2 3 4 5} noaccess invertmatrix } stopped { clear $error /errorname get /invalidaccess eq $error /command get /invertmatrix load eq and } { clear false } ifelse
+affine.invertmatrix.packed-target	2,3	negative	{ matrix 2 1 -1 3 4 5 6 packedarray invertmatrix } stopped { clear $error /errorname get /typecheck eq $error /command get /invertmatrix load eq and } { clear false } ifelse
+affine.rotate.short	1,2,3	negative	{ 60 5 array rotate } stopped { clear $error /errorname get /rangecheck eq $error /command get /rotate load eq and } { clear false } ifelse
+affine.rotate.long	1,2,3	negative	{ 60 7 array rotate } stopped { clear $error /errorname get /rangecheck eq $error /command get /rotate load eq and } { clear false } ifelse
+affine.rotate.readonly	1,2,3	negative	{ 60 6 array readonly rotate } stopped { clear $error /errorname get /invalidaccess eq $error /command get /rotate load eq and } { clear false } ifelse
+affine.rotate.noaccess	1,2,3	negative	{ 60 {0 1 2 3 4 5} noaccess rotate } stopped { clear $error /errorname get /invalidaccess eq $error /command get /rotate load eq and } { clear false } ifelse
+affine.rotate.packed-target	2,3	negative	{ 60 2 1 -1 3 4 5 6 packedarray rotate } stopped { clear $error /errorname get /typecheck eq $error /command get /rotate load eq and } { clear false } ifelse
+affine.scale.short	1,2,3	negative	{ 4 2 5 array scale } stopped { clear $error /errorname get /rangecheck eq $error /command get /scale load eq and } { clear false } ifelse
+affine.scale.long	1,2,3	negative	{ 4 2 7 array scale } stopped { clear $error /errorname get /rangecheck eq $error /command get /scale load eq and } { clear false } ifelse
+affine.scale.readonly	1,2,3	negative	{ 4 2 6 array readonly scale } stopped { clear $error /errorname get /invalidaccess eq $error /command get /scale load eq and } { clear false } ifelse
+affine.scale.noaccess	1,2,3	negative	{ 4 2 {0 1 2 3 4 5} noaccess scale } stopped { clear $error /errorname get /invalidaccess eq $error /command get /scale load eq and } { clear false } ifelse
+affine.scale.packed-target	2,3	negative	{ 4 2 2 1 -1 3 4 5 6 packedarray scale } stopped { clear $error /errorname get /typecheck eq $error /command get /scale load eq and } { clear false } ifelse
+affine.translate.short	1,2,3	negative	{ -1 4 5 array translate } stopped { clear $error /errorname get /rangecheck eq $error /command get /translate load eq and } { clear false } ifelse
+affine.translate.long	1,2,3	negative	{ -1 4 7 array translate } stopped { clear $error /errorname get /rangecheck eq $error /command get /translate load eq and } { clear false } ifelse
+affine.translate.readonly	1,2,3	negative	{ -1 4 6 array readonly translate } stopped { clear $error /errorname get /invalidaccess eq $error /command get /translate load eq and } { clear false } ifelse
+affine.translate.noaccess	1,2,3	negative	{ -1 4 {0 1 2 3 4 5} noaccess translate } stopped { clear $error /errorname get /invalidaccess eq $error /command get /translate load eq and } { clear false } ifelse
+affine.translate.packed-target	2,3	negative	{ -1 4 2 1 -1 3 4 5 6 packedarray translate } stopped { clear $error /errorname get /typecheck eq $error /command get /translate load eq and } { clear false } ifelse
+affine.transform.current	1,2,3	positive	[2 1 -1 3 4 5] setmatrix 3 2 transform 14 eq exch 8 eq and
+affine.transform.explicit	1,2,3	positive	matrix setmatrix 3 2 [2 1 -1 3 4 5] readonly transform 14 eq exch 8 eq and
+affine.transform.procedure	1,2,3	positive	3 2 {2 1 -1 3 4 5} transform 14 eq exch 8 eq and
+affine.transform.packed	2,3	positive	3 2 2 1 -1 3 4 5 6 packedarray transform 14 eq exch 8 eq and
+affine.transform.components	1,2,3	positive	3 2 [2 1 -1 3 4 5] transform type /realtype eq exch type /realtype eq and
+affine.transform.stack	1,2,3	negative	{ 1 transform } stopped { clear $error /errorname get /stackunderflow eq $error /command get /transform load eq and } { clear false } ifelse
+affine.transform.missing	1,2,3	negative	{ 1 matrix transform } stopped { clear $error /errorname get /stackunderflow eq $error /command get /transform load eq and } { clear false } ifelse
+affine.transform.type	1,2,3	negative	{ 1 true transform } stopped { clear $error /errorname get /typecheck eq $error /command get /transform load eq and } { clear false } ifelse
+affine.transform.coordinate	1,2,3	negative	{ false 1 matrix transform } stopped { clear $error /errorname get /typecheck eq $error /command get /transform load eq and } { clear false } ifelse
+affine.transform.length	1,2,3	negative	{ 1 2 5 array transform } stopped { clear $error /errorname get /rangecheck eq $error /command get /transform load eq and } { clear false } ifelse
+affine.transform.entry	1,2,3	negative	{ 1 2 [2 1 -1 3 4 null] transform } stopped { clear $error /errorname get /typecheck eq $error /command get /transform load eq and } { clear false } ifelse
+affine.transform.unreadable	1,2,3	negative	{ 1 2 matrix noaccess transform } stopped { clear $error /errorname get /invalidaccess eq $error /command get /transform load eq and } { clear false } ifelse
+affine.transform.executeonly	1,2,3	negative	{ 1 2 {2 1 -1 3 4 5} executeonly transform } stopped { clear $error /errorname get /invalidaccess eq $error /command get /transform load eq and } { clear false } ifelse
+affine.dtransform.current	1,2,3	positive	[2 1 -1 3 4 5] setmatrix 3 2 dtransform 9 eq exch 4 eq and
+affine.dtransform.explicit	1,2,3	positive	matrix setmatrix 3 2 [2 1 -1 3 4 5] readonly dtransform 9 eq exch 4 eq and
+affine.dtransform.procedure	1,2,3	positive	3 2 {2 1 -1 3 4 5} dtransform 9 eq exch 4 eq and
+affine.dtransform.packed	2,3	positive	3 2 2 1 -1 3 4 5 6 packedarray dtransform 9 eq exch 4 eq and
+affine.dtransform.components	1,2,3	positive	3 2 [2 1 -1 3 4 5] dtransform type /realtype eq exch type /realtype eq and
+affine.dtransform.stack	1,2,3	negative	{ 1 dtransform } stopped { clear $error /errorname get /stackunderflow eq $error /command get /dtransform load eq and } { clear false } ifelse
+affine.dtransform.missing	1,2,3	negative	{ 1 matrix dtransform } stopped { clear $error /errorname get /stackunderflow eq $error /command get /dtransform load eq and } { clear false } ifelse
+affine.dtransform.type	1,2,3	negative	{ 1 true dtransform } stopped { clear $error /errorname get /typecheck eq $error /command get /dtransform load eq and } { clear false } ifelse
+affine.dtransform.coordinate	1,2,3	negative	{ false 1 matrix dtransform } stopped { clear $error /errorname get /typecheck eq $error /command get /dtransform load eq and } { clear false } ifelse
+affine.dtransform.length	1,2,3	negative	{ 1 2 5 array dtransform } stopped { clear $error /errorname get /rangecheck eq $error /command get /dtransform load eq and } { clear false } ifelse
+affine.dtransform.entry	1,2,3	negative	{ 1 2 [2 1 -1 3 4 null] dtransform } stopped { clear $error /errorname get /typecheck eq $error /command get /dtransform load eq and } { clear false } ifelse
+affine.dtransform.unreadable	1,2,3	negative	{ 1 2 matrix noaccess dtransform } stopped { clear $error /errorname get /invalidaccess eq $error /command get /dtransform load eq and } { clear false } ifelse
+affine.dtransform.executeonly	1,2,3	negative	{ 1 2 {2 1 -1 3 4 5} executeonly dtransform } stopped { clear $error /errorname get /invalidaccess eq $error /command get /dtransform load eq and } { clear false } ifelse
+affine.itransform.current	1,2,3	positive	[2 1 -1 3 4 5] setmatrix 8 14 itransform 2 sub abs .0001 lt exch 3 sub abs .0001 lt and
+affine.itransform.explicit	1,2,3	positive	matrix setmatrix 8 14 [2 1 -1 3 4 5] readonly itransform 2 sub abs .0001 lt exch 3 sub abs .0001 lt and
+affine.itransform.procedure	1,2,3	positive	8 14 {2 1 -1 3 4 5} itransform 2 sub abs .0001 lt exch 3 sub abs .0001 lt and
+affine.itransform.packed	2,3	positive	8 14 2 1 -1 3 4 5 6 packedarray itransform 2 sub abs .0001 lt exch 3 sub abs .0001 lt and
+affine.itransform.components	1,2,3	positive	8 14 [2 1 -1 3 4 5] itransform type /realtype eq exch type /realtype eq and
+affine.itransform.stack	1,2,3	negative	{ 1 itransform } stopped { clear $error /errorname get /stackunderflow eq $error /command get /itransform load eq and } { clear false } ifelse
+affine.itransform.missing	1,2,3	negative	{ 1 matrix itransform } stopped { clear $error /errorname get /stackunderflow eq $error /command get /itransform load eq and } { clear false } ifelse
+affine.itransform.type	1,2,3	negative	{ 1 true itransform } stopped { clear $error /errorname get /typecheck eq $error /command get /itransform load eq and } { clear false } ifelse
+affine.itransform.coordinate	1,2,3	negative	{ false 1 matrix itransform } stopped { clear $error /errorname get /typecheck eq $error /command get /itransform load eq and } { clear false } ifelse
+affine.itransform.length	1,2,3	negative	{ 1 2 5 array itransform } stopped { clear $error /errorname get /rangecheck eq $error /command get /itransform load eq and } { clear false } ifelse
+affine.itransform.entry	1,2,3	negative	{ 1 2 [2 1 -1 3 4 null] itransform } stopped { clear $error /errorname get /typecheck eq $error /command get /itransform load eq and } { clear false } ifelse
+affine.itransform.unreadable	1,2,3	negative	{ 1 2 matrix noaccess itransform } stopped { clear $error /errorname get /invalidaccess eq $error /command get /itransform load eq and } { clear false } ifelse
+affine.itransform.executeonly	1,2,3	negative	{ 1 2 {2 1 -1 3 4 5} executeonly itransform } stopped { clear $error /errorname get /invalidaccess eq $error /command get /itransform load eq and } { clear false } ifelse
+affine.itransform.singular	1,2,3	negative	{ 2 3 [1 2 3 6 7 8] itransform } stopped { clear $error /errorname get /undefinedresult eq $error /command get /itransform load eq and } { clear false } ifelse
+affine.itransform.zero	1,2,3	negative	{ matrix setmatrix 1 0 scale 2 3 itransform } stopped { clear $error /errorname get /undefinedresult eq $error /command get /itransform load eq and } { clear false } ifelse
+affine.idtransform.current	1,2,3	positive	[2 1 -1 3 4 5] setmatrix 4 9 idtransform 2 sub abs .0001 lt exch 3 sub abs .0001 lt and
+affine.idtransform.explicit	1,2,3	positive	matrix setmatrix 4 9 [2 1 -1 3 4 5] readonly idtransform 2 sub abs .0001 lt exch 3 sub abs .0001 lt and
+affine.idtransform.procedure	1,2,3	positive	4 9 {2 1 -1 3 4 5} idtransform 2 sub abs .0001 lt exch 3 sub abs .0001 lt and
+affine.idtransform.packed	2,3	positive	4 9 2 1 -1 3 4 5 6 packedarray idtransform 2 sub abs .0001 lt exch 3 sub abs .0001 lt and
+affine.idtransform.components	1,2,3	positive	4 9 [2 1 -1 3 4 5] idtransform type /realtype eq exch type /realtype eq and
+affine.idtransform.stack	1,2,3	negative	{ 1 idtransform } stopped { clear $error /errorname get /stackunderflow eq $error /command get /idtransform load eq and } { clear false } ifelse
+affine.idtransform.missing	1,2,3	negative	{ 1 matrix idtransform } stopped { clear $error /errorname get /stackunderflow eq $error /command get /idtransform load eq and } { clear false } ifelse
+affine.idtransform.type	1,2,3	negative	{ 1 true idtransform } stopped { clear $error /errorname get /typecheck eq $error /command get /idtransform load eq and } { clear false } ifelse
+affine.idtransform.coordinate	1,2,3	negative	{ false 1 matrix idtransform } stopped { clear $error /errorname get /typecheck eq $error /command get /idtransform load eq and } { clear false } ifelse
+affine.idtransform.length	1,2,3	negative	{ 1 2 5 array idtransform } stopped { clear $error /errorname get /rangecheck eq $error /command get /idtransform load eq and } { clear false } ifelse
+affine.idtransform.entry	1,2,3	negative	{ 1 2 [2 1 -1 3 4 null] idtransform } stopped { clear $error /errorname get /typecheck eq $error /command get /idtransform load eq and } { clear false } ifelse
+affine.idtransform.unreadable	1,2,3	negative	{ 1 2 matrix noaccess idtransform } stopped { clear $error /errorname get /invalidaccess eq $error /command get /idtransform load eq and } { clear false } ifelse
+affine.idtransform.executeonly	1,2,3	negative	{ 1 2 {2 1 -1 3 4 5} executeonly idtransform } stopped { clear $error /errorname get /invalidaccess eq $error /command get /idtransform load eq and } { clear false } ifelse
+affine.idtransform.singular	1,2,3	negative	{ 2 3 [1 2 3 6 7 8] idtransform } stopped { clear $error /errorname get /undefinedresult eq $error /command get /idtransform load eq and } { clear false } ifelse
+affine.idtransform.zero	1,2,3	negative	{ matrix setmatrix 1 0 scale 2 3 idtransform } stopped { clear $error /errorname get /undefinedresult eq $error /command get /idtransform load eq and } { clear false } ifelse

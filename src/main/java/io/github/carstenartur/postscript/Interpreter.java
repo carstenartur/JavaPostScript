@@ -2769,15 +2769,36 @@ public final class Interpreter {
                 if(replacements[i]!=p.body.get(i))writeProcedure(p,i,replacements[i]);
             return p;
         }
+        // PLRM §§3.3 and 4.3.3. A matrix is a six-element array. Treat
+        // executable arrays as data and require access through this reference.
         GraphicsModel.Matrix matrix(Object value) {
-            if(!(value instanceof List<?> a)||a.size()!=6) throw error("typecheck");
-            return new GraphicsModel.Matrix(number(a.get(0)),number(a.get(1)),number(a.get(2)),number(a.get(3)),number(a.get(4)),number(a.get(5)));
+            var a=arrayItems(value);
+            readable(value);
+            if(a.size()!=6)throw error("rangecheck");
+            return new GraphicsModel.Matrix(number(a.get(0)),number(a.get(1)),number(a.get(2)),
+                    number(a.get(3)),number(a.get(4)),number(a.get(5)));
+        }
+        private Object realComponent(double value){
+            // Preserve the plain Double arrays exposed by the legacy object API.
+            if(languageLevel==LanguageLevel.COMPATIBILITY)return finite(value);
+            return PsNumbers.integerRange(value)?new PsNumbers.WholeReal(value):finite(value);
+        }
+        private Object[] matrixComponents(GraphicsModel.Matrix m){
+            return new Object[]{realComponent(m.a()),realComponent(m.b()),realComponent(m.c()),
+                    realComponent(m.d()),realComponent(m.e()),realComponent(m.f())};
         }
         void writeMatrix(Object value,GraphicsModel.Matrix m) {
-            if(!(value instanceof List<?> a)||a.size()!=6) throw error("typecheck");
-            double[] v={finite(m.a()),finite(m.b()),finite(m.c()),finite(m.d()),finite(m.e()),finite(m.f())};
-            for(int i=0;i<6;i++) setArray(a,i,v[i]);
-            push(a);
+            var target=arrayItems(value);
+            if(value instanceof PackedArray||value instanceof Procedure p&&p.packed)throw error("typecheck");
+            writable(value);
+            if(target.size()!=6)throw error("rangecheck");
+            // Finish all arithmetic before writing through a possibly aliased view.
+            Object[] components=matrixComponents(m);
+            for(int i=0;i<6;i++){
+                if(value instanceof Procedure proc)writeProcedure(proc,i,components[i]);
+                else setArray(target,i,components[i]);
+            }
+            push(value);
         }
         void rasterImage(RasterImage.Format format,int depth){
             Object source=pop();
@@ -6775,10 +6796,31 @@ public final class Interpreter {
         private static double deviceTie(double value,double device){
             return Math.floor(value+0.5)!=Math.floor(device+0.5)&&Math.abs(value-device)<1.0/256?device:value;
         }
+        private GraphicsModel.Matrix rotation(double degrees){
+            boolean exactAxes=languageLevel!=LanguageLevel.COMPATIBILITY;
+            if(exactAxes)degrees%=360;
+            double radians=Math.toRadians(degrees);
+            double sine=exactAxes&&degrees%180==0?0:Math.sin(radians);
+            double cosine=exactAxes&&Math.abs(degrees%180)==90?0:Math.cos(radians);
+            return new GraphicsModel.Matrix(cosine,sine,-sine,cosine,0,0);
+        }
+        private void adjustMatrix(Opcode opcode){
+            Object top=pop();
+            boolean explicit=top instanceof List<?>||top instanceof Procedure;
+            double last=explicit?stack.popNumber():number(top);
+            var m=switch(opcode){
+                case TRANSLATE -> new GraphicsModel.Matrix(1,0,0,1,stack.popNumber(),last);
+                case SCALE -> new GraphicsModel.Matrix(stack.popNumber(),0,0,last,0,0);
+                case ROTATE -> rotation(last);
+                default -> throw new AssertionError(opcode);
+            };
+            if(explicit)writeMatrix(top,m);
+            else graphics.concat(m);
+        }
         private void transformOperator(Opcode opcode){
             switch(opcode){
                 case IDENTMATRIX -> writeMatrix(pop(),GraphicsModel.Matrix.identity());
-                case MATRIX -> push(allocated(new ArrayList<>(List.of(1.0,0.0,0.0,1.0,0.0,0.0))));
+                case MATRIX -> push(allocated(new PsArray(matrixComponents(GraphicsModel.Matrix.identity()))));
                 case CURRENTMATRIX -> writeMatrix(pop(),currentDeviceMatrix());
                 case DEFAULTMATRIX -> writeMatrix(pop(),toDevice(graphics.defaultMatrix()));
                 case INITMATRIX -> graphics.setMatrix(graphics.defaultMatrix());
@@ -6790,7 +6832,10 @@ public final class Interpreter {
                     Object last=pop();
                     GraphicsModel.Matrix m;
                     double y;
-                    if(last instanceof List<?>) {m=matrix(last);y=stack.popNumber();}
+                    if(last instanceof List<?>||last instanceof Procedure) {
+                        if(stack.size()<2)throw error("stackunderflow");
+                        m=matrix(last);y=stack.popNumber();
+                    }
                     else {m=toDevice(graphics.matrix());y=number(last);}
                     double x=stack.popNumber();
                     boolean delta=opcode==Opcode.DTRANSFORM||opcode==Opcode.IDTRANSFORM;
@@ -6805,7 +6850,9 @@ public final class Interpreter {
                         u=m.a()*x+m.c()*y+(delta?0:m.e());
                         v=m.b()*x+m.d()*y+(delta?0:m.f());
                     }
-                    u=finite(u);v=finite(v);push(u);push(v);
+                    u=finite(u);v=finite(v);
+                    if(languageLevel==LanguageLevel.COMPATIBILITY){push(u);push(v);}
+                    else {stack.pushReal(u);stack.pushReal(v);}
                 }
                 case CONCATMATRIX -> {
                     Object target=pop();
@@ -6817,9 +6864,7 @@ public final class Interpreter {
                     writeMatrix(target,m.inverse());
                 }
                 case CONCAT -> graphics.concat(matrix(pop()));
-                case TRANSLATE -> {Object top=pop();boolean array=top instanceof List<?>;double y=array?stack.popNumber():number(top),x=stack.popNumber();var m=new GraphicsModel.Matrix(1,0,0,1,x,y);if(array) writeMatrix(top,m);else graphics.concat(m); }
-                case SCALE -> {Object top=pop();boolean array=top instanceof List<?>;double y=array?stack.popNumber():number(top),x=stack.popNumber();var m=new GraphicsModel.Matrix(x,0,0,y,0,0);if(array) writeMatrix(top,m);else graphics.concat(m); }
-                case ROTATE -> {Object top=pop();boolean array=top instanceof List<?>;double a=Math.toRadians(array?stack.popNumber():number(top)),s=Math.sin(a),c=Math.cos(a);var m=new GraphicsModel.Matrix(c,s,-s,c,0,0);if(array) writeMatrix(top,m);else graphics.concat(m); }
+                case TRANSLATE,SCALE,ROTATE -> adjustMatrix(opcode);
                 default -> throw new AssertionError(opcode);
             }
         }
