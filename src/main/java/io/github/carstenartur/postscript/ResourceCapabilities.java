@@ -10,8 +10,8 @@ final class ResourceCapabilities {
 
     private static final Map<String,List<Integer>> TYPES=Map.of(
             "ColorRenderingType",List.of(1),
-            "FMapType",List.of(2,3,4,5,6,8,9),
-            "FontType",List.of(0,1,2,3,32,42),
+            "FMapType",List.of(2,3,4,5,6,7,8,9),
+            "FontType",List.of(0,1,2,3,9,10,11,32,42),
             "FormType",List.of(1),
             "FunctionType",List.of(0,2,3,4),
             "HalftoneType",List.of(1,2,3,4,5),
@@ -57,6 +57,7 @@ final class ResourceCapabilities {
             case "ProcSet" -> Set.of("BitmapFontInit","CIDInit","ColorRendering","FontSetInit","Trapping");
             case "CMap" -> Set.of("Identity-H","Identity-V");
             case "ColorRendering" -> Set.of("DefaultColorRendering");
+            case "OutputDevice" -> Set.of(PageOperators.OUTPUT_NAME);
             case "Category" -> categories();
             default -> Set.of();
         };

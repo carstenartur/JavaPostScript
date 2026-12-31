@@ -5,6 +5,8 @@ package io.github.carstenartur.postscript;
 public interface FontMetricsProvider {
     /** Marks a font whose charpath outlines cannot be enumerated by PostScript programs. */
     default boolean protectedOutlines(String fontName){return false;}
+    /** Map a known name to the face's own character map for painting and measurement. */
+    default String glyphText(String fontName,String glyphName,String unicode){return unicode;}
     /** Request separate glyph marks for device pixel positioning. */
     default boolean individualGlyphs(){return false;}
     default java.util.List<GraphicsModel.Segment> outline(String fontName,String text) {

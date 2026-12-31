@@ -30,7 +30,7 @@ final class JobOperators {
 
     private void executive(int depth){
         if(active)throw error("invalidaccess: recursive executive");
-        if(depth>=state.maxExecStack)throw error("execution nesting limit");
+        if(depth>=ExecutionStack.HARD_DEPTH)throw error("execution nesting limit");
         var file=state.streams.openFile("%stdin","r");
         var previous=state.input;
         active=true;
@@ -72,7 +72,7 @@ final class JobOperators {
         switch(opcode){
             case STARTJOB -> startJob();
             case START -> {
-                if(depth>=state.maxExecStack)throw error("execution nesting limit");
+                if(depth>=ExecutionStack.HARD_DEPTH)throw error("execution nesting limit");
                 state.command(Command.of("executive"),depth+1);
             }
             case EXECUTIVE -> executive(depth);

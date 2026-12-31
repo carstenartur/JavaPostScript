@@ -29,10 +29,9 @@ final class PatternOperators {
         boolean stencil=integer(d.get("PatternType"))==1&&integer(d.get("PaintType"))==2;
         if(stencil){
             if(base==null)throw error("rangecheck: uncolored pattern requires a base color space");
-            state.colors.popDeviceColor(base);
+            state.colors.popColor(base);
         }
-        state.graphics.setPatternSpace(base);
-        state.graphics.setPattern(new PatternPaint(d,d.patternInstance.matrix(),stencil));
+        state.graphics.wrapPattern(base,new PatternPaint(d,d.patternInstance.matrix(),stencil));
     }
     void paintPattern(List<GraphicsModel.Segment> target,GraphicsModel.Paint paint,int depth){
         var pattern=state.graphics.pattern();
@@ -42,7 +41,7 @@ final class PatternOperators {
         }
         if(paint==GraphicsModel.Paint.STROKE){
             if(outer.clipResolver==null)throw error("unsupported: pattern stroke requires outline provider");
-            var stroke=new GraphicsModel.Drawing(target,paint,state.graphics.color(),state.graphics.width(),state.graphics.matrix(),state.graphics.miterLimit(),state.graphics.lineCap(),state.graphics.lineJoin(),state.graphics.dash(),state.graphics.dashOffset());
+            var stroke=state.graphics.pathDrawing(target,paint);
             target=outer.clipResolver.stroke(stroke,Math.min(outer.limit,100000));paint=GraphicsModel.Paint.FILL;
         }
         if(target.isEmpty())return;
@@ -85,7 +84,7 @@ final class PatternOperators {
             for(int y=0;y<(int)ny;y++)for(int x=0;x<(int)nx;x++){
                 state.tick();state.graphics.restoreCheckpoint(tileCheckpoint);state.fontManager.restoreSelection(instance.font(),userFontStack);
                 state.graphics.clearPattern();
-                // The saved underlying device space retains all original components.
+                // The saved underlying space retains all original components.
                 state.graphics.setMatrix(pattern.matrix().concat(new GraphicsModel.Matrix(1,0,0,1,(firstX+x)*sx,(firstY+y)*sy)));
                 state.graphics.tileClip(new double[]{box[0],box[1],box[2]-box[0],box[3]-box[1]},uncoloredPattern);
                 state.push(d);state.runProcedure(proc,depth+1);

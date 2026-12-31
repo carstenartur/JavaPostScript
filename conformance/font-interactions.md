@@ -1,0 +1,92 @@
+# Interactions between font dictionaries, programs and text operators
+
+The references are the [PostScript Language Reference, third edition](https://www.adobe.com/jp/print/postscript/pdfs/PLRM.pdf),
+§§5.1–5.11, §8.2 (StartData), Tables 5.2, 5.3, 5.6 and 5.9, and
+Appendices A and E. For the CFF1 and Type 2 byte encodings see Adobe
+Technical Notes 5176 and 5177. The fontcase programs are original inputs.
+The CFF tests wrap the two synthetic faces from
+[FontSetInitTest](../src/test/java/io/github/carstenartur/postscript/FontSetInitTest.java)
+in executable SubFileDecode streams so that each engine reads the same bytes.
+The test IDs are shared across the JVM, JavaScript and Wasm GC suites.
+
+## Evidence by feature
+
+* **Font dictionaries and base formats.** See [registration](font-registration.md).
+  The Type 1 test has no FontName. CharStrings still supplies its advance and
+  path. A malformed glyph, a missing Private dictionary, the wrong kind of sfnts,
+  an unsupported level and a Type 2 dictionary with indices but no CFF program
+  fail separately. A dual Type 3 builder gives advances of 3 at Level 1
+  (BuildChar) and 5 at Levels 2 and 3 (BuildGlyph). The additional formats
+  in §5.8 enter at Level 3. The Level 1 and 2 base-format checks require
+  rejection of Types 2, 14 and 42 alongside working Types 1 and 3.
+* **Encoding, selection and derivation.** The original and reencoded Type 3
+  font map byte 65 to different names, with widths 3 and 7. A chained scale
+  and rotation changes the second vector to (0, 14). The original encoding,
+  the copied encoding and the derived FontMatrix are inspected separately.
+  See [matrix and allocation tests](font-derivation.md). For missing names,
+  Type 1 and CFF use the embedded .notdef description. The explicit profiles
+  give host fonts a blank .notdef with advance zero unless Metrics specifies
+  another width. The compatibility profile keeps its byte fallback.
+  The Type 42 test compares a missing code with a direct .notdef selection.
+* **Appendix E.** The [repertoire tests](font-repertoire.md) check both
+  display support and visible paths across all resolved Latin faces.
+* **Font programs.** See [builders and stroke expansion](font-builders.md)
+  for nested procedures, subroutine replacement and eviction.
+* **Text and metrics.** The path and point tests combine a reencoded glyph,
+  callback changes of font, charpath and a second show. Pixel samples check
+  the two glyph origins and blank space between them. The original font
+  must be restored after kshow and cshow. Metrics arrays alter both
+  components of a Type 1 advance. See [positioning](text-positioning.md),
+  [callbacks](text-callbacks.md) and [outlines](glyph-paths.md).
+  These rows cover the supported outline formats. They do not establish
+  support for arbitrary Metrics2 or CDevProc procedures.
+* **Identifiers and cache.** This job-local cache never shares glyphs between
+  distinct font dictionaries solely because UniqueID or XUID matches.
+  This conservative policy does not need to trust the ID registry. Both
+  entries survive derivation. Private numbers, both ends of the 24-bit
+  range, redefinition, mismatched programs with equal IDs and VM restore
+  exercise isolation. Deliberate ID collisions are a robustness test.
+  The mask tests check rotations, reuse, disabled admission and restore.
+  [FontIntegrationTest](../src/test/java/io/github/carstenartur/postscript/FontIntegrationTest.java)
+  exercises 202 different scales, saturates the 200-pair limit, and
+  compares advances with caching disabled. The host can decline new entries.
+  See [cache limits](font-parameters.md), [cache usage](cache-status.md)
+  and [cache devices](glyph-cache.md). Compression and eviction strategies
+  are device choices.
+* **FontSetInit.StartData.** The loader reads precisely 89 bytes, leaves
+  the following 77 available to the scanner and removes the ProcSet from
+  the dictionary stack. A numeric key and a name both work independently
+  of the face names. The CFF tests check individual lookup, derivation and
+  outlines. Physical EOF before the declared count produces ioerror.
+  A short but fully delivered CFF payload produces invalidfont. Neither case
+  publishes a partial resource. The three-operand form validates its operands
+  and reports invalidfont for an unavailable Chameleon master. Tests include
+  missing operands and a noninteger count. This host loads in-memory CFF1
+  streams. It does not offer a resource file system.
+
+## Outstanding format and device checks
+
+* **Composite fonts.** CompositeMapping tracks one selection path per
+  string. It handles FMapType 7 selectors beyond 255, nested escape
+  ascents, shifts, the root escape byte, root writing mode and incomplete
+  sequences. Both xshow and stringwidth use the same path. The treatment
+  of a repeated escape at the root needs independent confirmation. Mixed
+  modal and CMap traversal also remains open.
+* **Level 3 base formats and font types.** CFF and Type 42 have positive
+  and malformed tests. Coverage of CID-keyed font sets, Expert encodings
+  and additional cache selectors remains incomplete. The PLRM describes
+  Chameleon as undocumented. Type 14 is not advertised.
+* **CID.** A CMap selects a second descendant. Removing its bitmap changes
+  the width from 5 to 3 through CID 0. A missing descendant fails during
+  composition. The remaining cross-format cases include composite CFF
+  resources and deeper alternate mappings. See [CMap and CID](cmap-cid.md).
+## Independent comparison
+
+Ghostscript 10.05.1, run externally with conformance/compare.py settings,
+matched 44 of 59 new Level 3 predicates. The other cases are the two
+malformed sfnt requests, missing builder width, writing mode, a malformed
+Type 1 glyph, conflicting IDs, three host .notdef cases, invalid child
+selection, repeated root escape, missing CID descendant and three invalid
+or incomplete font sets. These observations distinguish host policy,
+unsupported formats and error handling. They do not establish which
+implementation is correct for every case.

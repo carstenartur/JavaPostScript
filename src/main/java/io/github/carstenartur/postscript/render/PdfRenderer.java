@@ -86,8 +86,8 @@ public final class PdfRenderer implements PageRenderer<byte[]> {
         String common=" /Domain "+array(f.domain())+(f.range().isEmpty()?"":" /Range "+array(f.range()));
         return switch(f){
             case ContinuousShading.Exponential e -> "<< /FunctionType 2"+common+" /C0 "+array(e.c0())+" /C1 "+array(e.c1())+" /N "+num(e.exponent())+" >>";
-            case ContinuousShading.Sampled t -> stream("/FunctionType 0"+common+" /Size ["+t.size()+"] /BitsPerSample "+t.bits()+" /Order 1 /Encode "+array(t.encode())+" /Decode "+array(t.decode()),t.data())+" 0 R";
-            case ContinuousShading.SampledGrid t -> stream("/FunctionType 0"+common+" /Size ["+t.width()+" "+t.height()+"] /BitsPerSample "+t.bits()+" /Order 1 /Encode "+array(t.encode())+" /Decode "+array(t.decode()),t.data())+" 0 R";
+            case ContinuousShading.Sampled t -> stream("/FunctionType 0"+common+" /Size ["+t.size()+"] /BitsPerSample "+t.bits()+" /Order "+t.order()+" /Encode "+array(t.encode())+" /Decode "+array(t.decode()),t.data())+" 0 R";
+            case ContinuousShading.SampledGrid t -> stream("/FunctionType 0"+common+" /Size ["+t.width()+" "+t.height()+"] /BitsPerSample "+t.bits()+" /Order "+t.order()+" /Encode "+array(t.encode())+" /Decode "+array(t.decode()),t.data())+" 0 R";
             case CalculatorFunction t -> stream("/FunctionType 4"+common,t.pdfProgram().getBytes(StandardCharsets.US_ASCII))+" 0 R";
             case ContinuousShading.Channels t -> {var b=new StringBuilder("[");for(var child:t.functions())b.append(function(child)).append(' ');yield b+"]";}
             case ContinuousShading.Stitching t -> {var b=new StringBuilder("<< /FunctionType 3"+common+" /Functions [");for(var child:t.functions())b.append(function(child)).append(' ');yield b+"] /Bounds "+array(t.bounds())+" /Encode "+array(t.encode())+" >>";}

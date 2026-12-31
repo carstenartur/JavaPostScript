@@ -19,19 +19,20 @@ class IndexedNamesIT {
             stream.write("1 setobjectformat\n".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
             for(int mode=1;mode<=4;mode++){
                 var files=new VirtualFileSystem(Map.of(),Set.of("%stdout"),10000);
-                var vm=new Interpreter(100000,new PortableTrueType(),10000,10000,10000,null,null,files);
+                var vm=new Interpreter(100000,new PortableTrueType(),24000,10000,10000,null,null,files);
                 var program=new StringBuilder().append(mode).append(" setobjectformat ");
-                for(int index=0;index<226;index++){
+                for(int index=0;index<=480;index++){
+                    if(index>225&&index<256)continue;
                     String name=BinaryTokens.name(index);
-                    program.append('/').append(name).append(" 0 printobject ");
-                    expected.append('/').append(name).append('\n');
+                    program.append('(').append(name).append(") cvn 0 printobject ");
+                    expected.append(name).append('\n');
                 }
                 vm.executeObjects(program.toString());
                 byte[] bytes=files.output("%stdout");
-                assertEquals(226*12,bytes.length);
+                assertEquals(451*12,bytes.length);
                 for(int offset=0;offset<bytes.length;offset+=12){
                     stream.write(bytes,offset,12);
-                    stream.write(" ==\n".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+                    stream.write(" 64 string cvs print (\\n) print\n".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
                 }
             }
         }

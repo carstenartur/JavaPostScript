@@ -69,6 +69,9 @@ final class PageOperators {
     private void deactivatePage(int depth){
         if(endPage(2,depth))state.graphics.emitCopies(outputCopies());
     }
+    void finishJob(){
+        if(state.graphics.hasPageDevice())deactivatePage(0);
+    }
     boolean deactivateFor(GraphicsState.Saved target,int depth){
         if(inPageProcedure&&target.device()!=state.graphics.device())throw error("undefined");
         if(target.nullDevice()||!state.graphics.hasPageDevice()||target.device()==state.graphics.device())return false;
@@ -123,6 +126,30 @@ final class PageOperators {
     }
     private double resolution(){
         return outer.rasterDevice==null?72d:72d*outer.rasterDevice.pixelsPerPoint();
+    }
+
+    static final String OUTPUT_NAME="JavaPostScript";
+    private Dictionary capabilities;
+
+    private PsArray constantArray(Object... entries){
+        var result=new PsArray(entries);
+        state.globalObjects.add(result);
+        state.makeReadonly(result);
+        return result;
+    }
+
+    // Table 6.16 describes the host, independent of the current selection.
+    Dictionary outputDevice(){
+        if(capabilities==null){
+            var device=new Dictionary();
+            double min=Double.MIN_VALUE,max=GraphicsModel.PageSize.MAX_POINTS;
+            device.put("PageSize",constantArray(constantArray(min,min,max,max)));
+            device.put("HWResolution",constantArray(constantArray(resolution(),resolution())));
+            device.readOnly=true;
+            state.globalObjects.add(device);
+            capabilities=device;
+        }
+        return capabilities;
     }
 
     private boolean matchesResolution(double requested){
@@ -180,9 +207,10 @@ final class PageOperators {
                         var pair=state.numberArray(value,2);
                         margins=new GraphicsModel.Point(pair[0],pair[1]);
                     }
-                    case "PageDeviceName" -> {
-                        if(!(value instanceof Name n))throw error("typecheck");
-                        name=n;
+                    case "PageDeviceName" -> name=value==NullValue.INSTANCE?null:new Name(state.dictionaryKey(value));
+                    case "OutputDevice" -> {
+                        if(outer.languageLevel.number()<3||!OUTPUT_NAME.equals(state.dictionaryKey(value)))
+                            unsupported(key,policies,ignored);
                     }
                     // The host chooses the actual raster resolution and printable viewport.
                     case "HWResolution" -> {
@@ -231,12 +259,17 @@ final class PageOperators {
             state.runProcedure(next.policies().report(),depth+1);
         }
     }
+    // A snapshot keeps the device, including its policy callback, alive.
+    // Apply the same VM boundary to gstate and currentpagedevice.
+    boolean canStoreGlobally(PageDevice device){
+        return state.canStoreGlobally(device.install())&&state.canStoreGlobally(device.beginPage())&&
+                state.canStoreGlobally(device.endPage())&&state.canStoreGlobally(device.policies().report());
+    }
+
     private Dictionary currentPageDevice(){
         var device=state.graphics.device();
         boolean shared=state.globalAllocation;
-        if(!state.canStoreGlobally(device.install())||!state.canStoreGlobally(device.beginPage())||!state.canStoreGlobally(device.endPage())||
-                !state.canStoreGlobally(device.policies().report()))
-            state.allocationMode(false);
+        if(!canStoreGlobally(device))state.allocationMode(false);
         try{
             var d=state.allocated(new Dictionary());
             if(state.graphics.hasPageDevice()&&!state.textOperators.buildingGlyph()){
@@ -250,6 +283,7 @@ final class PageOperators {
                 d.put("BeginPage",device.beginPage()==null?defaultBeginPage:device.beginPage());
                 d.put("EndPage",device.endPage()==null?defaultEndPage:device.endPage());
                 if(device.name()!=null)d.put("PageDeviceName",device.name());
+                if(outer.languageLevel.number()==3)d.put("OutputDevice",new Name(OUTPUT_NAME));
                 var size=device.pageSize();
                 d.put("PageSize",state.allocated(new PsArray(new Object[]{size.width(),size.height()})));
                 d.put("NumCopies",device.copies()==0?NullValue.INSTANCE:(double)device.copies());

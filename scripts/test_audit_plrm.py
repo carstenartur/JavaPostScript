@@ -64,6 +64,12 @@ class ReviewTest(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "Repeated evidence"):
             self.audit([row.replace("operand.pop.empty", "operand.pop.top") for row in self.rows])
 
+    def test_no_empty_verification_for_features_dictionaries_or_procedures(self):
+        for name, level in (("feature.execution", "1"), ("language.errordict", "2"),
+                            ("ProcSet.FontSetInit.StartData", "3")):
+            with self.subTest(name=name), self.assertRaisesRegex(SystemExit, "positive evidence"):
+                self.audit(self.rows + [f"{name}\t{level}\tverified\tcheck.md\t-\n"])
+
     def test_invalid_report(self):
         for name in ("../docs/CONFORMANCE.md", "unknown.md"):
             with self.assertRaisesRegex(SystemExit, "Missing review report"):

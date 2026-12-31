@@ -59,27 +59,48 @@ public record ContinuousShading(int type, String colorSpace, List<Double> coords
         }
         return value/(double)((1L<<bits)-1);
     }
-    /** One-dimensional, linearly interpolated sampled function. */
-    public record Sampled(List<Double> domain,List<Double> range,int size,int bits,List<Double> encode,List<Double> decode,byte[] data) implements Function {
+    private static double encoded(List<Double> domain,List<Double> encode,int axis,double value,int size){
+        int i=2*axis;
+        double low=domain.get(i),high=domain.get(i+1);
+        double t=PsNumbers.equal(high,low)?0:(Math.clamp(value,low,high)-low)/(high-low);
+        return Math.clamp(encode.get(i)+t*(encode.get(i+1)-encode.get(i)),0,size-1);
+    }
+    // Interpolating cubic Hermite spline with centered first differences.
+    // Repeat the endpoint for the one missing neighbor at each end.
+    private static double cubic(double a,double b,double c,double d,double t){
+        double left=(c-a)*.5,right=(d-b)*.5;
+        return b+t*(left+t*(3*(c-b)-2*left-right+t*(2*(b-c)+left+right)));
+    }
+    private static double row(byte[] data,int bits,long start,int stride,double u,int width,int order){
+        int i=(int)u,j=Math.min(i+1,width-1);
+        double t=u-i;
+        double b=normalizedSample(data,start+(long)i*stride,bits);
+        double c=normalizedSample(data,start+(long)j*stride,bits);
+        if(order==1||width<4)return b*(1-t)+c*t;
+        double a=normalizedSample(data,start+(long)Math.max(0,i-1)*stride,bits);
+        double d=normalizedSample(data,start+(long)Math.min(j+1,width-1)*stride,bits);
+        return cubic(a,b,c,d,t);
+    }
+    /** One-dimensional sampled function (PLRM §3.10, Table 3.13). */
+    public record Sampled(List<Double> domain,List<Double> range,int size,int bits,List<Double> encode,
+                          List<Double> decode,byte[] data,int order) implements Function {
+        public Sampled(List<Double> domain,List<Double> range,int size,int bits,List<Double> encode,List<Double> decode,byte[] data){
+            this(domain,range,size,bits,encode,decode,data,1);
+        }
         public Sampled {
             domain=List.copyOf(domain);
             encode=List.copyOf(encode);
-            if(size<=0||domain.size()!=2||encode.size()!=2)
-                throw new IllegalArgumentException("rangecheck: sampled function dimensions");
+            if(size<=0||domain.size()!=2||encode.size()!=2||order!=1&&order!=3)
+                throw new IllegalArgumentException("rangecheck: sampled function dimensions or order");
             range=List.copyOf(range);
             decode=List.copyOf(decode);
             data=checkedSamples(data,bits,size,range,decode);
         }
         @Override public byte[] data(){return data.clone();}
-        private double sample(int index,int channel){
-            int channels=range.size()/2;
-            return normalizedSample(data,(long)index*channels+channel,bits);
-        }
+        @Override public int estimate(){return order==3&&size>=4?2:1;}
         public double component(double input,int channel){
-            double t=(Math.clamp(input,domain.get(0),domain.get(1))-domain.get(0))/(domain.get(1)-domain.get(0));
-            double e=Math.clamp(encode.get(0)+t*(encode.get(1)-encode.get(0)),0,size-1);
-            int i=(int)Math.floor(e),j=Math.min(i+1,size-1);double f=e-i;
-            double v=sample(i,channel)*(1-f)+sample(j,channel)*f;
+            double u=encoded(domain,encode,0,input,size);
+            double v=row(data,bits,channel,range.size()/2,u,size,order);
             return bounded(decode.get(2*channel)+v*(decode.get(2*channel+1)-decode.get(2*channel)),channel);
         }
     }
@@ -91,31 +112,34 @@ public record ContinuousShading(int type, String colorSpace, List<Double> coords
         public double component(double input,int channel){return functions.get(channel).component(input,0);}
         public double component(double x,double y,int channel){return functions.get(channel).component(x,y,0);}
     }
-    /** Two-dimensional, bilinearly interpolated sampled function. First input varies fastest. */
-    public record SampledGrid(List<Double> domain,List<Double> range,int width,int height,int bits,List<Double> encode,List<Double> decode,byte[] data) implements Function {
+    /** Two-dimensional sampled function. First input varies fastest. */
+    public record SampledGrid(List<Double> domain,List<Double> range,int width,int height,int bits,List<Double> encode,
+                              List<Double> decode,byte[] data,int order) implements Function {
+        public SampledGrid(List<Double> domain,List<Double> range,int width,int height,int bits,List<Double> encode,List<Double> decode,byte[] data){
+            this(domain,range,width,height,bits,encode,decode,data,1);
+        }
         public SampledGrid {
             domain=List.copyOf(domain);
             encode=List.copyOf(encode);
-            if(width<=0||height<=0||domain.size()!=4||encode.size()!=4)
-                throw new IllegalArgumentException("rangecheck: sampled function dimensions");
+            if(width<=0||height<=0||domain.size()!=4||encode.size()!=4||order!=1&&order!=3)
+                throw new IllegalArgumentException("rangecheck: sampled function dimensions or order");
             range=List.copyOf(range);
             decode=List.copyOf(decode);
             data=checkedSamples(data,bits,(long)width*height,range,decode);
         }
         @Override public byte[] data(){return data.clone();}
-        private double sample(int x,int y,int channel){
-            int channels=range.size()/2;
-            return normalizedSample(data,((long)y*width+x)*channels+channel,bits);
+        @Override public int estimate(){return (order==3&&width>=4?2:1)*(order==3&&height>=4?2:1);}
+        private double atRow(double u,int y,int channel){
+            int stride=range.size()/2;
+            return row(data,bits,(long)y*width*stride+channel,stride,u,width,order);
         }
         public double component(double input,int channel){throw new IllegalArgumentException("rangecheck: two-dimensional function");}
-        private double encoded(double x,int axis,int size){
-            int i=2*axis;
-            double t=(Math.clamp(x,domain.get(i),domain.get(i+1))-domain.get(i))/(domain.get(i+1)-domain.get(i));
-            return Math.clamp(encode.get(i)+t*(encode.get(i+1)-encode.get(i)),0,size-1);
-        }
         public double component(double x,double y,int channel){
-            double u=encoded(x,0,width),v=encoded(y,1,height);int a=(int)u,b=(int)v,c=Math.min(a+1,width-1),d=Math.min(b+1,height-1);
-            double f=u-a,g=v-b,z=(sample(a,b,channel)*(1-f)+sample(c,b,channel)*f)*(1-g)+(sample(a,d,channel)*(1-f)+sample(c,d,channel)*f)*g;
+            double u=encoded(domain,encode,0,x,width),v=encoded(domain,encode,1,y,height);
+            int i=(int)v,j=Math.min(i+1,height-1);
+            double t=v-i,b=atRow(u,i,channel),c=atRow(u,j,channel);
+            double z=order==1||height<4?b*(1-t)+c*t:
+                    cubic(atRow(u,Math.max(0,i-1),channel),b,c,atRow(u,Math.min(j+1,height-1),channel),t);
             return bounded(decode.get(2*channel)+z*(decode.get(2*channel+1)-decode.get(2*channel)),channel);
         }
     }

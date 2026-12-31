@@ -280,7 +280,17 @@ raw bytes in a second pass without retaining the entire source. Keep the input
 file unchanged during both passes. `Interpreter.executeStreaming(InputStream)`
 and `renderStreaming(InputStream)` accept caller-owned byte streams. For multiple
 pages use `renderPagesStreaming(InputStream, Consumer<Page>)` to receive each
-completed page synchronously instead of retaining all pages.
+completed page synchronously instead of retaining all pages. This preview
+mode also emits an unfinished page if it contains marks, or a blank page
+for an empty input.
+
+Use `renderJobStreaming(InputStream, Consumer<Page>)` for a complete print
+job. It sends only pages released by the device. At normal end of input,
+the active page device calls EndPage with reason 2. The default procedure
+discards an unfinished page. A custom procedure can release it, for example
+to flush a partly filled sheet. If the job quits or raises an unhandled
+error, the interpreter runs no final page callback. The caller retains
+ownership of the input stream in either mode.
 
 Read-only filters support `ASCIIHexDecode`, `ASCII85Decode`, `RunLengthDecode`,
 `FlateDecode` and `LZWDecode` (including `EarlyChange` 0 or 1). Supported sources

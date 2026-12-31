@@ -107,14 +107,14 @@ def shared_tests():
     return tests
 
 
-def check_evidence(key, binding, references, tests):
+def check_evidence(key, decision, references, tests):
     ids = [] if references == "-" else references.split(",")
     if len(set(ids)) != len(ids):
         raise SystemExit(f"Repeated evidence for {key}")
     for name in ids:
         if name not in tests or key[1] not in tests[name][0]:
             raise SystemExit(f"Unknown or inapplicable test {name} for {key}")
-    if binding == "verified" and not any(tests[name][1] in {"positive", "graphics"} for name in ids):
+    if decision == "verified" and not any(tests[name][1] in {"positive", "graphics"} for name in ids):
         raise SystemExit(f"Missing positive evidence for {key}")
 
 
@@ -159,7 +159,7 @@ def matrix(rows):
         if (not path.is_relative_to(folder.resolve()) or path.suffix != ".md" or not path.is_file()
                 or not path.read_text(encoding="utf-8").strip()):
             raise SystemExit(f"Missing review report {report}")
-        check_evidence(key, binding, evidence, tests)
+        check_evidence(key, decision, evidence, tests)
         result[key][3:5] = [decision, report]
         result[key][-1] = evidence
     for key, fields in result.items():

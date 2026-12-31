@@ -47,10 +47,18 @@ final class Type1FontProgram {
     synchronized Type1Outline.Glyph glyph(String name){
         byte[] data=glyphs.get(name);
         if(data==null){name=".notdef";data=glyphs.get(name);}
-        if(data==null)throw new IllegalArgumentException("undefined glyph: "+name);
+        if(data==null)throw new IllegalArgumentException("invalidfont: undefined glyph: "+name);
         var cached=cache.get(name);
         if(cached!=null)return cached;
-        var glyph=Type1Outline.decode(data,subrs,limit,glyphs);
+        Type1Outline.Glyph glyph;
+        try{
+            glyph=Type1Outline.decode(data,subrs,limit,glyphs);
+        }catch(IllegalArgumentException ex){
+            // Preserve hard limits. Malformed glyph data is a language error.
+            String message=ex.getMessage();
+            if(message==null||message.contains("limit")||message.startsWith("invalidfont"))throw ex;
+            throw new IllegalArgumentException("invalidfont: "+message,ex);
+        }
         if(cacheEnabled&&cache.size()<MAX_CACHED_GLYPHS&&glyph.path().size()<=limit-cachedSegments&&(budget==null||budget.reserve(glyph.path().size()))){cache.put(name,glyph);cachedSegments+=glyph.path().size();}
         return glyph;
     }

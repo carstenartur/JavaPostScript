@@ -17,12 +17,15 @@ final class TextOperators {
     TextOperators(State state,FontMetricsProvider fontMetrics,LanguageLevel languageLevel){
         this.state=state;
         this.fonts=state.fontManager;
+        this.mapping=new CompositeMapping(state,languageLevel);
         this.fontMetrics=fontMetrics;
         this.languageLevel=languageLevel;
     }
 
     private Type3GlyphCache.Metrics glyphMetrics;
     private GlyphPath glyphPath;
+    private int builderDepth;
+    private boolean outerCacheDevice;
 
     boolean buildingGlyph(){return glyphMetrics!=null;}
 
@@ -36,8 +39,22 @@ final class TextOperators {
         return true;
     }
 
+    private boolean strokeFont(){
+        return integer(fonts.currentFont.get("FontType"))==1
+                &&fonts.currentFont.get("PaintType") instanceof Number mode&&mode.doubleValue()==2;
+    }
+
+    private List<GraphicsModel.Segment> paintedOutline(List<GraphicsModel.Segment> path){
+        if(!strokeFont()||path.isEmpty())return path;
+        // StrokeWidth is a glyph-space distance. Expand before FontMatrix
+        // placement so shear and nonuniform scaling affect the whole stroke.
+        var pen=new GraphicsModel.Drawing(path,GraphicsModel.Paint.STROKE,state.graphics.color(),
+                number(fonts.currentFont.getOrDefault("StrokeWidth",0d)),GraphicsModel.Matrix.identity());
+        return new PortablePathResolver().strokeBoundary(pen,4096);
+    }
+
     private void paintSingleGlyph(FontMetricsProvider.Glyph glyph,int depth){
-        if(!fontMetrics.individualGlyphs()||state.graphics.patternSpace()){
+        if(glyphPath!=null||!fontMetrics.individualGlyphs()||state.graphics.patternSpace()){
             paintTextOutline(glyph.advance(),glyph.path(),depth);
             return;
         }
@@ -88,7 +105,6 @@ final class TextOperators {
             paintTextOutline(glyph.advance(),glyph.path(),depth);return;
         }
         if(number(fonts.currentFont.get("FontType"))!=3) throw error("invalidfont");
-        if(glyphMetrics!=null) throw error("limitcheck");
         if(fonts.currentFont.get("BuildGlyph") instanceof Procedure builder)type3Glyph(builder,name,depth);
         else{
             var encoding=fontEncoding();
@@ -97,18 +113,25 @@ final class TextOperators {
             type3Glyph(procedure(fonts.currentFont.get("BuildChar")),(double)code,depth);
         }
     }
+    private String hostText(String family,String glyph){
+        String unicode=HostGlyphs.text(glyph);
+        return unicode==null?null:fontMetrics.glyphText(family,glyph,unicode);
+    }
     private FontMetricsProvider.Glyph type1NamedGlyph(Name name,boolean outlines){
         var program=state.programs.nativeFont();
         if(program==null){
-            String font=type1Name(1),text=HostGlyphs.text(name.text());
-            if(text==null)throw error("undefined: glyph");
+            String font=type1Name(1),text=hostText(font,name.text());
+            if(text==null){
+                if(languageLevel==LanguageLevel.COMPATIBILITY)throw error("undefined: glyph");
+                return undefinedHostGlyph();
+            }
             return withMetrics(name,fontMetrics.advance(font,text),outlines?fontMetrics.outline(font,text):List.of());
         }
         var raw=program.glyph(name.text());
         return withMetrics(name,raw.advance(),outlines?raw.path():List.of());
     }
     private void type3Glyph(Procedure builder,Object argument,int depth){
-        if(glyphMetrics!=null)throw error("limitcheck");
+        if(builderDepth>=8)throw error("limitcheck");
         var origin=state.graphics.currentPoint();
         var fontMatrix=state.matrix(fonts.currentFont.get("FontMatrix"));
         var ctm=state.graphics.matrix();
@@ -125,7 +148,13 @@ final class TextOperators {
         int before=state.graphics.drawingCount();
         var metrics=new Type3GlyphCache.Metrics();
         var previous=fonts.selection();
+        // Each BuildChar or BuildGlyph owns a width. A child still paints
+        // into the parent's cache device, even when it uses setcharwidth.
+        var outerMetrics=glyphMetrics;
+        boolean guarded=outerCacheDevice;
         state.graphics.save();
+        builderDepth++;
+        outerCacheDevice=guarded||outerMetrics!=null&&outerMetrics.cacheDevice;
         glyphMetrics=metrics;
         try {
             // PLRM §8.2, setstrokeadjust. Type 3 builders start with adjustment off.
@@ -137,7 +166,11 @@ final class TextOperators {
             state.runProcedure(builder,depth+1);
             if(!metrics.defined) throw error("invalidfont");
         } finally {
-            glyphMetrics=null;fonts.restoreSelection(previous);state.graphics.restore();
+            builderDepth--;
+            outerCacheDevice=guarded;
+            glyphMetrics=outerMetrics;
+            fonts.restoreSelection(previous);
+            state.graphics.restore();
         }
         RasterImage image;
         if(metrics.cacheDevice&&cached==null&&glyphPath==null
@@ -169,7 +202,7 @@ final class TextOperators {
         glyphMetrics.bounds(state.graphics.matrix(),left,bottom,right,top);
     }
     void checkGlyphPaint(){
-        if(glyphMetrics!=null&&glyphMetrics.cacheDevice)throw error("undefined");
+        if(outerCacheDevice||glyphMetrics!=null&&glyphMetrics.cacheDevice)throw error("undefined");
     }
     // A mapping gap means no reliable Unicode label, even when a glyph paints.
     private void inspectFont(AnalysisSink sink,int mapped,int missing) {
@@ -289,75 +322,27 @@ final class TextOperators {
         }
         advanceText(origin,transform,glyph.advance(vertical));
     }
-    private List<String> textUnits(String text){
-        if(fonts.currentFont==null)throw error("invalidfont");
-        var units=new ArrayList<String>();boolean composite=number(fonts.currentFont.get("FontType"))==0;
-        int mapping=composite?integer(fonts.currentFont.get("FMapType")):0,selector=0;
-        int esc=mapping==3?fonts.fontByte(fonts.currentFont,"EscChar",255):255,in=mapping==8?fonts.fontByte(fonts.currentFont,"ShiftIn",15):15,out=mapping==8?fonts.fontByte(fonts.currentFont,"ShiftOut",14):14;
-        if(mapping==8&&in==out)throw error("invalidfont: shift characters");
-        for(int i=0;i<text.length();){
-            state.tick();
-            if(mapping==3&&text.charAt(i)==esc){
-                if(i+1>=text.length())throw error("rangecheck: truncated composite escape");
-                selector=text.charAt(i+1);if(!(fonts.currentFont.get("Encoding") instanceof List<?> indices)||selector>=indices.size())throw error("rangecheck");
-                i+=2;continue;
-            }
-            if(mapping==8&&(text.charAt(i)==in||text.charAt(i)==out)){selector=text.charAt(i++)==in?0:1;continue;}
-            boolean stateful=mapping==3||mapping==8;
-            int end=composite?compositeChar(fonts.currentFont,text,i,stateful?selector:-1).end():i+1;
-            String unit=text.substring(i,end);
-            if(mapping==3)unit=String.valueOf((char)esc)+(char)selector+unit;
-            else if(mapping==8)unit=String.valueOf((char)(selector==0?in:out))+unit;
-            units.add(unit);i=end;
+    final CompositeMapping mapping;
+    private void showUnit(CompositeMapping.Unit unit,int depth){
+        if(number(fonts.currentFont.get("FontType"))!=0){
+            showText(unit.bytes(),depth);
+            return;
         }
-        return units;
-    }
-    private int textCode(String unit){
-        int start=0;if(fonts.currentFont!=null&&number(fonts.currentFont.get("FontType"))==0){
-            int type=integer(fonts.currentFont.get("FMapType"));if(type==3)start=2;else if(type==8)start=1;
-        }
-        int code=0;for(int i=start;i<unit.length();i++)code=(code<<8)|unit.charAt(i);return code;
-    }
-    private CompositeChar compositeChar(Dictionary parent,String unit){
-        int type=integer(parent.get("FMapType"));
-        if(type==3)return compositeChar(parent,unit,2,unit.charAt(1));
-        if(type==8)return compositeChar(parent,unit,1,unit.charAt(0)==fonts.fontByte(parent,"ShiftIn",15)?0:1);
-        return compositeChar(parent,unit,0,-1);
-    }
-    CompositeChar compositeChar(Dictionary parent,String source,int start,int rootSelector){
-        if(integer(parent.get("FMapType"))==9)return state.cmaps.cmapChar(parent,source,start,0);
-        int at=start+1,character=source.charAt(start);
-        var child=parent;var combined=GraphicsModel.Matrix.identity();
-        for(int level=0;number(child.get("FontType"))==0;level++){
-            state.tick();if(level>=16)throw error("limitcheck: composite font depth");
-            if(!(FontManager.mappingVector(child) instanceof List<?> descendants)||!(child.get("Encoding") instanceof List<?> encoding))throw error("invalidfont");
-            int type=integer(child.get("FMapType")),code=character,selector;
-            if(level==0&&rootSelector>=0&&(type==3||type==8))selector=rootSelector;
-            else if(type==6){
-                var decoded=SubsVector.decode(state.textOperand(child.get("SubsVector")),encoding.size(),source,character,at,state::tick);
-                selector=decoded.selector();character=decoded.character();at=decoded.end();
-            }else{
-                if(type==2||type==5){if(at>=source.length())throw error("rangecheck: truncated composite character");code=code*256+source.charAt(at++);}
-                else if(type!=4)throw error("unsupported composite font mapping: "+type);
-                selector=type==2?code>>>8:code>>>7;character=type==2?code&255:code&127;
-            }
-            if(selector>=encoding.size())throw error("rangecheck");
-            int index=integer(encoding.get(selector));if(index<0||index>=descendants.size())throw error("rangecheck");
-            combined=combined.concat(state.matrix(child.get("FontMatrix")));
-            child=fonts.font(descendants.get(index));
-        }
-        combined=combined.concat(state.matrix(child.get("FontMatrix")));
-        var transformed=new Dictionary();for(var entry:child.entrySet()){state.tick();transformed.put(entry.getKey(),entry.getValue());}
-        transformed.put("FontMatrix",List.of(combined.a(),combined.b(),combined.c(),combined.d(),combined.e(),combined.f()));transformed.readOnly=true;
-        transformed.registeredFont=true;
-        return new CompositeChar(transformed,String.valueOf((char)character),character,at);
+        var previous=fonts.selection();
+        if(fonts.rootFont==null)fonts.rootFont=fonts.currentFont;
+        try{
+            var item=mapping.resolve(previous.current(),unit);
+            fonts.currentFont=item.font();
+            if(item.glyph()!=null)glyphShow(item.glyph(),depth+1);
+            else showText(item.text(),depth+1);
+        }finally{fonts.restoreSelection(previous);}
     }
     private void forEachDescendant(String text,java.util.function.Consumer<CompositeChar> action){
         var saved=fonts.selection();
         if(fonts.rootFont==null)fonts.rootFont=fonts.currentFont;
         try{
-            for(String unit:textUnits(text)){
-                var item=compositeChar(saved.current(),unit);
+            for(var unit:mapping.units(text)){
+                var item=mapping.resolve(saved.current(),unit);
                 fonts.currentFont=item.font();
                 try{action.accept(item);}
                 finally{fonts.currentFont=saved.current();}
@@ -371,11 +356,9 @@ final class TextOperators {
         if(proxyGlyph!=null&&text.length()==1&&text.charAt(0)==proxyGlyph.code()
                 &&fonts.currentFont!=null&&fonts.currentFont.containsKey("CIDFontType")&&!fonts.currentFont.cidLeaf){
             var proxy=proxyGlyph;
-            var metrics=glyphMetrics;
             proxyGlyph=null;
-            glyphMetrics=null;
             try{showGlyphOperand((double)proxy.cid(),depth+1);}
-            finally{glyphMetrics=metrics;proxyGlyph=proxy;}
+            finally{proxyGlyph=proxy;}
             return;
         }
         if(fonts.currentFont==null)throw error("invalidfont");
@@ -390,7 +373,7 @@ final class TextOperators {
         if (!text.isEmpty()) auditTextFont();
         displayedText(type,text);
         if(fonts.currentFont.bitmapGlyph!=null){paintBitmapGlyph(depth);return;}
-        if(type==1&&fontMetrics.individualGlyphs()&&!state.graphics.patternSpace()){
+        if(type==1&&glyphPath==null&&fontMetrics.individualGlyphs()&&!state.graphics.patternSpace()){
             String family=type1Name(type);
             var program=state.programs.nativeFont();
             var transform=state.matrix(fonts.currentFont.get("FontMatrix"));
@@ -399,7 +382,7 @@ final class TextOperators {
                 var origin=state.graphics.currentPoint();
                 var glyph=type1Glyph(program,family,text.charAt(i),true);
                 if(program!=null)for(int j=glyph.path().size();j>0;j--)state.tick();
-                state.graphics.paintGlyph(glyph.path(),origin,transform);
+                state.graphics.paintGlyph(paintedOutline(glyph.path()),origin,transform);
                 advanceText(origin,transform,glyph.advance());
             }
             return;
@@ -427,7 +410,8 @@ final class TextOperators {
                 var saved=proxyGlyph;
                 if(fonts.currentFont.procedureCid>=0)proxyGlyph=new ProxyGlyph(code,fonts.currentFont.procedureCid);
                 try{
-                    if(fonts.currentFont.get("BuildGlyph") instanceof Procedure builder)
+                    // PLRM Table 5.6. A dual builder serves both profiles.
+                    if(languageLevel!=LanguageLevel.LEVEL_1&&fonts.currentFont.get("BuildGlyph") instanceof Procedure builder)
                         type3Glyph(builder,encodedGlyph(fontEncoding(),code),depth);
                     else type3Glyph(procedure(fonts.currentFont.get("BuildChar")),(double)code,depth);
                 }finally{proxyGlyph=saved;}
@@ -441,9 +425,16 @@ final class TextOperators {
     }
 
     private String type1Name(int type){
-        if(type!=1||!fonts.currentFont.containsKey("FontName"))throw error("invalidfont");
-        String family=fonts.hostFamilies.get(fonts.currentFont.get("CharStrings"));
-        return family==null?state.dictionaryKey(fonts.currentFont.get("FontName")):family;
+        if(type!=1)throw error("invalidfont");
+        Object glyphs=fonts.currentFont.get("CharStrings");
+        String family=fonts.hostFamilies.get(glyphs);
+        if(family!=null)return family;
+        // PLRM Table 5.2. Embedded charstrings are independent of FontName.
+        if(!fonts.currentFont.containsKey("FontName")){
+            if(glyphs instanceof Dictionary)return "";
+            throw error("invalidfont");
+        }
+        return state.dictionaryKey(fonts.currentFont.get("FontName"));
     }
     private FontMetricsProvider.Glyph withMetrics(Name key,GraphicsModel.Point advance,List<GraphicsModel.Segment> path){
         if(fonts.currentFont.get("Metrics") instanceof Dictionary metrics){
@@ -462,6 +453,12 @@ final class TextOperators {
         }
         return new FontMetricsProvider.Glyph(advance,path);
     }
+    // PLRM §5.3 permits a font-specific .notdef appearance. On the host
+    // adapter use a blank, zero-width glyph unless Metrics supplies a width.
+    private FontMetricsProvider.Glyph undefinedHostGlyph(){
+        return withMetrics(new Name(".notdef"),new GraphicsModel.Point(0,0),List.of());
+    }
+
     private FontMetricsProvider.Glyph type1Glyph(Type1FontProgram program,String family,char code,boolean outlines){
         var key=encodedGlyph(fontEncoding(),code);
         if(program!=null){
@@ -472,8 +469,11 @@ final class TextOperators {
                 throw error("invalidfont: vertical CID requires an explicit sbw displacement");
             return result;
         }
-        String text=HostGlyphs.text(key.text());
-        if(text==null)text=String.valueOf(code);
+        String text=hostText(family,key.text());
+        if(text==null){
+            if(languageLevel!=LanguageLevel.COMPATIBILITY)return undefinedHostGlyph();
+            text=String.valueOf(code);
+        }
         return withMetrics(key,fontMetrics.advance(family,text),outlines?fontMetrics.outline(family,text):List.of());
     }
     private FontMetricsProvider.Glyph type1Text(String name,String text,boolean outlines){
@@ -486,7 +486,9 @@ final class TextOperators {
             var converted=new StringBuilder(text.length());
             for(int i=0;i<text.length();i++){
                 char ch=text.charAt(i);
-                String mapped=ch<codes.size()&&codes.get(ch) instanceof Name glyph?HostGlyphs.text(glyph.text()):null;
+                String mapped=ch<codes.size()&&codes.get(ch) instanceof Name glyph?hostText(name,glyph.text()):null;
+                if(mapped==null&&languageLevel!=LanguageLevel.COMPATIBILITY)
+                    return assembleGlyphs(text,outlines,code->type1Glyph(null,name,(char)code,outlines));
                 if(mapped==null)converted.append(ch);else converted.append(mapped);
             }
             text=converted.toString();
@@ -514,11 +516,13 @@ final class TextOperators {
         }
         if(type==3||type==10&&fonts.currentFont.procedureCid>=0){
             state.graphics.save();state.graphics.beginMeasure();var previous=fonts.currentFont;
+            var outerPath=glyphPath;
+            glyphPath=null;
             try{
                 state.graphics.move(0,0);
                 if(selector==null)showText(text,depth);else glyphShow(selector,depth);
                 return state.graphics.currentPoint();
-            }finally{fonts.currentFont=previous;state.graphics.endMeasure();state.graphics.restore();}
+            }finally{glyphPath=outerPath;fonts.currentFont=previous;state.graphics.endMeasure();state.graphics.restore();}
         }
         var name=type1Name(type);
         for(int i=0;i<text.length();i++)state.tick();
@@ -573,7 +577,7 @@ final class TextOperators {
             String face=type==1?type1Name(type):fonts.currentFont.get("FontName") instanceof Name n?n.text():"";
             restricted=fontMetrics.protectedOutlines(face);
         }
-        state.graphics.appendOutline(glyph.path(),new GraphicsModel.Matrix(1,0,0,1,origin.x(),origin.y()).concat(m),restricted);
+        state.graphics.appendOutline(expand?paintedOutline(glyph.path()):glyph.path(),new GraphicsModel.Matrix(1,0,0,1,origin.x(),origin.y()).concat(m),restricted);
         advanceText(origin,m,glyph.advance());
     }
     private void advanceText(GraphicsModel.Point origin,GraphicsModel.Matrix m,GraphicsModel.Point advance){
@@ -625,14 +629,14 @@ final class TextOperators {
         if(fonts.rootFont==null)fonts.rootFont=original;
         try{
             state.looping(()->{
-                for(String unit:textUnits(text)){
+                for(var unit:mapping.units(text)){
                     state.tick();
-                    var item=composite?compositeChar(original,unit)
-                            :new CompositeChar(original,unit,unit.charAt(0),1);
+                    var item=composite?mapping.resolve(original,unit)
+                            :new CompositeChar(original,unit.bytes(),unit.bytes().charAt(0),1);
                     fonts.currentFont=item.font();
                     int code=item.code();
                     if(fonts.currentFont.cidLeaf){
-                        code=unit.charAt(unit.length()-1);
+                        code=unit.bytes().charAt(unit.bytes().length()-1);
                         cidCallback=new CidCallback(fonts.currentFont,code,item.text());
                     }
                     var width=textWidth(item.text(),item.glyph(),depth+1);
@@ -656,24 +660,24 @@ final class TextOperators {
         String text=showOperand(state.pop());
         var displacements=state.numericSequence(target,1);
         int stride=op==Opcode.XYSHOW?2:1;
-        var units=textUnits(text);
+        var units=mapping.units(text);
         if(units.size()>displacements.length/stride)throw error("rangecheck");
         state.graphics.requireCurrent();
         int index=0;
-        for(String unit:units){
+        for(var unit:units){
             state.tick();
             double dx=op==Opcode.YSHOW?0:displacements[index++];
             double dy=op==Opcode.XSHOW?0:displacements[index++];
             var origin=state.graphics.currentPoint();
-            showText(unit,depth);
+            showUnit(unit,depth);
             state.graphics.move(origin.x()+dx,origin.y()+dy);
         }
     }
     private void spacedText(String text,double ax,double ay,int character,double cx,double cy,int depth){
         state.graphics.requireCurrent();
-        for(String unit:textUnits(text)){
-            state.tick();showText(unit,depth);
-            int code=cidCallback!=null&&fonts.currentFont==cidCallback.font()?cidCallback.code():textCode(unit);
+        for(var unit:mapping.units(text)){
+            state.tick();showUnit(unit,depth);
+            int code=cidCallback!=null&&fonts.currentFont==cidCallback.font()?cidCallback.code():unit.code();
             state.graphics.relativeMove(ax+(code==character?cx:0),ay+(code==character?cy:0));
         }
     }
@@ -684,7 +688,7 @@ final class TextOperators {
         try {
             state.graphics.concat(new GraphicsModel.Matrix(1,0,0,1,origin.x(),origin.y()));
             state.graphics.concat(m);state.graphics.clear();
-            for(var segment:outline) {
+            for(var segment:paintedOutline(outline)) {
                 state.tick();
                 switch(segment) {
                     case GraphicsModel.Move(var p) -> state.graphics.move(p.x(),p.y());
@@ -693,8 +697,10 @@ final class TextOperators {
                     case GraphicsModel.Close ignored -> state.graphics.close();
                 }
             }
-            if(state.graphics.patternSpace())state.paintCurrent(GraphicsModel.Paint.FILL,depth);
-            else state.graphics.paint(GraphicsModel.Paint.FILL,true);
+            if(!collectCurrentPath(GraphicsModel.Paint.FILL)){
+                if(state.graphics.patternSpace())state.paintCurrent(GraphicsModel.Paint.FILL,depth);
+                else state.graphics.paint(GraphicsModel.Paint.FILL,true);
+            }
         } finally {state.graphics.restore();}
         advanceText(origin,m,advance);
     }

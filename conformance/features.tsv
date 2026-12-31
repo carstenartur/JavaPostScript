@@ -50,7 +50,7 @@ halftone	123	required	7.4	Screens, thresholds, phases and supported halftone typ
 separations	23	device	4.8	Colorants, overprint, separations and output-specific rendering
 limits	123	required	B	Implementation limits, documented deviations and boundary conditions
 level-differences	123	required	A.3	Changed semantics, including dictionary copy and page clearing
-functions	3	required	3.10	Sampled, exponential, stitching and calculator functions with range checks
+functions	3	required	3.10	Sampled, exponential and stitching functions with range checks (calculator extension tested separately)
 font-dict	123	required	5.2	Required entries, construction, validity and supported font resources
 encoding	123	required	5.3	Character selectors, missing glyphs, StandardEncoding and permitted substitutions
 metrics	123	required	5.4	Paint origin, advance, widths, character paths and text callbacks

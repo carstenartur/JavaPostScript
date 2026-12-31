@@ -31,6 +31,12 @@ final class ResourceManager {
         if(globalScope){state.globalObjects.add(result);registry.put(name,result);}else state.mutations.put(registry,name,result);
         return result;
     }
+    Procedure substitute(Procedure candidate){
+        var local=state.globalAllocation?null:category("IdiomSet",false,false);
+        var match=IdiomRecognition.find(state,candidate,local,null);
+        if(match==null)match=IdiomRecognition.find(state,candidate,category("IdiomSet",false,true),local);
+        return match==null?candidate:match;
+    }
     Dictionary resourceCategory(String category,Object key){
         var local=state.globalAllocation?null:category(category,false,false);
         if(local!=null&&local.containsKey(key))return local;
@@ -227,11 +233,12 @@ final class ResourceManager {
             case "CMap" -> state.cmaps.cmapResource(name);
             case "Category" -> implementation(name);
             case "ColorRendering" -> defaultRendering();
+            case "OutputDevice" -> state.pages.outputDevice();
             case "ProcSet" -> switch(name){
                 case "Trapping" -> state.separations.trappingProcedures();
-                case "ColorRendering" -> state.colors.colorRenderingProcedures();
+                case "ColorRendering" -> state.colors.intent.procedures();
                 case "BitmapFontInit" -> state.cmaps.bitmapProcSet();
-                case "FontSetInit" -> state.cmaps.fontSetProcSet();
+                case "FontSetInit" -> state.fontSets.procedureSet();
                 case "CIDInit" -> state.cmaps.cidProcSet();
                 default -> throw error("undefinedresource");
             };
