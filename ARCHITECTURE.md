@@ -216,3 +216,17 @@ Component decoders share the remaining byte budget and have no component
 lookup table, which bounds composite depth. PdfStencil packs the coverage
 bits for ordinary PDF. PdfRenderer uses the same native color resources for
 paths and stencils. The archive renderer keeps the resolved RGB path.
+
+## Browser and JVM execution
+
+Both TeaVM targets (JavaScript and Wasm GC) enter the Java interpreter via
+[BrowserApi](src/browser/java/io/github/carstenartur/postscript/browser/BrowserApi.java).
+The handwritten [JavaScript API](browser/index.js) loads the generated module.
+Keep operator semantics and font selection in portable Java. The platform
+supplies services such as font outlines, so identical execution logic alone
+cannot guarantee identical pixels. Shared programs and graphic probes in
+src/browser/test exercise all three runtimes.
+
+The interpreter owns job state. During composite text traversal it selects a
+descendant temporarily and restores the current and root fonts together.
+GlyphPath collects Type 3 path marks independently of the output renderer.

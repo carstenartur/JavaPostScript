@@ -21,7 +21,7 @@ and language-level data.
 
 | Registered names | Partial | Unverified | Verified |
 | ---: | ---: | ---: | ---: |
-| 376 | 193 | 0 | 183 |
+| 376 | 190 | 0 | 186 |
 
 Each verified registry entry has a [review](../conformance/reviews.tsv)
 for every applicable profile. These are project assessments within the
@@ -46,8 +46,8 @@ operand forms and changes in behavior require separate tests.
 
 | Base level in §8.1 | Names | Partial | Unverified | Verified | Dictionary entries |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| 1 | 228 | 61 | 0 | 164 | 3 |
-| 2 | 108 | 88 | 0 | 18 | 2 |
+| 1 | 228 | 60 | 0 | 165 | 3 |
+| 2 | 108 | 86 | 0 | 20 | 2 |
 | 3 | 7 | 6 | 0 | 1 | 0 |
 
 `ConformanceInventoryTest` checks lookup of all 343 names in compiled and
@@ -174,8 +174,8 @@ shared differential predicates.
   includes numeric arrays and encoded number strings for xshow, yshow
   and xyshow. [Kerning and character mapping](../conformance/text-callbacks.md)
   cover kshow and cshow for supported font mappings.
-  Charpath supports filled Type 1 / host
-  outlines including supported nested composite mappings. Stroked fonts and
+  [Glyph selection and outlines](../conformance/glyph-paths.md) covers rootfont, glyphshow and Type 3 charpath. Charpath also supports filled Type 1 / host
+  outlines including supported nested composite mappings. Stroked native fonts and
   full cache semantics remain open. Named Type 1 seac components use
   StandardEncoding and share the charstring execution budget. Type 3 setcachedevice2 supports WMode 1
   advance and vertical origin displacement.
@@ -360,7 +360,7 @@ shared differential predicates.
   and Identity-V, explicit code spaces, CID char/range and notdef char/range,
   usefont and usecmap. The bfchar and bfrange operators support single-byte
   destinations for Type 1, 3 and 42 fonts and glyph names, including
-  arrays of names for ranges. Named Type 3 glyphs require BuildGlyph.
+  arrays of names for ranges. Type 3 glyphshow can also resolve names through Encoding for BuildChar.
   Each entry in a name array counts toward the 10,000-range limit.
   Multi-byte destinations for nested composite fonts remain unsupported. TrueType vertical metrics use vhea/vmtx. A bounded
   CIDFontType 0 path accepts direct GlyphData Type 1 charstrings with FDArray
