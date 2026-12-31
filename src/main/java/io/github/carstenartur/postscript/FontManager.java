@@ -206,7 +206,7 @@ final class FontManager {
             initialFont.put("PaintType",0d);
             initialFont.put("FontMatrix",List.of(1d,0d,0d,1d,0d,0d));
             initialFont.put("FontBBox",new Procedure(List.of(0d,0d,0d,0d)));
-            initialFont.put("Encoding",state.system.get("StandardEncoding"));
+            initialFont.put("Encoding",state.encodings.standard);
             initialFont.put("BuildChar",new Procedure(List.of(Opcode.POP,Opcode.POP,0d,0d,Opcode.SETCHARWIDTH)));
             for(String key:List.of("FontMatrix","FontBBox","BuildChar"))state.readOnlyObjects.add(initialFont.get(key));
             finishBuiltInFont(initialFont);
@@ -241,7 +241,7 @@ final class FontManager {
     Dictionary standardFont(String name) {
         var result=state.allocated(new Dictionary());
         result.put("FontName",new Name(name));
-        Object encoding=state.system.get("StandardEncoding");
+        Object encoding=state.encodings.standard;
         if(name.equals("Symbol")){
             encoding=HostGlyphs.symbol();
             state.readOnlyObjects.add(encoding);
@@ -288,7 +288,7 @@ final class FontManager {
                 var copy=state.allocated(new Dictionary());
                 copy.putAll(findFont(new Name(family)));
                 copy.put("FontName",new Name(name));
-                copy.put("Encoding",state.system.get("ISOLatin1Encoding"));
+                copy.put("Encoding",state.encodings.latin);
                 finishBuiltInFont(copy);
                 registerFont(name,copy,state.globalObject(copy));
                 return copy;

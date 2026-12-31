@@ -21,7 +21,7 @@ and language-level data.
 
 | Registered names | Partial | Unverified | Verified |
 | ---: | ---: | ---: | ---: |
-| 376 | 7 | 0 | 369 |
+| 376 | 6 | 0 | 370 |
 
 Each verified registry entry has a [review](../conformance/reviews.tsv)
 for every applicable profile. These are project assessments within the
@@ -47,7 +47,7 @@ operand forms and changes in behavior require separate tests.
 | Base level in §8.1 | Names | Partial | Unverified | Verified | Dictionary entries |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | 1 | 228 | 0 | 0 | 225 | 3 |
-| 2 | 108 | 1 | 0 | 105 | 2 |
+| 2 | 108 | 0 | 0 | 106 | 2 |
 | 3 | 7 | 0 | 0 | 7 | 0 |
 
 `ConformanceInventoryTest` checks lookup of all 343 names in compiled and

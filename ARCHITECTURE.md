@@ -375,3 +375,11 @@ coverage, including sampled CMYK exceptions. Immutable page zones carry
 no interpreter references. Device installation captures default zones.
 The JVM `ProcessTrapping` stage operates on continuous-tone process plates,
 leaving the shared display list and composite preview unchanged.
+
+### Character selection
+
+`EncodingVectors` owns the two built-in arrays per interpreter. Language
+profiles control lookup in systemdict. Internal font construction can still
+use the vectors when a name is hidden. ISO derives its own storage from
+the common Standard range. Only the host outline adapter (`HostGlyphs`)
+translates these glyph names to Unicode.

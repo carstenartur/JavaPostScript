@@ -2972,3 +2972,15 @@ seps.settrapzone.empty	3	positive	/Trapping /ProcSet findresource begin newpath 
 seps.settrapzone.state	3	positive	/Trapping /ProcSet findresource begin 3 setlinewidth true setoverprint 1 1 moveto 10 1 lineto 10 8 lineto closepath settrapzone currentlinewidth 3 eq currentoverprint and end
 seps.settrapzone.repeat	3	positive	/Trapping /ProcSet findresource begin 1 1 moveto 10 1 lineto 10 8 lineto closepath settrapzone 1 1 moveto 10 1 lineto 10 8 lineto closepath settrapzone count 0 eq end
 seps.settrapzone.params	3	positive	/Trapping /ProcSet findresource begin << /Enabled true /TrapWidth .5 >> settrapparams 1 1 moveto 10 1 lineto 10 8 lineto closepath settrapzone currenttrapparams /TrapWidth get .5 eq end
+encoding.standardencoding.shape	1,2,3	positive	StandardEncoding type /arraytype eq StandardEncoding length 256 eq and StandardEncoding rcheck and StandardEncoding wcheck not and
+encoding.standardencoding.names	1,2,3	positive	true StandardEncoding { type /nametype eq and } forall
+encoding.standardencoding.slots	1,2,3	positive	true StandardEncoding 45 get /hyphen eq and StandardEncoding 128 get /.notdef eq and StandardEncoding 174 get /fi eq and StandardEncoding 175 get /fl eq and StandardEncoding 232 get /Lslash eq and StandardEncoding 250 get /oe eq and StandardEncoding 255 get /.notdef eq and
+encoding.standardencoding.copy	1,2,3	positive	StandardEncoding 256 array copy dup 65 /B put 65 get /B eq StandardEncoding 65 get /A eq and
+encoding.standardencoding.resource	2,3	positive	/StandardEncoding /Encoding findresource StandardEncoding eq StandardEncoding gcheck and
+encoding.standardencoding.write	1,2,3	negative	{ StandardEncoding 65 /B put } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+encoding.isolatin1encoding.shape	2,3	positive	ISOLatin1Encoding type /arraytype eq ISOLatin1Encoding length 256 eq and ISOLatin1Encoding rcheck and ISOLatin1Encoding wcheck not and
+encoding.isolatin1encoding.names	2,3	positive	true ISOLatin1Encoding { type /nametype eq and } forall
+encoding.isolatin1encoding.slots	2,3	positive	true ISOLatin1Encoding 45 get /minus eq and ISOLatin1Encoding 143 get /.notdef eq and ISOLatin1Encoding 144 get /dotlessi eq and ISOLatin1Encoding 153 get /.notdef eq and ISOLatin1Encoding 159 get /caron eq and ISOLatin1Encoding 160 get /space eq and ISOLatin1Encoding 173 get /hyphen eq and ISOLatin1Encoding 255 get /ydieresis eq and
+encoding.isolatin1encoding.copy	2,3	positive	ISOLatin1Encoding 256 array copy dup 65 /B put 65 get /B eq ISOLatin1Encoding 65 get /A eq and
+encoding.isolatin1encoding.resource	2,3	positive	/ISOLatin1Encoding /Encoding findresource ISOLatin1Encoding eq ISOLatin1Encoding gcheck and
+encoding.isolatin1encoding.write	2,3	negative	{ ISOLatin1Encoding 65 /B put } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse

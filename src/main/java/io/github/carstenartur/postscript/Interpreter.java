@@ -772,6 +772,7 @@ public final class Interpreter {
         final FileOperators files=new FileOperators(this,Interpreter.this);
         final ResourceManager resourceManager=new ResourceManager(this,limit,languageLevel,dctDecoder);
         final CMapOperators cmaps=new CMapOperators(this,limit,Math.min(maxSourceChars,limit),Math.min(maxImagePixels,maxImageSamples),languageLevel);
+        final EncodingVectors encodings=new EncodingVectors();
         final FontManager fontManager=new FontManager(this,languageLevel);
         final TextOperators textOperators=new TextOperators(this,fontMetrics,languageLevel);
         DebugTarget debug;
@@ -1280,10 +1281,7 @@ public final class Interpreter {
             fontManager.visibleFonts.readOnly=true;
             system.put("FontDirectory",fontManager.visibleFonts);fontManager.globalFonts.readOnly=true;globalObjects.add(fontManager.globalFonts);system.put("GlobalFontDirectory",fontManager.globalFonts);system.put("SharedFontDirectory",fontManager.globalFonts);
             installErrors();
-            var encoding=Latin1Encoding.create();
-            readOnlyObjects.add(encoding);
-            system.put("ISOLatin1Encoding",encoding);var standard=StandardEncoding.create();readOnlyObjects.add(standard);system.put("StandardEncoding",standard);
-            globalObjects.add(encoding);globalObjects.add(standard);
+            encodings.install(this);
             for(String paper:List.of("a4","letter")){
                 var size=paper.equals("a4")?List.of(595d,842d):List.of(612d,792d);
                 var device=new Dictionary();
