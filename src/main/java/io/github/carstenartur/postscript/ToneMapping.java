@@ -7,9 +7,11 @@ import static io.github.carstenartur.postscript.GraphicsModel.*;
 final class ToneMapping {
     final Interpreter.Procedure procedure;
     private final double[] table;
-    ToneMapping(Interpreter.Procedure procedure,double[] table){this.procedure=procedure;this.table=table.clone();}
-    static ToneMapping identity(){return new ToneMapping(new Interpreter.Procedure(List.of()),new double[]{0,1});}
-    static ToneMapping zero(){return new ToneMapping(Interpreter.zeroToneProcedure(),new double[]{0,0});}
+    final boolean builtin;
+    ToneMapping(Interpreter.Procedure procedure,double[] table){this(procedure,table,false);}
+    private ToneMapping(Interpreter.Procedure procedure,double[] table,boolean builtin){this.builtin=builtin;this.procedure=procedure;this.table=table.clone();}
+    static ToneMapping identity(){return new ToneMapping(new Interpreter.Procedure(List.of()),new double[]{0,1},true);}
+    static ToneMapping zero(){return new ToneMapping(Interpreter.zeroToneProcedure(),new double[]{0,0},true);}
     double value(double input){double scaled=Math.clamp(input,0,1)*(table.length-1);int i=(int)scaled;double f=scaled-i;return table[i]*(1-f)+table[Math.min(i+1,table.length-1)]*f;}
     static final class Transfer {
         final ToneMapping red,green,blue,gray;

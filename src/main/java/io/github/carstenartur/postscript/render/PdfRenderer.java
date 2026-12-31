@@ -175,18 +175,11 @@ public final class PdfRenderer implements PageRenderer<byte[]> {
             return stream("/Type /XObject /Subtype /Image "+(raster.interpolate()?"/Interpolate true ":"")+"/Width "+raster.width()+" /Height "+raster.height()+" /BitsPerComponent 8 /ColorSpace "+(gray?"/DeviceGray":cmyk?"/DeviceCMYK":"/DeviceRGB")+" /Filter /FlateDecode"+mask,bytes.toByteArray());
         }
         private int color(Color color){return ((int)Math.round(color.red()*255)<<16)|((int)Math.round(color.green()*255)<<8)|(int)Math.round(color.blue()*255);}
-        private int thresholdStream(Threshold t)throws IOException{
+        private int halftone(Threshold t)throws IOException{
+            // Use the common fallback for composite output. Some readers cannot
+            // render a type 5 halftone containing component threshold streams.
             return stream("/Type /Halftone /HalftoneType 6 /Width "+t.width()+" /Height "+t.height(),
                     t.values().getBytes(java.nio.charset.StandardCharsets.ISO_8859_1));
-        }
-        private int halftone(Threshold t)throws IOException{
-            int base=thresholdStream(t);
-            if(t.plates().isEmpty())return base;
-            var dict=new StringBuilder("<< /Type /Halftone /HalftoneType 5 /Default ").append(base).append(" 0 R ");
-            for(String key:new java.util.TreeSet<>(t.plates().keySet())){
-                dict.append(pdfName(key)).append(' ').append(thresholdStream(t.plates().get(key))).append(" 0 R ");
-            }
-            int result=reserve();object(result,dict.append(">>").toString());return result;
         }
         private String pdfName(String name){
             var out=new StringBuilder("/");String hex="0123456789ABCDEF";
@@ -219,7 +212,7 @@ public final class PdfRenderer implements PageRenderer<byte[]> {
                 boolean stroke=drawing.paint()==Paint.STROKE;
                 if(stencil||drawing.raster()==null&&drawing.shading()==null){
                     var c=drawing.color();
-                    if(ink!=null&&(stencil||ink.requiresNativeOutput())){
+                    if(ink!=null&&(stencil||drawing.threshold()!=null||ink.requiresNativeOutput())){
                         if(ink.spot()!=null){
                             var spot=ink.spot();String resource="CS"+(++colorIndex);
                             StringBuilder names=new StringBuilder();for(String colorant:spot.names())names.append(pdfName(colorant)).append(' ');

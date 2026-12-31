@@ -59,7 +59,7 @@ final class ColorOperators {
         return new ToneMapping(proc,samples);
     }
     record Tint(List<String> inks,CalculatorFunction function,Procedure callback){}
-    record ColorDefinition(List<?> source,String type,String alternate,int inputs,int high,double[] lookup,
+    record ColorDefinition(List<?> source,boolean shared,String type,String alternate,int inputs,int high,double[] lookup,
                            Tint tint,Dictionary cie,ColorDefinition base){
         boolean usesCie(){return cie!=null||base!=null&&base.usesCie();}
         boolean deviceEquivalent(){
@@ -175,7 +175,7 @@ final class ColorOperators {
             range.add(base==null?1d:Double.MAX_VALUE);
         }
         var tint=new Tint(List.copyOf(inks),block==null?null:new CalculatorFunction(domain,range,block),callback);
-        return new ColorDefinition(List.copyOf(a),type,alternate,names.size(),0,null,tint,null,base);
+        return new ColorDefinition(List.copyOf(a),state.globalObject(a),type,alternate,names.size(),0,null,tint,null,base);
     }
     ColorDefinition customColor(List<?> a){
         String type=colorName(a.getFirst());
@@ -187,7 +187,7 @@ final class ColorOperators {
             int n=base==null?colorComponents(alt):base.inputs();
             int high=state.parameterInt(a.get(2),0,4095);
             var lookup=indexedPalette(a.get(3),high,n,base!=null&&base.cie()!=null);
-            return new ColorDefinition(List.copyOf(a),type,alt,1,high,lookup,null,null,base);
+            return new ColorDefinition(List.copyOf(a),state.globalObject(a),type,alt,1,high,lookup,null,null,base);
         }
         if(type.equals("Separation")||type.equals("DeviceN"))return tintSpace(a,type);
         if(CIE_SPACES.contains(type)){
@@ -195,7 +195,7 @@ final class ColorOperators {
             state.readable(d);
             if(d.containsKey("BlackPoint"))blackPoint(d);
             int count=type.equals("CIEBasedA")?1:type.equals("CIEBasedDEFG")?4:3;
-            return new ColorDefinition(List.copyOf(a),type,"DeviceRGB",count,0,null,null,d,null);
+            return new ColorDefinition(List.copyOf(a),state.globalObject(a),type,"DeviceRGB",count,0,null,null,d,null);
         }
         throw error("rangecheck: unsupported color space");
     }

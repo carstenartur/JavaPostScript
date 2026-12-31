@@ -106,6 +106,11 @@ language.cleartomark	3	verified	operand-logic.md	operand.cleartomark.nearest,ope
 language.clip	1	verified	painting.md	ink.clip.empty,ink.clip.state,ink.clip.preserve,ink.clip.intersection,ink.clip.rule,ink.clip.open
 language.clip	2	verified	painting.md	ink.clip.empty,ink.clip.state,ink.clip.preserve,ink.clip.intersection,ink.clip.rule,ink.clip.open
 language.clip	3	verified	painting.md	ink.clip.empty,ink.clip.state,ink.clip.preserve,ink.clip.intersection,ink.clip.rule,ink.clip.open
+language.clippath	1	verified	graphics-snapshots.md	snapshots.clippath.bbox,snapshots.clippath.eo
+language.clippath	2	verified	graphics-snapshots.md	snapshots.clippath.bbox,snapshots.clippath.intersection,snapshots.clippath.eo
+language.clippath	3	verified	graphics-snapshots.md	snapshots.clippath.bbox,snapshots.clippath.intersection,snapshots.clippath.eo
+language.cliprestore	3	verified	graphics-snapshots.md	snapshots.cliprestore.empty,snapshots.cliprestore.borrow,snapshots.cliprestore.state,snapshots.cliprestore.draw
+language.clipsave	3	verified	graphics-snapshots.md	snapshots.clipsave.stack,snapshots.clipsave.init,snapshots.clipsave.object
 language.closepath	1	verified	path-construction.md	pathop.closepath.empty,pathop.closepath.missing,pathop.closepath.start,pathop.closepath.repeated,pathop.closepath.resume,pathop.paint.relative,pathop.paint.curves
 language.closepath	2	verified	path-construction.md	pathop.closepath.empty,pathop.closepath.missing,pathop.closepath.start,pathop.closepath.repeated,pathop.closepath.resume,pathop.paint.relative,pathop.paint.curves
 language.closepath	3	verified	path-construction.md	pathop.closepath.empty,pathop.closepath.missing,pathop.closepath.start,pathop.closepath.repeated,pathop.closepath.resume,pathop.paint.relative,pathop.paint.curves
@@ -166,6 +171,8 @@ language.currentfont	3	verified	font-directory.md	face.currentfont.same,face.cur
 language.currentgray	1	verified	graphics-state.md	gparam.currentgray.real,style.currentgray.low,style.currentgray.high,style.currentgray.real,style.currentgray.rgb,style.currentgray.reset,style.currentgray.path
 language.currentgray	2	verified	graphics-state.md	gparam.currentgray.real,style.currentgray.low,style.currentgray.high,style.currentgray.real,style.currentgray.rgb,style.currentgray.reset,style.currentgray.path,style.currentgray.space,style.currentgray.cmyk
 language.currentgray	3	verified	graphics-state.md	gparam.currentgray.real,style.currentgray.low,style.currentgray.high,style.currentgray.real,style.currentgray.rgb,style.currentgray.reset,style.currentgray.path,style.currentgray.space,style.currentgray.cmyk
+language.currentgstate	2	verified	graphics-snapshots.md	snapshots.currentgstate.identity,snapshots.currentgstate.copy,snapshots.currentgstate.restore,snapshots.currentgstate.global,snapshots.currentgstate.rejected,snapshots.currentgstate.copy-access,snapshots.currentgstate.readonly,snapshots.currentgstate.type
+language.currentgstate	3	verified	graphics-snapshots.md	snapshots.currentgstate.identity,snapshots.currentgstate.copy,snapshots.currentgstate.restore,snapshots.currentgstate.global,snapshots.currentgstate.rejected,snapshots.currentgstate.copy-access,snapshots.currentgstate.readonly,snapshots.currentgstate.type
 language.currenthalftone	2	verified	halftones.md	halftones.currenthalftone.single,halftones.currenthalftone.four,halftones.currenthalftone.restore
 language.currenthalftone	3	verified	halftones.md	halftones.currenthalftone.single,halftones.currenthalftone.four,halftones.currenthalftone.restore
 language.currenthsbcolor	1	verified	color-transformations.md	chroma.currenthsbcolor.cyan,chroma.currenthsbcolor.gray,chroma.currenthsbcolor.real
@@ -322,9 +329,14 @@ language.glyphshow	3	verified	glyph-paths.md	outline.glyphshow.named,outline.gly
 language.grestore	1	verified	graphics-state.md	style.grestore.nest,style.grestore.save,style.grestore.mixed,style.grestore.path,style.grestore.dictionary,style.grestore.font,style.grestore.color,style.grestore.line,style.grestore.empty
 language.grestore	2	verified	graphics-state.md	style.grestore.nest,style.grestore.save,style.grestore.mixed,style.grestore.path,style.grestore.dictionary,style.grestore.font,style.grestore.color,style.grestore.line,style.grestore.empty,style.grestore.marks
 language.grestore	3	verified	graphics-state.md	style.grestore.nest,style.grestore.save,style.grestore.mixed,style.grestore.path,style.grestore.dictionary,style.grestore.font,style.grestore.color,style.grestore.line,style.grestore.empty,style.grestore.marks,style.grestore.clip-boundary
+language.grestoreall	1	verified	graphics-snapshots.md	snapshots.grestoreall.empty,snapshots.grestoreall.multiple,snapshots.grestoreall.save
+language.grestoreall	2	verified	graphics-snapshots.md	snapshots.grestoreall.empty,snapshots.grestoreall.multiple,snapshots.grestoreall.save
+language.grestoreall	3	verified	graphics-snapshots.md	snapshots.grestoreall.empty,snapshots.grestoreall.multiple,snapshots.grestoreall.save
 language.gsave	1	verified	graphics-state.md	style.gsave.nest,style.gsave.save,style.gsave.mixed,style.gsave.path,style.gsave.dictionary,style.gsave.font,style.gsave.color,style.gsave.line,style.gsave.stack
 language.gsave	2	verified	graphics-state.md	style.gsave.nest,style.gsave.save,style.gsave.mixed,style.gsave.path,style.gsave.dictionary,style.gsave.font,style.gsave.color,style.gsave.line,style.gsave.stack,style.gsave.clip
 language.gsave	3	verified	graphics-state.md	style.gsave.nest,style.gsave.save,style.gsave.mixed,style.gsave.path,style.gsave.dictionary,style.gsave.font,style.gsave.color,style.gsave.line,style.gsave.stack,style.gsave.clip,style.gsave.clip-stack
+language.gstate	2	verified	graphics-snapshots.md	snapshots.gstate.local,snapshots.gstate.global,snapshots.gstate.dash,snapshots.gstate.identity,snapshots.gstate.local-dash,snapshots.gstate.local-transfer,snapshots.gstate.local-screen,snapshots.gstate.local-halftone,snapshots.gstate.local-color
+language.gstate	3	verified	graphics-snapshots.md	snapshots.gstate.local,snapshots.gstate.global,snapshots.gstate.dash,snapshots.gstate.identity,snapshots.gstate.local-dash,snapshots.gstate.local-transfer,snapshots.gstate.local-screen,snapshots.gstate.local-halftone,snapshots.gstate.local-color
 language.gt	1	verified	operand-logic.md	logic.gt.numbers,logic.gt.bytes,logic.gt.name,logic.gt.mixed,logic.gt.denied,logic.gt.short
 language.gt	2	verified	operand-logic.md	logic.gt.numbers,logic.gt.bytes,logic.gt.name,logic.gt.mixed,logic.gt.denied,logic.gt.short
 language.gt	3	verified	operand-logic.md	logic.gt.numbers,logic.gt.bytes,logic.gt.name,logic.gt.mixed,logic.gt.denied,logic.gt.short
@@ -352,6 +364,12 @@ language.imagemask	3	verified	image-operators.md	rasterops.imagemask.eof,rastero
 language.index	1	verified	operand-logic.md	operand.index.top,operand.index.alias,operand.index.empty,operand.index.missing,operand.index.maximum,operand.index.negative,operand.index.real
 language.index	2	verified	operand-logic.md	operand.index.top,operand.index.alias,operand.index.empty,operand.index.missing,operand.index.maximum,operand.index.negative,operand.index.real
 language.index	3	verified	operand-logic.md	operand.index.top,operand.index.alias,operand.index.empty,operand.index.missing,operand.index.maximum,operand.index.negative,operand.index.real
+language.initclip	1	verified	graphics-snapshots.md	snapshots.initclip.path,snapshots.initclip.keep
+language.initclip	2	verified	graphics-snapshots.md	snapshots.initclip.path,snapshots.initclip.keep
+language.initclip	3	verified	graphics-snapshots.md	snapshots.initclip.path,snapshots.initclip.keep
+language.initgraphics	1	verified	graphics-snapshots.md	snapshots.initgraphics.line,snapshots.initgraphics.color,snapshots.initgraphics.point,snapshots.initgraphics.keep
+language.initgraphics	2	verified	graphics-snapshots.md	snapshots.initgraphics.line,snapshots.initgraphics.color,snapshots.initgraphics.point,snapshots.initgraphics.keep
+language.initgraphics	3	verified	graphics-snapshots.md	snapshots.initgraphics.line,snapshots.initgraphics.color,snapshots.initgraphics.point,snapshots.initgraphics.keep
 language.initmatrix	1	verified	transformations.md	affine.initmatrix.default,affine.initmatrix.state,affine.initmatrix.restore
 language.initmatrix	2	verified	transformations.md	affine.initmatrix.default,affine.initmatrix.state,affine.initmatrix.restore
 language.initmatrix	3	verified	transformations.md	affine.initmatrix.default,affine.initmatrix.state,affine.initmatrix.restore
@@ -429,6 +447,9 @@ language.not	3	verified	operand-logic.md	logic.not.truth,logic.not.bits,logic.no
 language.null	1	verified	operand-logic.md	operand.null.binding,operand.null.shadow
 language.null	2	verified	operand-logic.md	operand.null.binding,operand.null.shadow
 language.null	3	verified	operand-logic.md	operand.null.binding,operand.null.shadow
+language.nulldevice	1	verified	graphics-snapshots.md	snapshots.nulldevice.matrix,snapshots.nulldevice.point,snapshots.nulldevice.page,snapshots.nulldevice.setmatrix
+language.nulldevice	2	verified	graphics-snapshots.md	snapshots.nulldevice.matrix,snapshots.nulldevice.point,snapshots.nulldevice.page,snapshots.nulldevice.setmatrix,snapshots.nulldevice.hidden
+language.nulldevice	3	verified	graphics-snapshots.md	snapshots.nulldevice.matrix,snapshots.nulldevice.point,snapshots.nulldevice.page,snapshots.nulldevice.setmatrix,snapshots.nulldevice.hidden
 language.or	1	verified	operand-logic.md	logic.or.truth,logic.or.bits,logic.or.mixed,logic.or.real,logic.or.short
 language.or	2	verified	operand-logic.md	logic.or.truth,logic.or.bits,logic.or.mixed,logic.or.real,logic.or.short
 language.or	3	verified	operand-logic.md	logic.or.truth,logic.or.bits,logic.or.mixed,logic.or.real,logic.or.short
@@ -544,6 +565,8 @@ language.setfont	3	verified	font-directory.md	face.setfont.same,face.setfont.sca
 language.setgray	1	verified	graphics-state.md	style.setgray.low,style.setgray.high,style.setgray.real,style.setgray.rgb,style.setgray.reset,style.setgray.path,style.setgray.missing0,style.setgray.type0
 language.setgray	2	verified	graphics-state.md	style.setgray.low,style.setgray.high,style.setgray.real,style.setgray.rgb,style.setgray.reset,style.setgray.path,style.setgray.space,style.setgray.cmyk,style.setgray.missing0,style.setgray.type0,style.setgray.white
 language.setgray	3	verified	graphics-state.md	style.setgray.low,style.setgray.high,style.setgray.real,style.setgray.rgb,style.setgray.reset,style.setgray.path,style.setgray.space,style.setgray.cmyk,style.setgray.missing0,style.setgray.type0,style.setgray.white
+language.setgstate	2	verified	graphics-snapshots.md	snapshots.setgstate.empty,snapshots.setgstate.access,snapshots.setgstate.type,snapshots.setgstate.path,snapshots.setgstate.matrix,snapshots.setgstate.copy,snapshots.setgstate.clip,snapshots.setgstate.color,snapshots.setgstate.stroke-adjust,snapshots.setgstate.replace
+language.setgstate	3	verified	graphics-snapshots.md	snapshots.setgstate.empty,snapshots.setgstate.access,snapshots.setgstate.type,snapshots.setgstate.path,snapshots.setgstate.matrix,snapshots.setgstate.copy,snapshots.setgstate.clip,snapshots.setgstate.color,snapshots.setgstate.stroke-adjust,snapshots.setgstate.replace
 language.sethalftone	2	verified	halftones.md	halftones.sethalftone.one,halftones.sethalftone.two,halftones.sethalftone.three,halftones.sethalftone.four,halftones.sethalftone.five,halftones.sethalftone.mixed,halftones.sethalftone.missing,halftones.sethalftone.default,halftones.sethalftone.spot,halftones.sethalftone.width,halftones.sethalftone.length,halftones.sethalftone.access,halftones.sethalftone.type,halftones.sethalftone.threshold-access,halftones.sethalftone.channel
 language.sethalftone	3	verified	halftones.md	halftones.sethalftone.one,halftones.sethalftone.two,halftones.sethalftone.three,halftones.sethalftone.four,halftones.sethalftone.five,halftones.sethalftone.mixed,halftones.sethalftone.missing,halftones.sethalftone.default,halftones.sethalftone.spot,halftones.sethalftone.width,halftones.sethalftone.length,halftones.sethalftone.access,halftones.sethalftone.type,halftones.sethalftone.threshold-access,halftones.sethalftone.channel
 language.sethsbcolor	1	verified	color-transformations.md	chroma.sethsbcolor.wrap,chroma.sethsbcolor.clip,chroma.sethsbcolor.number
@@ -576,6 +599,9 @@ language.setrgbcolor	3	verified	graphics-state.md	style.setrgbcolor.range,style.
 language.setscreen	1	verified	halftones.md	halftones.setscreen.roundtrip,halftones.setscreen.callback,halftones.setscreen.execute,halftones.setscreen.range,halftones.setscreen.spot,halftones.setscreen.access,halftones.setscreen.frequency,halftones.setscreen.type
 language.setscreen	2	verified	halftones.md	halftones.setscreen.roundtrip,halftones.setscreen.callback,halftones.setscreen.execute,halftones.setscreen.range,halftones.setscreen.spot,halftones.setscreen.access,halftones.setscreen.frequency,halftones.setscreen.type,halftones.setscreen.writable,halftones.setscreen.readonly
 language.setscreen	3	verified	halftones.md	halftones.setscreen.roundtrip,halftones.setscreen.callback,halftones.setscreen.execute,halftones.setscreen.range,halftones.setscreen.spot,halftones.setscreen.access,halftones.setscreen.frequency,halftones.setscreen.type,halftones.setscreen.writable,halftones.setscreen.readonly
+language.setsmoothness	3	verified	graphics-snapshots.md	gparam.setsmoothness.values,gparam.setsmoothness.type,gparam.setsmoothness.missing,snapshots.setsmoothness.reset,snapshots.setsmoothness.snapshot
+language.setstrokeadjust	2	verified	graphics-snapshots.md	gparam.setstrokeadjust.values,gparam.setstrokeadjust.type,gparam.setstrokeadjust.missing,snapshots.setstrokeadjust.reset
+language.setstrokeadjust	3	verified	graphics-snapshots.md	gparam.setstrokeadjust.values,gparam.setstrokeadjust.type,gparam.setstrokeadjust.missing,snapshots.setstrokeadjust.reset
 language.settransfer	1	verified	color-transformations.md	chroma.settransfer.named,chroma.settransfer.restricted,chroma.settransfer.type,chroma.settransfer.denied,chroma.settransfer.paint
 language.settransfer	2	verified	color-transformations.md	chroma.settransfer.named,chroma.settransfer.restricted,chroma.settransfer.type,chroma.settransfer.denied,chroma.settransfer.paint
 language.settransfer	3	verified	color-transformations.md	chroma.settransfer.named,chroma.settransfer.restricted,chroma.settransfer.type,chroma.settransfer.denied,chroma.settransfer.paint

@@ -291,5 +291,10 @@ sampled alternate components. No renderer needs a live interpreter for replay.
 
 HalftoneOperators handles screen and overprint operators. GraphicsState stores
 the installation form alongside immutable threshold data. InkPlateRenderer
-selects a named threshold at render time and PdfRenderer emits component
-streams under one PDF halftone dictionary.
+selects a named threshold at render time and PdfRenderer uses the common
+fallback threshold for composite output.
+
+GraphicsStateOperators manages graphics state objects and clipping. Each
+object has a shared cell for access views, with snapshot replacement and
+local VM undo. GraphicsState owns geometry and graphics frames. The
+interpreter coordinates VM save boundaries and page device callbacks.

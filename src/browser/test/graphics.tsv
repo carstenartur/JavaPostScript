@@ -101,3 +101,6 @@ paintops.shfill.type7	3	9,10,ffffffff	<< /ShadingType 7 /ColorSpace /DeviceGray 
 paintops.shfill.spot	3	3,10,ff000000 16,10,ff0000ff	<< /ShadingType 2 /ColorSpace [/Separation /Blue /DeviceRGB { 0 0 3 -1 roll }]  /Coords [6 0 14 0] /Function << /FunctionType 2 /Domain [0 1] /N 1 >> /Extend [true true] /BBox [2 0 18 20] /Background [0] >> shfill
 paintops.shfill.none	3	3,10,00000000 16,10,00000000	<< /ShadingType 2 /ColorSpace [/Separation /None /DeviceRGB { 0 0 3 -1 roll }]  /Coords [6 0 14 0] /Function << /FunctionType 2 /Domain [0 1] /N 1 >> /Extend [true true] /BBox [2 0 18 20] /Background [0] >> shfill
 paintops.shfill.devicen	3	10,10,ff000000 16,10,ff0000ff	<< /ShadingType 3 /ColorSpace [/DeviceN [/Blue] /DeviceRGB { 0 0 3 -1 roll }]  /Coords [10 10 3 10 10 5] /Function << /FunctionType 2 /Domain [0 1] /N 1 >> /Extend [true true] /BBox [2 0 18 20] /Background [0] >> shfill
+snapshots.setgstate.replace	2,3	12,10,ffff0000 18,10,00000000	0 0 16 20 rectclip gstate 0 0 4 20 rectclip setgstate 1 0 0 setrgbcolor 0 0 20 20 rectfill
+snapshots.cliprestore.draw	3	8,10,ff0000ff 17,10,00000000	0 0 14 20 rectclip clipsave 0 0 4 20 rectclip 0 0 1 setrgbcolor cliprestore 0 0 20 20 rectfill
+snapshots.nulldevice.hidden	2,3	2,10,ff00ff00 12,10,00000000	gsave nulldevice 0 0 20 20 rectfill grestore 0 1 0 setrgbcolor 0 0 5 20 rectfill
