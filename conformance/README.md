@@ -29,6 +29,26 @@ must be reported accurately. A host that lacks a trapping engine still
 needs the applicable language interface. Host restrictions on files and
 execution continue to apply in every mode.
 
+## Reviewed bindings
+
+The [operand stack, logic and ordering review](operand-logic.md) covers 23
+bindings at all three levels. Together these account for 69 of the 1,104
+matrix rows. Verification describes the specified operators within the
+documented host limits. A feature group can remain open even after
+individual operators have been reviewed.
+
+The last column of the matrix and [reviews.tsv](reviews.tsv) links each
+verified binding to a comma-separated list of shared test IDs. The audit
+checks that the tests exist and apply to the stated profile. At least one
+positive program or graphics case is required for each verified registry
+binding. Include negative and boundary cases for every applicable error
+and variant in the review. The audit checks references. Reviewers assess
+the expectations and completeness of the tests.
+
+Run `python3 scripts/test_audit_plrm.py` to exercise failure cases in
+temporary copies of the review data. Normal CI validates the real data via
+`scripts/release_metadata.py`.
+
 ## Shared tests
 
 The [language programs](../src/browser/test/programs.tsv) and
@@ -39,9 +59,9 @@ Use a hex string for arbitrary bytes. No external fonts or files are needed.
 
 | LanguageLevel | Positive | Expected error | Graphics | Total runs per engine |
 | --- | ---: | ---: | ---: | ---: |
-| 1 | 49 | 29 | 6 | 84 |
-| 2 | 111 | 62 | 13 | 186 |
-| 3 | 127 | 67 | 17 | 211 |
+| 1 | 95 | 75 | 6 | 176 |
+| 2 | 157 | 108 | 13 | 278 |
+| 3 | 173 | 113 | 17 | 303 |
 
 A predicate must leave exactly one
 Boolean true. A negative case uses stopped and checks the expected error name.
@@ -85,11 +105,12 @@ local Ghostscript process with no display. It prints a TSV report and keeps
 differences visible. Use a trusted checkout. The command needs an installed
 `gs` and is independent of the product and its dependencies.
 
-Ghostscript 10.05.1 matched 170 of 194 Level 3 predicates. The 24
+Ghostscript 10.05.1 matched 261 of 286 Level 3 predicates. The 25
 differences fall into these groups.
 
 | Cases | What differs |
 | ---: | --- |
+| 1 | Sign extension on a negative right shift (see the [bitshift review](operand-logic.md)) |
 | 6 | Trapping procedure set availability |
 | 5 | Rearranged font support and error behavior |
 | 2 | LZW unit sizes and packing (PLRM Table 3.17) |
@@ -113,7 +134,9 @@ on one reference configuration. They do not measure overall conformance.
   matrix identifier and level. Link a repository-relative Markdown report
   describing the positive, negative and boundary cases, the results on
   all three targets and any independent comparison. Mark a binding
-  verified in the registry only after reviewing its complete semantics.
+  verified in the registry only after reviewing its complete semantics
+  in every applicable level. Enter shared test IDs in the last column.
+  Use `-` for a device or feature review with only external evidence.
 - Every device or optional row needs either verification or a reviewed
   explanation of why the capability is unavailable. A missing mandatory
   behavior cannot be waived. The reference inventory itself needs human

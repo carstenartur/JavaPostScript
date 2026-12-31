@@ -92,6 +92,32 @@ def audit():
     return rows
 
 
+def shared_tests():
+    folder = DOCS.parent / "src/browser/test"
+    tests = {}
+    for stem, column in (("programs", "kind"), ("graphics", "samples")):
+        for name, levels, value, _ in records(folder / (stem + ".tsv"), f"id levels {column} program"):
+            if name in tests:
+                raise SystemExit(f"Duplicate shared test {name}")
+            kind = value if stem == "programs" else "graphics"
+            if kind not in {"positive", "negative", "graphics"} or levels not in {
+                    "1", "2", "3", "1,2", "1,3", "2,3", "1,2,3"}:
+                raise SystemExit(f"Invalid shared test {name}")
+            tests[name] = (levels.split(","), kind)
+    return tests
+
+
+def check_evidence(key, binding, references, tests):
+    ids = [] if references == "-" else references.split(",")
+    if len(set(ids)) != len(ids):
+        raise SystemExit(f"Repeated evidence for {key}")
+    for name in ids:
+        if name not in tests or key[1] not in tests[name][0]:
+            raise SystemExit(f"Unknown or inapplicable test {name} for {key}")
+    if binding == "verified" and not any(tests[name][1] in {"positive", "graphics"} for name in ids):
+        raise SystemExit(f"Missing positive evidence for {key}")
+
+
 def matrix(rows):
     # Stable IDs preserve ownership when two ProcSets export the same name.
     result = {}
@@ -117,7 +143,10 @@ def matrix(rows):
     if len(features) < 66 or "inventory-review" not in features:
         raise SystemExit("Check feature inventory for omissions")
     folder = DOCS.parent / "conformance"
-    for name, level, decision, report in records(folder / "reviews.tsv", "id level decision report"):
+    tests = shared_tests()
+    for fields in result.values():
+        fields.append("-")
+    for name, level, decision, report, evidence in records(folder / "reviews.tsv", "id level decision report tests"):
         key = (name, level)
         if key not in result or result[key][3] != "open":
             raise SystemExit(f"Unknown or repeated review {key}")
@@ -130,7 +159,12 @@ def matrix(rows):
         if (not path.is_relative_to(folder.resolve()) or path.suffix != ".md" or not path.is_file()
                 or not path.read_text(encoding="utf-8").strip()):
             raise SystemExit(f"Missing review report {report}")
+        check_evidence(key, binding, evidence, tests)
         result[key][3:5] = [decision, report]
+        result[key][-1] = evidence
+    for key, fields in result.items():
+        if fields[2] == "verified" and fields[3] == "open":
+            raise SystemExit(f"Missing level review for verified binding {key}")
     return result
 
 
@@ -154,7 +188,7 @@ def main():
         return
     if args.matrix:
         writer = csv.writer(sys.stdout, delimiter="\t", lineterminator="\n")
-        writer.writerow("id level kind plrm binding decision report criterion".split())
+        writer.writerow("id level kind plrm binding decision report criterion tests".split())
         for key, fields in sorted(requirements.items()):
             writer.writerow([*key, *fields])
         return
@@ -164,7 +198,11 @@ def main():
         for (scope, name), (level, status) in rows.items():
             writer.writerow([name, level, scope, status])
         return
-    print("Matrix (requirements by level, not a coverage percentage):", len(requirements))
+    print("Matrix requirements across levels:", len(requirements))
+    for level in ("1", "2", "3"):
+        decisions = Counter(row[3] for (_, lev), row in requirements.items() if lev == level)
+        print(f"Level {level} reviews: {decisions['verified']} verified, "
+              f"{decisions['unavailable']} unavailable, {decisions['open']} open")
     summary = [st for (s, _), (_, st) in rows.items() if s == "summary"]
     registered = len(summary) - summary.count("dictionary")
     print(f"PLRM summary: {len(summary)} distinct names, {registered} registered")

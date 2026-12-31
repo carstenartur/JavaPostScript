@@ -210,3 +210,95 @@ color.indexed-level	2	negative	{ [/Indexed [/Separation /Ink /DeviceGray {}] 1 <
 color.indexed-short	2,3	negative	{ [/Indexed /DeviceRGB 1 <000000FF00>] setcolorspace } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
 page.detail	2,3	negative	{ << /NumCopies -2 >> setpagedevice } stopped { clear $error /errorinfo get aload pop -2 eq exch /NumCopies eq and $error /errorname get /rangecheck eq and } { false } ifelse
 page.policy-detail	2,3	negative	/bad << /PolicyNotFound 4 >> def { << /Policies bad >> setpagedevice } stopped { clear $error /errorinfo get aload pop bad eq exch /Policies eq and $error /errorname get /rangecheck eq and } { false } ifelse
+logic.and.truth	1,2,3	positive	false false and false eq false true and false eq and true false and false eq and true true and true eq and
+logic.and.bits	1,2,3	positive	170 85 and 0 eq -33 12 and 12 eq and
+logic.and.mixed	1,2,3	negative	{ true 1 and } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+logic.and.real	1,2,3	negative	{ 1 2.0 and } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+logic.and.short	1,2,3	negative	{ false and } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+logic.or.truth	1,2,3	positive	false false or false eq false true or true eq and true false or true eq and true true or true eq and
+logic.or.bits	1,2,3	positive	170 85 or 255 eq -33 12 or -33 eq and
+logic.or.mixed	1,2,3	negative	{ true 1 or } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+logic.or.real	1,2,3	negative	{ 1 2.0 or } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+logic.or.short	1,2,3	negative	{ false or } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+logic.xor.truth	1,2,3	positive	false false xor false eq false true xor true eq and true false xor true eq and true true xor false eq and
+logic.xor.bits	1,2,3	positive	170 85 xor 255 eq -33 12 xor -45 eq and
+logic.xor.mixed	1,2,3	negative	{ true 1 xor } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+logic.xor.real	1,2,3	negative	{ 1 2.0 xor } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+logic.xor.short	1,2,3	negative	{ false xor } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+logic.not.truth	1,2,3	positive	false not true eq true not false eq and
+logic.not.bits	1,2,3	positive	-1 not 0 eq 113 not -114 eq and
+logic.not.real	1,2,3	negative	{ 0.0 not } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+logic.not.empty	1,2,3	negative	{  not } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+logic.bitshift.directions	1,2,3	positive	17 3 bitshift 136 eq 81 -4 bitshift 5 eq and -9 0 bitshift -9 eq and
+logic.bitshift.zero	1,2,3	positive	0 31 bitshift 0 eq 1 -31 bitshift 0 eq and
+logic.bitshift.real-count	1,2,3	negative	{ 4 1.0 bitshift } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+logic.bitshift.real-value	1,2,3	negative	{ 4.0 -1 bitshift } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+logic.bitshift.short	1,2,3	negative	{ true bitshift } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+logic.le.numbers	1,2,3	positive	-1 -.5 le 2.0 2 le and -0.0 0 le and 1.5 -1 le not and
+logic.le.bytes	1,2,3	positive	<7FFF> <8000> le <01FF> <01> le not and () () le and <0012> <001200> le and (abc) 1 2 getinterval (bc) readonly le and
+logic.le.name	1,2,3	negative	{ /A /B le } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+logic.le.mixed	1,2,3	negative	{ 2 (2) le } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+logic.le.denied	1,2,3	negative	{ (x) (y) noaccess le } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+logic.le.short	1,2,3	negative	{ 1 le } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+logic.lt.numbers	1,2,3	positive	-1 -.5 lt 2.0 2 lt not and -0.0 0 lt not and 1.5 -1 lt not and
+logic.lt.bytes	1,2,3	positive	<7FFF> <8000> lt <01FF> <01> lt not and () () lt not and <0012> <001200> lt and (abc) 1 2 getinterval (bc) readonly lt not and
+logic.lt.name	1,2,3	negative	{ /A /B lt } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+logic.lt.mixed	1,2,3	negative	{ 2 (2) lt } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+logic.lt.denied	1,2,3	negative	{ (x) (y) noaccess lt } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+logic.lt.short	1,2,3	negative	{ 1 lt } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+logic.ge.numbers	1,2,3	positive	-1 -.5 ge not 2.0 2 ge and -0.0 0 ge and 1.5 -1 ge and
+logic.ge.bytes	1,2,3	positive	<7FFF> <8000> ge not <01FF> <01> ge and () () ge and <0012> <001200> ge not and (abc) 1 2 getinterval (bc) readonly ge and
+logic.ge.name	1,2,3	negative	{ /A /B ge } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+logic.ge.mixed	1,2,3	negative	{ 2 (2) ge } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+logic.ge.denied	1,2,3	negative	{ (x) (y) noaccess ge } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+logic.ge.short	1,2,3	negative	{ 1 ge } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+logic.gt.numbers	1,2,3	positive	-1 -.5 gt not 2.0 2 gt not and -0.0 0 gt not and 1.5 -1 gt and
+logic.gt.bytes	1,2,3	positive	<7FFF> <8000> gt not <01FF> <01> gt and () () gt not and <0012> <001200> gt not and (abc) 1 2 getinterval (bc) readonly gt not and
+logic.gt.name	1,2,3	negative	{ /A /B gt } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+logic.gt.mixed	1,2,3	negative	{ 2 (2) gt } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+logic.gt.denied	1,2,3	negative	{ (x) (y) noaccess gt } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+logic.gt.short	1,2,3	negative	{ 1 gt } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+operand.pop.top	1,2,3	positive	6 (discard) pop 6 eq
+operand.pop.empty	1,2,3	negative	{ pop } stopped { clear $error /errorname get /stackunderflow eq } { clear false } ifelse
+operand.exch.pair	1,2,3	positive	/a 17 /b exch 17 eq exch /b eq and exch /a eq and
+operand.exch.short	1,2,3	negative	{ 23 exch } stopped { clear $error /errorname get /stackunderflow eq } { clear false } ifelse
+operand.dup.alias	1,2,3	positive	(Aa) dup 1 98 put (Ab) eq
+operand.dup.unreadable	1,2,3	positive	1 array noaccess dup eq
+operand.dup.empty	1,2,3	negative	{ dup } stopped { clear $error /errorname get /stackunderflow eq } { clear false } ifelse
+operand.clear.empty	1,2,3	positive	clear count 0 eq
+operand.clear.marks	1,2,3	positive	1 [ 4 mark (ink) /a null false clear count 0 eq
+operand.count.mixed	1,2,3	positive	mark 1 null 5.0 true {} count 6 eq 7 1 roll cleartomark
+operand.index.top	1,2,3	positive	4.0 0 index type /realtype eq exch 4 eq and
+operand.index.alias	1,2,3	positive	1 array (ink) /a 2 index 0 42 put pop pop 0 get 42 eq
+operand.index.empty	1,2,3	negative	{ index } stopped { clear $error /errorname get /stackunderflow eq } { clear false } ifelse
+operand.index.missing	1,2,3	negative	{ 12 1 index } stopped { clear $error /errorname get /stackunderflow eq } { clear false } ifelse
+operand.index.maximum	1,2,3	negative	{ 2147483647 index } stopped { clear $error /errorname get /stackunderflow eq } { clear false } ifelse
+operand.index.negative	1,2,3	negative	{ 1 -1 index } stopped { clear $error /errorname get /rangecheck eq } { clear false } ifelse
+operand.index.real	1,2,3	negative	{ 5 0.0 index } stopped { clear $error /errorname get /typecheck eq } { clear false } ifelse
+operand.roll.zero	1,2,3	positive	9 0 -7 roll 1 0 roll 9 eq
+operand.roll.minimum	1,2,3	positive	/base 7 8 9 3 -2147483648 roll 8 eq exch 7 eq and exch 9 eq and exch /base eq and
+operand.roll.maximum	1,2,3	positive	/base 7 8 9 3 2147483647 roll 8 eq exch 7 eq and exch 9 eq and exch /base eq and
+operand.roll.left	1,2,3	positive	/a null true 3 -4 roll /a eq and exch null eq and
+operand.roll.short	1,2,3	negative	{ 3 roll } stopped { clear $error /errorname get /stackunderflow eq } { clear false } ifelse
+operand.roll.large	1,2,3	negative	{ 2147483647 0 roll } stopped { clear $error /errorname get /stackunderflow eq } { clear false } ifelse
+operand.roll.negative	1,2,3	negative	{ 3 -1 0 roll } stopped { clear $error /errorname get /rangecheck eq } { clear false } ifelse
+operand.roll.real-count	1,2,3	negative	{ 3 1.0 0 roll } stopped { clear $error /errorname get /typecheck eq } { clear false } ifelse
+operand.roll.real-shift	1,2,3	negative	{ 3 1 -1.0 roll } stopped { clear $error /errorname get /typecheck eq } { clear false } ifelse
+operand.roll.fractional	1,2,3	negative	{ 3 1 0.5 roll } stopped { clear $error /errorname get /typecheck eq } { clear false } ifelse
+operand.mark.literal	1,2,3	positive	mark dup type /marktype eq exch xcheck not and
+operand.open.synonym	1,2,3	positive	mark [ eq
+operand.open.close	1,2,3	positive	mark 9 ] 0 get 9 eq
+operand.counttomark.empty	1,2,3	positive	mark counttomark 0 eq exch pop
+operand.counttomark.nearest	1,2,3	positive	mark 0 [ 8 9 counttomark 2 eq 6 1 roll cleartomark cleartomark
+operand.counttomark.missing	1,2,3	negative	{ 9 counttomark } stopped { clear $error /errorname get /unmatchedmark eq } { clear false } ifelse
+operand.cleartomark.nearest	1,2,3	positive	11 [ 42 mark (item) cleartomark 42 eq 2 1 roll cleartomark exch 11 eq and
+operand.cleartomark.missing	1,2,3	negative	{ cleartomark } stopped { clear $error /errorname get /unmatchedmark eq } { clear false } ifelse
+operand.true.binding	1,2,3	positive	true dup type /booleantype eq exch dup xcheck not exch 1 1 eq eq and and systemdict /true get true eq and
+operand.true.shadow	1,2,3	positive	1 dict begin /true 42 def true 42 eq end true 1 1 eq eq and
+operand.false.binding	1,2,3	positive	false dup type /booleantype eq exch dup xcheck not exch 1 2 eq eq and and systemdict /false get false eq and
+operand.false.shadow	1,2,3	positive	1 dict begin /false 42 def false 42 eq end false 1 2 eq eq and
+operand.null.binding	1,2,3	positive	null dup type /nulltype eq exch dup xcheck not exch 1 array 0 get eq and and systemdict /null get null eq and
+operand.null.shadow	1,2,3	positive	1 dict begin /null 42 def null 42 eq end null 1 array 0 get eq and
+logic.bitshift.sign	1,2,3	positive	-1 -1 bitshift dup 0 gt exch 1 bitshift -2 eq and
+logic.bitshift.width	1,2,3	positive	77 2147483647 bitshift 0 eq -1 -2147483648 bitshift 0 eq and
+logic.xor.sign	1,2,3	positive	-2147483648 2147483647 xor -1 eq
