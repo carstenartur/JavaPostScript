@@ -1,7 +1,7 @@
 # Shared library build and PDF export
 
 The default JavaPostScript build includes the MIT sources from
-[AFP document-core](https://github.com/carstenartur/afp/tree/84e8609c53a73300676b662baf589a6a6865a600/document-core).
+[AFP document-core](https://github.com/carstenartur/afp/tree/3e39a2565d4f2f31da0fd353160ce39510ebfa0b/document-core).
 The [source check](../scripts/check-document-core.py) uses the Git tree
 of the Java sources. It works offline. The standalone package includes
 the same license as the core. The two projects use the same development
