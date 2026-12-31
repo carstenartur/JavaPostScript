@@ -18,3 +18,5 @@ color.palette-ink	3	4,10,ffff0000 14,10,ff00ff00	[/Indexed [/DeviceN [/Hot /Cool
 color.palette-bytes	2,3	4,10,ff808080 14,10,ffffffff	<< /ColorRenderingType 1 /WhitePoint [1 1 1] >> setcolorrendering [/Indexed [/CIEBasedA << /WhitePoint [1 1 1] /RangeA [-1 1] /DecodeA {1 add 2 div} >>] 1 <00FF>] setcolorspace 0 setcolor 0 0 10 20 rectfill 1 setcolor 10 0 10 20 rectfill
 gparam.setlinewidth.stroke	1,2,3	6,10,ff000000 6,13,00000000 2,10,ff000000 17,10,ff000000	-4 setlinewidth 2 setlinecap 3 10 moveto 17 10 lineto stroke
 gparam.setdash.phase	1,2,3	2,10,ff000000 5,10,00000000 7,10,ff000000 11,10,00000000	4 setlinewidth [4 2] 0 setdash 0 10 moveto 20 10 lineto stroke
+affine.rotate.paint	1,2,3	10,12,ff000000 6,12,00000000 10,16,00000000 15,12,00000000	14 4 translate 90 rotate 2 3 scale 0 0 moveto 4 0 lineto 4 2 lineto 0 2 lineto closepath fill
+affine.concat.paint	1,2,3	4,14,ff000000 9,11,ff000000 2,14,00000000 4,9,00000000	[2 0 0 2 3 4] concat 0 0 moveto 4 0 lineto 4 3 lineto 0 3 lineto closepath fill
