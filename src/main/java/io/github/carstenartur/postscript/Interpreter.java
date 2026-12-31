@@ -740,7 +740,7 @@ public final class Interpreter {
         StopSignal(){super(null,null,false,false);}
     }
     /** Parameter diagnostics survive unwinding without adding mutable state to a dictionary. */
-    private static final class ParameterError extends IllegalArgumentException {
+    static final class ParameterError extends IllegalArgumentException {
         private static final long serialVersionUID=1L;
         final String key;
         ParameterError(String key,IllegalArgumentException cause){
@@ -753,6 +753,7 @@ public final class Interpreter {
         final PatternOperators patterns=new PatternOperators(this,Interpreter.this);
         final ShadingOperators shadings=new ShadingOperators(this,Interpreter.this);
         final ObjectOperators objects=new ObjectOperators(this,Interpreter.this);
+        final ParameterOperators parameters=new ParameterOperators(this,Interpreter.this);
         final VmOperators vmOperators=new VmOperators(this,Interpreter.this);
         final UserPathOperators userPaths=new UserPathOperators(this,Interpreter.this);
         final GraphicsStateOperators snapshots=new GraphicsStateOperators(this,Interpreter.this);
@@ -930,7 +931,7 @@ public final class Interpreter {
             if(value instanceof String str)return str.substring(start,start+length);
             throw error("typecheck");
         }
-        private int readableStringSize(Object value){
+        int readableStringSize(Object value){
             int length;
             if(value instanceof PsString bytes)length=bytes.length();
             else if(value instanceof String text)length=text.length();
@@ -938,7 +939,7 @@ public final class Interpreter {
             readable(value);
             return length;
         }
-        private static int byteAt(Object value,int index){
+        static int byteAt(Object value,int index){
             return value instanceof PsString bytes?bytes.get(index):((String)value).charAt(index);
         }
         // PLRM §8.2. Search the actual byte intervals. An anchored miss
@@ -1085,50 +1086,7 @@ public final class Interpreter {
         }
         String jobName="";
         boolean ramMounted=true;
-        Dictionary userParams(){
-            var d=new Dictionary();
-            d.put("MaxFontItem",(double)fontCache.upper());
-            d.put("MinFontCompress",(double)fontCache.lower());
-            d.put("MaxOpStack",(double)stack.limit());d.put("MaxDictStack",(double)maxDictStack);d.put("MaxExecStack",(double)maxExecStack);
-            d.put("MaxLocalVM",(double)maxLocalVm);d.put("MaxGlobalVM",(double)maxGlobalVm);d.put("VMThreshold",(double)vmThreshold);d.put("VMReclaim",(double)vmReclaim);d.put("JobName",jobName);d.put("MaxUPathItem",(double)userPaths.userPathItem);d.put("MaxPatternItem",0d);return d;
-        }
-        Dictionary systemParams(){
-            var d=new Dictionary();d.put("MaxPatternCache",0d);d.put("MaxFontCache",(double)fontCache.size());d.put("CurFontCache",(double)glyphBudget.bytes);d.put("MaxLocalVM",(double)maxLocalVm);d.put("MaxGlobalVM",(double)maxGlobalVm);d.put("LanguageLevel",3.0);d.put("MaxUPathCache",(double)userPaths.userPathMax);d.put("CurUPathCache",(double)userPaths.userPathBytes);return d;
-        }
         int parameterInt(Object value,int min,int max){int n=integer(value);if(n<min||n>max)throw error("rangecheck");return n;}
-        void setUserParameters(Dictionary d){
-            readable(d);
-            int low=fontCache.lower(),high=fontCache.upper();
-            int op=stack.limit(),dict=maxDictStack,exec=maxExecStack,threshold=vmThreshold,reclaim=vmReclaim;
-            long local=maxLocalVm,shared=maxGlobalVm;String name=jobName;int pathItem=userPaths.userPathItem;
-            for(var entry:d.entrySet()){
-                tick();var value=entry.getValue();
-                try{switch(encodedName(entry.getKey())){
-                    case "MaxFontItem"->high=parameterInt(value,0,limit);
-                    case "MinFontCompress"->low=parameterInt(value,0,limit);
-                    case "MaxOpStack"->op=parameterInt(value,Math.max(1,stack.size()),limit);
-                    case "MaxDictStack"->dict=parameterInt(value,dictionaries.size(),128);
-                    case "MaxExecStack"->exec=parameterInt(value,Math.max(1,executionFrames.size()+1),128);
-                    case "MaxLocalVM"->{local=integer(value);if(local<allocatedUnits||local>hardVm||local<0)throw error("rangecheck");}
-                    case "MaxGlobalVM"->{shared=integer(value);if(shared<globalUnits||shared>hardVm||shared<0)throw error("rangecheck");}
-                    case "VMThreshold"->threshold=vmOperators.threshold(value);
-                    case "VMReclaim"->reclaim=parameterInt(value,-2,0);
-                    case "JobName"->name=textOperand(value);
-                    case "MaxPatternItem"->parameterInt(value,0,0);
-                    case "MaxUPathItem"->pathItem=userPaths.itemLimit(value);
-                    default->throw error("rangecheck: unknown user parameter "+entry.getKey());
-                }}catch(IllegalArgumentException ex){throw new ParameterError(encodedName(entry.getKey()),ex);}
-            }
-            fontCache.thresholds(this,low,high);
-            stack.limit(op);maxDictStack=dict;maxExecStack=exec;maxLocalVm=local;maxGlobalVm=shared;vmThreshold=threshold;vmReclaim=reclaim;jobName=name;userPaths.userPathItem=pathItem;
-        }
-        Dictionary deviceParams(String device){
-            var d=new Dictionary();
-            if(device.equals("%ram%")){d.put("Mounted",ramMounted);d.put("HasNames",true);d.put("Searchable",true);d.put("Writeable",fileSystem!=null);d.put("FileSystem",true);}
-            else if(device.equals("%stdin")||device.equals("%stdout")||device.equals("%stderr")){d.put("Mounted",true);d.put("HasNames",false);d.put("Searchable",false);d.put("Writeable",!device.equals("%stdin")&&fileSystem!=null);d.put("FileSystem",false);}
-            else throw error("undefinedfilename");
-            return d;
-        }
 
         private static final Set<String> CATCHABLE=Set.of("configurationerror","dictfull","typecheck","rangecheck","stackunderflow","stackoverflow","undefined","undefinedresult","invalidaccess","invalidrestore","invalidfont","invalidexit","nocurrentpoint","unmatchedmark","syntaxerror","ioerror","undefinedfilename","invalidfileaccess","undefinedresource","dictstackunderflow","dictstackoverflow");
         // A handler can be obtained from errordict, saved and invoked by a replacement.
@@ -2145,13 +2103,13 @@ public final class Interpreter {
                         SETCHARWIDTH, SETCACHEDEVICE, SETCACHEDEVICE2 -> textOperators.execute(opcode,depth);
                 case DEFINEUSEROBJECT, EXECUSEROBJECT, UNDEFINEUSEROBJECT, DEFINEUSERNAME,
                         CURRENTOBJECTFORMAT, SETOBJECTFORMAT, PRINTOBJECT, WRITEOBJECT -> objects.execute(opcode,depth);
+                case CURRENTUSERPARAMS, CURRENTSYSTEMPARAMS, GETUSERPARAM, GETSYSTEMPARAM,
+                        SETUSERPARAMS, SETSYSTEMPARAMS, CURRENTDEVPARAMS, SETDEVPARAMS -> parameters.execute(opcode);
                 case PRODUCT, VERSION, REVISION, SERIALNUMBER,
                         LANGUAGELEVEL, REALTIME, USERTIME, STARTJOB, ECHO, PROMPT, START, EXECUTIVE, QUIT,
                         CACHESTATUS, CURRENTCACHEPARAMS, SETCACHELIMIT,
-                        SETCACHEPARAMS, CURRENTUSERPARAMS, CURRENTSYSTEMPARAMS, GETUSERPARAM,
-                        GETSYSTEMPARAM, SETUSERPARAMS, SETSYSTEMPARAMS,
-                        CURRENTDEVPARAMS, SETDEVPARAMS, FINDENCODING, CURRENTPACKING,
-                        SETPACKING, PACKEDARRAY, RAND, SRAND, RRAND -> parameterOperator(opcode,depth);
+                        SETCACHEPARAMS, FINDENCODING, CURRENTPACKING,
+                        SETPACKING, PACKEDARRAY, RAND, SRAND, RRAND -> jobOperator(opcode,depth);
                 case CURRENTTRAPPARAMS -> push(currentTrapParameters());
                 case SETTRAPPARAMS -> setTrapParameters();
                 // No separation engine can consume a zone on these devices.
@@ -2540,7 +2498,7 @@ public final class Interpreter {
                 default -> throw new AssertionError(opcode);
             }
         }
-        private void parameterOperator(Opcode opcode,int depth){
+        private void jobOperator(Opcode opcode,int depth){
             switch(opcode){
                 case PRODUCT -> push(system.get("product"));
                 case VERSION -> push(system.get("version"));
@@ -2557,38 +2515,6 @@ public final class Interpreter {
                 case CURRENTCACHEPARAMS -> fontCache.current(this);
                 case SETCACHELIMIT -> fontCache.setLimit(this);
                 case SETCACHEPARAMS -> fontCache.setParameters(this,languageLevel==LanguageLevel.COMPATIBILITY);
-                case CURRENTUSERPARAMS -> push(allocated(userParams()));
-                case CURRENTSYSTEMPARAMS -> push(allocated(systemParams()));
-                case GETUSERPARAM,GETSYSTEMPARAM -> {
-                    String key=dictionaryKey(pop());var d=opcode==Opcode.GETUSERPARAM?userParams():systemParams();if(!d.containsKey(key))throw error("undefined");push(d.get(key));
-                }
-                case SETUSERPARAMS -> {Object value=pop();if(!(value instanceof Dictionary d))throw error("typecheck");setUserParameters(d);}
-                case SETSYSTEMPARAMS -> {
-                    Object value=pop();if(!(value instanceof Dictionary d))throw error("typecheck");
-                    readable(d);
-                    int next=fontCache.size(),path=userPaths.userPathMax;
-                    for(var entry:d.entrySet()){
-                        try{
-                            if(entry.getKey().equals("MaxFontCache"))next=parameterInt(entry.getValue(),0,limit);
-                            else if(entry.getKey().equals("MaxUPathCache"))path=parameterInt(entry.getValue(),0,limit);
-                            else throw error("invalidaccess: privileged system parameter");
-                        }catch(IllegalArgumentException ex){throw new ParameterError(encodedName(entry.getKey()),ex);}
-                    }
-                    resizeFontCache(next);
-                    userPaths.userPathMax=path;userPaths.trimPathCache(0);
-                }
-                case CURRENTDEVPARAMS -> push(allocated(deviceParams(textOperand(pop()))));
-                case SETDEVPARAMS -> {
-                    Object value=pop();String dev=textOperand(pop());if(!(value instanceof Dictionary d))throw error("typecheck");readable(d);deviceParams(dev);
-                    boolean mounted=ramMounted;
-                    for(var entry:d.entrySet()){
-                        try{
-                            if(dev.equals("%ram%")&&entry.getKey().equals("Mounted"))mounted=bool(entry.getValue());
-                            else throw error("invalidaccess: device parameter");
-                        }catch(IllegalArgumentException ex){throw new ParameterError(encodedName(entry.getKey()),ex);}
-                    }
-                    ramMounted=mounted;
-                }
                 case FINDENCODING -> resourceManager.findEncoding(depth);
                 case CURRENTPACKING -> push(packing);
                 case SETPACKING -> packing=bool(pop());
