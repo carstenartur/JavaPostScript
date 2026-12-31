@@ -46,6 +46,7 @@ final class BitmapFontCache {
 
     int bytes(){return bytes;}
     int entries(){return entries;}
+    int fontCount(){return fonts.size();}
     Glyph get(Object font,int cid){
         var glyphs=fonts.get(font);
         return glyphs==null?null:glyphs.get(cid);
@@ -65,7 +66,7 @@ final class BitmapFontCache {
         var old=get(font,cid);
         long cost=Glyph.OVERHEAD+count;
         long total=bytes+cost-(old==null?0:old.cost());
-        if(cost>upper||total>maximum||old==null&&entries>=5000)throw new Full();
+        if(cost>upper||total>maximum||old==null&&entries>=GlyphBudget.ENTRY_LIMIT)throw new Full();
         byte[] mask=new byte[(int)count];
         // Bits are most significant first. Padding at the end of each scanline is ignored.
         if(width!=0){

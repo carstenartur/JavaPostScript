@@ -2091,3 +2091,10 @@ fontparams.setcacheparams.missing	2,3	negative	{ 4 5 setcacheparams } stopped { 
 fontparams.setcacheparams.upper	2,3	negative	{ mark false setcacheparams } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
 fontparams.setcacheparams.lower	2,3	negative	{ mark (bad) 123 setcacheparams } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
 fontparams.setcacheparams.size	2,3	negative	{ mark true 123 124 setcacheparams } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+glyphstatus.cachestatus.arity	1,2,3	positive	cachestatus count 7 eq 8 1 roll 7 { pop } repeat
+glyphstatus.cachestatus.types	1,2,3	positive	[ cachestatus ] true exch { type /integertype eq and } forall
+glyphstatus.cachestatus.bounds	1,2,3	positive	cachestatus 0 ge 3 1 roll le and 3 1 roll le and 3 1 roll le and
+glyphstatus.cachestatus.limit	1,2,3	positive	247 setcachelimit cachestatus 7 1 roll 6 { pop } repeat 247 eq
+glyphstatus.cachestatus.restore	1,2,3	positive	70 setcachelimit save 0 setcachelimit restore cachestatus 7 1 roll 6 { pop } repeat 70 eq
+glyphstatus.cachestatus.parameters	2,3	positive	cachestatus 7 1 roll 6 { pop } repeat currentcacheparams 4 1 roll pop pop pop eq
+glyphstatus.cachestatus.alias	2,3	positive	<< /MaxFontItem 83 >> setuserparams cachestatus 7 1 roll 6 { pop } repeat 83 eq

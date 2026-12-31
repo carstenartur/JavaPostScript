@@ -13,17 +13,8 @@ final class Type1FontProgram {
     private final Map<String,Type1Outline.Glyph> cache=new HashMap<>();
     private int cachedSegments;
     private static final int MAX_CACHED_GLYPHS=256;
-    static final class Budget {
-        int bytes,entries,max,upper;
-        void reset(int total,int item){bytes=entries=0;max=total;upper=item;}
-        boolean reserve(int segments){
-            long cost=64L+64L*segments;
-            if(cost>upper||cost>max-bytes||entries>=5000)return false;
-            bytes+=(int)cost;entries++;return true;
-        }
-    }
-    private Budget budget;
-    Type1FontProgram(Map<String,byte[]> glyphs,List<byte[]> subrs,int lenIV,int limit,Budget budget){
+    private GlyphBudget budget;
+    Type1FontProgram(Map<String,byte[]> glyphs,List<byte[]> subrs,int lenIV,int limit,GlyphBudget budget){
         this(glyphs,subrs,lenIV,limit,true);this.budget=budget;
     }
     private final boolean cacheEnabled;

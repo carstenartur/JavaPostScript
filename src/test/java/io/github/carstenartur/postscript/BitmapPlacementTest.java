@@ -60,6 +60,31 @@ class BitmapPlacementTest {
         assertNotSame(drawings.get(2).raster().glyphPrototype(),drawings.get(3).raster().glyphPrototype());
     }
 
+    @Test void cacheStatusTracksTransformPairsAndReusesTranslatedMasks(){
+        String use=BITMAP+"""
+                /counts { cachestatus pop pop exch pop 4 2 roll pop pop } def
+                0 0 moveto (A) show counts
+                2 2 moveto 1 setgray (A) show counts
+                2 2 scale (A) show counts
+                """;
+        // Keep the number of font/matrix pairs and the number of cached glyphs.
+        assertEquals(List.of(1d,1d,1d,1d,2d,2d),vm.execute(use));
+        assertEquals(List.of(0d,0d,0d,0d,0d,0d),vm.execute("0 setcachelimit "+use));
+    }
+
+    @Test void cacheStatusHonorsOperandLimit(){
+        String ps="""
+                << /MaxOpStack 8 >> setuserparams
+                { 1 2 cachestatus } stopped
+                { clear $error /errorname get /stackoverflow eq } { false } ifelse
+                """;
+        for(int level=2;level<=3;level++){
+            var interpreter=vm.withLanguageLevel(LanguageLevel.of(level));
+            assertEquals(List.of(true),interpreter.executeObjects(ps));
+            assertEquals(List.of(true),interpreter.executeStreaming(ps));
+        }
+    }
+
     @Test void dualMetricsReuseOnlyEligibleMasks(){
         String dual=BITMAP.replace("8 8 setcachedevice","8 8 0 -16 4 8 setcachedevice2");
         String show="1 2 moveto (AA) show";

@@ -4,6 +4,8 @@ import io.github.carstenartur.postscript.GraphicsModel.Matrix;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.Map;
+import java.util.HashSet;
+import java.util.Set;
 
 /** Job-local Type 3 masks. Translation, color and clip are supplied on replay. */
 final class Type3GlyphCache {
@@ -38,27 +40,43 @@ final class Type3GlyphCache {
     }
 
     private final Map<Object,Map<Key,Stencil>> fonts=new IdentityHashMap<>();
-    private int bytes;
+    static final int MATRIX_LIMIT=200;
+    private final Map<Object,Set<Matrix>> transforms=new IdentityHashMap<>();
+    private int bytes,entries,matrices;
+
+    int bytes(){return bytes;}
+    int entries(){return entries;}
+    int matrices(){return matrices;}
 
     Stencil find(Object font,Key key){
         var entries=fonts.get(font);
         return entries==null?null:entries.get(key);
     }
 
-    void store(Object font,Key key,Metrics metrics,RasterImage mask,int upper,int available){
+    void store(Object font,Key key,Metrics metrics,RasterImage mask,GlyphBudget budget){
         long size=192L+(long)mask.width()*mask.height();
-        long budget=Math.min(upper,Math.min(1_000_000,available)-bytes);
-        if(size>budget||!(metrics.pixels<=budget))return;
+        long available=Math.min(budget.upper,Math.min(1_000_000-bytes,budget.max-budget.bytes));
+        if(!(metrics.pixels<=available)||size>available)return;
+        var scales=transforms.get(font);
+        boolean newMatrix=scales==null||!scales.contains(key.scale());
+        if(newMatrix&&matrices>=MATRIX_LIMIT)return;
+        if(!budget.reserveBytes(size))return;
+        if(newMatrix){
+            transforms.computeIfAbsent(font,k->new HashSet<>()).add(key.scale());
+            matrices++;
+        }
+        entries++;
         fonts.computeIfAbsent(font,k->new HashMap<>()).put(key,new Stencil(mask,metrics.x,metrics.y));
         bytes+=(int)size;
     }
 
-    void trim(int available){
-        if(bytes>available)clear();
+    void trim(int available,int slots){
+        if(bytes>available||entries>slots)clear();
     }
 
     void clear(){
         fonts.clear();
-        bytes=0;
+        transforms.clear();
+        bytes=entries=matrices=0;
     }
 }

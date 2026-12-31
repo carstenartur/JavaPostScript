@@ -59,6 +59,9 @@ language.begin	3	verified	dictionaries-access.md	scope.begin.shadow,scope.begin.
 language.bitshift	1	verified	operand-logic.md	logic.bitshift.directions,logic.bitshift.zero,logic.bitshift.real-count,logic.bitshift.real-value,logic.bitshift.short,logic.bitshift.sign,logic.bitshift.width
 language.bitshift	2	verified	operand-logic.md	logic.bitshift.directions,logic.bitshift.zero,logic.bitshift.real-count,logic.bitshift.real-value,logic.bitshift.short,logic.bitshift.sign,logic.bitshift.width
 language.bitshift	3	verified	operand-logic.md	logic.bitshift.directions,logic.bitshift.zero,logic.bitshift.real-count,logic.bitshift.real-value,logic.bitshift.short,logic.bitshift.sign,logic.bitshift.width
+language.cachestatus	1	verified	cache-status.md	glyphstatus.cachestatus.arity,glyphstatus.cachestatus.types,glyphstatus.cachestatus.bounds,glyphstatus.cachestatus.limit,glyphstatus.cachestatus.restore
+language.cachestatus	2	verified	cache-status.md	glyphstatus.cachestatus.arity,glyphstatus.cachestatus.types,glyphstatus.cachestatus.bounds,glyphstatus.cachestatus.limit,glyphstatus.cachestatus.restore,glyphstatus.cachestatus.parameters,glyphstatus.cachestatus.alias
+language.cachestatus	3	verified	cache-status.md	glyphstatus.cachestatus.arity,glyphstatus.cachestatus.types,glyphstatus.cachestatus.bounds,glyphstatus.cachestatus.limit,glyphstatus.cachestatus.restore,glyphstatus.cachestatus.parameters,glyphstatus.cachestatus.alias
 language.ceiling	1	verified	numbers-graphics.md	arith.ceiling.values,arith.ceiling.type,arith.ceiling.stack
 language.ceiling	2	verified	numbers-graphics.md	arith.ceiling.values,arith.ceiling.type,arith.ceiling.stack
 language.ceiling	3	verified	numbers-graphics.md	arith.ceiling.values,arith.ceiling.type,arith.ceiling.stack
