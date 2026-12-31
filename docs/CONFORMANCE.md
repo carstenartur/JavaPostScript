@@ -21,7 +21,7 @@ and language-level data.
 
 | Registered names | Partial | Unverified | Verified |
 | ---: | ---: | ---: | ---: |
-| 376 | 147 | 0 | 229 |
+| 376 | 128 | 0 | 248 |
 
 Each verified registry entry has a [review](../conformance/reviews.tsv)
 for every applicable profile. These are project assessments within the
@@ -46,9 +46,9 @@ operand forms and changes in behavior require separate tests.
 
 | Base level in §8.1 | Names | Partial | Unverified | Verified | Dictionary entries |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| 1 | 228 | 55 | 0 | 170 | 3 |
-| 2 | 108 | 75 | 0 | 31 | 2 |
-| 3 | 7 | 5 | 0 | 2 | 0 |
+| 1 | 228 | 51 | 0 | 174 | 3 |
+| 2 | 108 | 61 | 0 | 45 | 2 |
+| 3 | 7 | 4 | 0 | 3 | 0 |
 
 `ConformanceInventoryTest` checks lookup of all 343 names in compiled and
 streaming jobs after initializing UserObjects. The audit separately tracks
@@ -313,14 +313,17 @@ shared differential predicates.
   policy. Languagelevel reports the intended Level 3 dialect, not certification;
   elapsed user/realtime are job-relative approximations.
 - Transfer/black generation/undercolor removal procedures are sampled on a bounded
-  grid using the restricted calculator evaluator. Transfer affects contone path,
+  grid. Explicit profiles use the job interpreter for callbacks. The compatibility
+  profile retains the calculator evaluator. Transfer affects contone path,
   image and shading output. Screen, halftone and color-rendering descriptors are
   retained; physical halftone screening and general CRD execution are not
   reproduced.
 - Indexed palettes accept device and supported CIE bases. Level 3 also
   accepts Separation and DeviceN bases. Lookup procedures can supply signed
   CIE values. Lookup strings always scale bytes to the unit interval.
-  Separation and DeviceN can use CIE alternatives. Tint transforms and
+  Separation and DeviceN can use CIE alternatives. In explicit profiles,
+  [color transformations](../conformance/color-transformations.md) can resolve
+  user procedures. In compatibility mode, tint transforms and
   CIE decode procedures use a bounded calculator. Supported paths include
   CIEBasedA/ABC matrices and CIEBasedDEF/DEFG table interpolation for
   vectors, bounded ImageType 1, coextensive Type 3 and Type 4 images.

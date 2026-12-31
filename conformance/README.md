@@ -56,9 +56,10 @@ execution continue to apply in every mode.
 | [Named resources and encoding lookup](resource-management.md) | 6 | 12 |
 | [Filter construction and reusable streams](stream-filters.md) | 1 | 2 |
 | [Image, mask and color planes](image-operators.md) | 3 | 8 |
-| Total | 229 | 600 |
+| [Color spaces, component conversions and transfer](color-transformations.md) | 19 | 41 |
+| Total | 248 | 641 |
 
-The reviews cover 600 of 1,104 matrix rows within the documented host
+The reviews cover 641 of 1,104 matrix rows within the documented host
 limits. A feature group can remain open even after review of individual
 operators. Row counts do not measure the fraction of the language implemented.
 
@@ -84,9 +85,9 @@ Use a hex string for arbitrary bytes. No external fonts or files are needed.
 
 | LanguageLevel | Positive | Expected error | Graphics | Total runs per engine |
 | --- | ---: | ---: | ---: | ---: |
-| 1 | 784 | 722 | 40 | 1,546 |
-| 2 | 1,170 | 955 | 72 | 2,197 |
-| 3 | 1,224 | 999 | 82 | 2,305 |
+| 1 | 793 | 725 | 41 | 1,559 |
+| 2 | 1,213 | 974 | 76 | 2,263 |
+| 3 | 1,269 | 1,019 | 86 | 2,374 |
 
 A predicate must leave exactly one
 Boolean true. A negative case uses stopped and checks the expected error name.
@@ -130,7 +131,7 @@ local Ghostscript process with no display. It prints a TSV report and keeps
 differences visible. Use a trusted checkout. The command needs an installed
 `gs` and is independent of the product and its dependencies.
 
-Ghostscript 10.05.1 matched 2,147 of 2,223 Level 3 predicates. The 76
+Ghostscript 10.05.1 matched 2,206 of 2,288 Level 3 predicates. The 82
 differences fall into these groups.
 
 | Cases | What differs |
@@ -138,6 +139,7 @@ differences fall into these groups.
 | 1 | Access after a custom DefineResource callback (see [named resources](resource-management.md)) |
 | 3 | Source lifetime in reusable streams (see [filter construction](stream-filters.md)) |
 | 3 | Image source access, nonstandard component depth and unequal procedure buffers (see [image operators](image-operators.md)) |
+| 6 | Device color queries, color space access and tint, black generation and undercolor removal (see [color transformations](color-transformations.md)) |
 | 31 | CMap and CID programs including malformed construction, rearrangements and external font registration (see [case groups](cmap-cid.md)) |
 | 2 | Missing FontBBox and read-only input for definefont (see [font registration](font-registration.md)) |
 | 1 | Calling a redefined findfont for an already registered selectfont key (see [font derivation](font-derivation.md)) |

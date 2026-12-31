@@ -2258,3 +2258,68 @@ rasterops.colorimage.packedorder	2,3	positive	/n 0 def 1 1 12 matrix { /n n 10 m
 rasterops.image.twelve	1	negative	{ 1 1 12 matrix { <0000> } image } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
 rasterops.image.required	2,3	negative	{ << /ImageType 1 /Width 2 >> image } stopped { clear $error /errorname get /undefined eq } { false } ifelse
 rasterops.imagemask.required	2,3	negative	{ << /ImageType 1 /Height 2 >> imagemask } stopped { clear $error /errorname get /undefined eq } { false } ifelse
+chroma.sethsbcolor.wrap	1,2,3	positive	1 1 1 sethsbcolor currentrgbcolor 0 eq exch 0 eq and exch 1 eq and
+chroma.sethsbcolor.clip	1,2,3	positive	-1 2 3 sethsbcolor currentrgbcolor 0 eq exch 0 eq and exch 1 eq and
+chroma.sethsbcolor.number	1,2,3	negative	{ 0 /A 1 sethsbcolor } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+chroma.currenthsbcolor.cyan	1,2,3	positive	0 1 1 setrgbcolor currenthsbcolor 1 eq exch 1 eq and exch .5 eq and
+chroma.currenthsbcolor.gray	1,2,3	positive	.5 setgray currenthsbcolor .5 eq exch 0 eq and exch 0 eq and
+chroma.currenthsbcolor.real	1,2,3	positive	[ currenthsbcolor ] true exch { type /realtype eq and } forall
+chroma.setcmykcolor.clip	2,3	positive	-1 2 .5 0 setcmykcolor currentcmykcolor 0 eq exch .5 eq and exch 1 eq and exch 0 eq and
+chroma.setcmykcolor.switch	2,3	positive	1 1 1 1 setcmykcolor currentcolorspace 0 get /DeviceCMYK eq
+chroma.setcmykcolor.bad	2,3	negative	{ 0 () 1 0 setcmykcolor } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+chroma.currentcmykcolor.gray	2,3	positive	.25 setgray currentcmykcolor .75 eq exch 0 eq and exch 0 eq and exch 0 eq and
+chroma.currentcmykcolor.rgb	2,3	positive	{} setblackgeneration {} setundercolorremoval .25 .5 .75 setrgbcolor currentcmykcolor .25 eq exch 0 eq and exch .25 eq and exch .5 eq and
+chroma.currentcmykcolor.cie	2,3	positive	[/CIEBasedA << /WhitePoint [1 1 1] >>] setcolorspace currentcmykcolor 0 eq exch 0 eq and exch 0 eq and exch 0 eq and
+chroma.setcolorspace.reset	2,3	positive	1 1 1 setrgbcolor /DeviceRGB setcolorspace currentcolor 0 eq exch 0 eq and exch 0 eq and
+chroma.setcolorspace.cmyk	2,3	positive	[/DeviceCMYK] setcolorspace currentcolor 1 eq exch 0 eq and exch 0 eq and exch 0 eq and
+chroma.setcolorspace.palette	2,3	positive	[/Indexed /DeviceGray 1 { 1 exch sub } executeonly] setcolorspace currentgray 1 eq
+chroma.setcolorspace.tints	3	positive	[/DeviceN [/Hot /Cold] /DeviceRGB { 0 }] setcolorspace currentcolor 1 eq exch 1 eq and
+chroma.setcolorspace.table	2,3	negative	{ [/Indexed /DeviceRGB 1 <00>] setcolorspace } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
+chroma.setcolorspace.access	2,3	negative	{ [/DeviceGray] noaccess setcolorspace } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+chroma.setcolorspace.white	2,3	negative	{ [/CIEBasedABC << /WhitePoint [0 1 1] >>] setcolorspace } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
+chroma.setcolorspace.decode	2,3	negative	{ [/CIEBasedABC << /WhitePoint [1 1 1] /DecodeABC [{} {} {}] noaccess >>] setcolorspace } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+chroma.currentcolorspace.device	2,3	positive	/DeviceRGB setcolorspace currentcolorspace dup length 1 eq exch 0 get /DeviceRGB eq and
+chroma.currentcolorspace.restore	2,3	positive	/DeviceGray setcolorspace gsave /DeviceRGB setcolorspace grestore currentcolorspace 0 get /DeviceGray eq
+chroma.currentcolorspace.indexed	2,3	positive	[/Indexed /DeviceRGB 1 <ffffff000000>] setcolorspace currentcolorspace dup length 4 eq exch 2 get 1 eq and
+chroma.setcolor.tint	2,3	positive	/shade { 1 exch sub } def [/Separation /Ink /DeviceGray { shade }] setcolorspace .25 setcolor currentgray .75 eq
+chroma.setcolor.index	2,3	positive	[/Indexed /DeviceGray 2 <ff8000>] setcolorspace 1.7 setcolor currentcolor 2 eq currentgray 0 eq and
+chroma.setcolor.proc	2,3	positive	[/Separation /Ink /DeviceGray { 1 exch sub } executeonly] setcolorspace .75 setcolor currentgray .25 eq
+chroma.setcolor.invalid	2,3	negative	{ /DeviceGray setcolorspace /X setcolor } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+chroma.setcolor.short	2,3	negative	{ /DeviceRGB setcolorspace 1 1 setcolor } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+chroma.currentcolor.clip	2,3	positive	/DeviceRGB setcolorspace -1 .5 2 setcolor currentcolor 1 eq exch .5 eq and exch 0 eq and
+chroma.currentcolor.cie	2,3	positive	/curve {dup mul} def [/CIEBasedA << /WhitePoint [1 1 1] /DecodeA {curve} >>] setcolorspace .5 setcolor currentcolor .5 eq
+chroma.currentcolor.none	2,3	positive	[/Separation /None /DeviceGray {}] setcolorspace -1 setcolor currentcolor 0 eq
+chroma.settransfer.named	1,2,3	positive	gsave /inv { 1 exch sub } def {inv} settransfer .25 currenttransfer exec .75 eq grestore
+chroma.settransfer.restricted	1,2,3	positive	{dup mul} executeonly settransfer .5 currenttransfer exec .25 eq
+chroma.settransfer.type	1,2,3	negative	{ 123 settransfer } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+chroma.settransfer.denied	1,2,3	negative	{ {} noaccess settransfer } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+chroma.currenttransfer.identity	1,2,3	positive	/p {dup mul} def /p load settransfer currenttransfer /p load eq
+chroma.currenttransfer.restore	1,2,3	positive	{} settransfer gsave {pop 0} settransfer grestore .5 currenttransfer exec .5 eq
+chroma.setundercolorremoval.named	2,3	positive	/inv { 1 exch sub } def {inv} setundercolorremoval .25 currentundercolorremoval exec .75 eq
+chroma.setundercolorremoval.restricted	2,3	positive	{dup mul} executeonly setundercolorremoval .5 currentundercolorremoval exec .25 eq
+chroma.setundercolorremoval.type	2,3	negative	{ 123 setundercolorremoval } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+chroma.setundercolorremoval.denied	2,3	negative	{ {} noaccess setundercolorremoval } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+chroma.currentundercolorremoval.identity	2,3	positive	/p {dup mul} def /p load setundercolorremoval currentundercolorremoval /p load eq
+chroma.currentundercolorremoval.restore	2,3	positive	{} setundercolorremoval gsave {pop 0} setundercolorremoval grestore .5 currentundercolorremoval exec .5 eq
+chroma.setblackgeneration.named	2,3	positive	/inv { 1 exch sub } def {inv} setblackgeneration .25 currentblackgeneration exec .75 eq
+chroma.setblackgeneration.restricted	2,3	positive	{dup mul} executeonly setblackgeneration .5 currentblackgeneration exec .25 eq
+chroma.setblackgeneration.type	2,3	negative	{ 123 setblackgeneration } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+chroma.setblackgeneration.denied	2,3	negative	{ {} noaccess setblackgeneration } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+chroma.currentblackgeneration.identity	2,3	positive	/p {dup mul} def /p load setblackgeneration currentblackgeneration /p load eq
+chroma.currentblackgeneration.restore	2,3	positive	{} setblackgeneration gsave {pop 0} setblackgeneration grestore .5 currentblackgeneration exec .5 eq
+chroma.setundercolorremoval.negative	2,3	positive	{pop -.25} setundercolorremoval {pop 0} setblackgeneration .5 .5 .5 setrgbcolor currentcmykcolor 0 eq exch .75 eq and exch .75 eq and exch .75 eq and
+chroma.setblackgeneration.curve	2,3	positive	/sq {dup mul} def {sq} setblackgeneration .5 .5 .5 setrgbcolor currentcmykcolor .25 eq 4 1 roll pop pop pop
+chroma.setcolortransfer.gray	2,3	positive	gsave {} {} {} {1 exch sub} setcolortransfer .25 currenttransfer exec .75 eq grestore
+chroma.setcolortransfer.type	2,3	negative	{ {} 1 {} {} setcolortransfer } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+chroma.setcolortransfer.short	2,3	negative	{ {} {} {} setcolortransfer } stopped { clear $error /errorname get /stackunderflow eq } { false } ifelse
+chroma.currentcolortransfer.order	2,3	positive	/a {} def /b {dup mul} def /c {1 exch sub} def /d {pop 0} def /a load /b load /c load /d load setcolortransfer currentcolortransfer /d load eq exch /c load eq and exch /b load eq and exch /a load eq and
+chroma.currentcolortransfer.single	2,3	positive	/a {dup mul} def /a load settransfer currentcolortransfer /a load eq exch /a load eq and exch /a load eq and exch /a load eq and
+chroma.setcolorrendering.select	2,3	positive	<< /ColorRenderingType 1 /WhitePoint [1 1 1] /TransformPQR [{5 1 roll pop pop pop pop} dup dup] >> dup setcolorrendering currentcolorrendering eq
+chroma.setcolorrendering.bad	2,3	negative	{ << /ColorRenderingType 9 >> setcolorrendering } stopped { clear $error /errorname get /rangecheck eq } { false } ifelse
+chroma.setcolorrendering.denied	2,3	negative	{ << /ColorRenderingType 1 /WhitePoint [1 1 1] /TransformPQR [{5 1 roll pop pop pop pop} dup dup] >> noaccess setcolorrendering } stopped { clear $error /errorname get /invalidaccess eq } { false } ifelse
+chroma.currentcolorrendering.stable	2,3	positive	currentcolorrendering currentcolorrendering eq
+chroma.currentcolorrendering.restore	2,3	positive	currentcolorrendering gsave << /ColorRenderingType 1 /WhitePoint [1 1 1] /TransformPQR [{5 1 roll pop pop pop pop} dup dup] >> setcolorrendering grestore currentcolorrendering eq
+chroma.findcolorrendering.fallback	3	positive	/UnknownIntent findcolorrendering not exch type /nametype eq and
+chroma.findcolorrendering.operand	3	negative	{ 5 findcolorrendering } stopped { clear $error /errorname get /typecheck eq } { false } ifelse
+chroma.setcolorrendering.required	2,3	negative	{ << /ColorRenderingType 1 /WhitePoint [1 1 1] >> setcolorrendering } stopped { clear $error /errorname get /undefined eq } { false } ifelse
+chroma.currentcolorrendering.reuse	2,3	positive	currentcolorrendering dup setcolorrendering currentcolorrendering eq

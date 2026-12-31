@@ -275,3 +275,9 @@ stencil painter. ColorImageDecoder handles alternate color spaces and masks.
 ImageSamples unpacks component bits. Sampled functions use exact-length
 reads independently of the short-image policy. JVM, JS and Wasm GC share
 these Java classes.
+
+ColorOperators owns color space selection, conversions, transfer curves,
+tint transforms and color rendering for one job. GraphicsState stores the
+selected components and immutable transfer tables across save boundaries.
+Explicit profiles execute procedure callbacks on the same operand and
+execution stacks as other operators. ColorAdaptation handles the PQR math.

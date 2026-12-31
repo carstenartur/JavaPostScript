@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /** Synthetic color spaces from Adobe PLRM 3rd ed., §§4.8, 7.2 and 8.2. */
 class NestedColorSpaceTest {
-    private static final String CRD="<< /ColorRenderingType 1 /WhitePoint [1 1 1] >> setcolorrendering ";
+    private static final String CRD="<< /ColorRenderingType 1 /WhitePoint [1 1 1] /TransformPQR [{5 1 roll pop pop pop pop} dup dup] >> setcolorrendering ";
     private static final String CIE="[/CIEBasedA << /WhitePoint [1 1 1] /RangeA [-2 2] /DecodeA {2 add 4 div} >>]";
     private static final String IMAGE="<< /ImageType 1 /Width 2 /Height 1 /BitsPerComponent 1 /Decode [0 1] "+
             "/ImageMatrix [2 0 0 -1 0 1] /DataSource <40> >> image";
@@ -88,7 +88,7 @@ class NestedColorSpaceTest {
         fails(three,"undefinedresult",selection+updated.replace("/MatrixPQR","/BlackPoint [.1 0 0] /MatrixPQR"));
     }
     @Test void invalidRenderingCannotReplaceThePreviouslySelectedDictionary(){
-        String failed="<< /ColorRenderingType 1 /WhitePoint [1 1 1] /EncodeABC [{0 div} {} {}] >> setcolorrendering ";
+        String failed="<< /ColorRenderingType 1 /WhitePoint [1 1 1] /TransformPQR [{5 1 roll pop pop pop pop} dup dup] /EncodeABC [{0 div} {} {}] >> setcolorrendering ";
         both(three,CRD+CIE+" setcolorspace 1 setcolor /old currentcolorrendering def { "+failed+
                 "} stopped {clear old currentcolorrendering eq currentcolor} if",true,1d);
         fails(three,"rangecheck","<< /ColorRenderingType 1 /WhitePoint [1 2 3] >> setcolorrendering");

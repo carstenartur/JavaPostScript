@@ -16,8 +16,10 @@ final class ColorAdaptation {
         for(int j=0;j<9;j++)adj[j]/=det;
         return adj;
     }
+    @FunctionalInterface
+    interface Transform {double apply(double[][] points,double value);}
     static double[] apply(double[] xyz,double[] sourceWhite,double[] sourceBlack,double[] targetWhite,
-                          double[] targetBlack,double[] matrix,double[] range,CalculatorFunction.Block[] transforms){
+                          double[] targetBlack,double[] matrix,double[] range,Transform[] transforms){
         if(targetWhite[0]<=0||targetWhite[1]!=1||targetWhite[2]<=0)
             throw new IllegalArgumentException("rangecheck: destination white");
         double[][] points={point(sourceWhite,matrix),point(sourceBlack,matrix),
@@ -25,7 +27,7 @@ final class ColorAdaptation {
         double[] values=CieColor.matrix3(xyz,matrix);
         for(int j=0;j<3;j++){
             if(range[2*j]>range[2*j+1])throw new IllegalArgumentException("rangecheck: RangePQR");
-            if(transforms!=null)values[j]=CalculatorFunction.adapt(transforms[j],points,values[j]);
+            if(transforms!=null)values[j]=transforms[j].apply(points,values[j]);
             values[j]=Math.clamp(values[j],range[2*j],range[2*j+1]);
         }
         double[] result=CieColor.matrix3(values,inverse(matrix));
