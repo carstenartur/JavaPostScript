@@ -235,3 +235,9 @@ Type3GlyphCache owns the per-job stencil index, transformed size estimates
 and storage limits. The interpreter reads PostScript operands and applies the
 writing-mode origin. A cache entry contains only the mask and advance.
 GraphicsState supplies the current color and clip on each replay.
+
+FontManager owns the local and global directories, font validation,
+registration, derivation and the selected current/root pair. FontCacheParameters
+keeps cache admission policy separate from cached glyphs. Both belong to one
+Interpreter.State. The state supplies VM allocation, undo, dictionary access,
+operand stack and execution budget. No public API exposes those internals.
