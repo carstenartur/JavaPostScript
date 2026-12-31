@@ -65,9 +65,10 @@ execution continue to apply in every mode.
 | [User objects and binary object sequences](object-sequences.md) | 6 | 12 |
 | [User, system and virtual device parameters](interpreter-parameters.md) | 6 | 12 |
 | [File and stream operators](file-operators.md) | 24 | 66 |
-| Total | 334 | 837 |
+| [Page output and device settings](page-devices.md) | 5 | 13 |
+| Total | 339 | 850 |
 
-The reviews cover 837 of 1,104 matrix rows within the documented host
+The reviews cover 850 of 1,104 matrix rows within the documented host
 limits. A feature group can remain open even after review of individual
 operators. Row counts do not measure the fraction of the language implemented.
 
@@ -93,9 +94,9 @@ Use a hex string for arbitrary bytes. No external fonts or files are needed.
 
 | LanguageLevel | Positive | Expected error | Graphics | Total runs per engine |
 | --- | ---: | ---: | ---: | ---: |
-| 1 | 863 | 776 | 41 | 1,680 |
-| 2 | 1,468 | 1,176 | 86 | 2,730 |
-| 3 | 1,535 | 1,233 | 109 | 2,877 |
+| 1 | 866 | 776 | 44 | 1,686 |
+| 2 | 1,492 | 1,187 | 92 | 2,771 |
+| 3 | 1,559 | 1,244 | 115 | 2,918 |
 
 A predicate must leave exactly one
 Boolean true. A negative case uses stopped and checks the expected error name.
@@ -139,7 +140,7 @@ local Ghostscript process with no display. It prints a TSV report and keeps
 differences visible. Use a trusted checkout. The command needs an installed
 `gs` and is independent of the product and its dependencies.
 
-Ghostscript 10.05.1 matched 2,638 of 2,768 Level 3 predicates. The 130
+Ghostscript 10.05.1 matched 2,665 of 2,803 Level 3 predicates. The 138
 differences fall into these groups.
 
 | Cases | What differs |
@@ -148,6 +149,7 @@ differences fall into these groups.
 | 3 | Source lifetime in reusable streams (see [filter construction](stream-filters.md)) |
 | 3 | Image source access, nonstandard component depth and unequal procedure buffers (see [image operators](image-operators.md)) |
 | 6 | Device color queries, color space access and tint, black generation and undercolor removal (see [color transformations](color-transformations.md)) |
+| 8 | Page snapshot, policy, unsupported settings and parameter validation (see [page devices](page-devices.md)) |
 | 3 | Virtual mount, input flush and cyclic output (see [file operations](file-operators.md)) |
 | 15 | Parameter values, access and virtual devices (see [parameter groups](interpreter-parameters.md)) |
 | 4 | Binary output graphs and unsupported objects (see [object sequences](object-sequences.md)) |

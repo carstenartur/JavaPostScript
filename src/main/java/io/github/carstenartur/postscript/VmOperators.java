@@ -54,7 +54,7 @@ final class VmOperators {
     private void restoreVm(Object value,int depth) {
         if(!(value instanceof VmSave save))throw error("typecheck");
         int index=validateRestore(save);
-        boolean switching=state.deactivateFor(save.graphics().state(),depth);
+        boolean switching=state.pages.deactivateFor(save.graphics().state(),depth);
         // EndPage can alter the operand and dictionary stacks. Validate
         // all live roots again before discarding any local VM objects.
         if(switching)index=validateRestore(save);
@@ -72,7 +72,7 @@ final class VmOperators {
         state.allocationMode(save.global());
         state.objectFormat=save.format();
         vmSaves.subList(index,vmSaves.size()).clear();
-        if(switching)state.reactivatePage(depth);
+        if(switching)state.pages.reactivatePage(depth);
     }
     private VmSave graphicsBoundary(boolean all){
         // PLRM §8.2. A save is a persistent graphics boundary. Only
@@ -89,7 +89,7 @@ final class VmOperators {
         VmSave save=graphicsBoundary(all);
         if(save==null&&state.fontManager.savedFonts.isEmpty()&&(all||outer.languageLevel!=LanguageLevel.COMPATIBILITY))return;
         var target=save==null?state.graphics.restoreTarget(all):save.graphics().state();
-        boolean switching=state.deactivateFor(target,depth);
+        boolean switching=state.pages.deactivateFor(target,depth);
         if(save!=null){
             if(vmSaves.isEmpty()||vmSaves.getLast()!=save)throw error("invalidrestore");
             state.graphics.restoreCheckpoint(save.graphics());state.fontManager.restoreSelection(save.font(),save.fontStack());
@@ -98,7 +98,7 @@ final class VmOperators {
             do{state.tick();state.graphics.restore();state.fontManager.restoreSelection(state.fontManager.savedFonts.removeLast());}
             while(all&&!state.fontManager.savedFonts.isEmpty());
         }
-        if(switching)state.reactivatePage(depth);
+        if(switching)state.pages.reactivatePage(depth);
     }
 
     // Keep debugger frames intact while ignoring procedures whose last cell

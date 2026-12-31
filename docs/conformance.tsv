@@ -33,7 +33,7 @@ colorimage	verified
 concat	verified
 concatmatrix	verified
 copy	verified
-copypage	partial
+copypage	verified
 cos	verified
 count	verified
 countdictstack	verified
@@ -51,7 +51,7 @@ currentglobal	verified
 currentgray	verified
 currentmatrix	verified
 currentpacking	verified
-currentpagedevice	partial
+currentpagedevice	verified
 currentpoint	verified
 currentrgbcolor	verified
 curveto	verified
@@ -75,7 +75,7 @@ end	verified
 eoclip	verified
 eofill	verified
 eq	partial
-erasepage	partial
+erasepage	verified
 exch	verified
 exec	verified
 execstack	partial
@@ -192,12 +192,12 @@ setlinewidth	verified
 setmatrix	verified
 setmiterlimit	verified
 setpacking	verified
-setpagedevice	partial
+setpagedevice	verified
 setpattern	verified
 setrgbcolor	verified
 shfill	verified
 show	verified
-showpage	partial
+showpage	verified
 sin	verified
 sqrt	verified
 srand	verified

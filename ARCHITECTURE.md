@@ -335,3 +335,11 @@ cursor sharing, filter construction and execution to `StreamOperators`.
 `VirtualFileSystem.scratch` creates a bounded in-memory capability for a
 single job. The low-level browser export `renderSvgWithScratch` opts into
 that capability. Existing rendering entry points keep their file policy.
+
+### Page lifecycle
+
+`PageOperators` validates page requests, owns activation counts and runs
+Install, BeginPage, EndPage and policy callbacks. Graphics and VM restores
+delegate device transitions to this same controller. Immutable `PageDevice`
+values include margins and the declared imaging box. `GraphicsState`
+converts device margins to points when constructing the default matrix.

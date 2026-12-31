@@ -245,7 +245,7 @@ public final class Interpreter {
     final MaskSampling maskSampling;
     /** Controls only the fate of page marks after copypage (PLRM §8.2). */
     public enum CopyPageMode { RETAIN_LEVEL_1_2, ERASE_LEVEL_3 }
-    private final CopyPageMode copyPageMode;
+    final CopyPageMode copyPageMode;
     final LanguageLevel languageLevel;
     final ClipPathResolver clipResolver;
     final RasterDevice rasterDevice;
@@ -754,6 +754,7 @@ public final class Interpreter {
         final ShadingOperators shadings=new ShadingOperators(this,Interpreter.this);
         final ObjectOperators objects=new ObjectOperators(this,Interpreter.this);
         final ParameterOperators parameters=new ParameterOperators(this,Interpreter.this);
+        final PageOperators pages=new PageOperators(this,Interpreter.this);
         final VmOperators vmOperators=new VmOperators(this,Interpreter.this);
         final UserPathOperators userPaths=new UserPathOperators(this,Interpreter.this);
         final GraphicsStateOperators snapshots=new GraphicsStateOperators(this,Interpreter.this);
@@ -1334,6 +1335,10 @@ public final class Interpreter {
             if(languageLevel!=LanguageLevel.COMPATIBILITY)system.keySet().removeIf(name->!languageLevel.exposes(encodedName(name)));
             system.readOnly=true;
             global.commands=commands;
+            if(languageLevel!=LanguageLevel.COMPATIBILITY){
+                user.put("#copies",1d);
+                user.declaredCapacity=1;
+            }
             user.commands=commands;
             dictionaries.add(system);
             if(languageLevel!=LanguageLevel.LEVEL_1)dictionaries.add(global);
@@ -1346,12 +1351,6 @@ public final class Interpreter {
                 if(dictionary.containsKey(name)) return dictionary;
             }
             return null;
-        }
-        int outputCopies(){
-            if(graphics.device().copies()!=0)return graphics.device().copies();
-            Object value=lookup("#copies");
-            if(!(value instanceof Number n)||n.doubleValue()<1||Double.compare(n.doubleValue(),Math.rint(n.doubleValue()))!=0)return 1;
-            return parameterInt(value,1,100);
         }
         Object lookup(String name) {
             if(languageLevel!=LanguageLevel.LEVEL_1&&dictionaries.size()==3){
@@ -2140,8 +2139,9 @@ public final class Interpreter {
                         CURRENTPOINT, RMOVETO, RLINETO, RCURVETO, MOVETO, LINETO, CURVETO, ARC, ARCN, ARCT,
                         ARCTO, CLOSEPATH -> pathOperator(opcode,depth);
                 case SHOWPAGE, COPYPAGE, ERASEPAGE, CURRENTPAGEDEVICE,
-                        SETPAGEDEVICE, STROKE, STROKEPATH, FILL, IMAGE, COLORIMAGE, IMAGEMASK,
-                        RECTFILL, RECTSTROKE, EOFILL -> pageOperator(opcode,depth);
+                        SETPAGEDEVICE -> pages.execute(opcode,depth);
+                case STROKE, STROKEPATH, FILL, IMAGE, COLORIMAGE, IMAGEMASK,
+                        RECTFILL, RECTSTROKE, EOFILL -> paintOperator(opcode,depth);
                 case CURRENTLINEWIDTH, CURRENTMITERLIMIT, CURRENTLINECAP, CURRENTLINEJOIN,
                         SETLINECAP, SETDASH, CURRENTDASH, SETLINEJOIN, SETMITERLIMIT, SETLINEWIDTH -> lineOperator(opcode);
                 case SETOVERPRINT, CURRENTOVERPRINT, SETOVERPRINTMODE, CURRENTOVERPRINTMODE,
@@ -2930,226 +2930,8 @@ public final class Interpreter {
                 default -> throw new AssertionError(opcode);
             }
         }
-        // PLRM §6.2.6. A page count belongs to a device activation, not to
-        // the graphics stack or to the number of copies physically emitted.
-        private int pageCount;
-        private boolean inPageProcedure;
-        private Procedure defaultInstall,defaultBeginPage,defaultEndPage;
-
-        private void pageOperationAllowed(){
-            if(textOperators.buildingGlyph()||patterns.paintingPattern)throw error("invalidaccess");
-            if(inPageProcedure)throw error("undefined");
-        }
-        private void pageProcedure(Procedure procedure,int depth){
-            inPageProcedure=true;
-            try{runProcedure(procedure,depth+1);}
-            finally{inPageProcedure=false;}
-        }
-        private void beginPage(int depth){
-            var begin=graphics.device().beginPage();
-            if(begin!=null){
-                push(pageCount);
-                pageProcedure(begin,depth);
-            }
-        }
-        private boolean endPage(int reason,int depth){
-            var end=graphics.device().endPage();
-            if(end==null)return reason!=2;
-            push(pageCount);
-            push(reason);
-            pageProcedure(end,depth);
-            return bool(pop());
-        }
-        private void outputPage(boolean copy,int depth){
-            pageOperationAllowed();
-            if(!graphics.hasPageDevice())return;
-            boolean legacyCopy=copy&&languageLevel.number()<3;
-            if(endPage(legacyCopy?1:0,depth)){
-                graphics.emitCopies(outputCopies());
-                if(!copy||copyPageMode==CopyPageMode.ERASE_LEVEL_3)graphics.erasePage();
-            }
-            if(!copy)graphics.initGraphics();
-            if(!legacyCopy)pageCount++;
-            beginPage(depth);
-            graphics.pageBoundary();
-        }
-        private void deactivatePage(int depth){
-            if(endPage(2,depth))graphics.emitCopies(outputCopies());
-        }
-        boolean deactivateFor(GraphicsState.Saved target,int depth){
-            if(inPageProcedure&&target.device()!=graphics.device())throw error("undefined");
-            if(target.nullDevice()||!graphics.hasPageDevice()||target.device()==graphics.device())return false;
-            pageOperationAllowed();
-            deactivatePage(depth);
-            return true;
-        }
-        void reactivatePage(int depth){
-            graphics.erasePage();
-            pageCount=0;
-            beginPage(depth);
-            graphics.deviceActivated();
-        }
-        private Procedure pageParameter(Object value){
-            var proc=procedure(value);
-            if(noAccessObjects.contains(proc))throw error("invalidaccess");
-            return proc;
-        }
-        // PLRM §6.2.7. Merge policy changes before handling the rest of the
-        // request. This virtual device has no operator panel or physical trays.
-        private PageDevice.Policies mergePolicies(PageDevice.Policies prior,Object value){
-            if(!(value instanceof Dictionary changes))throw error("typecheck");
-            readable(changes);
-            var codes=new HashMap<String,Integer>();
-            for(var entry:prior.codes().entrySet()){
-                tick();
-                codes.put(entry.getKey(),entry.getValue());
-            }
-            var report=prior.report();
-            for(var entry:changes.entrySet()){
-                tick();
-                String key=encodedName(entry.getKey());
-                if(key.equals("PolicyReport"))report=pageParameter(entry.getValue());
-                else{
-                    int max=key.equals("PageSize")?(languageLevel.number()==3?7:6):2;
-                    codes.put(key,parameterInt(entry.getValue(),0,max));
-                }
-            }
-            if(codes.size()>65534)throw error("limitcheck: page policies");
-            return new PageDevice.Policies(codes,report);
-        }
-        private Dictionary policySnapshot(PageDevice.Policies policies){
-            var d=allocated(new Dictionary());
-            for(var entry:policies.codes().entrySet()){
-                tick();
-                d.put(entry.getKey(),entry.getValue().doubleValue());
-            }
-            d.put("PolicyReport",policies.report()==null?defaultBeginPage:policies.report());
-            makeReadonly(d);
-            return d;
-        }
-        private PageDevice pageRequest(Dictionary request,Dictionary ignored){
-            readable(request);
-            var prior=graphics.hasPageDevice()?graphics.device():PageDevice.DEFAULT;
-            var policies=prior.policies();
-            if(request.containsKey("Policies")){
-                try{policies=mergePolicies(policies,request.get("Policies"));}
-                catch(IllegalArgumentException ex){throw new ParameterError("Policies",ex);}
-            }
-            var size=prior.media();
-            int copies=prior.copies(),orientation=prior.orientation();
-            Boolean duplex=prior.duplex();
-            boolean tumble=prior.tumble();
-            var offset=prior.offset();
-            var name=prior.name();
-            var install=prior.install();
-            var begin=prior.beginPage();
-            var end=prior.endPage();
-            for(var entry:request.entrySet()){
-                tick();
-                String key=encodedName(entry.getKey());
-                Object value=entry.getValue();
-                try{
-                    switch(key){
-                        case "Install" -> install=pageParameter(value);
-                        case "BeginPage" -> begin=pageParameter(value);
-                        case "EndPage" -> end=pageParameter(value);
-                        case "PageSize" -> {
-                            var v=numberArray(value,2);
-                            size=new GraphicsModel.PageSize(v[0],v[1]);
-                        }
-                        case "NumCopies" -> copies=value==NullValue.INSTANCE?0:parameterInt(value,1,100);
-                        case "Orientation" -> orientation=parameterInt(value,0,3);
-                        case "Duplex" -> duplex=bool(value);
-                        case "Tumble" -> tumble=bool(value);
-                        case "PageOffset" -> {
-                            var pair=numberArray(value,2);
-                            offset=new GraphicsModel.Point(pair[0],pair[1]);
-                        }
-                        case "PageDeviceName" -> {
-                            if(!(value instanceof Name n))throw error("typecheck");
-                            name=n;
-                        }
-                        // The host chooses the actual raster resolution and printable viewport.
-                        case "HWResolution" -> {
-                            var dpi=numberArray(value,2);
-                            if(dpi[0]<=0||dpi[1]<=0)throw error("rangecheck");
-                        }
-                        case "ImagingBBox" -> {if(value!=NullValue.INSTANCE)numberArray(value,4);}
-                        case "Policies" -> { /* merged above */ }
-                        default -> {
-                            // Reject by default. Ignoring an unknown request never
-                            // installs the key or grants a capability to the job.
-                            if(policies.action(key)!=1)throw error("configurationerror: unsupported page device key: "+key);
-                            ignored.put(key,1d);
-                        }
-                    }
-                }catch(IllegalArgumentException ex){throw new ParameterError(key,ex);}
-            }
-            return new PageDevice(size,copies,orientation,duplex,tumble,offset,name,install,begin,end,null,policies);
-        }
-        private void setPageDevice(int depth){
-            pageOperationAllowed();
-            if(!(pop() instanceof Dictionary request))throw error("typecheck");
-            var ignored=new Dictionary();
-            var next=pageRequest(request,ignored);
-            if(graphics.hasPageDevice())deactivatePage(depth);
-            graphics.pageDevice(next);
-            if(next.install()!=null){
-                pageProcedure(next.install(),depth);
-                graphics.installedMatrix();
-            }
-            graphics.erasePage();
-            graphics.initGraphics();
-            pageCount=0;
-            beginPage(depth);
-            graphics.deviceActivated();
-            if(!ignored.isEmpty()&&next.policies().report()!=null){
-                // PolicyReport runs after BeginPage and may call setpagedevice.
-                push(allocated(ignored));
-                runProcedure(next.policies().report(),depth+1);
-            }
-        }
-        private Dictionary currentPageDevice(){
-            var device=graphics.device();
-            boolean shared=globalAllocation;
-            if(!canStoreGlobally(device.install())||!canStoreGlobally(device.beginPage())||!canStoreGlobally(device.endPage())||
-                    !canStoreGlobally(device.policies().report()))
-                allocationMode(false);
-            try{
-                var d=allocated(new Dictionary());
-                if(graphics.hasPageDevice()&&!textOperators.buildingGlyph()){
-                    if(defaultInstall==null){
-                        defaultInstall=builtInProcedure();
-                        defaultBeginPage=builtInProcedure(Opcode.POP);
-                        defaultEndPage=builtInProcedure(Opcode.EXCH,Opcode.POP,2d,Opcode.NE);
-                    }
-                    d.put("Policies",policySnapshot(device.policies()));
-                    d.put("Install",device.install()==null?defaultInstall:device.install());
-                    d.put("BeginPage",device.beginPage()==null?defaultBeginPage:device.beginPage());
-                    d.put("EndPage",device.endPage()==null?defaultEndPage:device.endPage());
-                    if(device.name()!=null)d.put("PageDeviceName",device.name());
-                    var size=device.pageSize();
-                    d.put("PageSize",allocated(new PsArray(new Object[]{size.width(),size.height()})));
-                    d.put("NumCopies",device.copies()==0?NullValue.INSTANCE:(double)device.copies());
-                    d.put("Orientation",(double)device.orientation());
-                    var offset=device.offset();
-                    d.put("PageOffset",allocated(new PsArray(new Object[]{offset.x(),offset.y()})));
-                    d.put("Duplex",Boolean.TRUE.equals(device.duplex()));
-                    d.put("Tumble",device.tumble());
-                }
-                makeReadonly(d);
-                return d;
-            }finally{allocationMode(shared);}
-        }
-        private void pageOperator(Opcode opcode,int depth){
+        private void paintOperator(Opcode opcode,int depth){
             switch(opcode){
-                case SHOWPAGE, COPYPAGE -> outputPage(opcode==Opcode.COPYPAGE,depth);
-                case ERASEPAGE -> {
-                    if(textOperators.buildingGlyph()||patterns.paintingPattern)throw error("invalidaccess");
-                    if(graphics.hasPageDevice())graphics.erasePage();
-                }
-                case CURRENTPAGEDEVICE -> push(currentPageDevice());
-                case SETPAGEDEVICE -> setPageDevice(depth);
                 case STROKE -> paintCurrent(GraphicsModel.Paint.STROKE,depth);
                 case STROKEPATH -> graphics.replacePath(userPaths.strokeOutline(graphics.currentPath()));
                 case FILL -> paintCurrent(GraphicsModel.Paint.FILL,depth);
