@@ -15,3 +15,15 @@ without publishing a reproducer or sensitive details. Include the commit,
 runtime, limits and a minimal synthetic example in the private report.
 Report the affected version, host runtime and reproduction steps.
 Fixes target `main`. Older alpha versions have no separate maintenance branch.
+
+## Fiji
+
+PostScript is executable. The two Trusted commands execute in Fiji. Use them
+only for programs whose origin and contents you trust. The Fiji update site
+omits automatic ImageIO discovery. The separate ImageIO distribution enables it.
+
+The [isolated command](fiji/README.md) requires a trusted local Linux Docker
+installation. The host passes bytes to a container and accepts bounded raw
+pixels. It never retries in Fiji. Keep the kernel and Docker patched. A user
+with access to the Docker socket has powerful host privileges. Never grant
+socket access just to open a file. Use a disposable VM for hostile material.

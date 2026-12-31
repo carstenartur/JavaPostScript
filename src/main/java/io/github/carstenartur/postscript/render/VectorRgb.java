@@ -8,6 +8,7 @@ import static jdk.incubator.vector.VectorOperators.LSHR;
 
 /** Only loaded when the launcher has resolved jdk.incubator.vector. */
 final class VectorRgb {
+    static final boolean AVAILABLE=true;
     private static final VectorSpecies<Integer> INTS=IntVector.SPECIES_PREFERRED;
     private static final VectorSpecies<Byte> BYTES=VectorSpecies.of(byte.class,INTS.vectorShape());
     // reinterpretAsBytes uses little-endian lanes. Compact B,G,R,A to R,G,B.

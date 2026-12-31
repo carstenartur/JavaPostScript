@@ -140,7 +140,7 @@ public final class Java2DRenderer implements PageRenderer<BufferedImage> {
         }
     }
 
-    static final boolean VECTOR_RGB=ModuleLayer.boot().findModule("jdk.incubator.vector").isPresent()
+    static final boolean VECTOR_RGB=VectorRgb.AVAILABLE&&ModuleLayer.boot().findModule("jdk.incubator.vector").isPresent()
             &&!Boolean.getBoolean("postscript.scalarRgb");
 
     static void writeRows(BufferedImage strip,byte[] row,java.io.OutputStream out)

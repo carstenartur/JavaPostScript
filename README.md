@@ -41,7 +41,7 @@ PostScript is executable input. [Isolate untrusted jobs](SECURITY.md).
 [GlyphTeX and REANA](examples/eps/README.md) ·
 [Apache FOP publication](java-postscript-fop/README.md) ·
 [VS Code debugger](vscode/README.md) ·
-[Fiji and ImageJ](java-postscript-imageio/README.md#imagej-1x-and-fiji).
+[Fiji and ImageJ](fiji/README.md). The Fiji update site supports Java 21 and uses explicit import commands.
 
 [Open Print jobs](https://carstenartur.github.io/JavaPostScript/jobs.html)
 to search printed text, compare complete jobs, review duplex sheets,
@@ -99,8 +99,7 @@ against SHA256SUMS. Install only in processes that handle trusted input.
 Discovery enables execution of PostScript in existing applications.
 
 - [ImageIO JAR](https://github.com/carstenartur/JavaPostScript/releases/download/v0.1.0-alpha.6/java-postscript-imageio-0.1.0-alpha.6.jar)
-  — put it on the class path for ImageIO.read. For ImageJ, save it as
-  plugins/JavaPostScript_ImageIO.jar. See the [ImageIO guide](java-postscript-imageio/README.md).
+  — put it on the class path for ImageIO.read. For Fiji use the [dedicated bundle](fiji/README.md). See the [ImageIO guide](java-postscript-imageio/README.md).
 - [FOP JAR](https://github.com/carstenartur/JavaPostScript/releases/download/v0.1.0-alpha.6/java-postscript-fop-0.1.0-alpha.6.jar)
   — add to the FOP 2.12 class path for vector EPS output. See the
   [FOP guide](java-postscript-fop/README.md). Use matching versions together.
