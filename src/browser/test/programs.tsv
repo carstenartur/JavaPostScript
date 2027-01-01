@@ -1092,6 +1092,7 @@ random.seed.boolean	1,2,3	negative	139 srand /point rrand def { true srand } sto
 random.seed.real	1,2,3	negative	139 srand /point rrand def { 5.0 srand } stopped { 5.0 eq $error /errorname get /typecheck eq $error /command get /srand load eq and point rrand eq and and } { false } ifelse
 random.seed.fraction	1,2,3	negative	139 srand /point rrand def { -1.25 srand } stopped { -1.25 eq $error /errorname get /typecheck eq $error /command get /srand load eq and point rrand eq and and } { false } ifelse
 random.seed.stack	1,2,3	negative	139 srand /point rrand def { srand } stopped { count 0 eq $error /errorname get /stackunderflow eq $error /command get /srand load eq and point rrand eq and and } { false } ifelse
+convert.cvi.attribute	1,2,3	positive	3 cvx cvi dup xcheck exch 3 eq and 3.5 cvx cvi xcheck not and
 convert.cvi.int	1,2,3	positive	-19 cvi dup -19 eq exch type /integertype eq and
 convert.cvi.real	1,2,3	positive	-4.9 cvi -4 eq 7.999 cvi 7 eq and -.3 cvi 0 eq and
 convert.cvi.whole	1,2,3	positive	18.0 cvi dup 18 eq exch type /integertype eq and
@@ -1102,6 +1103,7 @@ convert.cvi.binary	2,3	positive	1 setobjectformat <86FFFE> cvi -2 eq
 convert.cvi.immediate	2,3	positive	/factor -5.75 def (//factor) cvi -5 eq
 convert.cvi.positive-limit	1,2,3	negative	{ 1e24 cvi } stopped { clear $error /errorname get /rangecheck eq $error /command get /cvi load eq and } { clear false } ifelse
 convert.cvi.negative-limit	1,2,3	negative	{ (-1e24) cvi } stopped { clear $error /errorname get /rangecheck eq $error /command get /cvi load eq and } { clear false } ifelse
+convert.cvr.attribute	1,2,3	positive	3.0 cvx cvr dup xcheck exch type /realtype eq and 3.25 cvx cvr xcheck and 3 cvx cvr xcheck not and
 convert.cvr.int	1,2,3	positive	-9 cvr dup -9 eq exch type /realtype eq and
 convert.cvr.real	1,2,3	positive	1.25 cvr dup 1.25 eq exch type /realtype eq and
 convert.cvr.whole	1,2,3	positive	(2.5e+1) cvr dup 25 eq exch type /realtype eq and

@@ -521,21 +521,75 @@ colour space families and four of its five ProcSets with this installation.
 Ghostscript also listed DevicePixel and ICCBased. Resource names alone do
 not establish behaviour, glyph coverage or an Adobe language level.
 
-The case rows execute the existing Level 3 arithmetic, logic, operand,
-sequence, byte string, affine, attribute, conversion and control flow probes.
-Each case expects a single true result, including expected-error checks.
-Ghostscript scans each program at execution time so that changes to
-`setpacking` affect subsequent procedures. Java uses a fresh Level 3 job.
-Of 777 probes, 771 returned true on both engines. Check differences against
-PLRM §8.2 before changing behaviour:
+The comparison runs all shared Level 3 predicates and the additional
+[host and job probes](../conformance/operator-probes.tsv). Run only from a
+trusted checkout. Each Ghostscript predicate runs with SAFER, no display,
+a private working directory and a ten-second time limit. Use `--jobs N`
+to change the default of two concurrent reference processes. The
+`--java-only` option checks the project side without invoking Ghostscript.
+Both options are local and independent of the product build.
 
-| Case | Ghostscript 10.05.1 | JavaPostScript |
-| --- | --- | --- |
-| logic.bitshift.sign | Right shift of −1 retains the sign | Vacated bits are zero as specified for bitshift |
-| seq.astore.readonly | Accepts a zero-length read-only target | Checks write access |
-| flag.change.packed-scalar | Loses the executable flag on a packed integer | Preserves the flag |
-| convert.cvi.binary-short and convert.cvr.binary-short | Reports the offending binary token | Reports the conversion operator for the same syntax error |
-| convert.cvrs.type | Reports rangecheck for a string operand | Requires a number and reports typecheck |
+Read the TSV by group:
+
+- `case` gives one result per program. A true value means the program met
+  its expectation, which can include catching a specific error. A reference
+  exception, timeout, nonzero exit or missing result remains visible.
+  A JavaPostScript failure makes the command exit unsuccessfully.
+- `dispatch/NAME` links reviewed predicates to actual invocations in the
+  streaming JVM using the interpreter's operator counters. A token in a
+  comment or an untaken branch cannot provide dispatch evidence.
+- `binding/NAME` links the thirteen data bindings to their reviewed type,
+  value or identity predicates. These names do not invoke an opcode.
+  The command fails if any registered name lacks evidence. An individual
+  program can exercise multiple names, so sum only the case rows.
+- `operator` and `resource/` rows describe the separate inventory above.
+
+The host grants scratch files to file tests and supplies a finite input
+statement to `executive`. The termination probe checks that `quit` prevents
+the next operation. The five extensions outside the level inventory run in
+the compatibility profile. The shared predicates use explicit Level 3.
+Graphics sample fixtures have a separate pixel oracle in the JVM and browser
+tests.
+
+### Measured results
+
+With Ghostscript 10.05.1, the JVM passed 3,421 of 3,421 project predicates
+and Ghostscript passed 3,105. Of the 316 other reference results, 238
+returned false and 74 reported a PostScript error. Three calls through
+`start` did not reach the result printer. The execution-stack overflow
+probe exited with status 255. These outcomes include host-specific
+assumptions and differences in diagnostic details.
+
+- 363 dispatched names and 13 data bindings had linked evidence.
+- 291 names matched in every linked case and 76 matched in some cases.
+- Nine names had no common passing linked case. Ghostscript lacked
+  `defineusername` and the three Trapping entries. The `start` result
+  was unavailable. The remaining four are `beginnotdefchar`,
+  `beginnotdefrange`, `beginrearrangedfont` and `removeglyphs`. Their
+  [multi-operation CID programs](../conformance/cmap-cid.md) also depend
+  on setup and resource handling. A failed program alone cannot locate
+  a defect in any one operator.
+
+### Review of the six initial differences
+
+The normative reference is the [Adobe PostScript Language Reference, third
+edition](https://www.adobe.com/jp/print/postscript/pdfs/PLRM.pdf). The
+following page numbers are printed page numbers. All six differences with
+Ghostscript 10.05.1 remain visible in the report.
+
+| Predicate | Adobe rule and decision |
+| --- | --- |
+| `logic.bitshift.sign` | §8.2, p. 539 specifies zero fill. Keep logical right shift. Ghostscript sign-extends −1. |
+| `seq.astore.readonly` | §§3.3.2 and 8.2, pp. 37, 535 and 616 restrict writing a read-only target. Adobe gives no special rule for zero elements. We check write access even for an empty target. Ghostscript accepts the empty case. |
+| `flag.change.packed-scalar` | §8.2, p. 631 makes the packed container literal and read-only. Its elements retain their attributes. Keep the integer's executable bit. |
+| `convert.cvi.binary-short` | §8.2, pp. 566 and 701 requires scanning the string. The incomplete binary token produces syntaxerror. Table 3.16, p. 116 identifies the executing object as the command. Keep cvi. Ghostscript supplies a token description. |
+| `convert.cvr.binary-short` | The same rule applies to cvr on p. 567. Both engines report syntaxerror. The command field differs. |
+| `convert.cvrs.type` | §8.2, p. 567 requires a numeric first operand. A string gives typecheck here. Ghostscript reports rangecheck even with a valid radix and enough space. |
+
+Two related identity conversions did lose the executable attribute.
+The new `convert.cvi.attribute` and `convert.cvr.attribute` predicates
+exercise unchanged operands and real type changes on all three levels.
+See the [conversion review](../conformance/conversions.md).
 
 References:
 - Adobe PostScript Language Reference, third edition, sections 3.14 and 4.8

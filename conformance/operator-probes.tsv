@@ -1,0 +1,8 @@
+operator	id	profile	program
+getuserparam	compat.userparam	compatibility	/MaxOpStack getuserparam currentuserparams /MaxOpStack get eq
+getsystemparam	compat.systemparam	compatibility	/MaxFontCache getsystemparam currentsystemparams /MaxFontCache get eq
+defineusername	compat.username	compatibility	2 setobjectformat 3 /add defineusername 20 22 <9403> cvx exec 42 eq
+currentoverprintmode	compat.readmode	compatibility	currentoverprintmode type /booleantype eq
+setoverprintmode	compat.writemode	compatibility	true setoverprintmode currentoverprintmode false setoverprintmode currentoverprintmode not and
+quit	control.terminate	quit	true quit false
+executive	control.console	console	executive
