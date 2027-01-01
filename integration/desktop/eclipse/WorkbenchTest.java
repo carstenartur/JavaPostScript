@@ -28,7 +28,9 @@ public final class WorkbenchTest implements IStartup {
         var workbench=PlatformUI.getWorkbench();
         workbench.getDisplay().syncExec(()->{
             try {
-                var page=workbench.getWorkbenchWindows()[0].getActivePage();
+                var window=workbench.getWorkbenchWindows()[0];
+                var page=workbench.showPerspective("org.eclipse.debug.ui.DebugPerspective",window);
+                page.showView("org.eclipse.debug.ui.DebugView");
                 var editor=IDE.openEditor(page,file,true);
                 if(editor==null || !editor.getTitle().contains("DebugConsole"))
                     throw new AssertionError("Java editor missing");
@@ -97,29 +99,49 @@ public final class WorkbenchTest implements IStartup {
             point.delete();
             var process=launch.getProcesses()[0];
             var streams=process.getStreamsProxy();
+            // The Eclipse console can switch the monitor to unbuffered mode.
+            // Subscribe before resuming so even the first response is retained.
+            var output=new StringBuffer();
+            var errors=new StringBuffer();
+            streams.getOutputStreamMonitor().addListener((part,monitor)->output.append(part));
+            streams.getErrorStreamMonitor().addListener((part,monitor)->errors.append(part));
+            System.out.println("JDT verified DebugSession.Stop at onStop line "+line);
             thread.resume();
             streams.write("break 2:11\ncontinue\nnext\nout\n");
             for(int i=0;i<300;i++){
-                var log=streams.getOutputStreamMonitor().getContents();
+                var log=output.toString();
                 if(log.contains("at 2:11 next dup") && log.contains("at 2:15 next mul [COMPATIBILITY, resumed]")
                         && log.contains("at 5:1 next /area") && log.contains("integertype 144")){
                     streams.write("quit\n");
+                    for(int wait=0;wait<100 && !process.isTerminated();wait++)Thread.sleep(100);
+                    if(!process.isTerminated() || process.getExitValue()!=0)
+                        throw new AssertionError("The debug console did not exit cleanly");
                     return "PASS Eclipse JDT Java breakpoint, stop variable and PostScript continuation\n"+log;
                 }
                 Thread.sleep(100);
             }
-            throw new AssertionError(streams.getOutputStreamMonitor().getContents()+streams.getErrorStreamMonitor().getContents());
-        } finally {launch.terminate();}
+            throw new AssertionError("Missing console results. Output="+output+" errors="+errors);
+        } finally {if(launch.canTerminate())launch.terminate();}
     }
 
     @Override public void earlyStartup(){
+        // Let other startup participants initialize the debug views before launching.
+        var display=PlatformUI.getWorkbench().getDisplay();
+        display.asyncExec(()->Thread.ofPlatform().name("JDT integration").start(this::exercise));
+    }
+
+    private void exercise(){
         try {
             String result=run();
             Files.writeString(Path.of(System.getenv("PS_REPORT")),result);
-            System.exit(0);
         } catch(Throwable failure){
             failure.printStackTrace();
-            System.exit(1);
+        } finally {
+            // Let the startup job return before shutdown waits on Eclipse jobs.
+            var workbench=PlatformUI.getWorkbench();
+            // The perspective manager may still have queued UI work after termination.
+            var display=workbench.getDisplay();
+            display.asyncExec(()->display.timerExec(2000,workbench::close));
         }
     }
 }

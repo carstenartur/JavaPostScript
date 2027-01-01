@@ -103,7 +103,8 @@ export async function testDebugSession(page,waitFor,engine) {
   await move('step','Next mul');
   assert.equal(await session(),'Resumed');
   assert.deepEqual(await stack(),['3','3','3']);
-  await move('out','Next mul');
+  // Both square and cube stop on mul. Wait for the return event before reading the caller.
+  await move('out','Call depth · Next mul');
   assert.equal(await session(),'Resumed');
   assert.equal(await page.locator('#calls li').count(),2);
   assert.deepEqual(await stack(),['9','3']);
