@@ -392,3 +392,10 @@ uses the ordinary scanner and a loop-exit boundary. Type 1 programs are
 keyed by font dictionary identity because a shared CharStrings dictionary
 can invoke distinct local subroutines. The graphics state and VM notify the
 same cache owner when a checkpoint or dependent dictionary changes.
+
+### Name operands
+
+`NameOperands` handles literal and executable names used as data by
+dictionary entries, resource categories and rendering procedures. Only
+the text conversion also permits readable strings. Neither operation
+executes a name or resolves it through the dictionary stack.

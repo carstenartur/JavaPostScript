@@ -20,7 +20,7 @@ final class RenderingIntent {
     private Procedure nameQuery(Opcode query,String key){
         var name=new Name(key);
         var normalize=state.builtInProcedure(name,Opcode.GET,Opcode.DUP,Opcode.TYPE,new Name("stringtype"),
-                Opcode.EQ,state.builtInProcedure(Opcode.CVN,Opcode.CVLIT),Opcode.IF);
+                Opcode.EQ,state.builtInProcedure(Opcode.CVN),Opcode.IF,Opcode.CVLIT);
         var absent=state.builtInProcedure(Opcode.POP,new Name("none"));
         return state.builtInProcedure(query,Opcode.DUP,name,Opcode.KNOWN,normalize,absent,Opcode.IFELSE);
     }
@@ -47,8 +47,8 @@ final class RenderingIntent {
         state.executeValue(procedure(set.get(key)),depth);
         // Missing output must not turn an unrelated caller operand into a CRD name.
         if(state.stack.size()<=before)throw error("stackunderflow");
-        if(state.stack.size()!=before+1||!(state.pop() instanceof Name name))throw error("typecheck");
-        return name;
+        if(state.stack.size()!=before+1)throw error("typecheck");
+        return NameOperands.literal(state.pop());
     }
 
     void select(int depth){

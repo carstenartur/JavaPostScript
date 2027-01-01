@@ -120,8 +120,8 @@ Use a hex string for arbitrary bytes. No external fonts or files are needed.
 | LanguageLevel | Positive | Expected error | Graphics | Total runs per engine |
 | --- | ---: | ---: | ---: | ---: |
 | 1 | 1,019 | 822 | 68 | 1,909 |
-| 2 | 1,794 | 1,325 | 135 | 3,254 |
-| 3 | 1,950 | 1,445 | 197 | 3,592 |
+| 2 | 1,796 | 1,325 | 135 | 3,256 |
+| 3 | 1,956 | 1,447 | 197 | 3,600 |
 
 A predicate must leave exactly one
 Boolean true. A negative case uses stopped and checks the expected error name.
@@ -165,9 +165,9 @@ local Ghostscript process with no display. It prints a TSV report and keeps
 differences visible. Use a trusted checkout. The command needs an installed
 `gs` and is independent of the product and its dependencies.
 
-Ghostscript 10.05.1 matched 3,087 of 3,395 Level 3 predicates.
+Ghostscript 10.05.1 matched 3,091 of 3,403 Level 3 predicates.
 The earlier 2,958 predicates retained their results, including 163
-differences. Of 437 new predicates, 292 matched. The remaining 145
+differences. Of 445 new predicates, 296 matched. The remaining 149
 differences appear in the first eight rows below. Two earlier readline
 cases needed separate local comparisons after a timeout. Both matched.
 
@@ -179,7 +179,7 @@ cases needed separate local comparisons after a timeout. Both matched.
 | 29 | Execution, input, resource, file and parameter cases in audit and fileops.audit |
 | 21 | Additional font dictionaries, programs and glyph builders |
 | 17 | Cross-operator graphics and global page callback access |
-| 32 | Rendering intent, virtual device inventory and transfer curves |
+| 36 | Rendering intent, virtual device inventory and transfer curves |
 | 4 | Spot function sampling on the host lattice |
 | 1 | Access after a custom DefineResource callback (see [named resources](resource-management.md)) |
 | 3 | Source lifetime in reusable streams (see [filter construction](stream-filters.md)) |
