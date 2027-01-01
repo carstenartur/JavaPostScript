@@ -2,7 +2,7 @@
   <modelVersion>4.0.0</modelVersion>
   <groupId>io.github.carstenartur</groupId>
   <artifactId>java-postscript-fop</artifactId>
-  <version>0.1.0-SNAPSHOT</version>
+  <version>0.1.0</version>
   <name>JavaPostScript EPS converter for Apache FOP</name>
   <description>EPS image converter for Apache FOP</description>
   <url>https://github.com/carstenartur/JavaPostScript</url>
@@ -12,7 +12,7 @@
     <connection>scm:git:https://github.com/carstenartur/JavaPostScript.git</connection>
     <developerConnection>scm:git:https://github.com/carstenartur/JavaPostScript.git</developerConnection>
     <url>https://github.com/carstenartur/JavaPostScript</url>
-    <tag>HEAD</tag>
+    <tag>v0.1.0</tag>
   </scm>
   <properties>
     <maven.compiler.release>25</maven.compiler.release>

@@ -24,7 +24,7 @@ final class ParameterOperators {
         system.put("product",state.systemString("JavaPostScript"));
         system.put("revision",0.0);
         system.put("version",state.systemString("0.1"));
-        system.put("productversion",state.systemString("0.1.0-SNAPSHOT"));
+        system.put("productversion",state.systemString("0.1.0"));
         status.put("product",system.get("product"));
         status.put("version",system.get("version"));
         // Legacy image prologs query this procedure before selecting RGB planes.
