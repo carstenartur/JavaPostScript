@@ -4,9 +4,9 @@ Requirements: JDK 25 or later, Maven 3.9 or later. Java target remains 25.
 
 ## Shared document runtime
 
-JavaPostScript imports `io.github.carstenartur:document-bom:0.1.0-alpha.3`.
-Maven downloads releases with strict checksum verification from
-[Document Core](https://github.com/carstenartur/document-core/tree/maven).
+JavaPostScript imports `io.github.carstenartur:document-bom:0.1.0` from
+[Maven Central](https://central.sonatype.com/artifact/io.github.carstenartur/document-bom/0.1.0).
+Use `mvn -C clean install` for strict checksum verification.
 A normal checkout is sufficient. Change shared code in that MIT project,
 publish a fixed release, then update `document.version` in the consumer POMs.
 Use the same BOM when combining AFP and JavaPostScript. Keep the thin

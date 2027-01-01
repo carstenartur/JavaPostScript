@@ -1,8 +1,14 @@
 # JavaPostScript
 
-AFP, JavaPostScript and Document Core share the same release number. The next target is **0.1.0**. Development builds use `-SNAPSHOT`. Download links below identify previously published builds. [Release process](docs/maven-central.md)
+**Interpret PostScript and EPS in Java 25, JavaScript and WebAssembly**
 
-[Portable SVG comparison at 600 dpi](docs/svg-comparison.md) · [Shared document jobs](docs/document-core.md)
+Render pages to PNG, SVG or PDF, inspect drawing operations in the debugger
+or import EPS through ImageIO and Apache FOP. JavaPostScript shares the
+[Document Core](https://github.com/carstenartur/document-core) page model
+with [AFP for Java](https://github.com/carstenartur/afp) for applications
+that process multiple print formats.
+
+[Portable SVG comparison at 600 dpi](docs/svg-comparison.md) · [Shared document jobs](docs/document-core.md) · [License](#license)
 
 [![CI](https://github.com/carstenartur/JavaPostScript/actions/workflows/ci.yml/badge.svg)](https://github.com/carstenartur/JavaPostScript/actions/workflows/ci.yml)
 [![Raster reference](https://github.com/carstenartur/JavaPostScript/actions/workflows/raster-reference.yml/badge.svg)](https://github.com/carstenartur/JavaPostScript/actions/workflows/raster-reference.yml)
@@ -11,10 +17,8 @@ AFP, JavaPostScript and Document Core share the same release number. The next ta
 [![Project DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.25680025-blue)](https://doi.org/10.5281/zenodo.25680025)
 [![Cite](https://img.shields.io/badge/Cite-CFF_1.2.0-blue)](CITATION.md)
 
-Render EPS and PostScript to PNG, SVG or PDF on the JVM. In a browser,
-use JavaScript or WebAssembly GC for SVG, raster navigation and
-EPS-to-PDF conversion. All targets use
-the same Java interpreter. See the [API guide](docs/USER_GUIDE.md)
+The JVM and browser builds use the same Java interpreter. The browser
+build supports SVG, raster navigation and EPS-to-PDF conversion. See the [API guide](docs/USER_GUIDE.md)
 for multi-page documents and the [browser examples](browser/README.md)
 for workers and fonts.
 
@@ -27,6 +31,10 @@ for workers and fonts.
 > specifications and compare rendered output with Ghostscript. See
 > [implementation provenance](CLEANROOM.md) and the
 > [CIDFont review](docs/CID-PROVENANCE.md).
+
+## Versions and downloads
+
+AFP, JavaPostScript and Document Core share the same release number. The next target is **0.1.0**. Development builds use `-SNAPSHOT`. Download links below identify previously published builds. [Release process](docs/maven-central.md)
 
 **Previous release [0.1.0-alpha.6](https://github.com/carstenartur/JavaPostScript/releases/tag/v0.1.0-alpha.6).**
 
@@ -94,7 +102,7 @@ edit the line width and render again to see the changed pixels and work per line
 [Java inspection example](docs/USER_GUIDE.md#trace-a-drawing-to-its-source).
 
 The [current source build](DEVELOPMENT.md) uses thin Maven artifacts
-and the versioned MIT Document Core modules. The alpha.6 downloads below
+and [Document Core BOM 0.1.0 from Maven Central](https://central.sonatype.com/artifact/io.github.carstenartur/document-bom/0.1.0). The alpha.6 downloads below
 retain their original packaging.
 
 ## Use the standalone JAR
@@ -237,9 +245,21 @@ Hammer, Carsten. *JavaPostScript* [Software]. Zenodo.
 The project DOI covers multiple versions. For reproducible results, see
 the [alpha.6 citation and BibTeX example](CITATION.md#version-010-alpha6).
 
-## Licensing
+## Keywords
 
-Original source is under the [MIT License](LICENSE). Retain the
+- **Formats and rendering** · PostScript, EPS, PNG, SVG, PDF, rasterization, document conversion
+- **Java integrations** · Java, Maven, ImageIO, Apache FOP, ImageJ, Fiji
+- **Browser and tools** · interpreter, debugger, TeaVM, JavaScript, WebAssembly
+
+<a id="licensing"></a>
+
+## License
+
+The [MIT License](LICENSE) allows commercial use, modification and distribution
+of the original source. Include the copyright and permission notices in all
+copies or substantial portions of the software. The software comes without warranty.
+
+Retain the
 [command list and trademark notice](NOTICE). PostScript is a registered
 trademark of Adobe. This project is independent of Adobe. Browser bundles include
 third-party runtime code. Keep the [notices](browser/THIRD_PARTY_NOTICES.md)
