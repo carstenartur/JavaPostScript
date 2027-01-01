@@ -21,6 +21,7 @@ final class CffOutline {
         int size(){return offsets.length-1;}
     }
     CffOutline(byte[] sfnt,int offset,int size,int glyphCount,int units,boolean cff2,double[] coordinates){
+        componentIds=Map.of();
         face=null;
         cid=null;
         this.cff2=cff2;
@@ -90,6 +91,7 @@ final class CffOutline {
                    Map<Integer,Integer> glyphs,List<Widths> widths){}
     private final CidFace cid;
     private final Face face;
+    private final Map<String,Integer> componentIds;
     Face face(){return face;}
     CidFace cidFace(){return cid;}
 
@@ -153,6 +155,7 @@ final class CffOutline {
             cid=new CidFace(identifier(strings,integer(ros.get(0))-391),
                     identifier(strings,integer(ros.get(1))-391),integer(ros.get(2)),count,
                     cidCharset(required(d,15),count,tick),List.copyOf(widths));
+            componentIds=Map.of();
             face=new Face(name,matrix,bbox,List.of(),null,0,0,names.size());
             return;
         }
@@ -161,6 +164,12 @@ final class CffOutline {
         var priv=privateData(d,tick);
         local=new Index[]{local(d,priv,shared)};
         var glyphs=charset(d.containsKey(15)?required(d,15):0,strings,tick);
+        var ids=new HashMap<String,Integer>();
+        for(int i=1;i<glyphs.size();i++){
+            String glyph=glyphs.get(i);
+            if(StandardEncoding.componentName(glyph))ids.put(glyph,i);
+        }
+        componentIds=Map.copyOf(ids);
         var vector=encoding(d.containsKey(16)?required(d,16):0,glyphs,strings);
         face=new Face(name,matrix,bbox,glyphs,vector,metric(priv,20),metric(priv,21),names.size());
     }
@@ -361,7 +370,7 @@ final class CffOutline {
         private final ArrayList<Double> stack=new ArrayList<>();
         private final List<Segment> path=new ArrayList<>();
         private double x,y;
-        private boolean open,widthSeen,ended;
+        private boolean open,widthSeen,ended,component;
         private double widthDelta=Double.NaN;
         private Runnable charge;
         private int stems,work=100000;
@@ -387,6 +396,31 @@ final class CffOutline {
             stack.subList(start+count,stack.size()).clear();
         }
         List<Segment> outline(int glyph){run(chars,glyph,0);if(cff2?!stack.isEmpty():!ended)throw invalid();close();return List.copyOf(path);}
+        // Adobe TN 5177 Appendix C. The two codes always use StandardEncoding.
+        // Only name-keyed CFF1 font sets have a component name directory here.
+        void endChar(){
+            if(cff2)throw invalid();
+            if(stack.size()>=4){
+                if(component||componentIds.isEmpty()||!path.isEmpty())throw invalid();
+                width(4);
+                appendComponent(get(2),0,0);
+                appendComponent(get(3),get(0),get(1));
+            }else width(0);
+            ended=true;
+            close();
+        }
+        void appendComponent(double code,double dx,double dy){
+            Integer gid=componentIds.get(StandardEncoding.component(code));
+            if(gid==null)throw invalid();
+            var child=new Program(units,local[fd[gid]]);
+            child.component=true;
+            child.work=work;
+            child.charge=charge;
+            var segments=child.outline(gid);
+            work=child.work;
+            if(segments.size()>20000-path.size())throw new IllegalArgumentException("limitcheck: CFF outline");
+            GlyphComponents.append(path,segments,dx/units,dy/units);
+        }
         void tick(){if(charge!=null)charge.run();if(--work<0||path.size()>20000)throw new IllegalArgumentException("limitcheck: CFF outline");}
         double get(int i){if(i<0||i>=stack.size())throw invalid();return stack.get(i);}
         double pop(){if(stack.isEmpty())throw invalid();return stack.removeLast();}
@@ -431,7 +465,7 @@ final class CffOutline {
                     }
                     case 16->blend();
                     case 11->{if(cff2||depth==0)throw invalid();return;}
-                    case 14->{if(cff2)throw invalid();width(0);ended=true;close();if(at!=end)throw invalid();}
+                    case 14->{if(at!=end)throw invalid();endChar();}
                     case 12->{if(at>=end)throw invalid();escape(u(at++));}
                     default->throw invalid();
                 }
@@ -440,6 +474,7 @@ final class CffOutline {
         void escape(int op){
             double a,b;
             switch(op){
+                case 0->{if(cff2)throw invalid();} // Legacy dotsection has no effect on unhinted outlines.
                 case 3->{b=pop();a=pop();push(a!=0&&b!=0?1:0);}
                 case 4->{b=pop();a=pop();push(a!=0||b!=0?1:0);}
                 case 5->push(pop()==0?1:0);

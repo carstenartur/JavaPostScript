@@ -399,3 +399,11 @@ same cache owner when a checkpoint or dependent dictionary changes.
 dictionary entries, resource categories and rendering procedures. Only
 the text conversion also permits readable strings. Neither operation
 executes a name or resolves it through the dictionary stack.
+
+### Composite outlines
+
+Type 1 seac and legacy Type 2 accented endchar share `GlyphComponents`
+for geometry placement. Each decoder owns its sidebearing rules, component
+selection and execution limits. A Type 2 child gets fresh operand and hint
+state and spends the parent's remaining instruction budget. Component
+selection uses a per-face index restricted to StandardEncoding names.
