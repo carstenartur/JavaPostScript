@@ -135,6 +135,7 @@
             <extensions>true</extensions>
             <configuration>
               <publishingServerId>central</publishingServerId>
+              <deploymentName>JavaPostScript ${project.version}</deploymentName>
               <skipUpload>${central.skipUpload}</skipUpload>
               <autoPublish>false</autoPublish>
               <waitUntil>validated</waitUntil>
