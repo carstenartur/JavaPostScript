@@ -73,7 +73,7 @@ final class ResourceManager {
         if(types!=null){
             supported=key instanceof Double n&&PsNumbers.integerRange(n)&&types.contains(n.intValue());
         }else{
-            if(!(key instanceof Name||key instanceof String||key instanceof PsString)){
+            if(!(key instanceof Name||key instanceof Command||key instanceof String||key instanceof PsString)){
                 if(op==Opcode.FINDRESOURCE)throw error("undefinedresource");
                 state.push(false);return;
             }
@@ -252,8 +252,7 @@ final class ResourceManager {
 
     void execute(Opcode opcode,int depth){
         Object category=state.pop();
-        if(!(category instanceof Name||category instanceof Command))throw error("typecheck");
-        dispatch(opcode,category instanceof Command command?command.text():resourceName(category),depth);
+        dispatch(opcode,NameOperands.literal(category).text(),depth);
     }
 
     private void dispatch(Opcode opcode,String cat,int depth){

@@ -149,3 +149,12 @@ and checks both switch settings at Levels 2 and 3.
   [Stroke adjustment](graphics-features.md) now supports oblique segments
   and cubic paths with circular pens. The [affine pen checks](raster-clip.md#nonuniform-pens)
   exercise compound paths under a nonuniform transform.
+
+### Executable name entries
+
+Name-valued dictionary entries and ProcSet results accept both attributes
+of a PostScript name. The built-in procedures return literal names.
+Custom callbacks still have to return a name, even when a string with
+the same spelling would be valid as an input. Ghostscript 10.05.1 differs
+on the page and screen executable-name probes, executable fallback and
+string-result rejection. Exact matching and protected input agree.

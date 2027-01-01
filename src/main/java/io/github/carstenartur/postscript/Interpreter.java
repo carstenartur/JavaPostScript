@@ -1405,7 +1405,7 @@ public final class Interpreter {
         void checkGlobalReference(Object target,Object value){
             if(globalObject(target)&&!canStoreGlobally(value))throw error("invalidaccess");
         }
-        String dictionaryKey(Object key){if(key instanceof Name n)return n.text();if(key instanceof String s){readable(s);return s;}if(key instanceof PsString s){readable(s);return s.toString();}throw error("typecheck");}
+        String dictionaryKey(Object key){return NameOperands.text(this,key);}
         static String encodedName(Object key){
             if(key instanceof String text)return text;
             throw error("typecheck");
@@ -1414,7 +1414,7 @@ public final class Interpreter {
             Object original=key;
             key=ExecutionOverride.data(key);
             if(key==NullValue.INSTANCE)throw error("typecheck");
-            if(key instanceof Command command)key=new Name(command.text());
+            if(key instanceof Command command)return command.text();
             if(key instanceof PsString||key instanceof String){
                 readable(key);
                 int length=key instanceof PsString str?str.length():((String)key).length();
