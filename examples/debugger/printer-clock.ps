@@ -1,0 +1,63 @@
+%!PS-Adobe-3.0
+%%Title: Printer identification and job time
+%%BoundingBox: 0 0 460 156
+%%Pages: 1
+%%EndComments
+%%Page: 1 1
+% Watch the named values in userdict. Read the device only once.
+/printer product def
+/psVersion version def
+/psRevision revision def
+/calendar (%Calendar%) currentdevparams def
+/year calendar /Year get def
+/month calendar /Month get def
+/day calendar /Day get def
+/hour calendar /Hour get def
+/minute calendar /Minute get def
+/second calendar /Second get def
+
+% Tiny Type 3 face so the browser needs no installed fonts.
+/Stamp 8 dict dup begin
+  /FontType 3 def
+  /FontMatrix [.1 0 0 .1 0 0] def
+  /FontBBox [0 0 5 7] def
+  /Encoding StandardEncoding def
+  /bits 256 array def
+  (0123456789.: /JavaPostScriptrevUTC-)
+  [ <708898A8C88870> <20602020202070> <708808102040F8>
+    <F00808700808F0> <10305090F81010> <F880F008088870>
+    <708080F0888870> <F8081020404040> <70888870888870>
+    <70888878080870> <00000000003030> <00303000303000>
+    <00000000000000> <08081020408080>
+    <38081010109060> <00007008788878> <00008888885020> <00007008788878>
+    <F08888F0808080> <00007088888870> <000078807008F0> <4040F840404038>
+    <788080700808F0> <00007880808078> <0000B0C0808080> <20006020202070>
+    <0000F088F08080> <4040F840404038> <0000B0C0808080> <00007088F88078>
+    <00008888885020> <88888888888870> <F8202020202020> <78808080808078>
+    <000000F8000000> ]
+  0 1 2 index length 1 sub { dup 3 index exch get exch 2 index exch get bits 3 1 roll put } for
+  pop pop
+  /BuildChar {
+    6 0 setcharwidth
+    exch /bits get exch get
+    dup null eq { pop } { 5 7 true [1 0 0 -1 0 7] 5 -1 roll imagemask } ifelse
+  } bind def
+end definefont pop
+
+/number { 12 string cvs show } bind def
+/pair { dup 10 lt { (0) show } if number } bind def
+0.04 0.19 0.27 setrgbcolor
+0 0 460 156 rectfill
+0.38 0.91 0.76 setrgbcolor
+/Stamp findfont 20 scalefont setfont
+24 124 moveto (PostScript   /   UTC) show
+1 setgray
+/Stamp findfont 23 scalefont setfont
+24 86 moveto printer show (   ) show psVersion show
+(   rev. ) show psRevision number
+/Stamp findfont 32 scalefont setfont
+24 32 moveto
+day pair (.) show month pair (.) show year number
+(  ) show hour pair (:) show minute pair (:) show second pair
+showpage
+%%EOF

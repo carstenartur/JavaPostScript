@@ -1,3 +1,4 @@
+import printerClock from './engine/printer-clock.js';
 import {createWorker,attach,reveal} from './platform.js';
 import {documentSource, readProgram} from './source.js';
 import { editor } from "./highlight.js";
@@ -71,7 +72,8 @@ restore
 4 {
   10 10 120 120 rectstroke
   90 rotate
-} repeat`
+} repeat`,
+printerClock
 ];
 const byId = id => document.getElementById(id);
 const code = byId('code'), image = byId('image'), save = byId('save');
@@ -362,7 +364,7 @@ function seek(step, targets, maxDepth=-1) {
   status.className = '';
   status.textContent = 'Rendering…';
   try {
-    const current = worker ??= createWorker(level || debug.checked || trace.checked || profile.checked
+    const current = worker ??= createWorker(program.raw.includes('(%Calendar%)') || level || debug.checked || trace.checked || profile.checked
       ? './debug-worker.js' : './engine/worker.js');
     timer = setTimeout(() => fail('Time limit reached. Try a simpler program.'), 5000);
     current.onerror = () => {

@@ -1,7 +1,7 @@
 # PostScript playground
 
 [Open the live editor](https://carstenartur.github.io/JavaPostScript/).
-Rendering in Compatibility mode without inspection or profiling uses the pinned npm package `@carstenhammer/java-postscript@0.1.0-alpha.6`. Debugging,
+Rendering in Compatibility mode without inspection or profiling uses the pinned npm package `@carstenhammer/java-postscript@0.1.0-alpha.6`. Programs containing the literal `(%Calendar%)`, debugging,
 explicit language profiles, drawing inspection and profiling use the source revision deployed
 to Pages. Editor modes run in a dedicated worker on your device and support
 JavaScript and Wasm GC.
@@ -231,6 +231,19 @@ target runs to completion or the execution limit.
 Use trusted examples only. Each request has a 5-second worker timeout and
 a 100,000-unit interpreter budget. Programs can still exhaust browser memory.
 Edits stop playback and clear previous results.
+
+### Printer clock
+
+Choose **Printer clock** and enable **Debug**. Open **Watch changes**, select
+**Write**, enter `second` and press **Continue**. The dictionary now shows
+the printer identity and all six date and time fields. **Run to end** draws
+the stamp using a small embedded Type 3 font.
+
+The [standalone example](../examples/debugger/printer-clock.ps) reads
+`(%Calendar%) currentdevparams` once. JavaPostScript supplies the UTC job
+start time and keeps it stable during debugger replay. Other printers may
+use local time or lack this device. The product, version and revision
+identify the interpreter. They do not identify a physical printer.
 
 ### Follow a value
 
