@@ -1,0 +1,57 @@
+name: Warm JMH
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: base
+          ref: ${{ github.event.pull_request.base.sha || github.event.before }}
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: head
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+          cache-dependency-path: |
+            base/pom.xml
+            head/pom.xml
+      - run: python3 -B head/benchmarks/performance/test_report.py
+      - name: Measure both revisions on this runner
+        run: |
+          bash head/benchmarks/performance/run.sh
+          cat results/README.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: warm-jmh
+          path: results/
+          retention-days: 30
+  publish:
+    needs: compare
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'carstenartur/JavaPostScript'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    concurrency: jmh-dashboard
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: warm-jmh
+          path: results
+      - run: bash benchmarks/performance/publish.sh

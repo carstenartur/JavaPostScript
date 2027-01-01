@@ -8,6 +8,8 @@ or import EPS through ImageIO and Apache FOP. JavaPostScript shares the
 with [AFP for Java](https://github.com/carstenartur/afp) for applications
 that process multiple print formats.
 
+[Performance dashboard](https://github.com/carstenartur/JavaPostScript/tree/performance-data) · [JMH warnings and methodology](benchmarks/performance/README.md)
+
 [Portable SVG comparison at 600 dpi](docs/svg-comparison.md) · [Shared document jobs](docs/document-core.md) · [License](#license)
 
 [![CI](https://github.com/carstenartur/JavaPostScript/actions/workflows/ci.yml/badge.svg)](https://github.com/carstenartur/JavaPostScript/actions/workflows/ci.yml)

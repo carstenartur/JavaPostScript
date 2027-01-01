@@ -120,7 +120,10 @@ def main():
     parser.add_argument("--warmup", type=int, default=200)
     parser.add_argument("--samples", type=int, default=100)
     parser.add_argument("--png-study", action="store_true", help="compare DEFAULT, prior FAST, current FAST and libgs")
+    parser.add_argument("--fixtures", nargs="+", choices=FIXTURES, default=FIXTURES)
     args = parser.parse_args()
+    if len(set(args.fixtures)) != len(args.fixtures):
+        parser.error("Choose each fixture once")
     if args.png_study and (args.java_only or not args.baseline_jar or not args.native):
         parser.error("--png-study requires --baseline-jar and a native executable without --java-only")
     if args.java_only and (not args.baseline_jar or args.native):
@@ -142,7 +145,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         subprocess.run(["javac", "-cp", classpath(args.jar), "-d", tmp,
                         Path(__file__).with_name("JavaBatch.java")], check=True)
-        for name in FIXTURES:
+        for name in args.fixtures:
             folder = Path(tmp) / name
             folder.mkdir()
             report["fixtures"][name] = compare(args, folder, args.corpus / (name + ".eps"))

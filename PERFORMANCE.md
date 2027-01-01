@@ -1,5 +1,9 @@
 # Measuring interpreter performance
 
+Start with the [warm JMH dashboard](benchmarks/performance/README.md) for
+changes against main. For a service workload, see the independent
+[72 dpi EPS study using initialized engines](benchmarks/warm-2027-01/README.md).
+
 For one new process per input, see the [1,250-document comparison at
 600 dpi](benchmarks/ps600/README.md). It includes startup and PPM output.
 For [the integrated 600 dpi browser checks](docs/document-core.md#pr-217-integration),
