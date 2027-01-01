@@ -12,7 +12,11 @@ target = Path('fiji/target')
 if target.exists():
     shutil.rmtree(target)
 src = target / 'sources'
-for folder in [Path('src/main/java'), adapter / 'java', Path('fiji/java')]:
+# Run just the shared metadata generator. Fiji compiles from a clean source
+# tree on JDK 21, independently of any previous browser or JVM build.
+subprocess.run(['mvn', '-B', '-ntp', 'antrun:run@build-identity'], check=True)
+identity = Path('target/generated-sources/identity')
+for folder in [Path('src/main/java'), identity, adapter / 'java', Path('fiji/java')]:
     shutil.copytree(folder, src, dirs_exist_ok=True)
 shutil.copyfile('fiji/VectorRgb.java', src / 'io/github/carstenartur/postscript/render/VectorRgb.java')
 resources = target / 'resources'
