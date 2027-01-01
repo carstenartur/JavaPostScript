@@ -6,7 +6,12 @@ import static io.github.carstenartur.postscript.Interpreter.State.*;
 import static io.github.carstenartur.postscript.Interpreter.*;
 import io.github.carstenartur.postscript.Interpreter.Dictionary;
 
-/** Type 1 input and job-local caches for native, indexed and embedded glyphs. */
+/**
+ * Type 1 input and job-local caches for native, indexed and embedded glyphs.
+ *
+ * PLRM §§5.5 and 5.8 describe caching and the additional base font types. Indexing the cache by
+ * the decoded face keeps equal glyph indices in different designs separate.
+ */
 final class FontPrograms {
     private final State state;
     private final Interpreter outer;

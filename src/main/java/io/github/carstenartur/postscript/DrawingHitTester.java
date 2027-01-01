@@ -4,7 +4,12 @@ import java.util.ArrayList;
 import java.util.List;
 import static io.github.carstenartur.postscript.GraphicsModel.*;
 
-/** Point queries on an already rendered page. Indices run from front to back. */
+/**
+ * Point queries on an already rendered page. Indices run from front to back.
+ *
+ * PLRM §§4.4.2 and 4.5.2 define clipping and fill rules. The debugger applies them to retained
+ * marks and chooses its own region sampling grid.
+ */
 public final class DrawingHitTester {
     private DrawingHitTester() {}
 

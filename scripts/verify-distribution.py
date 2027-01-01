@@ -74,12 +74,14 @@ with tempfile.TemporaryDirectory() as folder:
                      for base in (root / "src/main/java",)
                      for p in base.rglob("*.java")}
         expected_sources = set(originals)
-        expected_sources.add("META-INF/LICENSE")
+        expected_sources.update(("META-INF/LICENSE", "META-INF/NOTICE"))
+        if archive.read("META-INF/NOTICE") != (root / "NOTICE").read_bytes():
+            raise SystemExit("Incorrect command list notice")
         if sorted(archive.namelist()) != sorted(expected_sources) or archive.read("META-INF/LICENSE") != (root / "LICENSE").read_bytes():
             raise SystemExit("Incorrect source inventory or license")
         source_files = []
         for member in archive.namelist():
-            if member == "META-INF/LICENSE":
+            if member in ("META-INF/LICENSE", "META-INF/NOTICE"):
                 continue
             if not member.startswith("io/github/carstenartur/postscript/") or ".." in member.split("/") or not member.endswith(".java"):
                 raise SystemExit("Unexpected source entry")
@@ -95,6 +97,11 @@ with tempfile.TemporaryDirectory() as folder:
         for name in sorted(classes):
             if (tmp / "classes" / name).read_bytes() != archive.read(name):
                 raise SystemExit(f"Bytecode differs for {name}. Check the compiler version and build flags.")
+    for artifact in [binary, *plugins, docs]:
+        with zipfile.ZipFile(artifact) as archive:
+            for name in ("LICENSE", "NOTICE"):
+                if archive.read("META-INF/" + name) != (root / name).read_bytes():
+                    raise SystemExit(f"Incorrect {name} in {artifact.name}")
     with zipfile.ZipFile(docs) as archive:
         if "index.html" not in archive.namelist() or archive.testzip() is not None:
             raise SystemExit("Invalid API archive")

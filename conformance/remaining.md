@@ -32,6 +32,10 @@ are unavailable on the virtual device.
 
 ## Inventory check
 
+The [Level 1 and 2 cross-check](level12.md) independently reconstructs
+bindings from the printed reference and records corrections and ambiguities.
+It supplements the earlier name and procedure checks below.
+
 The cross-check found all 343 distinct names from §8.1 and the 33
 ProcSet entries from Appendix A. It exposed missing Level 3 idiom
 recognition and missing resource reports for FontTypes 9–11. The
@@ -49,9 +53,11 @@ and device variants. The independent release review remains pending.
 The private regression run uses the first page of each of 1,250
 hash-checked PS/EPS inputs, the recorded bounds and origin, 35 host
 font files, the sampled CMYK transform and 600 dpi band rendering.
-914 cached reference rasters and 336 additional external Ghostscript
-renders cover the corpus. Two additional direct renders check overlap
-with the cache. Neither test fonts nor documents are distributed here.
+An earlier evaluation combined 914 cached reference rasters with 336
+additional Ghostscript renders and checked two overlapping samples.
+The [paired study](../benchmarks/ps600/README.md) runs both engines afresh
+for every input and records their versions and cold process timings.
+Neither test fonts nor documents are distributed here.
 
 All 1,250 pages passed both thresholds, a normalized mean absolute RGB
 error of at most 2% and an absolute RGB difference of at most 20% of

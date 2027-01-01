@@ -11,6 +11,7 @@ import java.awt.geom.PathIterator;
 import java.util.ArrayList;
 import java.util.List;
 
+// PLRM §4.4.2 defines clipping. Java2D supplies the geometric intersection.
 public final class Java2DClipPathResolver implements ClipPathResolver {
     private static Path2D.Double path(List<GraphicsModel.Segment> segments,boolean evenOdd){
         var path=new Path2D.Double(evenOdd?Path2D.WIND_EVEN_ODD:Path2D.WIND_NON_ZERO);

@@ -4,7 +4,12 @@ import java.util.ArrayList;
 import java.util.List;
 import static io.github.carstenartur.postscript.GraphicsModel.*;
 
-/** AWT-free stroke expansion. Curves and round joins/caps are polygonal. */
+/**
+ * AWT-free stroke expansion. Curves and round joins/caps are polygonal.
+ *
+ * PLRM §§4.5.1 and 7.5.2 distinguish user-space stroke geometry from device-space adjustment.
+ * Section 8.2 (strokepath) describes the resulting outline.
+ */
 final class PortableStroke {
     private final Drawing drawing;
     private final int max;

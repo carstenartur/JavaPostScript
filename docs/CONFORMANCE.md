@@ -64,7 +64,7 @@ different procedures, in particular StartData.
 | CIDInit | 23 of 23 | Modal escape and shift fonts cannot be CMap targets |
 | ColorRendering | 3 of 3 | Device-specific selection and color conversion remain limited |
 | BitmapFontInit | 3 of 3 | One-bit masks with integer extents and bounded job-local cache |
-| FontSetInit | 1 of 1 | Binary CFF1 and an optional [Type 14 host reader](../conformance/chameleon.md) |
+| FontSetInit | 1 of 1 | Binary CFF1. [Type 14](../conformance/chameleon.md) requires an external reader |
 | Trapping | 3 of 3 | Continuous-tone CMYK vector plates only |
 
 ### Tested language behavior
@@ -105,7 +105,7 @@ different procedures, in particular StartData.
   separate Top DICT operand. Name-keyed CFF1 font sets support legacy
   accented endchar and dotsection. Synthetic CFF font sets, stroked
   outlines and the virtual font set file system remain outside this path.
-  An optional Java reader supplies [Chameleon](../conformance/chameleon.md)
+  A host can supply a Java reader for [Chameleon](../conformance/chameleon.md)
   master and descriptor data for Type 14. No stock Adobe binary decoder is
   included. The CIDInit procedure of the same name reads CIDFont data.
 - [Trapping and overprint](../conformance/separations.md) (§§4.8.5, 6.3).
@@ -175,8 +175,10 @@ shared differential predicates.
   [parameter checks](../conformance/filter-parameters.md) cover invalid
   selectors, incomplete rows and seekable snapshots.
 - Path flattening and reversal still need further differential cases.
-  Arc controls use a cubic approximation. CopyPage and graphics restoration
-  are partial. Level 1 protects charpath outlines from path enumeration.
+  Arc controls use a cubic approximation. [Page copies](../conformance/page-devices.md)
+  preserve graphics parameters. Explicit Level 3 clears marks, Levels 1
+  and 2 retain them. [Graphics restoration](../conformance/graphics-state.md)
+  covers nested frames and VM saves. Level 1 protects charpath outlines from path enumeration.
   In Levels 2 and 3 the host can flag fonts through
   `FontMetricsProvider.protectedOutlines` (default false).
 - [Font registration](../conformance/font-registration.md) checks dictionary structure,
@@ -388,7 +390,7 @@ shared differential predicates.
   numeric/name/string/boolean/null/mark/array/procedure records in formats 1–4,
   including nested arrays. Binary scalar tokens, homogeneous numeric arrays and
   standard indexed system names are supported. Compatibility output uses system indices
-  for the 226 known names. Strict levels write textual names and reject cyclic
+  for 451 names (indices 0–225 and 256–480). Strict levels write textual names and reject cyclic
   arrays, packed arrays and operators on output. Repeated non-indexed names share a byte range,
   separate from mutable strings. Use tag zero for Ghostscript input. Nonzero
   response tags are accepted by this reader for local round trips.
@@ -471,7 +473,15 @@ access to source and destination white and black point arrays. Arbitrary
 VM operators are unavailable. CMYK table output converts to the configured
 display color space and does not preserve native ink planes.
 
-## Independent reference-inventory audit
+## Reference and implementation checks
+
+The [independent derivation from the PLRM](../conformance/level12.md)
+checks Level 1 and 2 bindings against the published text. The
+[source map](../conformance/implementation.tsv) links reviews to classes.
+See [how to reproduce the checks](../conformance/README.md#reproduce-the-evidence)
+and the [remaining release criteria](../conformance/remaining.md).
+
+## Ghostscript native operator comparison
 
 Run `python3 scripts/audit-reference-operators.py` (optionally `--gs PATH`).
 It reports registry status and whether each name is a native operator in the

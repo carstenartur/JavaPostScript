@@ -4,7 +4,12 @@ import java.util.AbstractList;
 import java.util.Objects;
 import java.util.RandomAccess;
 
-/** Fixed-length PostScript array or view over shared backing storage. */
+/**
+ * Fixed-length PostScript array or view over shared backing storage.
+ *
+ * PLRM §§3.3.5, 3.6.3 and §8.2 (getinterval) describe shared elements. A write through a view
+ * must be visible to aliases of that storage.
+ */
 final class PsArray extends AbstractList<Object> implements RandomAccess {
     private static final class Revision { long value; }
     private final Revision revision;

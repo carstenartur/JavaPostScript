@@ -3,6 +3,7 @@ package io.github.carstenartur.postscript.render;
 import io.github.carstenartur.postscript.GraphicsModel.*;
 import java.util.Objects;
 
+// SVG 1.1 (Second Edition) §§7–8 and 11 define transforms, paths and painting.
 /** SVG adapter for fills and invertible affine strokes. */
 public final class SvgRenderer implements PageRenderer<String> {
     // Signed zero has no geometric effect but differs in JS and Wasm serialization.

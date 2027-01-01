@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.util.List;
 import io.github.carstenartur.document.structure.Structure;
 
+// PLRM §§4.4–4.5 and 4.8 define the path, color and painting operations adapted here.
 /** Portable vector page. Reject marks that would require native print capabilities. */
 public record PostScriptPage(GraphicsModel.Page model, double width, double height, Structure structure)
         implements Page {

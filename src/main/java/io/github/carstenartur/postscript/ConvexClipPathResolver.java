@@ -4,8 +4,13 @@ import java.util.ArrayList;
 import java.util.List;
 import io.github.carstenartur.postscript.GraphicsModel.*;
 
-/** Exact polygonal clip intersections for the portable renderer. Curves,
- *  multiple contours, and concave clips require a general geometry provider. */
+/**
+ * Exact polygonal clip intersections for the portable renderer. Curves,
+ * multiple contours, and concave clips require a general geometry provider.
+ *
+ * PLRM §4.4.2 defines clipping as intersection. This provider handles a convex subset of the
+ * geometry needed by clippath (§8.2).
+ */
 public final class ConvexClipPathResolver implements ClipPathResolver {
     @Override public List<Segment> resolve(Clip clip,List<Segment> devicePath,int maxSegments){
         List<Point> output=polygon(devicePath,maxSegments);

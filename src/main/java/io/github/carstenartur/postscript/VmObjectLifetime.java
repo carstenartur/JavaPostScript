@@ -2,7 +2,12 @@ package io.github.carstenartur.postscript;
 
 import java.util.IdentityHashMap;
 
-/** Tracks explicitly registered VM allocations by identity and allocation epoch. */
+/**
+ * Tracks explicitly registered VM allocations by identity and allocation epoch.
+ *
+ * PLRM §§3.7.2–3.7.3 and §8.2 (restore) govern local allocation lifetime and invalidrestore
+ * checks against surviving references.
+ */
 final class VmObjectLifetime {
     // A view follows its backing allocation even when created after a later save.
     private static final class Birth {

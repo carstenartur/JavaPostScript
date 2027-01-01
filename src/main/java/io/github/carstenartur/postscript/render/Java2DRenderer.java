@@ -11,6 +11,7 @@ import java.awt.geom.Path2D;
 import java.awt.geom.NoninvertibleTransformException;
 import java.awt.image.BufferedImage;
 
+// PLRM §§4.3–4.5 and 7.5 guide path painting and scan conversion onto the host surface.
 /** Raster adapter with explicit pixel allocation limit. */
 public final class Java2DRenderer implements PageRenderer<BufferedImage> {
     private final double pixelsPerPoint;

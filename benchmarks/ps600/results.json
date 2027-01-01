@@ -1,0 +1,78 @@
+{
+  "pairs": 1250,
+  "pixels": 10095711354,
+  "passed": 1250,
+  "exact": 302,
+  "mean_page_mae": 0.0008388117959578627,
+  "maximum_mae": 0.013590637950407729,
+  "maximum_ink_error": 0.15215362544142486,
+  "quality_sha256": "fded1a28f4690aa64bf1b86545d51005334660e4dbf4e07f2cb660722420e3cf",
+  "same_quality_columns_as_pr316": true,
+  "gs_cpu": {
+    "sum_s": 515.563948,
+    "median_ms": 283.323,
+    "p95_ms": 1245.237
+  },
+  "jvm_cpu": {
+    "sum_s": 3890.276405,
+    "median_ms": 2527.6335,
+    "p95_ms": 7158.194
+  },
+  "jvm_over_gs_cpu": {
+    "total": 7.5456719192475425,
+    "median_pair": 8.842309691264187,
+    "jvm_faster": 3,
+    "gs_first": {
+      "pairs": 625,
+      "median": 8.89954758581756
+    },
+    "jvm_first": {
+      "pairs": 625,
+      "median": 8.720491470437983
+    }
+  },
+  "gs_wall": {
+    "sum_s": 686.450110025,
+    "median_ms": 371.074288,
+    "p95_ms": 1619.439125
+  },
+  "jvm_wall": {
+    "sum_s": 4492.922933148,
+    "median_ms": 2916.8732165,
+    "p95_ms": 8555.179069
+  },
+  "jvm_over_gs_wall": {
+    "total": 6.545155820550995,
+    "median_pair": 7.933675228208861,
+    "jvm_faster": 3,
+    "gs_first": {
+      "pairs": 625,
+      "median": 7.928618101240226
+    },
+    "jvm_first": {
+      "pairs": 625,
+      "median": 7.935437191830599
+    }
+  },
+  "measurement": {
+    "date": "2027-01-01",
+    "core_commit": "127f4629198700c5f7657eef6da55ea68ff1ce06",
+    "first_page_only": true,
+    "dpi": 600,
+    "output": "P6 RGB24",
+    "platform": "Linux x86_64, AMD EPYC 9V74, shared host, 8 lanes pinned to CPUs 0 to 7",
+    "java": "Zulu 25.0.5.1+2-LTS",
+    "ghostscript": "10.05.1",
+    "python": "3.12.16",
+    "numpy": "2.3.5",
+    "pillow": "13.0.0",
+    "bubblewrap": "0.12.0",
+    "policy": "One new process per engine and document, alternating order within each lane, seed 316",
+    "input_sha256": {
+      "72.tsv": "04c8e851ceeb1c72aecebd1499e8eda4e04c2957020de78cf22281a37d948a41",
+      "faces.bin": "70f2a1714dd0f4fc57b7cc1664900adfcdc728ff186967931c9df709f7735d4f",
+      "grid.bin": "9ca11fd57dde77add8c0b4f9033c6f6206a1f26df4f6951596f03295b0bdced7"
+    },
+    "results_tsv_sha256": "c3d5bfe62eb18249e30d1a013a8c7289aee9b2686e8df4f5483a5f183faf5973"
+  }
+}

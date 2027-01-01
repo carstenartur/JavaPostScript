@@ -3,7 +3,12 @@ package io.github.carstenartur.postscript;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Execution-local undo journal. Checkpoints are identity tokens, not offsets. */
+/**
+ * Execution-local undo journal. Checkpoints are identity tokens, not offsets.
+ *
+ * PLRM §3.7.3 defines nested save and restore boundaries. Recording inverse operations is the
+ * local strategy for undoing writes in reverse order.
+ */
 final class VmUndoLog {
     static final class Checkpoint {
         private final int offset;

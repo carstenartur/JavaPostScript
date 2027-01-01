@@ -7,6 +7,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.UUID;
 
+// ISO 19005-2:2011 §6 governs PDF/A-2 output. The host supplies the output intent.
 /** PDF/A-2b policy for host-selected sRGB output. No profile is loaded from document input. */
 final class PdfArchive {
     private final byte[] profile;

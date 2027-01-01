@@ -3,7 +3,12 @@ package io.github.carstenartur.postscript;
 import java.util.List;
 import java.util.function.Consumer;
 
-/** Column-major PostScript matrices and chromatic adaptation, without VM state. */
+/**
+ * Column-major PostScript matrices and chromatic adaptation, without VM state.
+ *
+ * PLRM §4.8.3, Tables 4.5–4.8 describe the input stages and table axes. The Bradford adaptation
+ * and sRGB display target are host choices.
+ */
 final class CieColor {
     private CieColor(){}
     static double[] matrix3(double[] a,double[] m){return new double[]{m[0]*a[0]+m[3]*a[1]+m[6]*a[2],m[1]*a[0]+m[4]*a[1]+m[7]*a[2],m[2]*a[0]+m[5]*a[1]+m[8]*a[2]};}

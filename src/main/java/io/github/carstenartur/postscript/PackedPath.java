@@ -5,7 +5,12 @@ import java.util.List;
 import java.util.RandomAccess;
 import static io.github.carstenartur.postscript.GraphicsModel.*;
 
-/** Immutable experimental primitive representation of a path. */
+/**
+ * Immutable experimental primitive representation of a path.
+ *
+ * PLRM §4.4.1 defines the subpath and segment semantics. This storage layout is private to the
+ * renderer and differs from encoded user paths (§4.6.2).
+ */
 final class PackedPath extends AbstractList<Segment> implements RandomAccess {
     private final byte[] kinds;
     private final int[] offsets;

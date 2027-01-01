@@ -4,8 +4,13 @@ import java.util.ArrayList;
 import java.util.List;
 import static io.github.carstenartur.postscript.GraphicsModel.*;
 
-/** Coons (12 control points) and tensor-product (16 control points) patches.
- * The boundary points are in PostScript/PDF order; corner colors use the same order. */
+/**
+ * Coons (12 control points) and tensor-product (16 control points) patches.
+ * The boundary points are in PostScript/PDF order; corner colors use the same order.
+ *
+ * PLRM §4.9.3, Figs. 4.16–4.20 and Tables 4.18–4.19 specify the boundary traversal and which
+ * control points a patch can reuse from its predecessor.
+ */
 public record PatchShading(int type,String colorSpace,List<Patch> patches,ContinuousShading.Function function,Matrix matrix,CmykColorTransform transform) implements Shading {
     public record Patch(List<Point> points,List<List<Double>> colors){
         public Patch {points=List.copyOf(points);colors=List.copyOf(colors.stream().map(List::copyOf).toList());}

@@ -4,7 +4,12 @@ import java.util.ArrayList;
 import java.util.List;
 import static io.github.carstenartur.postscript.GraphicsModel.*;
 
-/** Page-space path algorithms, without a renderer or AWT dependency. */
+/**
+ * Page-space path algorithms, without a renderer or AWT dependency.
+ *
+ * PLRM §4.4.1 defines subpath boundaries. Section 8.2 (reversepath and flattenpath) describes the
+ * two transformations on the current path.
+ */
 final class PathOperations {
     private PathOperations(){}
     static List<Segment> normalize(List<Segment> path,Runnable tick){

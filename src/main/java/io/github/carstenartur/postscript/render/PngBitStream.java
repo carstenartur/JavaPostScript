@@ -3,6 +3,7 @@ package io.github.carstenartur.postscript.render;
 import java.io.DataOutputStream;
 import java.io.IOException;
 
+// RFC 1951 §3.1.1 specifies bit order. RFC 1950 §2.2 specifies the Adler-32 trailer.
 /** Little-endian DEFLATE bits in bounded IDAT chunks, followed by the
  * byte-aligned big-endian zlib checksum. Encoders supply at most 16 bits. */
 abstract sealed class PngBitStream permits RunPng,SparsePng {

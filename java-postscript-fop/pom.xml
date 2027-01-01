@@ -42,7 +42,7 @@
       <resource>
         <directory>${project.basedir}/..</directory>
         <targetPath>META-INF</targetPath>
-        <includes><include>LICENSE</include></includes>
+        <includes><include>LICENSE</include><include>NOTICE</include></includes>
       </resource>
     </resources>
     <plugins>
@@ -79,7 +79,7 @@
                 <!-- All dependencies here use the same MIT notice shipped in this adapter. -->
                 <filter>
                   <artifact>io.github.carstenartur:java-postscript</artifact>
-                  <excludes><exclude>META-INF/LICENSE</exclude></excludes>
+                  <excludes><exclude>META-INF/LICENSE</exclude><exclude>META-INF/NOTICE</exclude></excludes>
                 </filter>
                 <filter>
                   <artifact>io.github.carstenartur:document-*</artifact>

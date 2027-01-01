@@ -2,7 +2,12 @@ package io.github.carstenartur.postscript;
 
 import java.util.function.IntSupplier;
 
-/** One component stream. Rows begin on byte boundaries, even for packed 12-bit samples. */
+/**
+ * One component stream. Rows begin on byte boundaries, even for packed 12-bit samples.
+ *
+ * PLRM §4.10.2 and Table 4.20 specify high-order sample bits first and the effect of
+ * MultipleDataSources on the number of input streams.
+ */
 final class ImageSamples {
     static final class EndOfData extends RuntimeException {
         private static final long serialVersionUID=1L;

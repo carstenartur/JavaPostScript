@@ -4,6 +4,7 @@ import io.github.carstenartur.postscript.GraphicsModel.Point;
 import java.awt.Font;
 import java.awt.font.FontRenderContext;
 import java.awt.geom.AffineTransform;
+// PLRM Appendix E describes common font sets. The face aliases here are host choices.
 /** Prefer installed Base 35 faces. Logical fonts approximate missing families. */
 public final class Java2DFontMetrics implements FontMetricsProvider {
     private final boolean separate;

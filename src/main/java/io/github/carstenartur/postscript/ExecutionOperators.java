@@ -5,7 +5,12 @@ import io.github.carstenartur.postscript.Interpreter.State;
 import static io.github.carstenartur.postscript.Interpreter.State.*;
 import static io.github.carstenartur.postscript.Interpreter.*;
 
-/** Procedure binding and stack snapshots for one job. */
+/**
+ * Procedure binding and stack snapshots for one job.
+ *
+ * PLRM §3.12.1 covers operator substitution by bind. The stack-copy contracts are in §8.2
+ * (dictstack and execstack).
+ */
 final class ExecutionOperators {
     private final State state;
 

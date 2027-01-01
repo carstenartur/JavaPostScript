@@ -2,6 +2,7 @@ package io.github.carstenartur.postscript.render;
 
 import io.github.carstenartur.postscript.GraphicsModel.*;
 
+// PLRM §7.5.1 defines pixel coverage. Centre sampling is retained for legacy jobs.
 /** Binary device clip. Explicit profiles cover each intersected pixel.
  * Compatibility contours sample row centres. Validate the whole chain before writing. */
 final class ClipWindow extends io.github.carstenartur.document.desktop.PolygonRasterizer.Window {

@@ -6,7 +6,12 @@ import java.util.List;
 import java.util.Map;
 import static io.github.carstenartur.postscript.GraphicsModel.*;
 
-/** Basic Type 1 outline interpreter; unsupported operators fail explicitly. */
+/**
+ * Basic Type 1 outline interpreter; unsupported operators fail explicitly.
+ *
+ * Adobe Type 1 Font Format v1.1 §6.4 describes glyph metrics, path operators and seac. Chapter 8
+ * covers subroutine execution and the flex mechanism (§8.3).
+ */
 final class Type1Outline {
     record Glyph(Point advance,List<Segment> path) {Glyph {path=List.copyOf(path);}}
     private final double[] stack=new double[24];

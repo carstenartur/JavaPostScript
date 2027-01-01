@@ -3,7 +3,12 @@ package io.github.carstenartur.postscript;
 import io.github.carstenartur.postscript.Interpreter.*;
 import java.util.*;
 
-/** One binary sequence. Shells are registered before following references. */
+/**
+ * One binary sequence. Shells are registered before following references.
+ *
+ * PLRM §3.14.2, Fig. 3.3 and Table 3.27 describe the two header sizes and the type-dependent
+ * meaning of each eight-byte record.
+ */
 final class BinaryObjectReader {
     interface Runtime {
         void tick();
@@ -43,6 +48,11 @@ final class BinaryObjectReader {
     // Bound the two shared stores independently before creating any VM aliases.
     // A long string must not allocate an equally long table of object references.
     private int firstString;
+    // PLRM §3.14.2, pp. 166–167. Array offsets are relative to the first
+    // top-level record. Both top-level and subsidiary records may be shared.
+    private void checkArrayRange(int offset,int length){
+        if(length!=0&&(offset<0||offset%8!=0||offset+8L*length>stringStart))throw BinaryTokens.syntax();
+    }
     private void measure(int offset,int depth,BitSet seen){
         if(depth>=128)throw error("limitcheck: binary nesting");
         if(seen.get(offset/8))return;
@@ -56,7 +66,7 @@ final class BinaryObjectReader {
             checkRange(value,length);
             firstString=Math.min(firstString,value);
         }else if(type==9){
-            if(value<count*8||value%8!=0||8L*length>stringStart-value)throw BinaryTokens.syntax();
+            checkArrayRange(value,length);
             recordEnd=Math.max(recordEnd,value+8*length);
             for(int j=0;j<length;j++){
                 vm.tick();
@@ -68,8 +78,10 @@ final class BinaryObjectReader {
         firstString=bytes.length()-base;
         var seen=new BitSet();
         for(int i=0;i<count;i++)measure(8*i,0,seen);
-        var roots=new ArrayList<Object>(count);
-        for(int i=0;i<count;i++)roots.add(record(i*8,0));
+        // The procedure returned by token must see writes through overlapping arrays.
+        cells=new PsArray(new Object[recordEnd/8]);
+        var roots=cells.subList(0,count);
+        for(int i=0;i<count;i++)roots.set(i,record(i*8,0));
         if(recordEnd>stringStart)throw BinaryTokens.syntax();
         var procedure=new Procedure(List.of());vm.complete(procedure,roots);return procedure;
     }
@@ -126,12 +138,11 @@ final class BinaryObjectReader {
             }
             case 9 -> {
                 if(length>vm.remaining()||length>limit)throw error("limitcheck: binary array");
-                if(length!=0&&(value<count*8||value%8!=0||8L*length>stringStart-value))throw BinaryTokens.syntax();
+                checkArrayRange(value,length);
                 long key=((long)value<<16)|length;
                 if(!executable&&length>0&&arrays.containsKey(key))yield arrays.get(key);
                 if(executable&&length>0&&procedures.containsKey(key))yield procedures.get(key);
-                if(length>0&&cells==null)cells=new PsArray(new Object[recordEnd/8-count]);
-                PsArray view=length==0?new PsArray(new Object[0]):cells.subList(value/8-count,value/8-count+length);
+                PsArray view=length==0?new PsArray(new Object[0]):cells.subList(value/8,value/8+length);
                 if(executable){
                     var proc=new Procedure(List.of());
                     decoded.put(offset,proc);if(length>0)procedures.put(key,proc);

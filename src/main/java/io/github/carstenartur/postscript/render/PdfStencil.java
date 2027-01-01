@@ -4,6 +4,7 @@ import io.github.carstenartur.postscript.RasterImage;
 import java.io.IOException;
 import java.io.OutputStream;
 
+// ISO 32000-1:2008 §§8.9.3 and 8.9.6.2 define sample packing and stencil masks.
 /** Packs opaque coverage as one bits, high bit first, padding each scanline. */
 final class PdfStencil {
     private PdfStencil(){}

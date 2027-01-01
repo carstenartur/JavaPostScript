@@ -49,7 +49,11 @@ runtime artifact by SHA-256.
   Joda-Time. The [browser notices](../browser/THIRD_PARTY_NOTICES.md) cover
   packaged third-party material.
 
-The [MIT license](../LICENSE) covers the project sources. External EPS
+The [MIT license](../LICENSE) covers the project's original code. Keep the
+[command list and trademark notice](../NOTICE) with it. Core and plugin
+JARs carry both files under `META-INF`. The npm package retains the same
+notice in `THIRD_PARTY_NOTICES.md`. See the [rights review](../CLEANROOM.md#rights-and-attribution).
+External EPS
 fixtures, system fonts, profiles, Ghostscript, FontTools and veraPDF
 are separate inputs or tools. The [provenance notes](../CLEANROOM.md)
 describe the implementation and the role of reference renderers.

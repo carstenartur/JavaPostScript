@@ -4,7 +4,12 @@ import java.util.ArrayList;
 import java.util.List;
 import static io.github.carstenartur.postscript.GraphicsModel.*;
 
-/** Gouraud triangle mesh. Optional scalar functions are evaluated after interpolation. */
+/**
+ * Gouraud triangle mesh. Optional scalar functions are evaluated after interpolation.
+ *
+ * PLRM §4.9.3, Tables 4.15–4.16 define the free-form and lattice triangle inputs. Both share the
+ * same per-triangle color evaluation here.
+ */
 public record MeshShading(String colorSpace,List<Triangle> triangles,ContinuousShading.Function function,Matrix matrix,CmykColorTransform transform) implements Shading {
     public record Vertex(double x,double y,List<Double> values){
         public Vertex {values=List.copyOf(values);}

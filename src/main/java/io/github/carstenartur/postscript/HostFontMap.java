@@ -6,7 +6,12 @@ import java.util.List;
 import java.util.Map;
 import static io.github.carstenartur.postscript.GraphicsModel.*;
 
-/** Explicit host fonts for byte strings. Never consults a filesystem or a network. */
+/**
+ * Explicit host fonts for byte strings. Never consults a filesystem or a network.
+ *
+ * PLRM §5.3 maps codes to glyph names. The host can resolve the corresponding Unicode values
+ * through the OpenType 1.9.1 cmap table. The legacy Symbol fallback is a host policy.
+ */
 public final class HostFontMap implements FontMetricsProvider,AutoCloseable {
     private final io.github.carstenartur.document.MemoryBudget.Lease storage;
     private long payload;

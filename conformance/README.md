@@ -29,6 +29,37 @@ must be reported accurately. A host that lacks a trapping engine still
 needs the applicable language interface. Host restrictions on files and
 execution continue to apply in every mode.
 
+## Reproduce the evidence
+
+```sh
+python3 scripts/audit_level12.py
+python3 scripts/reference_links.py
+python3 scripts/reference_links.py --trace > /tmp/requirements.tsv
+```
+
+To browse by name, class, program ID, profile or decision, run the following
+in a clean checkout of a published commit. Open the resulting HTML file
+locally. Filtering works offline. The links use that revision on GitHub
+and the printed PLRM page when a detailed entry is indexed.
+
+```sh
+python3 scripts/reference_report.py "$(git rev-parse HEAD)" > /tmp/language-review.html
+```
+
+The [Level 1 and 2 review](level12.md) describes the separate reference
+index, the optional PDF extraction and the limits of the check. The trace
+joins the live matrix, report, [source map](implementation.tsv) and test
+IDs. Each source link points to a specification comment at the current
+checkout. Classes are grouped by report. They identify where to review
+the behavior, without claiming statement coverage. An open row can lack
+a source or test. [Format references](formats.md) and
+[Chameleon](chameleon.md) supplement the reports.
+
+The metadata check also detects new unclassified Java core files, missing
+references and notice drift. The [helper list](../scripts/reference_links.py)
+records local diagnostics, host contracts and optimizations. This check
+verifies the links. Run the JVM and browser tests separately to check behavior.
+
 ## Reviewed bindings
 
 | Review | Bindings | Profile requirements |

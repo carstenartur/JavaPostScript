@@ -2,6 +2,7 @@ package io.github.carstenartur.postscript.render;
 
 import io.github.carstenartur.postscript.GraphicsModel.Drawing;
 
+// PLRM §4.3 and §8.2 (setdash, setlinecap, setlinejoin, setlinewidth) define stroke state.
 /** Stroke parameters in user space. Consumers compare transforms and paint separately. */
 final class StrokeStyle {
     private StrokeStyle(){}

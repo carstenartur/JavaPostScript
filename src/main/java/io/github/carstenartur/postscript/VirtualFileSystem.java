@@ -5,7 +5,12 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
-/** Host-authorized, in-memory named files. No name is interpreted as a filesystem path. */
+/**
+ * Host-authorized, in-memory named files. No name is interpreted as a filesystem path.
+ *
+ * PLRM §§3.8.2–3.8.3 describe named files and special streams. The host decides which names a job
+ * may read or write.
+ */
 public final class VirtualFileSystem {
     private final Store store;
     public VirtualFileSystem(Map<String,byte[]> inputs,Set<String> writable,int maximumBytes){

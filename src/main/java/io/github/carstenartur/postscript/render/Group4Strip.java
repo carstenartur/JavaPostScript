@@ -3,6 +3,7 @@ package io.github.carstenartur.postscript.render;
 import java.io.IOException;
 import io.github.carstenartur.document.desktop.CcittStrip;
 
+// ITU-T T.6 §2 defines the Group 4 coding. Strip limits are local policy.
 final class Group4Strip {
     private Group4Strip(){}
     static byte[] read(byte[] encoded,int width,int height,boolean blackIsOne){

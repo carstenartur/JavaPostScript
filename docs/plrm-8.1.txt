@@ -1,3 +1,5 @@
+# PostScript language command list: Copyright © 1985–1999 Adobe Systems Incorporated. All rights reserved.
+# See NOTICE and PLRM §1.5 for the command list permission.
 # Adobe PLRM third edition, section 8.1, pp. 508–523. Unique names by first group.
 # Error identifiers are handled separately. Repeated operand signatures count once.
 pop exch dup copy index roll clear count mark cleartomark counttomark

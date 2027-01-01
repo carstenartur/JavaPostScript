@@ -7,8 +7,13 @@ import java.util.function.Supplier;
 
 import static io.github.carstenartur.postscript.Interpreter.error;
 
-/** An installed screen shared across graphics-state copies. Only the resolved
- * threshold data is retained in the page, never a PostScript callback. */
+/**
+ * An installed screen shared across graphics-state copies. Only the resolved
+ * threshold data is retained in the page, never a PostScript callback.
+ *
+ * PLRM §§7.4.4–7.4.6 describe spot functions, threshold arrays and component screens. The
+ * deferred form computes a reusable threshold on first demand.
+ */
 final class ScreenPattern {
     private Supplier<Threshold> build;
     private Threshold value;

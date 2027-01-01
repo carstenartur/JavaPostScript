@@ -7,7 +7,12 @@ import java.util.Map;
 import java.util.HashSet;
 import java.util.Set;
 
-/** Job-local Type 3 masks. Translation, color and clip are supplied on replay. */
+/**
+ * Job-local Type 3 masks. Translation, color and clip are supplied on replay.
+ *
+ * PLRM §§5.5 and 5.7 describe reuse of glyphs painted by Type 3 builders. Section 8.2
+ * (setcachedevice and setcachedevice2) specifies displacement and bounds.
+ */
 final class Type3GlyphCache {
     record Key(Object code,Matrix scale,Matrix font,boolean vertical){
         static Key of(Object code,Matrix ctm,Matrix font,boolean vertical){

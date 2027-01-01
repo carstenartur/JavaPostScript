@@ -1,6 +1,11 @@
 package io.github.carstenartur.postscript;
 
-/** Type 1 eexec stream framing. Read only the prefix before choosing binary or ASCII hex. */
+/**
+ * Type 1 eexec stream framing. Read only the prefix before choosing binary or ASCII hex.
+ *
+ * Adobe Type 1 Font Format v1.1 §7.2 and PLRM §8.2 (eexec) describe format selection at the start
+ * of the data and the discarded prefix.
+ */
 final class EexecInput {
     private final Lexer.Cursor source;
     private final Type1Cipher cipher=new Type1Cipher(Type1Cipher.EEXEC_SEED);

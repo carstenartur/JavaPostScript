@@ -2,8 +2,13 @@ package io.github.carstenartur.postscript;
 
 import static io.github.carstenartur.postscript.GraphicsModel.*;
 
-/** A bounded, read-only snapshot at a debugger halt. All fields are fixed
- * literals, booleans or numbers. Never include a PostScript string here. */
+/**
+ * A bounded, read-only snapshot at a debugger halt. All fields are fixed
+ * literals, booleans or numbers. Never include a PostScript string here.
+ *
+ * PLRM §4.2, Table 4.1 identifies the current transformation, line parameters and clipping path.
+ * The debugger selects a subset for its own JSON representation.
+ */
 final class GraphicsSnapshot {
     private static final int MAX_DASH = 64;
     private static final int MAX_CLIPS = 32;

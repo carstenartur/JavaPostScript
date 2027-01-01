@@ -1,6 +1,11 @@
 package io.github.carstenartur.postscript;
 
-/** Type 1 CRD adaptation through PQR, using column-major PostScript matrices. */
+/**
+ * Type 1 CRD adaptation through PQR, using column-major PostScript matrices.
+ *
+ * PLRM §7.1.2, Table 7.1 specifies the four reference points passed to TransformPQR and the
+ * RangePQR bounds on the transformed components.
+ */
 final class ColorAdaptation {
     private ColorAdaptation() {}
 

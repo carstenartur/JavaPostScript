@@ -4,6 +4,7 @@ import io.github.carstenartur.postscript.Interpreter;
 import io.github.carstenartur.postscript.eps.EpsReader;
 import java.nio.file.Path;
 
+// Adobe EPSF 3.0 §2.1 supplies the bounding box in default user coordinates.
 /** Standalone streaming EPS to PNG conversion. */
 public final class EpsRasterCli {
     private EpsRasterCli(){}

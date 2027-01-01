@@ -8,9 +8,14 @@ import java.util.Map;
 import java.util.Set;
 import static io.github.carstenartur.postscript.GraphicsModel.*;
 
-/** Bounded, AWT-free polygon arrangement for clip intersection.
- *  Curves are flattened in page coordinates to a 0.05-point tolerance.
- *  The boundary, not the interior tessellation, is reconstructed. */
+/**
+ * Bounded, AWT-free polygon arrangement for clip intersection.
+ * Curves are flattened in page coordinates to a 0.05-point tolerance.
+ * The boundary, not the interior tessellation, is reconstructed.
+ *
+ * PLRM §4.4.2 and §8.2 (clippath) specify the effective region. The polygon arrangement and
+ * flattening tolerance are local implementation choices.
+ */
 public final class PortablePathResolver implements ClipPathResolver {
     private static final double FLATNESS=.05;
     private static final class Work {

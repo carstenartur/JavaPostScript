@@ -3,6 +3,14 @@
 See [current measurements and limitations](PERFORMANCE.md) before comparing
 engines. Performance workflows are opt-in. The normal build excludes JMH.
 
+## JVM and Ghostscript at 600 dpi
+
+The [paired first-page protocol](benchmarks/ps600/README.md) fixes the
+1,250-input manifest, page geometry, host resources, CPU allocation and
+comparison thresholds. The measurements include process startup and RGB
+output. Keep these separate from warm runs, PNG timings and browser studies.
+The normal build does not download the corpus or repeat this measurement.
+
 ## Local EPS comparison
 
 Use JDK 25, Python 3 with Pillow, a C compiler and the Ghostscript development

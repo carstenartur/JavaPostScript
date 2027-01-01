@@ -4,7 +4,12 @@ import java.util.List;
 import java.util.function.IntSupplier;
 import java.util.function.UnaryOperator;
 
-/** Packed ImageType 1, 3 and 4 rows with a host-supplied alternate-color conversion. */
+/**
+ * Packed ImageType 1, 3 and 4 rows with a host-supplied alternate-color conversion.
+ *
+ * PLRM §§4.10.2, 4.10.4–4.10.6 distinguish source sample order, Decode mapping and masking. The
+ * fast path must consume the same rows as the general path.
+ */
 record ColorImageDecoder(int limit,int maxImagePixels,int maxImageSamples,CmykColorTransform cmykTransform,Runnable tick) {
     RasterImage decode(int components,String alternate,ImageColorKey key,ExplicitImageMask alpha,int width,int height,int bits,
             GraphicsModel.Matrix m,GraphicsModel.Matrix ctm,List<IntSupplier> inputs,boolean multiple,

@@ -7,6 +7,7 @@ import java.io.DataOutputStream;
 import java.io.IOException;
 import java.util.Arrays;
 
+// PNG 2nd edition §§11.2.3 and 11.3.2.1 define PLTE entries and tRNS alpha values.
 /** Exact straight ARGB dictionary. Abandon indexing before IHDR on overflow. */
 final class PngPalette {
     private final int[] slots=new int[1024],colors=new int[256];

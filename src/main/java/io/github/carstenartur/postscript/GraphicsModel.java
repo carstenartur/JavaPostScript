@@ -2,13 +2,19 @@ package io.github.carstenartur.postscript;
 
 import java.util.List;
 
-/** Device-independent drawing operations in PostScript page coordinates. */
+/**
+ * Device-independent drawing operations in PostScript page coordinates.
+ *
+ * PLRM §§4.1–4.4 describe the imaging model, affine matrix order and path segments. Retained
+ * drawings capture that state for replay by multiple renderers.
+ */
 public final class GraphicsModel {
     private GraphicsModel() {}
     public record Point(double x,double y) {}
     static double cross(Point a,Point b,Point p){return (b.x()-a.x())*(p.y()-a.y())-(b.y()-a.y())*(p.x()-a.x());}
     public record Color(double red,double green,double blue) {
         /** Unprofiled DeviceCMYK fallback; not a color-managed conversion. */
+        // PLRM §7.2.4 adds black to each subtractive component before complementing it.
         public static Color fromCmyk(double c,double m,double y,double k){
             return new Color(1-Math.min(1,c+k),1-Math.min(1,m+k),1-Math.min(1,y+k));
         }
@@ -22,6 +28,7 @@ public final class GraphicsModel {
             if(det==0||!Double.isFinite(det))throw new IllegalArgumentException("undefinedresult");
             return new Matrix(d/det,-b/det,-c/det,a/det,(c*f-d*e)/det,(b*e-a*f)/det);
         }
+        // PLRM §4.3.3. Transform a point by m first, then by the current matrix.
         public Matrix concat(Matrix m) {
             return new Matrix(a*m.a+c*m.b,b*m.a+d*m.b,a*m.c+c*m.d,b*m.c+d*m.d,
                 a*m.e+c*m.f+e,b*m.e+d*m.f+f);

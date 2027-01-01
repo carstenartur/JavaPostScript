@@ -5,6 +5,7 @@ import io.github.carstenartur.postscript.VirtualFileSystem;
 import io.github.carstenartur.postscript.PortableTrueType;
 import io.github.carstenartur.postscript.PortableJpegDecoder;
 import io.github.carstenartur.postscript.PortablePathResolver;
+// PLRM §§4.3 and 6.1 distinguish the page transform from the host viewport.
 /** AWT-free entry point for Java and JavaScript and Wasm bindings. */
 public final class PortableSvg {
     private PortableSvg() {}

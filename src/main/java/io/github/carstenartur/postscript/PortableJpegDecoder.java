@@ -1,5 +1,9 @@
 package io.github.carstenartur.postscript;
 
+/**
+ * PLRM §3.13.3 describes DCTDecode and CCITTFaxDecode. The document-core adapters handle JPEG
+ * (ITU-T T.81) and Group 4 (ITU-T T.6) within the host memory budget.
+ */
 public final class PortableJpegDecoder implements DctDecoder, FaxDecoder {
     private final io.github.carstenartur.document.MemoryBudget memory;
     private final io.github.carstenartur.document.raster.PortableJpegDecoder decoder;

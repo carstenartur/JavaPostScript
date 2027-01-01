@@ -8,6 +8,7 @@ import java.util.zip.CRC32;
 import java.util.zip.DeflaterOutputStream;
 import io.github.carstenartur.postscript.GraphicsModel.Drawing;
 
+// PNG 2nd edition §§5, 10 and 11 define framing, filtering and the image chunks.
 /** AWT-independent PNG encoder for embedded SVG raster operations. */
 final class RasterPng {
     private RasterPng(){}

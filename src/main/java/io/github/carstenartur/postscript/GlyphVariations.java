@@ -5,7 +5,12 @@ import java.util.HashSet;
 import java.util.Map;
 import java.nio.charset.StandardCharsets;
 
-/** Bounded OpenType fvar, avar 1.0 and gvar decoder. Coordinates stay in design units. */
+/**
+ * Bounded OpenType fvar, avar 1.0 and gvar decoder. Coordinates stay in design units.
+ *
+ * OpenType 1.9.1, Font Variations Overview and the fvar, avar and gvar table specifications.
+ * Normalize each user coordinate before applying axis mappings and evaluating tuple deltas.
+ */
 final class GlyphVariations {
     private static IllegalArgumentException invalid(){return new IllegalArgumentException("invalidfont: variation data");}
     private static final int[] ALL_POINTS=new int[0];
@@ -161,6 +166,8 @@ final class GlyphVariations {
         }
         return new Shift(x,y);
     }
+    // OpenType 1.9.1, gvar. Infer missing deltas along each closed contour,
+    // using the original coordinates independently for the x and y axes.
     private static void interpolate(int[] coords,double[] delta,int[] ends){
         int start=0;
         for(int end:ends){

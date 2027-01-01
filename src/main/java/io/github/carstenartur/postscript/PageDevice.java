@@ -4,7 +4,12 @@ import java.util.Map;
 import java.util.List;
 import static io.github.carstenartur.postscript.GraphicsModel.*;
 
-/** Immutable device configuration shared by graphics checkpoints. */
+/**
+ * Immutable device configuration shared by graphics checkpoints.
+ *
+ * PLRM §§6.1.1 and 6.2 describe the page device dictionary. Media, placement, delivery and
+ * request policies have separate parameter groups.
+ */
 record PageDevice(PageSize media, int copies, int orientation, Boolean duplex, boolean tumble, Point offset, Interpreter.Name name,
                   Interpreter.Procedure install, Interpreter.Procedure beginPage, Interpreter.Procedure endPage,
                   Matrix installedMatrix, Policies policies, Point margins, ImagingBox imagingBox,List<TrapZone> defaultZones) {

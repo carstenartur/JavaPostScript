@@ -13,6 +13,7 @@ import javax.imageio.ImageIO;
 import javax.imageio.ImageWriteParam;
 import javax.imageio.IIOImage;
 
+// PNG 2nd edition §§5 and 11 define chunk order. Compression policy is local.
 /** Lossless PNG output with explicit compression policy. */
 public final class PngOutput {
     public enum Profile { DEFAULT, COMPACT, BALANCED, FAST, UNCOMPRESSED, SPARSE }

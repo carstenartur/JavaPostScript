@@ -69,7 +69,8 @@ with tempfile.TemporaryDirectory(dir=target) as folder:
         raise SystemExit("Missing Javadoc output")
     for classifier, base, entries in [("sources", sources, files), ("javadoc", api, api.rglob("*"))]:
         with zipfile.ZipFile(stage / f"{stem}-{classifier}.jar", "w", zipfile.ZIP_DEFLATED) as jar:
-            add_entry(jar, root / "LICENSE", "META-INF/LICENSE")
+            for name in ("LICENSE", "NOTICE"):
+                add_entry(jar, root / name, "META-INF/" + name)
             for path in sorted(entries):
                 if path.is_file():
                     add_entry(jar, path, path.relative_to(base).as_posix())

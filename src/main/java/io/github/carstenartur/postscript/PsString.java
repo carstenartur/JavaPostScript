@@ -1,5 +1,9 @@
 package io.github.carstenartur.postscript;
 import java.nio.charset.StandardCharsets;
+/**
+ * PLRM §3.3.7 and §8.2 (getinterval) define a string as mutable bytes with shared intervals. Each
+ * view retains its own bounds.
+ */
 final class PsString {
     private final byte[] bytes;
     private final int offset,length;
