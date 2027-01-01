@@ -1,5 +1,7 @@
 # JavaPostScript
 
+AFP, JavaPostScript and Document Core share the same release number. The next target is **0.1.0**. Development builds use `-SNAPSHOT`. Download links below identify previously published builds. [Release process](docs/maven-central.md)
+
 [Portable SVG comparison at 600 dpi](docs/svg-comparison.md) · [Shared document jobs](docs/document-core.md)
 
 [![CI](https://github.com/carstenartur/JavaPostScript/actions/workflows/ci.yml/badge.svg)](https://github.com/carstenartur/JavaPostScript/actions/workflows/ci.yml)
@@ -26,7 +28,7 @@ for workers and fonts.
 > [implementation provenance](CLEANROOM.md) and the
 > [CIDFont review](docs/CID-PROVENANCE.md).
 
-**Experimental release [0.1.0-alpha.6](https://github.com/carstenartur/JavaPostScript/releases/tag/v0.1.0-alpha.6).**
+**Previous release [0.1.0-alpha.6](https://github.com/carstenartur/JavaPostScript/releases/tag/v0.1.0-alpha.6).**
 
 **Current source tree.** JavaPostScript implements a substantial subset of
 PostScript Levels 1–3. The [profiles](COMPATIBILITY.md#select-a-language-profile)

@@ -1,3 +1,7 @@
+# JavaPostScript 0.1.0
+
+The Java interpreter, ImageIO and FOP plugins and browser package share the Document Core release number. See the conformance matrix for known limitations.
+
 # JavaPostScript 0.1.0-alpha.6
 
 ## Changes since 0.1.0-alpha.5

@@ -9,7 +9,7 @@
 | [GitHub Maven repository](https://github.com/carstenartur/JavaPostScript/tree/maven-repository) | 0.1.0-alpha.5 | FOP and ImageIO artifacts for the [Maven and Gradle example](../examples/plugin-consumer/README.md) |
 | [Browser playground](https://carstenartur.github.io/JavaPostScript/) | npm 0.1.0-alpha.6 for normal rendering | Debugging, drawing inspection and profiling use the [deployed source build](../demo/README.md). |
 
-The GitHub and npm releases are independent of Maven Central. Alpha.6 is
+The earlier alpha releases predate coordinated publication. Alpha.6 is
 available for [local Maven installation](USER_GUIDE.md#local-maven-installation)
 from the ZIP. The [VS Code extension](../vscode/README.md) is built separately.
 The ImageIO JAR also provides the [Fiji importer](../java-postscript-imageio/README.md#imagej-1x-and-fiji).
@@ -60,25 +60,10 @@ describe the implementation and the role of reference renderers.
 
 ## Release automation
 
-The [release workflow](../.github/workflows/deploy-release.yml) runs on
-`main`. It takes the version without the leading `v`. The default `verify`
-mode stages the distribution locally on the runner. `github` creates the
-prerelease, `npm` publishes the browser package and `both` publishes to
-npm after GitHub succeeds.
-Publication requires successful CI and quality checks for the selected
-commit. The preparation job builds and tests the distribution, verifies
-the manifest and performs an npm dry run. The publishing jobs verify the
-manifest digest and the payload before using the staged files.
-
-GitHub creates a prerelease for the selected commit. npm uses trusted
-publishing with the GitHub environment `release`. Publishing with the
-`alpha` tag and managing `latest` require separate permissions in the
-[trusted publisher configuration](https://www.npmjs.com/package/@carstenhammer/java-postscript/access).
-The trusted publisher is `carstenartur/JavaPostScript`, workflow
-`deploy-release.yml`. The npm permissions are **Allow npm publish** and
-**Allow npm dist-tag**. The workflow waits for registry availability and
-checks the registry integrity against the tarball. Promotion checks both
-tags and installs the package without a version in an empty directory.
+Use the [coordinated release workflow](maven-central.md) for stable
+versions. It builds from source, publishes to Central, creates the GitHub
+release and publishes the verified npm tarball with provenance and the
+latest tag. Zenodo archives published GitHub releases when connected.
 
 The [alpha.6 promotion log](https://github.com/carstenartur/JavaPostScript/actions/runs/52288483109)
 records the default installation and API import. The
@@ -107,13 +92,13 @@ produces a single-version Maven layout from matching release inputs.
 
 ## Local verification
 
-The [preparation script](../scripts/prepare-alpha.sh) creates an unsigned
+From a prepared release checkout, the [preparation script](../scripts/prepare-alpha.sh) creates an unsigned
 distribution in `target/distribution` without publishing it. It runs from a
 clean checkout with JDK 25, Maven, Python 3.12+, Node 24, npm and `jq`.
 `CHROMIUM_EXECUTABLE` selects an existing Chromium installation.
 
 ```sh
-bash scripts/prepare-alpha.sh 0.1.0-alpha.6
+bash scripts/prepare-alpha.sh 0.1.0
 ```
 
 The script installs the core locally, builds both plugins, runs the
