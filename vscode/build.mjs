@@ -17,7 +17,7 @@ for (const name of ['licenses','THIRD_PARTY_NOTICES.md'])
   await cp('../browser/'+name,'media/engine/'+name,{recursive:true});
 await cp('../browser/eps.js','media/engine/debug/eps.js');
 await cp('../browser/dist/postscript.js','media/engine/debug/postscript.js');
-for (const name of ['operators.js','operator-catalog.js'])
+for (const name of ['operators.js','operator-catalog.js','printer-examples.js'])
   await cp(demo+'/engine/'+name,'media/engine/'+name);
 // The desktop extension loads this pure lookup separately from the webview.
 await build({entryPoints:['media/operator-info.js'],bundle:true,format:'cjs',platform:'node',

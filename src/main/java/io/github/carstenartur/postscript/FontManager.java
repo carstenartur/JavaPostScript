@@ -285,6 +285,8 @@ final class FontManager {
     // in each derived font. This preserves findfont identity and VM costs.
     private record Request(Dictionary font,String label) {}
     private Map<String,Request> substitutions;
+    private final Set<String> usedAliases=new java.util.TreeSet<>();
+    String aliases(){return String.join(", ",usedAliases);}
     String substitution(Dictionary source) {
         if (source.fontSubstitution != null) return source.fontSubstitution;
         if (substitutions == null || !(source.get("FontName") instanceof Name face)) return null;
@@ -319,6 +321,7 @@ final class FontManager {
             };
             if(substitute!=null) {
                 var resolved = findFont(new Name(substitute));
+                usedAliases.add(name+" -> "+substitute);
                 if (state.graphics.auditing()) {
                     if (substitutions == null) substitutions = new HashMap<>();
                     substitutions.put(substitute, new Request(resolved, name+" -> "+substitute));

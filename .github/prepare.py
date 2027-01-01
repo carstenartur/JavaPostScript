@@ -11,7 +11,7 @@ import xml.etree.ElementTree as ET
 
 MODULES = ['java-postscript-imageio', 'java-postscript-fop']
 PROJECT = 'JavaPostScript'
-SIDE_FILES = ['browser/package.json', 'browser/package-lock.json', 'examples/debugger/pom.xml', 'src/main/java/io/github/carstenartur/postscript/ParameterOperators.java', 'java-postscript-imageio/src/main/java/io/github/carstenartur/postscript/imageio/PostScriptReaderSpi.java']
+SIDE_FILES = ['browser/package.json', 'browser/package-lock.json', 'examples/debugger/pom.xml', 'java-postscript-imageio/src/main/java/io/github/carstenartur/postscript/imageio/PostScriptReaderSpi.java']
 
 
 def require(ok, message):

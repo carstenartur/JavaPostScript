@@ -19,21 +19,32 @@
 <div class="bar">
 <input hidden type="file" id="file" accept=".ps,.eps,.epsf,application/postscript">
 <button id="open">Open PS / EPS</button>
-<label>Example <select id="example"><option>Orbit</option><option>Signal</option><option>Steps</option><option>Stack lab</option><option>Profile lab</option><option>Printer clock</option><option hidden id="local" disabled>Local file</option></select></label>
+<label>Example <select id="example"><option>Orbit</option><option>Signal</option><option>Steps</option><option>Stack lab</option><option>Profile lab</option><option>Printer clock</option><option>Printer configuration</option><option>Interpreter diagnostics</option><option hidden id="local" disabled>Local file</option></select></label>
 <label>Engine <select id="engine"><option value="js">JavaScript</option><option value="wasm">WebAssembly GC</option></select></label>
 <label>Language <select id="languageLevel"><option value="0">Compatibility</option><option value="1">Level 1</option><option value="2">Level 2</option><option value="3">Level 3</option></select></label>
 <label class="toggle"><input id="debug" type="checkbox" aria-controls="controls inspector timeline"> Debug</label>
 <label class="toggle"><input id="trace" type="checkbox" aria-controls="drawingTools"> Inspect drawings</label>
 <label class="toggle"><input id="profile" type="checkbox" aria-controls="profileArea"> Profile</label>
 <button id="share" type="button" hidden>Copy debug link</button>
+<button id="first" title="Start a fresh job with the current source and breakpoints">↻ Restart</button>
 <button id="run">▶ Render</button>
 </div>
+<details id="printerSettings">
+<summary>Virtual printer</summary>
+<div class="tools">
+<label>Name <input id="printerName" value="JavaPostScript" maxlength="64" required pattern="[ -~]+"></label>
+<label>Serial <input id="printerSerial" type="number" min="0" max="2147483647" value="0" required></label>
+<label>UTC offset (minutes) <input id="printerOffset" type="number" min="-1080" max="1080" value="0" required></label>
+<label>Fixed time (UTC) <input id="printerTime" type="datetime-local" step="1"></label>
+</div>
+<p>Leave the time blank for the current clock. Changes start a new session on the next run. Settings stay in this tab.</p>
+</details>
 <div id="linkStatus" role="status"></div>
 <input id="linkText" readonly hidden aria-label="Debugger link containing program text">
 <div id="fileNote" role="status" hidden></div>
 <button id="embedded" hidden></button>
 <div id="controls" hidden>
-<button id="first">Restart</button><button id="back">← Back</button><button id="step">Step →</button>
+<button id="back">← Back</button><button id="step">Step →</button>
 <button id="over" title="Stop after this instruction and any nested procedure">Step over</button>
 <button id="out" title="Return to the calling procedure">Step out</button>
 <button id="play">Play</button>
@@ -101,7 +112,7 @@
 <div id="operatorHelp"></div>
 <div id="stepInspector" hidden></div>
 <div class="panels">
-<section><h2><label for="code">PostScript</label><button id="reset">Reset</button></h2>
+<section><h2><label for="code">PostScript</label><button id="reset" title="Discard edits and breakpoints">Reset source</button></h2>
 <div class="editor"><pre id="colors" aria-hidden="true"></pre>
 <textarea wrap="off" id="code" maxlength="262144" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea></div></section>
 <section id="inspector" hidden>
@@ -145,6 +156,6 @@
 <section id="graphicsPanel" hidden><h2>Graphics state</h2><div id="graphicsState"></div></section>
 </div>
 <p id="guide" hidden>Yellow marks the next instruction. Place the caret on a token and choose Run to cursor to break there. Play updates the stack and drawing in batches. Each step replays from the start using the source build, so time-dependent results can vary. Set breakpoints with F9 or the Breakpoint button. Continue stops before the next hit. Browse all dictionaries in the selector. The operand panel shows the top 16 values.</p>
-<p>Use trusted examples. The worker stops after 5 seconds or 100,000 instructions. Complex programs can exhaust browser memory. Only part of PostScript is supported.</p>
+<p>Use trusted examples. The worker stops after 5 seconds (15 for the two unmodified A4 reports) or 100,000 instructions. Complex programs can exhaust browser memory. Only part of PostScript is supported.</p>
 <footer><span id="version"></span> · <a href="engine/LICENSE">License</a> · <a href="engine/THIRD_PARTY_NOTICES.md">Third-party notices</a></footer>
 </main></html>

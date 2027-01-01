@@ -24,8 +24,9 @@ cp ../target/browser/{postscript.js,postscript.wasm,classes.wasm-runtime.js} sit
 python3 - <<'PY'
 from pathlib import Path
 import re, json
-clock = Path('../examples/debugger/printer-clock.ps').read_text(encoding='ascii')
-Path('site/engine/printer-clock.js').write_text('export default ' + json.dumps(clock) + ';\n')
+examples = {key: Path('../examples/debugger', key+'.ps').read_text(encoding='ascii')
+            for key in ('printer-clock','printer-configuration','interpreter-diagnostics')}
+Path('site/engine/printer-examples.js').write_text('export default ' + json.dumps(examples) + ';\n')
 source = Path('../src/main/java/io/github/carstenartur/postscript/Interpreter.java').read_text()
 ops = re.findall(r'\b[A-Z][A-Z_0-9]*\("([^"]+)"\)', source.split('enum Opcode')[1].split('UNKNOWN("")')[0])
 assert 'add' in ops and 'setrgbcolor' in ops

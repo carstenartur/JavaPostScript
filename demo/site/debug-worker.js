@@ -1,5 +1,5 @@
 // Only the bounded PostScript interpreter sees source entered by a visitor.
-let renderer;
+let renderer, printerConfigured=false;
 import {load} from './debug-engine.js';
 
 function unpack(result) {
@@ -115,6 +115,14 @@ function inspect(api,data) {
 self.onmessage = async ({data}) => {
   try {
     const api = await (renderer ??= load(data.engine));
+    if(data.restart){
+      identity=undefined;
+      return;
+    }
+    if(data.printer && !printerConfigured){
+      api.configurePrinter(...data.printer);
+      printerConfigured=true;
+    }
     if (data.query) return self.postMessage({selection:selection(api,data.query)});
     if (data.probe) return self.postMessage({result:JSON.parse(api.levelProbe(data.source,data.level))});
     if (data.debug) return self.postMessage(inspect(api,data));

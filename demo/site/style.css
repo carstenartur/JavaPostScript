@@ -118,3 +118,10 @@ dd{margin:0;text-align:right}dt{color:#47685c}
 #levelReport .error{color:#a72917;white-space:normal;overflow-wrap:anywhere;max-width:100%;padding:4px 8px}
 #levelReport div{padding:4px 0}
 #levelReport p{margin:4px 0}
+
+#first{font-weight:600;color:#005947;border-color:#007460}
+#printerSettings{margin:0 0 24px;font-size:14px}
+#printerSettings summary{cursor:pointer;color:#005947;font-weight:600}
+#printerSettings .tools{display:flex;flex-wrap:wrap;gap:12px;margin:12px 0}
+#printerSettings input{max-width:100%;padding:6px}
+#printerSettings input[type=number]{width:9em}

@@ -61,7 +61,7 @@ public final class DebugSession implements AutoCloseable {
 
     private final Interpreter vm;
     private final String source;
-    private final long calendarMillis=System.currentTimeMillis();
+    private final VirtualPrinter.Job job;
     private Interpreter.State checkpoint;
     private boolean closed;
 
@@ -75,6 +75,7 @@ public final class DebugSession implements AutoCloseable {
     DebugSession(Interpreter vm,String source,Driver driver) {
         this.driver=driver;
         this.vm=vm;
+        job=vm.printer.start();
         this.source=source;
     }
 
@@ -88,8 +89,7 @@ public final class DebugSession implements AutoCloseable {
                     || request.breakpoints().isEmpty() && request.watch().access()==Access.NONE
                        && request.maxDepth()<0);
         if(!resume)release();
-        var state=resume?checkpoint:vm.new State(null,request.drawings());
-        state.parameters.calendarMillis=calendarMillis;
+        var state=resume?checkpoint:vm.new State(null,request.drawings(),job);
         checkpoint=null;
         try {
             if(keep && driver!=null){

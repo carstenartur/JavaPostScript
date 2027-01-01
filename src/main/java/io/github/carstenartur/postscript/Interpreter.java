@@ -240,6 +240,7 @@ public final class Interpreter {
         boolean readOnly;
         void writable() {if(readOnly) throw error("invalidaccess");}
     }
+    final VirtualPrinter printer;
     final int limit;
     final int maxSourceChars,maxImageSamples,maxImagePixels;
     final FontMetricsProvider fontMetrics;
@@ -296,12 +297,13 @@ public final class Interpreter {
                        DctDecoder dctDecoder,CmykColorTransform cmykTransform,VirtualFileSystem fileSystem,
                        ClipPathResolver clipResolver,MaskSampling maskSampling,RasterDevice rasterDevice){
         this(limit,fontMetrics,maxSourceChars,maxImageSamples,maxImagePixels,dctDecoder,cmykTransform,
-                fileSystem==null?null:fileSystem.store(),clipResolver,maskSampling,rasterDevice,CopyPageMode.RETAIN_LEVEL_1_2,LanguageLevel.COMPATIBILITY,null);
+                fileSystem==null?null:fileSystem.store(),clipResolver,maskSampling,rasterDevice,CopyPageMode.RETAIN_LEVEL_1_2,LanguageLevel.COMPATIBILITY,null,new VirtualPrinter());
     }
     private Interpreter(int limit,FontMetricsProvider fontMetrics,int maxSourceChars,int maxImageSamples,int maxImagePixels,
                         DctDecoder dctDecoder,CmykColorTransform cmykTransform,VirtualFileSystem.Store fileSystem,
                         ClipPathResolver clipResolver,MaskSampling maskSampling,RasterDevice rasterDevice,
-                        CopyPageMode copyPageMode,LanguageLevel languageLevel,ChameleonDecoder chameleonDecoder){
+                        CopyPageMode copyPageMode,LanguageLevel languageLevel,ChameleonDecoder chameleonDecoder,VirtualPrinter printer){
+        this.printer=Objects.requireNonNull(printer);
         this.chameleonDecoder=chameleonDecoder;
         this.languageLevel=Objects.requireNonNull(languageLevel);
         this.capabilities=new ResourceCapabilities(languageLevel,dctDecoder,chameleonDecoder!=null);
@@ -320,14 +322,20 @@ public final class Interpreter {
      */
     public Interpreter withCopyPageMode(CopyPageMode mode){
         return new Interpreter(limit,fontMetrics,maxSourceChars,maxImageSamples,maxImagePixels,dctDecoder,
-                cmykTransform,fileSystem,clipResolver,maskSampling,rasterDevice,mode,languageLevel,chameleonDecoder);
+                cmykTransform,fileSystem,clipResolver,maskSampling,rasterDevice,mode,languageLevel,chameleonDecoder,printer);
     }
 
     /** Enable a trusted, product-specific Type 14 reader for Level 3 jobs on a new interpreter. */
     public Interpreter withChameleonDecoder(ChameleonDecoder decoder){
         return new Interpreter(limit,fontMetrics,maxSourceChars,maxImageSamples,maxImagePixels,dctDecoder,
                 cmykTransform,fileSystem,clipResolver,maskSampling,rasterDevice,copyPageMode,languageLevel,
-                Objects.requireNonNull(decoder));
+                Objects.requireNonNull(decoder),printer);
+    }
+
+    /** Use the supplied printer for subsequent jobs, preserving all other limits. */
+    public Interpreter withPrinter(VirtualPrinter device){
+        return new Interpreter(limit,fontMetrics,maxSourceChars,maxImageSamples,maxImagePixels,dctDecoder,
+                cmykTransform,fileSystem,clipResolver,maskSampling,rasterDevice,copyPageMode,languageLevel,chameleonDecoder,device);
     }
 
     public LanguageLevel languageLevel(){return languageLevel;}
@@ -339,7 +347,7 @@ public final class Interpreter {
     public Interpreter withLanguageLevel(LanguageLevel level){
         var policy=level==LanguageLevel.LEVEL_3?CopyPageMode.ERASE_LEVEL_3:CopyPageMode.RETAIN_LEVEL_1_2;
         return new Interpreter(limit,fontMetrics,maxSourceChars,maxImageSamples,maxImagePixels,dctDecoder,
-                cmykTransform,fileSystem,clipResolver,maskSampling,rasterDevice,policy,level,chameleonDecoder);
+                cmykTransform,fileSystem,clipResolver,maskSampling,rasterDevice,policy,level,chameleonDecoder,printer);
     }
     public List<Double> execute(String source) {
         return executeObjects(source).stream().map(Interpreter::number).toList();
@@ -1310,11 +1318,17 @@ public final class Interpreter {
         }
         State(){this(null);}
         State(java.util.function.Consumer<GraphicsModel.Page> sink) {this(sink,false);}
+        final VirtualPrinter.Job job;
         State(java.util.function.Consumer<GraphicsModel.Page> sink,boolean inspect) {
+            this(sink,inspect,printer.start());
+        }
+        State(java.util.function.Consumer<GraphicsModel.Page> sink,boolean inspect,VirtualPrinter.Job job) {
+            this.job=job;
             glyphBudget.reset(fontCache.size(),fontCache.upper());
             globalObjects.add(solidDash);
             graphics=inspect?new DrawingTrace.Recorder(this::tick,cmykTransform)
                     :new GraphicsState(this::tick,sink,cmykTransform);
+            graphics.job=job;
             graphics.profile=languageLevel;
             if(rasterDevice!=null)graphics.rasterDevice(rasterDevice);
             for(var entry:Opcode.BY_NAME.entrySet())if(!entry.getValue().procedureSetOperator())system.put(entry.getKey(),entry.getValue());

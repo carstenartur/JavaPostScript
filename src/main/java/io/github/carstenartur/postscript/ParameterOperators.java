@@ -11,6 +11,10 @@ import io.github.carstenartur.postscript.Interpreter.Dictionary;
 /** Per-job user, system and virtual device parameters (PLRM Appendix C). */
 final class ParameterOperators {
     private static final long CLOCK_ORIGIN=System.nanoTime();
+    private static final String[] VERSION_PARTS=BuildIdentity.VERSION.split("[-+]")[0].split("[.]");
+    private static final String VERSION=VERSION_PARTS[0]+"."+VERSION_PARTS[1];
+    private static final double REVISION=VERSION_PARTS.length>2?Double.parseDouble(VERSION_PARTS[2]):0d;
+    private int profileSize=-1;
     private final long started=System.nanoTime();
     private final Dictionary status=new Dictionary();
     private final State state;
@@ -24,9 +28,9 @@ final class ParameterOperators {
     void installIdentity(Dictionary system){
         system.put("languagelevel",(double)outer.languageLevel().number());
         system.put("product",state.systemString("JavaPostScript"));
-        system.put("revision",0.0);
-        system.put("version",state.systemString("0.1"));
-        system.put("productversion",state.systemString("0.1.0-SNAPSHOT"));
+        system.put("revision",REVISION);
+        system.put("version",state.systemString(VERSION));
+        system.put("productversion",state.systemString(BuildIdentity.VERSION));
         status.put("product",system.get("product"));
         status.put("version",system.get("version"));
         // Legacy image prologs query this procedure before selecting RGB planes.
@@ -100,6 +104,8 @@ final class ParameterOperators {
         d.put("MaxLocalVM",(double)state.maxLocalVm);
         d.put("MaxGlobalVM",(double)state.maxGlobalVm);
         d.put("LanguageLevel",(double)outer.languageLevel().number());
+        d.put("PrinterName",text(outer.printer.name));
+        d.put("PageCount",(double)(state.job.priorPages+state.graphics.emittedPages()));
         d.put("MaxUPathCache",(double)state.userPaths.userPathMax);
         d.put("CurUPathCache",(double)state.userPaths.userPathBytes);
         return d;
@@ -152,12 +158,11 @@ final class ParameterOperators {
         };
     }
 
-    // A virtual printer with a UTC clock. Replays use the same job instant.
-    long calendarMillis=System.currentTimeMillis();
-
+    // Replays use the same job instant and configured UTC offset.
     private Dictionary calendar(){
-        var time=LocalDateTime.ofEpochSecond(Math.floorDiv(calendarMillis,1000L),0,ZoneOffset.UTC);
+        var time=LocalDateTime.ofEpochSecond(Math.floorDiv(state.job.millis,1000L)+60L*outer.printer.offset,0,ZoneOffset.UTC);
         var d=new Dictionary();
+        d.put("UTCOffsetMinutes",(double)outer.printer.offset);
         d.put("Year",(double)time.getYear());
         d.put("Month",(double)time.getMonthValue());
         d.put("Day",(double)time.getDayOfMonth());
@@ -167,7 +172,40 @@ final class ParameterOperators {
         return d;
     }
 
+    private PsString text(String value){
+        var result=state.allocated(new PsString(value.length()));
+        for(int i=0;i<value.length();i++)result.set(i,value.charAt(i));
+        return result;
+    }
+
+    private Dictionary diagnostics(){
+        var d=new Dictionary();
+        d.put("BuildVersion",text(BuildIdentity.VERSION));
+        d.put("GitCommit",text(BuildIdentity.COMMIT));
+        d.put("Runtime",text(outer.printer.runtime.name()));
+        d.put("Profile",text(outer.languageLevel.name()));
+        d.put("JobCount",(double)state.job.number);
+        d.put("JobPages",(double)state.graphics.emittedPages());
+        d.put("PrinterName",text(outer.printer.name));
+        d.put("SerialNumber",(double)outer.printer.serial);
+        d.put("MaxSteps",(double)outer.limit);
+        d.put("RemainingSteps",(double)state.remaining);
+        d.put("MaxSourceChars",(double)outer.maxSourceChars);
+        d.put("MaxImageSamples",(double)outer.maxImageSamples);
+        d.put("MaxImagePixels",(double)outer.maxImagePixels);
+        d.put("FontSubstitutions",text(state.fontManager.aliases()));
+        if(profileSize<0){
+            byte[] profile=outer.cmykTransform==null?null:outer.cmykTransform.profile();
+            profileSize=profile==null?0:profile.length;
+        }
+        d.put("CMYKProfile",profileSize>0);
+        d.put("CMYKProfileBytes",(double)profileSize);
+        d.put("OutputCapabilities",state.pages.outputDevice());
+        return d;
+    }
+
     private Dictionary deviceParams(String device){
+        if(device.equals("%JavaPostScript%"))return diagnostics();
         if(device.equals("%Calendar%"))return calendar();
         boolean ram=device.equals("%ram%");
         boolean input=device.equals("%stdin");
@@ -198,7 +236,7 @@ final class ParameterOperators {
                 switch(key){
                     case "MaxFontCache"->font=bounded(entry.getValue(),0,outer.limit);
                     case "MaxUPathCache"->path=bounded(entry.getValue(),0,outer.limit);
-                    case "Password","SystemParamsPassword","StartJobPassword","LanguageLevel",
+                    case "PrinterName","PageCount","Password","SystemParamsPassword","StartJobPassword","LanguageLevel",
                          "MaxLocalVM","MaxGlobalVM","CurFontCache","CurUPathCache","MaxPatternCache"->
                         throw error("invalidaccess: privileged system parameter");
                     default->{ /* Unsupported system parameters are ignored. */ }
@@ -229,7 +267,7 @@ final class ParameterOperators {
         switch(opcode){
             case PRODUCT,VERSION,REVISION,LANGUAGELEVEL -> state.push(state.system.get(opcode.text));
             case STATUSDICT -> state.push(status);
-            case SERIALNUMBER -> state.push(0d);
+            case SERIALNUMBER -> state.push((double)outer.printer.serial);
             case REALTIME,USERTIME -> {
                 long origin=opcode==Opcode.REALTIME?CLOCK_ORIGIN:started;
                 state.push((double)milliseconds(System.nanoTime()-origin));
