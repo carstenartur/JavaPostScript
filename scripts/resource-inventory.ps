@@ -1,0 +1,17 @@
+%!PS
+% SPDX-License-Identifier: MIT
+systemdict { (System ) print type 128 string cvs print ( ) print = } forall
+(*) {
+  /cat exch cvn def
+  (Resource Category ) print cat =
+  cat /Category ne {
+    (*) { (Resource ) print cat 128 string cvs print ( ) print = } 512 string cat resourceforall
+  } if
+} 512 string /Category resourceforall
+(*) {
+  /psname exch cvn def
+  psname /ProcSet findresource {
+    (ProcSet ) print psname 128 string cvs print ( ) print pop =
+  } forall
+} 512 string /ProcSet resourceforall
+flush

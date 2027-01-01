@@ -271,7 +271,13 @@ public final class Interpreter {
         }
     }
     record PatternPaint(Dictionary definition,GraphicsModel.Matrix matrix,boolean uncolored) {}
-    public Interpreter(int limit) {this(limit,(name,text)->{throw error("unsupported font metrics: "+name);});}
+    public Interpreter(int limit) {this(limit,NO_HOST_FONTS);}
+    private static final FontMetricsProvider NO_HOST_FONTS=new FontMetricsProvider(){
+        @Override public boolean supportsStandardFont(String name){return false;}
+        @Override public GraphicsModel.Point advance(String name,String text){
+            throw error("unsupported font metrics: "+name);
+        }
+    };
     public Interpreter(int limit,FontMetricsProvider fontMetrics) {this(limit,fontMetrics,1_000_000,limit,limit);}
     public Interpreter(int limit,FontMetricsProvider fontMetrics,int maxSourceChars,int maxImageSamples,int maxImagePixels) {
         this(limit,fontMetrics,maxSourceChars,maxImageSamples,maxImagePixels,null);
@@ -306,7 +312,7 @@ public final class Interpreter {
         this.printer=Objects.requireNonNull(printer);
         this.chameleonDecoder=chameleonDecoder;
         this.languageLevel=Objects.requireNonNull(languageLevel);
-        this.capabilities=new ResourceCapabilities(languageLevel,dctDecoder,chameleonDecoder!=null);
+        this.capabilities=new ResourceCapabilities(languageLevel,dctDecoder,chameleonDecoder!=null,fontMetrics);
         this.copyPageMode=Objects.requireNonNull(copyPageMode);
         this.rasterDevice=rasterDevice;
         this.maskSampling=Objects.requireNonNull(maskSampling);

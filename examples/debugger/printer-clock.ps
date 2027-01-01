@@ -18,6 +18,9 @@
   dup type /dicttype ne { pop 0 dict } if
 } { pop 0 dict } ifelse } def
 /calendar (%Calendar%) device def
+/weekday calendar /Weekday field def
+/clockRunning calendar /Running field def
+/clockType calendar /Type field def
 /year calendar /Year field def
 /month calendar /Month field def
 /day calendar /Day field def

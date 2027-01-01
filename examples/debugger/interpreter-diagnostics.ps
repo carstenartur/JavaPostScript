@@ -129,6 +129,7 @@ mint 13 face 36 802 moveto (POSTSCRIPT    /    DEVICE REPORT) show
 (Fonts / filters) [fontCount filterCount] row
 (Colour spaces / ProcSets) [familyCount procCount] row
 (Font sample) fontNames dup type /arraytype eq {
+  dup length 0 eq { pop [(none)] } if
   dup length 2 ge { 0 2 getinterval } if
 } if row
 (Font substitutions) extra /FontSubstitutions field dup () eq { pop (none) } if row
