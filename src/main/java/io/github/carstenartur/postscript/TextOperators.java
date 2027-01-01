@@ -508,10 +508,7 @@ final class TextOperators {
         if(program!=null){
             state.tick();
             var glyph=program.glyph(key.text());
-            var result=withMetrics(key,glyph.advance(),outlines?glyph.path():List.of());
-            if(Boolean.TRUE.equals(fonts.currentFont.get("__VerticalCID"))&&result.advance().y()==0&&result.advance().x()!=0)
-                throw error("invalidfont: vertical CID requires an explicit sbw displacement");
-            return result;
+            return withMetrics(key,glyph.advance(),outlines?glyph.path():List.of());
         }
         String text=hostText(family,key.text());
         if(text==null){

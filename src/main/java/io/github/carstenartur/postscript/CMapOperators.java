@@ -39,7 +39,7 @@ final class CMapOperators {
         state.readable(font);
         if(state.globalAllocation&&!state.globalObject(font))throw error("invalidaccess");
         int kind=integer(font.get("CIDFontType"));
-        if(level!=LanguageLevel.COMPATIBILITY&&(kind==1||kind==4)){
+        if(level!=LanguageLevel.COMPATIBILITY){
             state.fontManager.prepareFont(font);
             state.makeReadonly(font);
         }else if(kind==4){
@@ -202,7 +202,12 @@ final class CMapOperators {
         if(pendingMatrix>=0)throw error("syntaxerror");
         if(rearrangement!=null&&(cmapFontIndex<0||kind!=Opcode.BEGINBFCHAR&&kind!=Opcode.BEGINBFRANGE))throw error("syntaxerror");
         if(cmapCount>=0||cmapDictionary==null)throw error("invalidaccess: CMap construction");
-        cmapCount=state.size(state.pop());if(cmapCount>10000){cmapCount=-1;throw error("limitcheck: CMap ranges");}cmapOpcode=kind;
+        // Adobe TN 5014 §7 limits each mapping block independently of the job budget.
+        int count=state.size(state.pop());
+        if(level!=LanguageLevel.COMPATIBILITY&&count>100)throw error("rangecheck: CMap block");
+        if(count>10000)throw error("limitcheck: CMap ranges");
+        cmapCount=count;
+        cmapOpcode=kind;
     }
     // PLRM §5.11.4. Store codes as intervals and copy individual names,
     // so later changes to the operand array cannot change the CMap.
@@ -370,7 +375,7 @@ final class CMapOperators {
     }
     // Type 0 incremental definitions use the live array or dictionary, so a
     // glyph added after composition is visible at the next lookup (§5.11.3).
-    private Object directoryEntry(Dictionary font,int cid){
+    Object directoryEntry(Dictionary font,int cid){
         Object directory=font.get("GlyphDirectory");
         state.readable(directory);
         if(directory instanceof Dictionary entries)return entries.get(state.lookupKey((double)cid));
@@ -487,6 +492,7 @@ final class CMapOperators {
         CidData.read(state.input,payload,format,state::tick);
         // Register only once the entire declared payload has been validated.
         state.putDictionary(instance,"GlyphData",payload);
+        if(level!=LanguageLevel.COMPATIBILITY)prepareResource(instance);
         state.resourceManager.install("CIDFont",name,instance);
         state.leave();
         state.leave();
@@ -503,9 +509,8 @@ final class CMapOperators {
         return local;
     }
     CompositeChar cidType0Char(Dictionary parent,Dictionary cid,int index,int end){
-        boolean vertical=integer(parent.getOrDefault("WMode",0d))==1;
+        // PLRM §5.4. A single metrics vector applies in either writing mode.
         if(cid.cffProgram!=null){
-            if(vertical)throw error("invalidfont: vertical CID metrics unavailable");
             var glyph=cid.cffProgram.cidFace().glyphs().get(index);
             if(glyph==null)throw error("invalidfont: missing CID 0");
             var leaf=new Dictionary();
@@ -539,7 +544,7 @@ final class CMapOperators {
         if(font>=dictionaries.size()||!(dictionaries.get((int)font) instanceof Dictionary definition))throw error("invalidfont: FD index");
         state.readable(definition);
         var chars=new Dictionary();chars.put("glyph",program);
-        var leaf=new Dictionary();leaf.putAll(definition);if(definition.get("Private") instanceof Dictionary priv)leaf.put("Private",cidPrivate(priv,data));leaf.put("FontType",1d);leaf.put("FontName",new Name("CIDGlyph"));leaf.put("__VerticalCID",vertical);leaf.put("CharStrings",chars);leaf.put("Encoding",List.of(new Name("glyph")));
+        var leaf=new Dictionary();leaf.putAll(definition);if(definition.get("Private") instanceof Dictionary priv)leaf.put("Private",cidPrivate(priv,data));leaf.put("FontType",1d);leaf.put("FontName",new Name("CIDGlyph"));leaf.put("CharStrings",chars);leaf.put("Encoding",List.of(new Name("glyph")));
         var parentMatrix=cidMatrix(parent,cid);
         var m=parentMatrix.concat(state.matrix(definition.getOrDefault("FontMatrix",List.of(.001,0d,0d,.001,0d,0d))));
         leaf.cidLeaf=true;

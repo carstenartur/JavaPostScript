@@ -66,7 +66,7 @@ class ConformanceProgramsTest {
                     var files=switch(fields[2]){
                         case "console" -> new VirtualFileSystem(Map.of("%stdin",
                                 "41 1 add 42 eq\n".getBytes(StandardCharsets.US_ASCII)),Set.of("%stdout"),10000);
-                        case "compatibility","quit" -> null;
+                        case "3","compatibility","quit" -> null;
                         default -> throw new AssertionError(fields[2]);
                     };
                     var vm=new Interpreter(BUDGET,new PortableTrueType(),1_000_000,BUDGET,BUDGET,

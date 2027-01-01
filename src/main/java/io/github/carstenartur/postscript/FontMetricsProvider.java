@@ -27,7 +27,9 @@ public interface FontMetricsProvider {
     @FunctionalInterface interface EmbeddedFont {
         Glyph glyph(int index,boolean outline);
         default Glyph rasterGlyph(int index,int pixelsPerEm){return glyph(index,true);}
-        default Glyph verticalGlyph(int index,boolean outline){throw new IllegalArgumentException("invalidfont: vertical metrics unavailable");}
+        default boolean hasVerticalMetrics(){return false;}
+        /** PLRM §5.4. Providers with a second set of metrics override this method. */
+        default Glyph verticalGlyph(int index,boolean outline){return glyph(index,outline);}
     }
     record Glyph(GraphicsModel.Point advance,java.util.List<GraphicsModel.Segment> path){
         public Glyph {path=java.util.List.copyOf(path);}

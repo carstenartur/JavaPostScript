@@ -24,17 +24,41 @@ has a separate binding and scope.
   payloads and offsets. Bitmap probes check insertion, removal, missing
   glyph fallback, invalid bounds and invalid font operands.
 
-The JVM and both TeaVM targets run the same 56 predicates. The external
-Ghostscript 10.05.1 comparison agrees on 25. The 31 differences comprise
-15 invalid construction or operand cases (including removal bounds and CID
-overflow), three StartData probes, four bitmap operations, two rearrangements,
-two incremental fonts and five mapping cases (multibyte, nested, box, prefix
-and notdef). The fallback probe also uses the bitmap procedure set.
+## Adobe checks and independent comparison
 
-Ghostscript prints an unsupported rearrangement diagnostic and rejects
-several synthetic resources. It accepts some malformed contexts rejected by
-this interpreter. The byte-box and prefix cases use PLRM pp. 388–390 as
-their oracle. Other differences warrant independent cross-checks. The
-[composite and CID review](font-traversal.md) adds coverage of nested
-modal parents, compact CID font sets and transformed bitmap fallback. The implementation retains job budgets
-and the 10,000-range and 16-level nesting limits.
+The JVM and both TeaVM targets run 56 mapcid predicates. Ghostscript
+10.05.1 agrees on 30. The remaining 26 consist of 15 invalid construction
+or operand cases, a malformed StartData call, two rearrangements, two
+incremental glyph directories and six mapping cases (multibyte, nested,
+byte box, prefix, notdef and missing bitmap fallback).
+
+The [five isolated probes](operator-probes.tsv) pass on both JVM and
+Ghostscript. They separate the following questions.
+
+* TN 5014 pp. 75–76 assigns the same CID to every code in a notdef
+  interval. The singleton gives 11. Both endpoints in the isolated
+  interval give 7. When both blocks occur together the reference
+  gives 11, 7 and 10 for 01, 02 and 05. The specified sum is 25.
+* TN 5014 pp. 77–79 identifies the template as component zero. The
+  registration probe checks FontDirectory. Rendering a borrowed glyph
+  is a separate test. Ghostscript reports unsupported rearrangement
+  when exercising the replacement cases.
+* PLRM §8.2 removeglyphs removes both endpoints and tolerates absent
+  CIDs. Empty and populated intervals exercise the operator directly.
+  The original bitmap comparison subsequently failed while loading
+  Identity-H. A local CMap now lets both engines measure the fallback
+  advance. The reversed interval must still raise rangecheck.
+
+TN 5014 §7 limits each of the seven mapping block kinds to 100 entries.
+[CMapBlockTest](../src/test/java/io/github/carstenartur/postscript/CMapBlockTest.java)
+checks 100, rejection of 101, recovery and a second block. The independent
+10,000-range budget and the more permissive compatibility profile remain.
+
+For Type 0 CIDFonts, StartData and direct registration now use the same
+Level 3 structural checks and FID installation. The four incremental and
+streamed fixtures supply the common entries, offset information and FDArray
+required by PLRM Tables 5.12–5.14. When FontMatrix is absent, registration
+sets the parent scale to 0.001 and scales each distinct FD matrix by
+1000 (p. 375). [CidRegistrationTest](../src/test/java/io/github/carstenartur/postscript/CidRegistrationTest.java)
+checks aliasing, invalid drafts and single-set advances. Glyph programs
+and binary offsets can still fail when an individual glyph is accessed.

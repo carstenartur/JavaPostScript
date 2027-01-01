@@ -112,7 +112,15 @@ public final class Java2DFontMetrics implements FontMetricsProvider {
         }
         return new EmbeddedFont(){
             private EmbeddedFont portable;
-            @Override public Glyph verticalGlyph(int index,boolean outline){if(portable==null)portable=new io.github.carstenartur.postscript.PortableTrueType().embeddedTrueType(sfnt,face);return portable.verticalGlyph(index,outline);}
+            private EmbeddedFont portableFace(){
+                if(portable==null)portable=new io.github.carstenartur.postscript.PortableTrueType().embeddedTrueType(sfnt,face);
+                return portable;
+            }
+            @Override public boolean hasVerticalMetrics(){return portableFace().hasVerticalMetrics();}
+            @Override public Glyph verticalGlyph(int index,boolean outline){
+                var faceMetrics=portableFace();
+                return faceMetrics.hasVerticalMetrics()?faceMetrics.verticalGlyph(index,outline):glyph(index,outline);
+            }
             @Override public Glyph glyph(int index,boolean outline){
             if(index<0||index>=embedded.getNumGlyphs())throw new IllegalArgumentException("invalidfont: glyph index");
             var vector=embedded.createGlyphVector(CONTEXT,new int[]{index});var metrics=vector.getGlyphMetrics(0);

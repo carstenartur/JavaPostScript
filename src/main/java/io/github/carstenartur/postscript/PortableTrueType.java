@@ -149,8 +149,10 @@ public final class PortableTrueType implements FontMetricsProvider {
             for(var contour:contours)append(contour,path);
             return new Glyph(advance,path);
         }
+        @Override public boolean hasVerticalMetrics(){return vmtx!=null;}
         @Override public Glyph verticalGlyph(int index,boolean outline){
-            if(vmtx==null||index<0||index>=glyphs)throw new IllegalArgumentException("invalidfont: missing vertical metrics");
+            if(vmtx==null)return glyph(index,outline);
+            if(index<0||index>=glyphs)throw invalid();
             double height=u16(vmtx.offset+Math.min(index,verticalMetrics-1)*4)/(double)units;
             var adjustments=new double[3];
             if(!outline&&variations==null&&vertical==null)return new Glyph(new Point(0,-height),List.of());

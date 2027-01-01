@@ -412,11 +412,13 @@ shared differential predicates.
   destinations for Type 1, 3 and 42 fonts and glyph names, including
   arrays of names for ranges. Type 3 glyphshow can also resolve names through Encoding for BuildChar.
   Each entry in a name array counts toward the 10,000-range limit.
+  Level 3 accepts at most 100 source entries per mapping block (Adobe TN 5014 §7).
   Multi-byte targets can select nested FMapTypes 2, 4, 5, 6 and 9. TrueType vertical metrics use vhea/vmtx. A bounded
   CIDFontType 0 path accepts GlyphDirectory arrays and dictionaries or direct GlyphData Type 1 charstrings with FDArray
   and CIDMapOffset. Streaming Binary and Hex StartData and Private SubrMap
   offsets are supported. See [CID data handling](CID-PROVENANCE.md)
-  for decoding, validation and storage limits. Type 0 Identity-V uses explicit sbw displacement.
+  for decoding, validation and storage limits. Type 0 honors explicit sbw displacement.
+  A font with a single metrics set uses it in either writing mode (PLRM §5.4).
   For embedded glyf fonts, VariationAxes selects a bounded runtime instance.
   See [font limits](USER_GUIDE.md#variable-truetype-fonts) for metric limitations.
   A [preprocessing helper](USER_GUIDE.md#variable-truetype-fonts) pins glyf axes. CIDMap string, array or numeric offset mapping is
@@ -522,7 +524,7 @@ Ghostscript also listed DevicePixel and ICCBased. Resource names alone do
 not establish behaviour, glyph coverage or an Adobe language level.
 
 The comparison runs all shared Level 3 predicates and the additional
-[host and job probes](../conformance/operator-probes.tsv). Run only from a
+[CID, host and job probes](../conformance/operator-probes.tsv). Run only from a
 trusted checkout. Each Ghostscript predicate runs with SAFER, no display,
 a private working directory and a ten-second time limit. Use `--jobs N`
 to change the default of two concurrent reference processes. The
@@ -553,22 +555,70 @@ tests.
 
 ### Measured results
 
-With Ghostscript 10.05.1, the JVM passed 3,421 of 3,421 project predicates
-and Ghostscript passed 3,105. Of the 316 other reference results, 238
-returned false and 74 reported a PostScript error. Three calls through
+With Ghostscript 10.05.1 the JVM passed 3,426 of 3,426 predicates and
+Ghostscript passed 3,123. Of the 303 other reference results, 238
+returned false and 61 reported a PostScript error. Three calls through
 `start` did not reach the result printer. The execution-stack overflow
-probe exited with status 255. These outcomes include host-specific
-assumptions and differences in diagnostic details.
+probe exited with status 255.
 
 - 363 dispatched names and 13 data bindings had linked evidence.
-- 291 names matched in every linked case and 76 matched in some cases.
-- Nine names had no common passing linked case. Ghostscript lacked
+- 292 names matched in every linked case and 79 matched in some cases.
+- Five had no common passing linked case. Ghostscript lacked
   `defineusername` and the three Trapping entries. The `start` result
-  was unavailable. The remaining four are `beginnotdefchar`,
-  `beginnotdefrange`, `beginrearrangedfont` and `removeglyphs`. Their
-  [multi-operation CID programs](../conformance/cmap-cid.md) also depend
-  on setup and resource handling. A failed program alone cannot locate
-  a defect in any one operator.
+  was unavailable. Five [isolated CID tests](../conformance/cmap-cid.md)
+  cover all four previously inconclusive font operations.
+
+### Adobe review of the 316 original differences
+
+The [case ledger](../conformance/ghostscript-review.tsv) retains every
+differing Level 3 or compatibility case from [7396387](https://github.com/carstenartur/JavaPostScript/commit/7396387a23cfc0a4d9b0664a8f72f81c12897289).
+`before` and `after` are Ghostscript outcomes for the original and revised
+programs. A true result means the assertion passed, including expected errors.
+Use the case ID to find the program in [programs.tsv](../src/browser/test/programs.tsv)
+or [operator-probes.tsv](../conformance/operator-probes.tsv).
+The digest covers the reviewed PostScript source in UTF-8 without a line ending.
+For 41 original false results the assessment also records the error name
+observed by printing a copy of the value just before the predicate compared
+it. This diagnostic is separate from the unmodified pass/fail run.
+
+| Decision | Cases | Meaning |
+| --- | ---: | --- |
+| rule | 101 | Retain the behavior supported by the cited Adobe rule. |
+| host | 78 | Initial state, device, resources, stack limits or buffering affect this result. |
+| diagnostic | 61 | The test depends on validation timing, error details or side effects. The assessment specifies what is checked. |
+| policy | 31 | The host selects a limit, recovery behavior or representation. |
+| missing | 26 | This reference lacks the ProcSet or functional rearrangement needed for the test. |
+| fixture | 8 | Remove an external dependency or accept both legal representations. |
+| fixed | 6 | Change interpreter behavior and the regression program. |
+| unobserved | 4 | No Boolean result was obtained. |
+| extension | 1 | Compatibility-only binding. |
+
+Thirteen existing cases now pass in both engines. Four corrected Type 0
+programs include complete font definitions. Both StartData cases now pass
+in Ghostscript. Its incremental array and sparse dictionary cases still
+return false. The revised vertical CFF probe checks the actual advance.
+The DeviceN probe exercises repeated names in the alternate space.
+Seven tests now use a local CMap to compare bitmap or CFF operations.
+The upath probe accepts either the executable name or the operator.
+
+The additional limit check covers all seven CMap block kinds and is
+independent of the original 316 outcomes. See [CID registration](../conformance/cmap-cid.md).
+These classifications concern the stated input and device. An unsupported
+feature, an invalid program with competing errors or an absent result cannot
+establish complete operator conformance.
+
+Run `python3 scripts/check-ghostscript-review.py` to validate the ledger.
+Pass `target/ghostscript-comparison.tsv` as its argument to compare the
+complete live inventory of cases with this reference environment. Differences
+on other hosts should be reviewed in the context of their device configuration.
+
+The Adobe references use printed pages and sections of the
+[PLRM, third edition](https://www.adobe.com/jp/print/postscript/pdfs/PLRM.pdf)
+and Technical Notes [5012](https://adobe-type-tools.github.io/font-tech-notes/pdfs/5012.Type42_Spec.pdf),
+[5014](https://adobe-type-tools.github.io/font-tech-notes/pdfs/5014.CIDFont_Spec.pdf),
+[5176](https://adobe-type-tools.github.io/font-tech-notes/pdfs/5176.CFF.pdf)
+and [5177](https://adobe-type-tools.github.io/font-tech-notes/pdfs/5177.Type2.pdf).
+Operator names refer to §8.2.
 
 ### Review of the six initial differences
 
