@@ -1,0 +1,89 @@
+%!PS-Adobe-3.0
+%%Title: Chameleon / Type 14 - resource and font probe
+%%Creator: JavaPostScript research
+%%LanguageLevel: 2
+%%Pages: 1
+%%DocumentData: Clean7Bit
+%%EndComments
+% SPDX-License-Identifier: MIT
+% Original one-page diagnostic. No file I/O or persistent configuration.
+% Public interface: PLRM 3rd ed. sections 3.9, 5.8.1 and 8.2.
+% Example resource keys: IBM S544-5344, PostScript resources, pp. 22-23.
+%%Page: 1 1
+save
+48 dict begin
+/mono /Courier findfont 10 scalefont def
+/titlefont /Helvetica-Bold findfont 16 scalefont def
+/str { 256 string cvs } bind def
+/putat { y moveto str show } bind def
+/down { /y y 16 sub def } bind def
+/trimStack { count markDepth sub { pop } repeat } bind def
+/probe {
+  /cat exch def /key exch def
+  key 0 putat cat 198 putat
+  count /markDepth exch def
+  { key cat resourcestatus
+    { pop pop (yes) } { (no) } ifelse 332 putat
+  } stopped { trimStack (query failed) 332 putat } if
+  down
+} bind def
+/measure {
+  /key exch def
+  key 0 putat
+  count /markDepth exch def
+  gsave
+  { key /Font resourcestatus {
+      pop pop
+      /face key /Font findresource def
+      face /FontName known { face /FontName get str
+        dup length 20 gt { 0 20 getinterval } if
+      } { (-) } ifelse 130 putat
+      face /FontType get 266 putat
+      initmatrix face 100 scalefont setfont
+      (Ag8) stringwidth pop /advance exch def
+      reportCTM setmatrix
+      mono setfont advance 319 putat
+      face 16 scalefont setfont 411 y moveto (Ag8) show
+    } { (missing) 130 putat } ifelse
+  } stopped { trimStack reportCTM setmatrix mono setfont (!) 466 putat } if
+  grestore
+  /y y 25 sub def
+} bind def
+gsave
+clippath pathbbox
+/top exch def /right exch def /bottom exch def /left exch def
+/w right left sub def /h top bottom sub def
+/s w 540 div h 730 div 2 copy gt { exch } if pop def
+left w 480 s mul sub 2 div add bottom h 680 s mul sub 2 div add translate
+s s scale
+/reportCTM matrix currentmatrix def
+/y 650 def
+/rule { gsave 0.6 setgray 0.4 setlinewidth newpath 0 y 5 sub moveto 475 0 rlineto stroke grestore } bind def
+titlefont setfont 0 y moveto (Chameleon / PostScript Type 14) show
+mono setfont down down
+(Product) 0 putat product 94 putat down
+(Version) 0 putat version 94 putat (Revision) 225 putat revision 300 putat down
+(LanguageLevel) 0 putat languagelevel 94 putat down down
+(Resource) 0 putat (Category) 198 putat (Reported) 332 putat rule down
+14 /FontType probe
+/AdobeRomanMaster /FontSet probe
+/AdobeRomanDescriptors /FontSet probe
+/CFFRoman27 /FontSet probe
+/FontSetInit /ProcSet probe
+down down
+(Requested) 0 putat (FontName) 130 putat (Type) 266 putat
+(dx at 100 pt) 319 putat (Sample) 411 putat rule
+/y y 27 sub def
+[ /Helvetica /Helvetica-Bold /Times-Roman /Times-Italic /Courier
+  /ArialMT /AlbertusMT /AvantGarde-Book /Palatino-Roman /Bodoni
+  /Bookman-Light /Symbol ] { measure } forall
+down
+(dx measures bytes 0x41 0x67 0x38 in the current font encoding.) 0 putat down
+(Look for Type 14 on a loaded face to confirm Chameleon.) 0 putat down
+(missing = no Font resource reported. ! = measurement or output error.) 0 putat down
+(This sample covers 12 names. Check FontName for substitutions.) 0 putat
+grestore
+end
+restore
+showpage
+%%EOF

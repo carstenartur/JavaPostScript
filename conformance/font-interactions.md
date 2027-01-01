@@ -101,7 +101,8 @@ Ghostscript 10.05.1 agreed on all six new Expert predicates.
 
 * **Level 3 base formats and font types.** CFF and Type 42 have positive
   and malformed tests. The PLRM describes the Chameleon format as
-  undocumented. Type 14 is not advertised.
+  undocumented. [Type 14](chameleon.md) is available in Level 3 jobs
+  with a host reader. Adobe binary compatibility remains unverified.
 
 ## Independent comparison
 

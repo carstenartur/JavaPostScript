@@ -72,7 +72,7 @@ These are bounded interpreter and virtual device results.
   resource enumeration, non-name keys and lifecycle. Levels 2 and 3
   distinguish local and global dictionaries, shareddict, the visible
   global font directory aliases and user object storage. Level 3 reports
-  the supported CID font types 9, 10 and 11. Type 14 remains unavailable.
+  the supported CID font types 9, 10 and 11. The default VM leaves [Type 14](chameleon.md) unavailable.
   The implementation advertises only the resources of this host.
 - Nested save, restore and reallocation are checked on mutable objects,
   global references, bytes, aliases and pending executable inputs. User

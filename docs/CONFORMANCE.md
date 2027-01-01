@@ -64,7 +64,7 @@ different procedures, in particular StartData.
 | CIDInit | 23 of 23 | Modal escape and shift fonts cannot be CMap targets |
 | ColorRendering | 3 of 3 | Device-specific selection and color conversion remain limited |
 | BitmapFontInit | 3 of 3 | One-bit masks with integer extents and bounded job-local cache |
-| FontSetInit | 1 of 1 | Binary CFF1 font sets with named Type 2 glyphs |
+| FontSetInit | 1 of 1 | Binary CFF1 and an optional [Type 14 host reader](../conformance/chameleon.md) |
 | Trapping | 3 of 3 | Continuous-tone CMYK vector plates only |
 
 ### Tested language behavior
@@ -103,9 +103,11 @@ different procedures, in particular StartData.
   [Predefined CFF1 charsets](../conformance/font-interactions.md) include
   ISOAdobe, Expert and ExpertSubset. ExpertEncoding is selected by a
   separate Top DICT operand. Name-keyed CFF1 font sets support legacy
-  accented endchar and dotsection. Synthetic font sets, stroked
-  outlines, Chameleon and the virtual font set file system remain outside
-  this path. The CIDInit procedure of the same name reads CIDFont data.
+  accented endchar and dotsection. Synthetic CFF font sets, stroked
+  outlines and the virtual font set file system remain outside this path.
+  An optional Java reader supplies [Chameleon](../conformance/chameleon.md)
+  master and descriptor data for Type 14. No stock Adobe binary decoder is
+  included. The CIDInit procedure of the same name reads CIDFont data.
 - [Trapping and overprint](../conformance/separations.md) (§§4.8.5, 6.3).
   Pages retain ordered zone paths and resolved plate parameters. The JVM
   plate preview spreads process inks on continuous-tone CMYK vector pages.

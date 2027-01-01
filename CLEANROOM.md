@@ -32,6 +32,14 @@ records the evidence and the subsequent replacement of the affected readers
 using Adobe Technical Note 5014. The project makes no claim of formal
 separation between specification and implementation teams.
 
+## Chameleon
+
+The [design and evidence record](conformance/chameleon.md) separates
+the public PostScript interface, the published parametric construction
+and the project's own interpolation and test conventions. The master,
+two descriptors and test encoding were created for this project. No
+vendor font, decoder, firmware or initialization code is included.
+
 ## Distribution boundary
 
 The Java and browser interpreters run without Ghostscript. Optional native

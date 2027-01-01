@@ -5,18 +5,22 @@ import io.github.carstenartur.postscript.Interpreter.Name;
 import io.github.carstenartur.postscript.Interpreter.Opcode;
 import io.github.carstenartur.postscript.Interpreter.State;
 import java.util.LinkedHashMap;
-import java.util.List;
+import java.util.Map;
 import static io.github.carstenartur.postscript.Interpreter.error;
 
-/** Job-local FontSetInit procedure set and atomic preparation of its CFF faces. */
+/** Job-local FontSetInit framing, master resolution and publication (PLRM §§5.8.1, 8.2). */
 final class FontSetLoader {
     private final State state;
     private final int dataLimit;
+    private final ChameleonDecoder reader;
 
-    FontSetLoader(State state,int dataLimit){
+    FontSetLoader(State state,int dataLimit,ChameleonDecoder reader){
         this.state=state;
         this.dataLimit=dataLimit;
+        this.reader=reader;
     }
+
+    boolean hasChameleonReader(){return reader!=null;}
 
     private Dictionary fontSetInit;
     Dictionary procedureSet(){
@@ -29,17 +33,26 @@ final class FontSetLoader {
         return fontSetInit;
     }
 
-    // PLRM §§5.8.1 and 8.2. The resource key and the individual font names
-    // are independent. Publish nothing until every face has been decoded.
+    // Keep the program when a job copies CharStrings to replace individual glyphs.
+    void copyProgram(Dictionary from,Dictionary to){
+        var old=to.indexedProgram;
+        boolean copied=to.copiedIndices;
+        if(state.undoLog.active()&&!state.globalObject(to))state.undoLog.record(()->{
+            to.indexedProgram=old;
+            to.copiedIndices=copied;
+        });
+        to.indexedProgram=from.indexedProgram;
+        to.copiedIndices=true;
+    }
+
     void startData(){
-        Object count=state.pop();
-        if(count instanceof Name){
-            state.parameterInt(state.pop(),0,dataLimit);
-            state.lookupKey(state.popReference());
-            throw error("invalidfont: Chameleon font set");
-        }
-        int length=state.parameterInt(count,0,dataLimit);
+        Object operand=state.pop();
+        String masterKey=operand instanceof Name name?name.text():null;
+        int length=state.parameterInt(masterKey==null?operand:state.pop(),0,dataLimit);
         Object key=state.lookupKey(state.popReference());
+        // An unavailable named master is invalid even outside a source stream.
+        // Fail before allocating the payload or consuming the next token.
+        var master=masterKey==null?null:resolveMaster(masterKey);
         if(state.input==null||state.currentDictionary()!=fontSetInit)
             throw error("invalidaccess: StartData needs streaming FontSetInit");
         var payload=state.allocated(new PsString(length));
@@ -50,10 +63,46 @@ final class FontSetLoader {
         state.makeReadonly(payload);
         set.put("GlyphData",payload);
         var members=new LinkedHashMap<String,Dictionary>();
-        for(var program:CffOutline.fontSet(data,state::tick)){
-            members.put(program.face().name(),prepareFace(program));
+        var faces=new FontSetFaces(state);
+        if(master!=null){
+            descriptors(master,data,faces,members);
+        }else if(reader==null||length==0||data[0]==1){
+            // A malformed CFF1 block must never fall back to a different decoder.
+            for(var program:CffOutline.fontSet(data,state::tick))
+                members.put(program.face().name(),faces.cff(program));
+        }else{
+            set.chameleonMaster=reader.readMaster(data,state::tick);
+            if(set.chameleonMaster==null)throw error("invalidfont: unknown FontSet");
         }
         set.readOnly=true;
+        publish(key,set,members);
+        state.leave();
+    }
+
+    private ChameleonFont.Master resolveMaster(String key){
+        var directory=state.resourceManager.resourceCategory("FontSet",key);
+        if(reader==null||directory==null||!(directory.get(key) instanceof Dictionary set)
+                ||set.chameleonMaster==null)throw error("invalidfont: missing Chameleon master");
+        return set.chameleonMaster;
+    }
+
+    private void descriptors(ChameleonFont.Master master,byte[] data,FontSetFaces faces,Map<String,Dictionary> members){
+        var descriptors=reader.readDescriptors(master,data,state::tick);
+        if(descriptors==null||descriptors.isEmpty())throw error("invalidfont: missing descriptors");
+        if(descriptors.size()>256)throw error("limitcheck: Chameleon font count");
+        int count=0;
+        for(var descriptor:descriptors){
+            if(descriptor==null||members.containsKey(descriptor.fontName()))
+                throw error("invalidfont: invalid Chameleon descriptor");
+            count+=descriptor.glyphs().size();
+            if(count>65535)throw error("limitcheck: Chameleon glyph count");
+            var program=new ChameleonFont(master,descriptor,state::tick);
+            members.put(descriptor.fontName(),faces.chameleon(program));
+        }
+    }
+
+    // No registration until all faces have been decoded and validated.
+    private void publish(Object key,Dictionary set,Map<String,Dictionary> members){
         state.resourceManager.install("FontSet",key,set);
         for(var entry:members.entrySet()){
             var font=entry.getValue();
@@ -61,53 +110,5 @@ final class FontSetLoader {
             else state.fontManager.registerFont(entry.getKey(),font,state.globalAllocation);
         }
         state.clearNativeFonts();
-        state.leave();
-    }
-
-    private PsString literal(String value){
-        var result=state.allocated(new PsString(value.length()));
-        for(int i=0;i<value.length();i++)result.set(i,value.charAt(i));
-        state.makeReadonly(result);
-        return result;
-    }
-
-    private Dictionary prepareFace(CffOutline program){
-        var face=program.face();
-        var font=state.allocated(new Dictionary());
-        var cid=program.cidFace();
-        int glyphCount=cid==null?face.glyphs().size():cid.glyphs().size();
-        for(int gid=0;gid<glyphCount;gid++){
-            state.tick();
-            program.type2Glyph(gid,false,state::tick);
-        }
-        if(cid!=null){
-            var system=state.allocated(new Dictionary());
-            system.put("Registry",literal(cid.registry()));
-            system.put("Ordering",literal(cid.ordering()));
-            system.put("Supplement",(double)cid.supplement());
-            system.readOnly=true;
-            font.cffProgram=program;
-            font.put("FontType",9d);
-            font.put("CIDFontType",0d);
-            font.put("CIDFontName",new Name(face.name()));
-            font.put("CIDSystemInfo",system);
-            font.put("CIDCount",(double)cid.count());
-        }else{
-            var chars=state.allocated(new Dictionary(face.glyphs().size()));
-            chars.cffProgram=program;
-            for(int gid=0;gid<glyphCount;gid++)chars.put(face.glyphs().get(gid),(double)gid);
-            chars.readOnly=true;
-            font.put("FontType",2d);
-            font.put("FontName",new Name(face.name()));
-            font.put("CharStrings",chars);
-            font.put("Encoding",state.allocated(face.encoding()));
-            state.makeReadonly(font.get("Encoding"));
-        }
-        font.put("PaintType",0d);
-        font.put("FontMatrix",state.allocated(new PsArray(face.matrix().toArray())));
-        font.put("FontBBox",state.allocated(new PsArray(face.bbox().toArray())));
-        for(String field:List.of("FontMatrix","FontBBox"))state.makeReadonly(font.get(field));
-        state.fontManager.finishBuiltInFont(font);
-        return font;
     }
 }
