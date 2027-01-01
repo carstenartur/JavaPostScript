@@ -12,6 +12,18 @@ exports.run = async () => {
   await vscode.window.showTextDocument(doc);
   await vscode.commands.executeCommand('javaPostScript.debug');
   assert.ok(extension.isActive);
+  const at = doc.getText().indexOf('rectfill');
+  assert.ok(at >= 0);
+  const hover = async () => {
+    const results = await vscode.commands.executeCommand('vscode.executeHoverProvider', doc.uri, doc.positionAt(at+1));
+    return results.flatMap(result => result.contents).map(item => item.value ?? item).join(' ');
+  };
+  const initial = await hover();
+  assert.match(initial, /rectfill/);
+  assert.doesNotMatch(initial, /\.java#L/);
+  const settings = vscode.workspace.getConfiguration('javaPostScript');
+  await settings.update('showImplementation',true,vscode.ConfigurationTarget.Global);
+  assert.match(await hover(), /\.java#L\d+/);
   const findPanel = () => vscode.window.tabGroups.all.flatMap(group => group.tabs)
     .find(tab => tab.input instanceof vscode.TabInputWebview && tab.label === 'PostScript debugger');
   for (let i=0; i<100 && !findPanel(); i++) await delay(100);

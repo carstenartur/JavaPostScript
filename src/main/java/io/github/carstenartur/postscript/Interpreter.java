@@ -680,7 +680,15 @@ public final class Interpreter {
         try {
             try {
                 var debug=state.debug;
-                if(debug.pending!=null){
+                if(debug.suspended){
+                    debug.suspended=false;
+                    var root=debug.frames.getFirst();
+                    try {state.resumeProcedure(0);}
+                    catch(IllegalArgumentException ex){
+                        throw new IllegalArgumentException(ex.getMessage()+" [source offset "+root.offset()
+                                +", token "+debug.pendingKind+"]",ex);
+                    }
+                }else if(debug.pending!=null){
                     Object item=debug.pending;
                     debug.pending=null;
                     int offset=debug.offset;
@@ -712,6 +720,11 @@ public final class Interpreter {
         final Lexer.Cursor source;
         int target, resumeFrom;
         Set<Integer> breakpoints;
+        // PLRM §3.5. Preserve live procedure cells and the revision at entry.
+        // Operator callbacks have extra Java state and deliberately replay.
+        record Activation(Procedure owner,Instructions body,long revision,Command command,int offset){}
+        final ArrayList<Activation> frames=new ArrayList<>();
+        boolean suspended;
         Object pending;
         Lexer.Kind pendingKind;
         final ArrayList<DebugCall> calls=new ArrayList<>();
@@ -782,6 +795,7 @@ public final class Interpreter {
                     throw pause;
                 }
             }
+            if(depth==0 && state.observer!=null)debug.pendingKind=token.kind();
             runCursorItem(state,item,depth,token.offset(),token.kind());
             if(job!=null && job.selected!=null)return;
         }
@@ -1377,6 +1391,9 @@ public final class Interpreter {
             else push(value);
         }
         void runProcedure(Procedure p,int depth){
+            runProcedure(p,depth,null);
+        }
+        void runProcedure(Procedure p,int depth,Command direct){
             if(noAccessObjects.contains(p))throw error("invalidaccess");
             if(p.standardHandler!=null){
                 tick();
@@ -1389,7 +1406,33 @@ public final class Interpreter {
                 if (debug.profile != null) debug.profile.enter(remaining, debug.positions.get(p));
                 if(debug.recorder!=null)debug.recorder.enter(p.body.size());
             }
-            try{run(p.executable(),depth,p);}
+            boolean tracked=observer!=null && direct!=null && debug.instruction==direct
+                    && depth==debug.calls.size() && debug.frames.size()==depth-1
+                    && executionFrames.size()==depth && input==debug.source;
+            if(tracked)debug.frames.add(new DebugTarget.Activation(p,p.executable(),p.compiledRevision,direct,debug.offset));
+            activeProcedure(p,depth,tracked,false);
+        }
+
+        private void resumeProcedure(int index){
+            var frame=debug.frames.get(index);
+            try {activeProcedure(frame.owner(),index+1,true,true);}
+            catch(IllegalArgumentException ex){
+                throw new IllegalArgumentException(ex.getMessage()+" [operator "+frame.command().text()+"]",ex);
+            }
+        }
+
+        private void activeProcedure(Procedure p,int depth,boolean tracked,boolean resume){
+            try{
+                if(resume){
+                    var frame=debug.frames.get(depth-1);
+                    int start=debug.calls.get(depth-1).index()-1;
+                    if(debug.frames.size()>depth){
+                        resumeProcedure(depth);
+                        start++;
+                    }
+                    runFrom(frame.body(),depth,p,start,frame.revision());
+                }else run(p.executable(),depth,p);
+            }
             catch(IllegalArgumentException ex){
                 if (debug != null && debug.profile != null)
                     debug.profile.resources.settle(stack, fontManager.currentFont, true);
@@ -1400,29 +1443,40 @@ public final class Interpreter {
                 }
                 throw ex;
             }finally{
-                executionFrames.leave();
-                if(debug!=null){
-                    // Callers such as stopped can push a result before the next instruction.
-                    if (debug.profile != null) {
-                        debug.profile.leave(remaining);
-                        debug.profile.resources.settle(stack, fontManager.currentFont, false);
-                    }
-                    debug.calls.removeLast();
-                    if(debug.recorder!=null)debug.recorder.leave();
+                if(!tracked || !debug.suspended)leaveProcedure(tracked);
+            }
+        }
+        private void leaveProcedure(boolean tracked){
+            if(tracked)debug.frames.removeLast();
+            executionFrames.leave();
+            if(debug!=null){
+                // Callers such as stopped can push a result before the next instruction.
+                if (debug.profile != null) {
+                    debug.profile.leave(remaining);
+                    debug.profile.resources.settle(stack, fontManager.currentFont, false);
                 }
+                debug.calls.removeLast();
+                if(debug.recorder!=null)debug.recorder.leave();
             }
         }
         void run(Instructions body,int depth,Procedure owner) {
+            runFrom(body,depth,owner,0,owner==null?0:owner.compiledRevision);
+        }
+        private void runFrom(Instructions body,int depth,Procedure owner,int start,long revision){
             if (depth >= ExecutionStack.HARD_DEPTH) throw error("execution nesting limit");
-            long revision=owner==null?0:owner.compiledRevision;
-            for(int i=0;i<body.kinds.length;i++) {
+            for(int i=start;i<body.kinds.length;i++) {
                 if(owner!=null&&i==body.kinds.length-1)executionFrames.tailPosition();
                 if(debug!=null){
                     var call=debug.calls.getLast();
                     debug.calls.set(debug.calls.size()-1,new DebugCall(call.name(),call.offset(),i+1,call.length()));
                     if(debug.recorder!=null)debug.recorder.position(i+1);
                     var positions=debug.positions.get(owner);
-                    before(owner.body.get(i),positions==null?-1:positions.get(i));
+                    try {before(owner.body.get(i),positions==null?-1:positions.get(i));}
+                    catch(DebugPause pause){
+                        debug.suspended=debug.frames.size()==debug.calls.size() && !debug.frames.isEmpty()
+                                && debug.profile==null && debug.recorder==null;
+                        throw pause;
+                    }
                 }
                 // A write can change the kind of the next cell. Execute live cells
                 // for this frame without recompiling the entire procedure per write.
@@ -1618,7 +1672,7 @@ public final class Interpreter {
                     errors.dispatch("invalidaccess",command,depth,null);
                     return;
                 }
-                if (value instanceof Procedure p) runProcedure(p,depth+1);
+                if (value instanceof Procedure p) runProcedure(p,depth+1,command);
                 else if(FileView.executable(value))executeValue(value,depth);
                 else if(value instanceof PsString str&&executableStrings.contains(str))runString(str,depth);
                 else if(value instanceof Opcode op) operator(op,depth);
