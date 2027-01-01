@@ -81,9 +81,16 @@ also covers recoverable limitcheck for oversized numeric tokens. Real
 formatting is implementation dependent. The shared tests reparse it
 to check the value and type.
 
-The 84 original `convert.` predicates cover 242 program and profile
+When the operand already has the requested numeric type, the original
+reference survives, including the executable bit (PLRM pp. 566–567).
+The two attribute tests exercise positive integers, whole and fractional
+reals and conversions across types. Previously the interpreter always
+constructed a new literal number, losing the flag even on an identity
+conversion. A conversion across types still returns a literal.
+
+The 86 original `convert.` predicates cover 248 program and profile
 combinations. A separate Ghostscript 10.05.1 Level 3 process agreed
-on 81 of 84 predicates. For `convert.cvi.binary-short` and
+on 83 of 86 predicates. For `convert.cvi.binary-short` and
 `convert.cvr.binary-short`, both implementations report syntaxerror.
 Ghostscript puts a diagnostic string in `$error /command`. This
 interpreter records the active conversion operator per Table 3.16.

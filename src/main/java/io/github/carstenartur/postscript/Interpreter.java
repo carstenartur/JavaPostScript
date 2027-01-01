@@ -2349,8 +2349,15 @@ public final class Interpreter {
                             Integer.toUnsignedString(truncatedInteger(n),radix).toUpperCase(Locale.ROOT);
                     writeText(str,0,text);push(prefix(str,text.length()));
                 }
-                case CVI -> push(truncatedInteger(conversionNumber(pop(),depth)));
-                case CVR -> stack.pushReal(conversionNumber(pop(),depth));
+                case CVI, CVR -> {
+                    // PLRM §8.2: an operand already of the requested type is returned unchanged.
+                    // Keep the original reference, including its executable attribute.
+                    if(PsNumbers.numeric(ExecutionOverride.data(stack.peek()))
+                            &&stack.realAtDepth(0)==(opcode==Opcode.CVR))return;
+                    double n=conversionNumber(pop(),depth);
+                    if(opcode==Opcode.CVI)push(truncatedInteger(n));
+                    else stack.pushReal(n);
+                }
                 case TYPE -> push(Command.of(typeName(pop())));
                 default -> throw new AssertionError(opcode);
             }

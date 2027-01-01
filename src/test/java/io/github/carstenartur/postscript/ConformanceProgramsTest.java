@@ -2,11 +2,13 @@ package io.github.carstenartur.postscript;
 
 import io.github.carstenartur.postscript.render.PortableSvg;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.TestFactory;
@@ -39,6 +41,41 @@ class ConformanceProgramsTest {
             }
         }
         assertEquals(6,kinds.size(),"Include positive and negative programs at every level");
+        return tests;
+    }
+
+    /** Extensions and job boundaries need profiles or input beyond the shared browser fixtures. */
+    @TestFactory List<DynamicTest> operatorProbes() throws IOException {
+        var tests=new ArrayList<DynamicTest>();
+        var missing=new HashSet<>(Interpreter.registeredNames());
+        var reviews=Files.readAllLines(Path.of("conformance/reviews.tsv"));
+        for(String row:reviews.subList(1,reviews.size())){
+            String[] fields=row.split("\t");
+            if(fields[1].equals("3")&&(fields[0].startsWith("language.")||fields[0].startsWith("ProcSet.")))
+                missing.remove(fields[0].substring(fields[0].lastIndexOf('.')+1));
+        }
+        var probes=Files.readAllLines(Path.of("conformance/operator-probes.tsv"));
+        for(String row:probes.subList(1,probes.size())){
+            String[] fields=row.split("\t");
+            assertEquals(4,fields.length);
+            assertTrue(Interpreter.registeredNames().contains(fields[0]));
+            missing.remove(fields[0]);
+            tests.add(DynamicTest.dynamicTest(fields[1],()->{
+                for(boolean streaming:new boolean[]{false,true}){
+                    var level=fields[2].equals("compatibility")?LanguageLevel.COMPATIBILITY:LanguageLevel.LEVEL_3;
+                    var files=switch(fields[2]){
+                        case "console" -> new VirtualFileSystem(Map.of("%stdin",
+                                "41 1 add 42 eq\n".getBytes(StandardCharsets.US_ASCII)),Set.of("%stdout"),10000);
+                        case "compatibility","quit" -> null;
+                        default -> throw new AssertionError(fields[2]);
+                    };
+                    var vm=new Interpreter(BUDGET,new PortableTrueType(),1_000_000,BUDGET,BUDGET,
+                            new PortableJpegDecoder(),null,files).withLanguageLevel(level);
+                    assertEquals(List.of(true),streaming?vm.executeStreaming(fields[3]):vm.executeObjects(fields[3]));
+                }
+            }));
+        }
+        assertTrue(missing.isEmpty(),missing::toString);
         return tests;
     }
 

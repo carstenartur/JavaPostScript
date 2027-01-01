@@ -6,8 +6,10 @@ procedure references and redefinition. The JVM suite also compares bytes
 in the virtual output store.
 
 - In explicit profiles `=`, `==` and `prompt` are built-in procedures.
-  Bind leaves references to them available for later lookup. In the
-  literal.late probe Ghostscript 10.05.1 differs after redefining `==`.
+  Bind leaves references to them available for later lookup. The
+  literal.late probe redefines `==`. The external checker retrieves its
+  own output procedure from systemdict so that the redefinition cannot
+  mask a passing result. Ghostscript 10.05.1 passes this probe.
 - Plain output uses cvs conventions and one trailing newline. Detailed
   output escapes binary strings and renders arrays, procedures, names
   and operators. Type labels replace opaque objects, unreadable contents,

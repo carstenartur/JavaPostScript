@@ -150,9 +150,9 @@ Use a hex string for arbitrary bytes. No external fonts or files are needed.
 
 | LanguageLevel | Positive | Expected error | Graphics | Total runs per engine |
 | --- | ---: | ---: | ---: | ---: |
-| 1 | 1,019 | 822 | 68 | 1,909 |
-| 2 | 1,796 | 1,325 | 135 | 3,256 |
-| 3 | 1,961 | 1,451 | 197 | 3,609 |
+| 1 | 1,021 | 822 | 68 | 1,911 |
+| 2 | 1,798 | 1,325 | 135 | 3,258 |
+| 3 | 1,963 | 1,451 | 197 | 3,611 |
 
 A predicate must leave exactly one
 Boolean true. A negative case uses stopped and checks the expected error name.
@@ -196,11 +196,15 @@ local Ghostscript process with no display. It prints a TSV report and keeps
 differences visible. Use a trusted checkout. The command needs an installed
 `gs` and is independent of the product and its dependencies.
 
-Ghostscript 10.05.1 matched 3,096 of 3,412 Level 3 predicates.
-The earlier 2,958 predicates retained their results, including 163
-differences. Of 454 new predicates, 301 matched. The remaining 153
-differences appear in the first eight rows below. Two earlier readline
-cases needed separate local comparisons after a timeout. Both matched.
+The [paired comparison](../docs/CONFORMANCE.md#runtime-comparison-with-ghostscript)
+adds operator dispatch evidence, five compatibility extensions and direct
+console and termination probes. The result printer comes from systemdict
+so a test redefining `==` cannot hide its own result.
+
+Ghostscript 10.05.1 passed 3,099 of 3,414 shared Level 3 predicates.
+The table below groups the other 315 outcomes. A missing
+result after control transfers to the interpreter's startup code is
+reported separately from a returned false value in the TSV.
 
 | Cases | What differs |
 | ---: | --- |
@@ -217,7 +221,6 @@ cases needed separate local comparisons after a timeout. Both matched.
 | 3 | Image source access, nonstandard component depth and unequal procedure buffers (see [image operators](image-operators.md)) |
 | 6 | Device color queries, color space access and tint, black generation and undercolor removal (see [color transformations](color-transformations.md)) |
 | 6 | Standalone startjob checks and start dispatch (see [jobs](job-control.md)) |
-| 1 | Redefinition of == after bind (see [diagnostic output](diagnostic-output.md)) |
 | 1 | Host-specific process color count (see [system identity](system-identity.md)) |
 | 2 | Unsupported FormType and numeric PaintProc (see [forms](path-forms.md)) |
 | 1 | Nested procedure write access after restore (see [execution](execution-objects.md)) |

@@ -1,28 +1,16 @@
 """Run the original level 3 predicates against a local Ghostscript executable."""
 from pathlib import Path
-import re
-import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 PROGRAMS = ROOT / "src/browser/test/programs.tsv"
-CHECK = "count 1 eq { true eq } { clear false } ifelse == quit"
+sys.path.insert(0, str(ROOT / "scripts"))
+from ghostscript_cases import reference
 
 
 def run(source):
-    try:
-        job = subprocess.run(
-            ["gs", "-q", "-dSAFER", "-dNODISPLAY", "-dBATCH", "-dNOPAUSE",
-             "-dLanguageLevel=3", "-c", source, "-c", CHECK],
-            stdin=subprocess.DEVNULL, capture_output=True, timeout=10,
-        )
-    except subprocess.TimeoutExpired:
-        return "timeout"
-    if job.returncode:
-        error = re.search(rb"Error: /([a-z]+)", job.stdout)
-        return error[1].decode("ascii") if error else f"exit {job.returncode}"
-    output = job.stdout.splitlines()
-    return "match" if output and output[-1] == b"true" else "different result"
+    result = reference(("3", source))
+    return {"true": "match", "false": "different result"}.get(result, result)
 
 
 def main():
