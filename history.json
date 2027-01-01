@@ -1,0 +1,57 @@
+[
+  {
+    "base": "743899421c8e7a7b89a152e90e5f5e7c296602bf",
+    "head": "c7fe0df5a0b14c889fa34b9e8d93c2372012ca51",
+    "cases": {
+      "compileNumeric": {
+        "us": 0.579489674155271,
+        "bytes": 1984.008612203807,
+        "time_delta": "-1.3%",
+        "allocation_delta": "-0.0%",
+        "flags": []
+      },
+      "executeNumeric": {
+        "us": 70.15408293408731,
+        "bytes": 48169.04743698392,
+        "time_delta": "-0.6%",
+        "allocation_delta": "-0.0%",
+        "flags": []
+      },
+      "uncachedGlyphs": {
+        "us": 109.09764471013708,
+        "bytes": 816001.6274217186,
+        "time_delta": "+0.4%",
+        "allocation_delta": "+0.0%",
+        "flags": []
+      },
+      "renderSvg": {
+        "us": 63.48355180767452,
+        "bytes": 44456.94612258526,
+        "time_delta": "+0.2%",
+        "allocation_delta": "+0.0%",
+        "flags": []
+      },
+      "renderRaster": {
+        "us": 26.258108836979346,
+        "bytes": 84024.39293694407,
+        "time_delta": "+0.2%",
+        "allocation_delta": "+0.0%",
+        "flags": []
+      },
+      "raster-operators.eps": {
+        "us": 136.3952521262791,
+        "bytes": 167439.28908295473,
+        "time_delta": "+1.1%",
+        "allocation_delta": "+0.1%",
+        "flags": []
+      },
+      "ruler.eps": {
+        "us": 159.99425105793176,
+        "bytes": 183839.6409830573,
+        "time_delta": "+3.1%",
+        "allocation_delta": "+0.1%",
+        "flags": []
+      }
+    }
+  }
+]
