@@ -16,3 +16,5 @@ python3 scripts/check-document-runtime.py
 )
 java -Xmx256m -Djava.awt.headless=true -cp "java-postscript-imageio/target/java-postscript-imageio-$version-standalone.jar" \
   java-postscript-imageio/integration/Standalone.java
+
+bash examples/debugger/smoke.sh

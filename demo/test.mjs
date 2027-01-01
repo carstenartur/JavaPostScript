@@ -5,11 +5,14 @@ import {testJobComparison} from './compare-job.test.mjs';
 import {testTextTools} from './text-tools.test.mjs';
 import {testSheetView} from './sheet-view.test.mjs';
 import {testFrameHistory} from './frame-history.test.mjs';
+import {testInspector} from './inspector.test.mjs';
+import {testDebugSession} from './debug-session.test.mjs';
 import {testJobs} from "./jobs.test.mjs";
 import {testLessons} from './lessons.test.mjs';
 import { chromium } from '../browser/node_modules/playwright/index.mjs';
 import assert from 'node:assert/strict';
 import './language.test.mjs';
+import './operator-help.test.mjs';
 import './comparison.test.mjs';
 import {testProfile} from './profile.test.mjs';
 const browser = await chromium.launch({args: ['--disable-gpu'], executablePath: process.env.CHROMIUM_EXECUTABLE});
@@ -66,6 +69,7 @@ try {
     await page.click('#step');
     await waitFor('Next def');
     assert.deepEqual(await page.locator('#stack li').allTextContents(), ['144','/side']);
+    await testInspector(page);
     await page.click('#back');
     await waitFor('Next mul');
     // Pause on the first new frame. A round trip through Playwright can
@@ -91,6 +95,7 @@ try {
     await testFrameHistory(page,waitFor);
     console.log('Debug replay passed', engine);
   }
+  for (const engine of ['js','wasm']) await testDebugSession(page,waitFor,engine);
   // CRLF and non-UTF-8 input must keep source offsets aligned with the editor.
   const source = ['%!PS-Adobe-3.0 EPSF-3.0', '%%BoundingBox: (atend)', '% café',
     '20 dict begin', '0 1 14 { dup 4 string cvs cvn exch def } for',

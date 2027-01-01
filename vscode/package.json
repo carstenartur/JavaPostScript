@@ -23,7 +23,25 @@
     }
   },
   "main": "./extension.cjs",
+  "activationEvents": ["onLanguage:postscript"],
   "contributes": {
+    "languages": [
+      {
+        "id": "postscript",
+        "aliases": ["PostScript", "postscript"],
+        "extensions": [".ps", ".eps", ".epsf"]
+      }
+    ],
+    "configuration": {
+      "title": "JavaPostScript",
+      "properties": {
+        "javaPostScript.showImplementation": {
+          "type": "boolean",
+          "default": false,
+          "description": "Include Java source links and implementation notes in PostScript editor hovers."
+        }
+      }
+    },
     "commands": [
       {
         "command": "javaPostScript.debug",

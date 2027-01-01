@@ -19,7 +19,7 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
     private final List<Drawing> drawings=new ArrayList<>();
     private List<Segment> path=new ArrayList<>();
     private final PackedPath.Builder packed=Boolean.getBoolean("postscript.packedPaths")?new PackedPath.Builder():null;
-    private int pathSize(){return packed==null?path.size():packed.size();}
+    int pathSize(){return packed==null?path.size():packed.size();}
     void checkPathLimit(int max) {
         if(pathSize()>max)throw new IllegalArgumentException("limitcheck: user path");
     }

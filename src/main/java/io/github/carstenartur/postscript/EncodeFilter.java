@@ -15,10 +15,12 @@ final class EncodeFilter implements OutputFile {
             "NullEncode","ASCIIHexEncode","ASCII85Encode","RunLengthEncode","LZWEncode","FlateEncode","CCITTFaxEncode","DCTEncode");
     static boolean supports(String name){return NAMES.contains(name);}
 
+    final String filterKind;
     EncodeFilter(String name,int recordSize,OutputFile target,boolean closeTarget,Runnable charge,Factory factory){
         this.target=target;
         this.closeTarget=closeTarget;
         this.charge=charge;
+        this.filterKind=name;
         encoder=switch(name){
             case "NullEncode" -> this::emit;
             case "ASCIIHexEncode" -> new Hex();

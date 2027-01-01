@@ -10,7 +10,8 @@ function html(template,root,cspSource) {
   return template
     .replace(/(<meta http-equiv="Content-Security-Policy" content=")[^"]+"/,
       (_,prefix)=>prefix+policy+'"')
-    .replace('href="style.css"', 'href="'+root+'style.css"')
+    .replace(/href="((?:style|frame-history|operator-help|inspector)\.css)"/g,
+      (_,file)=>'href="'+root+file+'"')
     .replace('src="app.js"', 'src="'+root+'app.js"')
     .replace('<option value="wasm">WebAssembly GC</option>', '')
     .replace('PostScript playground</h1>', 'PostScript debugger</h1>')

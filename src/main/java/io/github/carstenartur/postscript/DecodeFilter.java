@@ -28,8 +28,10 @@ final class DecodeFilter implements AutoCloseable {
                bits!=1&&bits!=2&&bits!=4&&bits!=8&&bits!=16||colorTransform< -1||colorTransform>1)throw new IllegalArgumentException("rangecheck: decode parameters");
         }
     }
+    final String filterKind;
     DecodeFilter(String name,IntSupplier source,Runnable charge,Options options,DctDecoder dct,int maxInput,int maxSamples,int maxPixels){
         this.charge=charge;
+        this.filterKind=name;
         IntSupplier input=()->{charge.run();return source.getAsInt();};
         long rowSamples=(long)options.colors()*options.columns();
         if(options.predictor()!=1&&(rowSamples>maxSamples||rowSamples*options.bits()>8L*maxSamples||rowSamples*options.bits()>Integer.MAX_VALUE))throw new IllegalArgumentException("limitcheck: predictor row");
@@ -45,7 +47,7 @@ final class DecodeFilter implements AutoCloseable {
         decoder=options.predictor()==1?raw:new Predictor(raw,options,charge);
     }
     DecodeFilter(IntSupplier source,Runnable charge,int count,String marker){
-        this.charge=charge;decoder=new SubFile(()->{charge.run();return source.getAsInt();},charge,count,marker);
+        filterKind="SubFileDecode";this.charge=charge;decoder=new SubFile(()->{charge.run();return source.getAsInt();},charge,count,marker);
     }
     private static final class Circular implements Decoder {
         final String data;
@@ -57,6 +59,7 @@ final class DecodeFilter implements AutoCloseable {
         }
     }
     DecodeFilter(String data,Runnable charge){
+        filterKind="ReusableStreamDecode";
         this.charge=charge;
         decoder=new Circular(data);
     }

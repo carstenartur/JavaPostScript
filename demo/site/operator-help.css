@@ -1,0 +1,15 @@
+/* SPDX-License-Identifier: MIT */
+#operatorHelp{font-size:14px;min-width:0;margin:0 0 12px;color:#234843}
+#operatorHelp summary{cursor:pointer;font-weight:650;min-height:26px}
+#operatorHelp details[open]{background:#fff;border:1px solid #c9cfc5;border-radius:10px;padding:10px 14px}
+#operatorHelp label{display:inline-flex;align-items:center;gap:6px;cursor:pointer;margin:4px 0}
+#operatorHelp input{width:16px;height:16px;accent-color:#006957;margin:0}
+/* Keep the editor still when the next hovered name has a longer explanation. */
+#operatorCard{overflow-wrap:anywhere;line-height:1.55;height:8em;overflow:auto;scrollbar-gutter:stable}
+#operatorCard b,#operatorCard code{font:600 14px/1.5 monospace}
+#operatorCard code{display:inline-block;background:#eef5ed;border-radius:4px;margin:3px 8px;padding:2px 6px}
+#operatorCard p{margin:4px 0;max-width:none}
+#operatorCard div{display:flex;flex-wrap:wrap;gap:5px 16px}
+#operatorCard button{font-size:14px;padding:5px 9px}
+#colors.operatorProbe{pointer-events:auto}
+@media(max-width:760px){#operatorCard{height:10em}}

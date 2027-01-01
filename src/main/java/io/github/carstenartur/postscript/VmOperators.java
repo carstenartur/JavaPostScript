@@ -20,6 +20,7 @@ final class VmOperators {
                   FontManager.FontSelection font,List<FontManager.FontSelection> fontStack,long units,
                   boolean packing,boolean global,int format,UserLimits limits) {}
     private final ArrayList<VmSave> vmSaves=new ArrayList<>();
+    int saveDepth(){return vmSaves.size();}
     private void saveVm() {
         if(state.stack.size()==state.stack.limit())throw error("stackoverflow");
         var checkpoint=state.graphics.checkpoint();
@@ -68,6 +69,7 @@ final class VmOperators {
         state.allocationMode(save.global());
         state.objectFormat=save.format();
         vmSaves.subList(index,vmSaves.size()).clear();
+        if(state.observer!=null)state.observer.restored();
         if(switching)state.pages.reactivatePage(depth);
     }
     private VmSave graphicsBoundary(boolean all){

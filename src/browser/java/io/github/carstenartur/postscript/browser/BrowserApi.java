@@ -6,6 +6,8 @@ import io.github.carstenartur.document.DocumentJob;
 import io.github.carstenartur.postscript.Interpreter.MaskSampling;
 import org.teavm.jso.JSExport;
 import io.github.carstenartur.postscript.Interpreter;
+import io.github.carstenartur.postscript.ExecutionProfile;
+import io.github.carstenartur.postscript.DebugSession;
 import io.github.carstenartur.postscript.LanguageLevel;
 import io.github.carstenartur.document.raster.RasterPage;
 
@@ -526,6 +528,52 @@ public final class BrowserApi {
             data[i]=(byte)s.charAt(i);
         }
         return data;
+    }
+
+    // One session per isolated worker. Replacement also releases open filter handles.
+    private static DebugSession session;
+    private static String sessionSource;
+    private static int sessionLevel;
+
+    @JSExport
+    public static void closeDebugger(){
+        if(session!=null)session.close();
+        session=null;
+        sessionSource=null;
+        preview=null;
+    }
+
+    @JSExport
+    public static String sessionSvg(String source,int level,int step,int resume,String stops,
+            double x,double y,double width,double height,boolean trace,String trigger,String argument,
+            String access,String key,int maxDepth){
+        var offsets=debugStops(source,stops,width,height);
+        if(session==null || sessionLevel!=level || !source.equals(sessionSource)){
+            closeDebugger();
+            var vm=interpreter(100000).withLanguageLevel(level==0?LanguageLevel.COMPATIBILITY:LanguageLevel.of(level));
+            session=vm.debugger(source);
+            sessionSource=source;
+            sessionLevel=level;
+        }
+        preview=null;
+        var condition=trigger.isEmpty()?null:new ExecutionProfile.Condition(ExecutionProfile.Trigger.valueOf(trigger),argument);
+        var watch=new DebugSession.Watch(DebugSession.Access.valueOf(access),key);
+        var stop=session.seek(new DebugSession.Request(step,resume,offsets,trace,condition,watch,maxDepth));
+        var output=debugOutput(stop.frame(),x,y,width,height,true);
+        if(trace)preview=new DrawingPreview(new Interpreter.Inspection(stop.frame(),stop.drawings()),
+                new io.github.carstenartur.postscript.render.Viewport(x,y,width,height));
+        return DebugOutput.header(stop)+(stop.profile()==null?"":ProfileOutput.header(stop.profile()))+output;
+    }
+
+    /** Explicit execution only. Each profile gets a fresh VM and the same job budget. */
+    @JSExport
+    public static String levelProbe(String source,int level){
+        debugStops(source,"",1,1);
+        var f=interpreter(100000).withLanguageLevel(LanguageLevel.of(level)).debug(source,100000,-1);
+        var out=new StringBuilder("{\"step\":").append(f.step()).append(",\"offset\":").append(f.offset())
+                .append(",\"operands\":").append(f.operands()).append(",\"drawings\":").append(f.page().drawings().size());
+        ProfileOutput.quote(out.append(",\"failure\":"),f.failure()==null?"":f.failure());
+        return out.append('}').toString();
     }
 
     /** Backwards-compatible single-stop entry point. */

@@ -111,3 +111,10 @@ dd{margin:0;text-align:right}dt{color:#47685c}
 
 #linkText{width:100%;box-sizing:border-box;padding:8px;margin:6px 0 12px}
 #linkStatus{overflow-wrap:anywhere}
+#debugWatch,#levelReport{background:#fff;border:1px solid #c9cfc5;border-radius:10px;padding:8px 14px;margin:10px 0;font-size:14px;overflow-wrap:anywhere}
+#sessionStatus,#watchStatus{color:#466164;font-size:13px;font-weight:500}
+#debugWatch summary{cursor:pointer;font-weight:600}
+#debugWatch input{font:inherit;max-width:100%;padding:7px;border:1px solid #b1c2ba;border-radius:6px}
+#levelReport .error{color:#a72917;white-space:normal;overflow-wrap:anywhere;max-width:100%;padding:4px 8px}
+#levelReport div{padding:4px 0}
+#levelReport p{margin:4px 0}

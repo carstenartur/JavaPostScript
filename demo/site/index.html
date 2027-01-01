@@ -6,6 +6,8 @@
 <title>PostScript playground · JavaPostScript</title>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="frame-history.css">
+<link rel="stylesheet" href="operator-help.css">
+<link rel="stylesheet" href="inspector.css">
 <script type="module" src="app.js"></script>
 <header><strong>JavaPostScript</strong><nav><a id="openJobs" hidden href="jobs.html">Print jobs</a>
 <a href="https://github.com/carstenartur/JavaPostScript/blob/main/docs/CONFORMANCE.md">Operators</a>
@@ -19,6 +21,7 @@
 <button id="open">Open PS / EPS</button>
 <label>Example <select id="example"><option>Orbit</option><option>Signal</option><option>Steps</option><option>Stack lab</option><option>Profile lab</option><option hidden id="local" disabled>Local file</option></select></label>
 <label>Engine <select id="engine"><option value="js">JavaScript</option><option value="wasm">WebAssembly GC</option></select></label>
+<label>Language <select id="languageLevel"><option value="0">Compatibility</option><option value="1">Level 1</option><option value="2">Level 2</option><option value="3">Level 3</option></select></label>
 <label class="toggle"><input id="debug" type="checkbox" aria-controls="controls inspector timeline"> Debug</label>
 <label class="toggle"><input id="trace" type="checkbox" aria-controls="drawingTools"> Inspect drawings</label>
 <label class="toggle"><input id="profile" type="checkbox" aria-controls="profileArea"> Profile</label>
@@ -31,13 +34,25 @@
 <button id="embedded" hidden></button>
 <div id="controls" hidden>
 <button id="first">Restart</button><button id="back">← Back</button><button id="step">Step →</button>
+<button id="over" title="Stop after this instruction and any nested procedure">Step over</button>
+<button id="out" title="Return to the calling procedure">Step out</button>
 <button id="play">Play</button>
 <select id="speed" aria-label="Playback speed"><option value="1">1 step</option><option value="10">10 steps</option><option value="100">100 steps</option><option value="1000">1,000 steps</option></select>
 <button id="toggle" title="Toggle breakpoint at the caret (F9)">● Breakpoint</button>
 <button id="continue">Continue</button>
 <button id="until" title="Place the caret on a token to stop before its next execution">Run to cursor</button>
-<span id="position"></span>
+<span id="position"></span><small id="sessionStatus"></small>
 </div>
+<details id="debugWatch" hidden>
+<summary>Watch changes <span id="watchStatus"></span></summary>
+<div class="tools">
+<label>Stop on <select id="watchAccess">
+<option value="NONE">Off</option><option value="ANY">Any access</option><option value="READ">Read</option>
+<option value="WRITE">Write</option><option value="DELETE">Delete</option><option value="SCOPE">Scope change</option>
+<option value="MUTATE">Object mutation</option></select></label>
+<label>Name or object <input id="watchKey" maxlength="128" placeholder="side or #id"></label>
+<span>Use * for all. Continue or Play stops after the change.</span>
+</div></details>
 <details id="timeline" hidden>
 <summary>Frame history <span id="frameCount"></span></summary>
 <div class="tools">
@@ -77,10 +92,14 @@
 <label>Spaces <select id="indentWidth"><option>2</option><option>4</option><option>8</option></select></label>
 <label class="toggle"><input id="autoIndent" type="checkbox"> Auto indent</label>
 <button id="check">Check syntax</button>
+<button id="runLevels" title="Execute trusted source in three separate interpreters">Run Levels 1–3</button>
 <label class="toggle"><input id="live" type="checkbox"> Check as I type</label>
 <span id="analysisStatus" role="status"></span>
 </div>
 <ol id="problems" aria-label="Problems" hidden></ol>
+<div id="levelReport" hidden></div>
+<div id="operatorHelp"></div>
+<div id="stepInspector" hidden></div>
 <div class="panels">
 <section><h2><label for="code">PostScript</label><button id="reset">Reset</button></h2>
 <div class="editor"><pre id="colors" aria-hidden="true"></pre>

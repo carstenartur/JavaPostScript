@@ -127,6 +127,43 @@ geometry/font implementations outside the interpreter. The portable polygon arra
 reader and sequential/progressive JPEG decoder supply bounded AWT-free
 alternatives. Curve flattening and stroke expansion are approximate. Parser/geometry limits are not a hard sandbox.
 
+### Pause, inspect and resume
+
+`Interpreter.debugger` creates a single-client `DebugSession`. Execution
+uses the same cursor, opcode dispatcher, language profile and budget as
+`debug`. `DebugObserver` attaches only to a session. `OperandTrace` labels
+stack occurrences separately from composite objects and backing storage.
+The ordinary stack keeps its unboxed representation. No debugger command
+is inserted in the PostScript source. Public stops contain immutable
+summaries. The browser sends the versioned trace header, optional profile
+and existing frame payload as a single response.
+
+At a complete top-level token the session can keep one suspended state,
+the already scanned instruction and its original cursor. A nested call
+needs live Java frames, so the session replays it. Backward requests,
+earlier breakpoint windows and collector changes also fall back to fresh
+execution. Closing or replacing a session releases retained filters.
+The browser may answer an exact step from a cache of at most 24 serialized
+frames and two million UTF-16 code units. Source, language profile and
+viewport are part of the cache identity. Conditional stops, drawing selection
+and profiles bypass the cache.
+
+A trace exposes 16 operands and up to 16 consumed IDs, a rolling window
+of 4,096 labels, up to 4,096 object or storage IDs, four MiB of estimated
+direct backing storage, 2,048 definition sites and 32 events. These are
+independent diagnostic bounds, not a heap quota. Missing IDs, unknown
+offsets and truncated observations are surfaced explicitly. The renderer
+and the virtual memory undo log never rely on the observations.
+
+`scripts/operator_catalog.py` joins the project's level matrix, reviewed
+source anchors, test locations and PLRM page numbers at build time.
+`operator-info.js` uses the catalog for both browser and VS Code.
+Static help never evaluates a program. Only a VM stop can identify the
+binding at an executed call. [Debugger examples](examples/debugger/README.md)
+use the same Java API.
+
+### Browser compilation
+
 The optional browser Maven profile uses TeaVM to compile the existing core and
 SVG adapter into JS and Wasm GC; it uses separate build output from the regular
 JVM artifact. No Java2D dependency is reachable from the portable entry point.

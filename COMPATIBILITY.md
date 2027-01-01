@@ -12,7 +12,12 @@ constants and delimiters. Registration alone does not establish support for ever
 error behavior, security feature or device configuration. See the [conformance
 notes](docs/CONFORMANCE.md) for verified scope and current limitations.
 
-Each execution starts with fresh interpreter state. Numeric values are stored
+Each new job starts with fresh interpreter state. A debugger session
+can resume a paused job. [Playground level checks](demo/README.md#inspect-operators-and-language-levels)
+distinguish non-executing source hints from separate executions in the three
+explicit profiles. A successful path can leave other branches untested.
+The debugger uses the same visibility and resource rules as the selected profile.
+Numeric values are stored
 using doubles with a signed 32-bit integer range. Radix literals are
 interpreted as 32-bit patterns. The default compatibility profile reports
 `languagelevel` 3 and retains marks after `copypage` for older jobs.

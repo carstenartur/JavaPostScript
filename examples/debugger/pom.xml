@@ -1,0 +1,36 @@
+<!-- SPDX-License-Identifier: MIT -->
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>example</groupId>
+  <artifactId>java-postscript-debugger-example</artifactId>
+  <version>1.0</version>
+  <properties>
+    <maven.compiler.release>25</maven.compiler.release>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <jps.version>0.1.0-alpha.6</jps.version>
+  </properties>
+  <repositories>
+    <repository>
+      <id>document-core-releases</id>
+      <url>https://raw.githubusercontent.com/carstenartur/document-core/maven/</url>
+      <releases><checksumPolicy>fail</checksumPolicy></releases>
+      <snapshots><enabled>false</enabled></snapshots>
+    </repository>
+  </repositories>
+  <dependencies>
+    <!-- Use the local install from this checkout, which includes DebugSession. -->
+    <dependency>
+      <groupId>io.github.carstenartur</groupId>
+      <artifactId>java-postscript</artifactId>
+      <version>${jps.version}</version>
+    </dependency>
+  </dependencies>
+  <build>
+    <plugins>
+      <plugin>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <version>3.14.1</version>
+      </plugin>
+    </plugins>
+  </build>
+</project>

@@ -18,6 +18,12 @@ final class OperandStack {
     private double[] numbers;
     private Object[] references;
     private int size;
+    private OperandTrace trace;
+    OperandTrace track(){
+        if(trace==null)trace=new OperandTrace(this);
+        return trace;
+    }
+    OperandTrace trace(){return trace;}
     OperandStack(int limit) {
         this.limit=limit;hardLimit=limit;
         int capacity=Math.min(32,limit);
@@ -36,10 +42,12 @@ final class OperandStack {
     }
     void push(double value) {
         reserve();numbers[size]=value;references[size++]=null;
+        if(trace!=null)trace.pushed(null);
     }
     void push(Object value) {
         if(value instanceof Double n) {push(n.doubleValue());return;}
-        reserve();references[size++]=java.util.Objects.requireNonNull(value);
+        reserve();references[size]=java.util.Objects.requireNonNull(value);size++;
+        if(trace!=null)trace.pushed(value);
     }
     private void require(int n) {
         if(size<n) throw new IllegalArgumentException("stackunderflow");
@@ -66,7 +74,9 @@ final class OperandStack {
         return references[i]==null?boxed(numbers[i]):references[i];
     }
     Object pop() {
-        require(1);Object value=valueAt(--size);references[size]=null;return value;
+        require(1);Object value=valueAt(--size);references[size]=null;
+        if(trace!=null)trace.removed(size);
+        return value;
     }
     boolean realAtDepth(int depth){
         require(depth+1);
@@ -81,33 +91,45 @@ final class OperandStack {
     }
     double popNumber() {
         require(1);
-        if(references[size-1]==null)return numbers[--size];
+        if(references[size-1]==null){
+            --size;
+            if(trace!=null)trace.removed(size);
+            return numbers[size];
+        }
         Object value=ExecutionOverride.data(references[size-1]);
         if(value instanceof PsNumbers.WholeReal real){discard();return real.value();}
         if(value instanceof Double number){discard();return number;}
         throw new IllegalArgumentException("typecheck");
     }
-    void discard() {require(1);references[--size]=null;}
+    void discard() {
+        require(1);references[--size]=null;
+        if(trace!=null)trace.removed(size);
+    }
     void duplicate() {
-        require(1);reserve();numbers[size]=numbers[size-1];references[size]=references[size-1];size++;
+        require(1);copySlot(size-1);
+    }
+    private void copySlot(int source){
+        reserve();
+        if(trace!=null)trace.copied(source);
+        numbers[size]=numbers[source];references[size]=references[source];size++;
     }
     void exchange() {
-        require(2);int a=size-1,b=size-2;
+        require(2);swap(size-1,size-2);
+    }
+    private void swap(int a,int b){
+        if(trace!=null)trace.swapped(a,b);
         double n=numbers[a];numbers[a]=numbers[b];numbers[b]=n;
         Object o=references[a];references[a]=references[b];references[b]=o;
     }
     void index(int depth) {
-        require(depth+1);reserve();
-        int source=size-1-depth;
-        numbers[size]=numbers[source];references[size]=references[source];size++;
+        require(depth+1);
+        copySlot(size-1-depth);
     }
     void copy(int count) {
         require(count);
         if(count>limit-size) throw new IllegalArgumentException("stackoverflow");
         int start=size-count;
-        for(int i=0;i<count;i++) {
-            reserve();numbers[size]=numbers[start+i];references[size]=references[start+i];size++;
-        }
+        for(int i=0;i<count;i++)copySlot(start+i);
     }
     void roll(int count,int shift) {
         require(count);
@@ -119,17 +141,16 @@ final class OperandStack {
         reverse(size-count+n,size-1);
     }
     private void reverse(int a,int b) {
-        while(a<b) {
-            double n=numbers[a];numbers[a]=numbers[b];numbers[b]=n;
-            Object o=references[a];references[a]=references[b];references[b]=o;
-            a++;b--;
-        }
+        while(a<b)swap(a++,b--);
     }
     int countToMark(Object mark) {
         for(int i=size-1;i>=0;i--) if(ExecutionOverride.data(references[i])==mark) return size-1-i;
         throw new IllegalArgumentException("unmatchedmark");
     }
-    void clear() {Arrays.fill(references,0,size,null);size=0;}
+    void clear() {
+        if(trace!=null)trace.cleared();
+        Arrays.fill(references,0,size,null);size=0;
+    }
     void validateLifetime(VmObjectLifetime lifetime,long checkpoint,Object boundary,Runnable tick){
         for(int i=0;i<size;i++){
             tick.run();

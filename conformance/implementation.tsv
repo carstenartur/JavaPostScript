@@ -6,7 +6,7 @@ color-transformations.md	ColorOperators,CieColor,ColorAdaptation,SampledCmykTran
 control-flow.md	ExecutionOperators,ExecutionStack,Interpreter,ErrorHandling
 conversions.md	ObjectOperators,PsNumbers,NameOperands,Lexer
 diagnostic-output.md	DiagnosticOperators,ExecutionOperators,VirtualFileSystem
-dictionaries-access.md	ObjectOperators,NameOperands,Interpreter,VmMutations
+dictionaries-access.md	DebugObserver,ObjectOperators,NameOperands,Interpreter,VmMutations
 encoding-vectors.md	StandardEncoding,Latin1Encoding,EncodingVectors
 execution-objects.md	ExecutionOperators,ExecutionStack,ComparisonOperators,IdiomRecognition,PackedArray,Interpreter
 file-operators.md	FileOperators,FileView,VirtualFile,VirtualFileSystem,OutputFile
@@ -31,7 +31,7 @@ interpreter-parameters.md	ParameterOperators,PageDevice,PageOperators,VmOperator
 job-control.md	JobOperators,VirtualFileSystem,ExecutionOperators,Interpreter
 numbers-graphics.md	PsNumbers,PostScriptRandom,GraphicsStateOperators,Interpreter
 object-sequences.md	BinaryArrayLayout,BinaryObjectReader,BinaryObjectWriter,BinaryTokens,SystemNames,ObjectOperators
-operand-logic.md	OperandStack,ComparisonOperators,Interpreter
+operand-logic.md	OperandStack,OperandTrace,ComparisonOperators,Interpreter
 output-pipeline.md	PageDevice,PageOperators,RenderingDictionary,RenderingIntent,ColorOperators,SeparationOperators,ToneMapping,render/InkPlateRenderer,render/PostScriptSource,render/PostScriptAnalysis
 page-devices.md	PageDevice,PageOperators,Interpreter
 painting.md	PathOperators,GraphicsModel,GraphicsState,render/Java2DRenderer
@@ -40,7 +40,7 @@ path-forms.md	PathHitTest,DrawingHitTester,FormOperator,PathOperators
 patterns-shading.md	PatternOperators,ShadingOperators,FunctionReader,CalculatorFunction,ContinuousShading,MeshShading,PatchShading,Shading,ShadingPainter,TransferredShading
 raster-clip.md	DeviceStroke,StrokeAdjustment,PortableStroke,render/ClipWindow,render/RasterClip,render/PostScriptRasterizer
 resource-management.md	ResourceManager,ResourceCapabilities,LanguageLevel,IdiomRecognition
-runtime-boundaries.md	Interpreter,ErrorHandling,Lexer,BinaryTokens,SystemNames,VirtualFileSystem,ResourceManager,ResourceCapabilities,LanguageLevel
+runtime-boundaries.md	DebugSession,Interpreter,ErrorHandling,Lexer,BinaryTokens,SystemNames,VirtualFileSystem,ResourceManager,ResourceCapabilities,LanguageLevel
 separations.md	SeparationOperators,PageOperators,render/ProcessTrapping,render/PlateProof,render/InkPlateRenderer
 stream-filters.md	StreamOperators,DecodeFilter,EncodeFilter,CompressionEncoder,FaxCodec,DctEncoder
 system-identity.md	Interpreter,JobOperators,ParameterOperators,LanguageLevel
