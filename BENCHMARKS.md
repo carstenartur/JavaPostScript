@@ -3,6 +3,13 @@
 See [current measurements and limitations](PERFORMANCE.md) before comparing
 engines. Performance workflows are opt-in. The normal build excludes JMH.
 
+## Interactive stepping
+
+[Warm forward stepping](benchmarks/debugger/README.md) compares repeated
+fresh replays with one typed debugger session over identical stops.
+This measures VM inspection work on the JVM. Browser interaction, drawing
+and cold process startup have different costs.
+
 ## JVM and Ghostscript at 600 dpi
 
 The [paired first-page protocol](benchmarks/ps600/README.md) fixes the

@@ -97,6 +97,40 @@ Keep the session with its exact source revision and discard it after edits.
 Queries reuse the retained page. A call to `debug` replays the program, so
 time-dependent code can produce different results.
 
+## Step a program
+
+Use the current source build for this API. Each session belongs to one
+document and one interpreter configuration. Reuse it for forward requests.
+Pass offsets in the original Java string, including both characters of CRLF.
+
+```java
+import io.github.carstenartur.postscript.DebugSession;
+import io.github.carstenartur.postscript.Interpreter;
+
+class Step {
+    public static void main(String[] args) {
+        try (var session = new Interpreter(100000).debugger("12 12 exch mul")) {
+            var swap = session.seek(DebugSession.Request.at(3));
+            System.out.println(swap.trace().after().entries());
+            var product = session.seek(DebugSession.Request.at(4));
+            System.out.println(product.trace().after().entries().getFirst().parents());
+            System.out.println(product.frame().stack());  // [144]
+        }
+    }
+}
+```
+
+Step zero precedes execution. Check `frame().failure()` before continuing.
+`frame().next()` and `trace().binding()` identify the next instruction,
+while `trace().op()` and the two snapshots describe the last instruction.
+`resumed()` reports reuse of a suspended cursor. An ordinary step can
+also require a replay. `DebugSession.Request` takes an absolute target,
+the first eligible stop step, source breakpoints, optional drawing and
+profiling collectors, a watch and an optional maximum call depth. Set
+`resumeFrom` to the current step plus one to skip the current breakpoint.
+The [console example](../examples/debugger/README.md) shows how to combine
+these options. Keep the session on one thread and close it when finished.
+
 ## Profile a replay
 
 Save this example as `Profile.java` and run `java -cp "$CP" Profile.java`

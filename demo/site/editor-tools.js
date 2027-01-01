@@ -60,7 +60,7 @@ export function editorTools(code, view, source, replace) {
     current.onmessage = ({data}) => finish(data);
     current.onerror = () => finish({error:'Source tools unavailable.'});
     timer = setTimeout(() => finish({error:'Source analysis timed out.'}), 5000);
-    current.postMessage({source:source().raw, options});
+    current.postMessage({source:source().raw, options, level:Number(get("languageLevel").value)});
   }
   function changed() {
     cancel();

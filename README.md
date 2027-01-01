@@ -71,7 +71,13 @@ highlighted PostScript and download the SVG. Open a trusted local PS or EPS
 file (up to 256 KiB of program text, including DOS EPS with a separate
 preview in a container up to 16 MiB) or select **Stack lab**. Enable **Debug**, place
 the caret on `mul`, press **F9** or click **Breakpoint**, then **Continue**.
-Inspect the execution and dictionary stacks and step through the multiplication.
+Open **Step details** and step through multiplication to see two distinct
+`12` operands become `144`. Follow a definition, watch a dictionary write
+or inspect shared array storage. **Shift+F1** opens operator help with optional
+Java links. Use **Language** to check a target level and **Run Levels 1–3**
+to execute trusted input in all three profiles. See [the walkthrough](demo/README.md#follow-a-value)
+and [debugging from Eclipse or a terminal](examples/debugger/README.md)
+for the current source build.
 Use **Format** and **Check syntax** for editor assistance. Enable **Inspect
 drawings**, render and select a mark to trace the responsible operator,
 browse overlaps or debug that occurrence.

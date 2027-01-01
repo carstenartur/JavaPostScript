@@ -1,8 +1,8 @@
 # PostScript playground
 
 [Open the live editor](https://carstenartur.github.io/JavaPostScript/).
-Normal rendering uses the pinned npm package `@carstenhammer/java-postscript@0.1.0-alpha.6`. Debugging,
-drawing inspection and profiling use a TeaVM build of the source revision deployed
+Rendering in Compatibility mode without inspection or profiling uses the pinned npm package `@carstenhammer/java-postscript@0.1.0-alpha.6`. Debugging,
+explicit language profiles, drawing inspection and profiling use the source revision deployed
 to Pages. Editor modes run in a dedicated worker on your device and support
 JavaScript and Wasm GC.
 
@@ -214,8 +214,12 @@ userdict. Restricted contents stay hidden. The operand panel shows the top
 16 values. Composite values are summarized. The inspector also shows the
 remaining budget, line width, RGB and current transformation matrix (CTM).
 
-Each step replays the program from the beginning with a fresh interpreter.
-Time-dependent results can change. Run to cursor stops on the next visit to
+**Step over** runs through a call. **Step out** returns to its caller.
+A breakpoint or watch can stop either action early. At a top-level boundary
+**Resumed** means the worker continued a suspended interpreter. **Cached**
+shows a previously recorded frame. **Replayed** starts from the original
+source, for example inside a procedure or when collecting a profile.
+A replay can change time-dependent results. Run to cursor stops on the next visit to
 the selected token, including in a loop. A procedure literal is pushed at
 its closing brace. Generated code may have no source location. An unreachable
 target runs to completion or the execution limit.
@@ -223,6 +227,72 @@ target runs to completion or the execution limit.
 Use trusted examples only. Each request has a 5-second worker timeout and
 a 100,000-unit interpreter budget. Programs can still exhaust browser memory.
 Edits stop playback and clear previous results.
+
+### Follow a value
+
+In **Stack lab**, stop at `mul`, take one **Step** and open **Step details**.
+The two inputs both read `12` but have distinct slot IDs. Dashed lines
+connect them to the new `144`. Solid lines track the same slot through
+`exch` or `roll`. Select an entry to see its type, source and origin step.
+Motion follows the system's reduced-motion preference. In a long jump the
+diagram describes the last instruction, even when the previous pause was
+much earlier.
+
+Try this short program with **Debug** enabled.
+
+```postscript
+/a [10 20 30] def
+/b a 1 2 getinterval def
+a b 0 42 put
+a 1 get
+```
+
+Open **Watch changes**, choose **Object mutation**, enter `a` and press
+**Continue**. The store through `b` changes the same backing array. Select
+the remaining `a` on the right to see the object and storage IDs. A watch
+on `#N` tracks a displayed ID. Prefer the name if the program may take
+another path. To stop just after a definition, select **Write** with the
+bare name. Use `*` for any matching event. Choose **Off** to clear the
+watch. **Run to end** ignores watchpoints.
+
+**Names & changes** shows the next lookup, its active dictionary, the
+latest known definition site and up to 32 recent events. **Compare dictionary
+entries** finds shadowed names in the readable summaries. Reads include
+ordinary name resolution, `load` and dictionary `get`. Binding a procedure
+can eliminate later lookups. Writes, deletes, scope changes and instrumented
+object stores are observed at VM boundaries. Internal cache updates, every
+stream write and a complete undo log are outside this event stream.
+After `restore`, the inspector discards uncertain definition sites.
+
+The other tabs show VM units, save depth, allocation mode, graphics and
+color state, font and glyph cache information, input position and filters.
+The error tab includes the failing instruction where known. The root cursor
+can be ahead of the current instruction. Looking at a stream never consumes
+its data.
+
+### Inspect operators and language levels
+
+Open **Operator help** and hover over a name, tap it or press **Shift+F1**
+at the caret. Stack effects use the top at the right and show one common
+form. The optional **Java implementation** switch reveals the source
+location for this build. Links to the language reference, project reviews
+and examples open separately. A paused lookup at that token takes
+precedence over a spelling match. For example, try `/add { sub } def 5 2 add`
+and break at the final `add`. Use **Go to definition** to see its local
+implementation.
+
+**Language** selects Compatibility or an explicit Level 1, 2 or 3 for the
+next execution. **Check syntax** and live checks only scan text. Level hints
+are conservative, skip deferred operator uses in procedures and cannot
+predict dynamic definitions. To check a trusted program, choose **Run
+Levels 1–3**. Each row runs in an independent worker with its own deadline.
+A failure with a known offset links back to the source. Try `0 0 10 10 rectfill`
+or a guarded `/rectfill where { pop 0 0 10 10 rectfill } if`. Only the
+unguarded example needs `rectfill` to exist. Completion describes the path
+executed by these profiles. It cannot certify portability to a printer.
+
+[Java and Eclipse walkthrough](../examples/debugger/README.md) ·
+[VS Code](../vscode/README.md) · [Session API](../docs/USER_GUIDE.md#step-a-program)
 
 ### Compare debugger frames
 

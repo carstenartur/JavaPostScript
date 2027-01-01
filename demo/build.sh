@@ -29,3 +29,4 @@ ops = re.findall(r'\b[A-Z][A-Z_0-9]*\("([^"]+)"\)', source.split('enum Opcode')[
 assert 'add' in ops and 'setrgbcolor' in ops
 Path('site/engine/operators.js').write_text('export default ' + json.dumps(ops) + ';\n')
 PY
+python3 ../scripts/operator_catalog.py site/engine/operator-catalog.js

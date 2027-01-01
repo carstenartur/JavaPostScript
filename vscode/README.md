@@ -8,6 +8,16 @@ continue. The profile tables link back to lines and report interpreter
 work, logical VM units, drawings and resource use. VM units are independent
 of Node's resident memory.
 
+In the PostScript editor, hover over a name for an example operand stack
+effect and links to the reference, review and test where available. Enable
+`javaPostScript.showImplementation` to include Java links and notes. Use
+**Go to Definition** on a direct source definition such as `/twice {dup add} def`.
+This lookup scans the text locally. Dynamic dictionary lookup can change the
+result. During debugging, open **Operator help** or press **Shift+F1** in
+the panel editor to inspect a name. The paused binding takes precedence over
+the text lookup there. Java details in the panel have their own checkbox.
+Following a documentation or source link opens an external HTTPS destination.
+
 The panel takes a snapshot, including unsaved edits and CRLF offsets.
 It never writes to the original document. After changing the original, run
 the command again. Editing the panel detaches navigation while the contents
@@ -17,7 +27,7 @@ local to the panel. The text editor limit is 262,144 code units.
 
 ## Build from this checkout
 
-Use Java 25, Maven, Node 24 and npm. From the repository root run
+Use a Git checkout, Java 25, Maven, Node 24, npm and Python 3. From the repository root run
 
 ```sh
 mvn -B -Pbrowser -DskipTests package

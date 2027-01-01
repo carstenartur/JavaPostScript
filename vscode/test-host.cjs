@@ -13,7 +13,9 @@ test('webview limits scripts to installed resources and workers to blobs', () =>
   assert.ok(policy.includes('script-src https://extension.invalid'));
   assert.ok(policy.includes('worker-src blob:'));
   assert.ok(markup.includes('src="' + root + 'app.js"'));
-  assert.ok(markup.includes('href="' + root + 'style.css"'));
+  for (const style of ['style','frame-history','operator-help','inspector'])
+    assert.ok(markup.includes('href="' + root + style + '.css"'),style);
+  assert.ok(!markup.includes('href="style.css"'));
 });
 
 test('raw UTF-16 offsets identify the exact occurrence, including the final token', () => {

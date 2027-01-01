@@ -40,6 +40,46 @@ async function open() {
   webview.html = html(template,webview.asWebviewUri(media).toString()+'/',webview.cspSource);
 }
 
+// The local hover and definition providers share the playground lexer and
+// catalog. They never run a program or open a file from a PostScript name.
+function inspect(document,position,token) {
+  if (token.isCancellationRequested || document.offsetAt(document.lineAt(document.lineCount-1).range.end)>262144)
+    return;
+  const raw=document.getText();
+  if (raw.includes('\0')) return;
+  return require('./media/operator-hover.cjs').operatorInfo(raw,document.offsetAt(position));
+}
+
+const provider = {
+  provideHover(document,position,token) {
+    const item=inspect(document,position,token);
+    if (!item) return;
+    const java=vscode.workspace.getConfiguration('javaPostScript',document.uri).get('showImplementation',false);
+    const body=new vscode.MarkdownString();
+    body.appendText(item.name+' · '+item.origin);
+    if (item.effect) body.appendText('\n\n'+item.effect);
+    body.appendText('\n\n'+item.text);
+    if (item.definition!==undefined)
+      body.appendText('\n\nPossible definition on line '+(document.positionAt(item.definition).line+1));
+    if (java && item.java) body.appendText('\n\nJava · '+item.java);
+    for (const ref of item.references) {
+      if (ref.owner) body.appendText('\n\n'+ref.owner);
+      // Only repository-generated labels and HTTPS URLs enter Markdown.
+      const links=java?[...ref.links,ref.java]:ref.links;
+      if (links.length)
+        body.appendMarkdown('\n\n'+links.map(link=>'['+link.label+']('+link.href+')').join(' · '));
+    }
+    return new vscode.Hover(body,new vscode.Range(document.positionAt(item.start),document.positionAt(item.end)));
+  },
+  provideDefinition(document,position,token) {
+    const at=inspect(document,position,token)?.definition;
+    if (at!==undefined) return new vscode.Location(document.uri,document.positionAt(at));
+  }
+};
+
 exports.activate = context => {
+  const targets=[{language:'postscript'},{scheme:'file',pattern:'**/*.{ps,eps,epsf,PS,EPS,EPSF}'}];
+  context.subscriptions.push(vscode.languages.registerHoverProvider(targets,provider),
+    vscode.languages.registerDefinitionProvider(targets,provider));
   context.subscriptions.push(vscode.commands.registerCommand('javaPostScript.debug',open));
 };

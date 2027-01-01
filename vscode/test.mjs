@@ -5,8 +5,14 @@ import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { testPreview } from '../examples/eps/browser.mjs';
 import panel from './panel.cjs';
+import nativeHelp from './media/operator-hover.cjs';
+
+const {operatorInfo}=nativeHelp;
 
 const { chromium } = createRequire(new URL('../browser/package.json', import.meta.url))('playwright');
+const editorText='% 🟢\r\n/longname { dup } def\r\nlongname';
+assert.equal(operatorInfo(editorText,editorText.lastIndexOf('longname')).definition,editorText.indexOf('/longname'));
+assert.equal(operatorInfo('(rectfill)',2),undefined);
 const template = await readFile(new URL('./media/index.html', import.meta.url), 'utf8');
 const types = {js: 'text/javascript', mjs: 'text/javascript', json: 'application/json',
   css: 'text/css', wasm: 'application/wasm'};
@@ -43,6 +49,24 @@ async function testPanel(page, origin) {
   assert.equal(await image.isVisible(), false);
   assert.equal(await page.textContent('#position'), '');
   assert.match(await page.textContent('#status'), /^Ready/);
+
+  const editor=page.locator('#code');
+  await editor.focus();
+  await editor.evaluate(input=>input.setSelectionRange(input.value.indexOf('rectfill'),input.value.indexOf('rectfill')));
+  await editor.press('Shift+F1');
+  const card=page.locator('#operatorCard');
+  assert.match(await card.textContent(),/^rectfill.*Level 2/);
+  assert.equal(await card.locator('a[href*=".java#"]').count(),0);
+  await page.check('#javaDetails');
+  assert.match(await card.innerText(),/paintRectangles/);
+  const links=await card.locator('a').evaluateAll(anchors=>anchors.map(a=>a.href));
+  assert.equal(links.length,4);
+  for (const link of links)
+    assert.match(link,/^https:\/\/(?:github\.com\/carstenartur\/JavaPostScript\/blob\/[0-9a-f]{40}\/|www\.adobe\.com\/jp\/print\/postscript\/pdfs\/PLRM\.pdf#page=\d+$)/);
+  const hover=await page.locator('#colors span',{hasText:'setrgbcolor'}).boundingBox();
+  await page.mouse.move(hover.x+hover.width/2,hover.y+hover.height/2);
+  await page.waitForFunction(()=>document.querySelector('#operatorCard b')?.textContent==='setrgbcolor');
+  await page.click('#operatorHelp summary');
 
   async function waitForStep(label) {
     await page.waitForFunction(text => {

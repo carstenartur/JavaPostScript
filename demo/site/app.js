@@ -4,6 +4,10 @@ import { editor } from "./highlight.js";
 import {editorTools} from './editor-tools.js';
 import {drawingTools,paintPicker} from './drawings.js';
 import {frameHistory} from './frame-history.js';
+import {operatorHelp} from './operator-help.js';
+import {createInspector} from './inspector.js';
+import {levelReport} from './level-report.js';
+
 const examples = [
 `% Orbit — rotate a Bézier curve
 240 240 translate
@@ -80,6 +84,25 @@ const stops = new Map(), scopes = byId('scopes'), filter = byId('filter');
 let program, opened, pendingFile = 0;
 const note = byId('fileNote'), trace = byId('trace');
 const profile = byId('profile'), trigger = byId('trigger'), argument = byId('argument');
+const languageLevel = byId('languageLevel');
+const access = byId('watchAccess'), watchKey = byId('watchKey');
+const help = operatorHelp({code,layer:byId('colors'),host:byId('operatorHelp'),
+  level:()=>Number(languageLevel.value),reveal:offset=>view.reveal(offset)});
+const levels = levelReport({host:byId('levelReport'),button:byId('runLevels'),
+  source:()=>program,engine,reveal:revealCost});
+function watchStatus() {
+  byId('watchStatus').textContent = access.value==='NONE' ? '' :
+    ' · '+access.selectedOptions[0].textContent+' '+watchKey.value.trim();
+}
+access.onchange = watchKey.oninput = watchStatus;
+const details = createInspector({host:byId('stepInspector'),reveal:revealCost,
+  seek:step=>seek(step),watch:name=>{
+    access.value=name.startsWith('#')?'MUTATE':'ANY';
+    watchKey.value=name;
+    byId('debugWatch').open=true;
+    watchStatus();
+  }
+});
 let reports;
 function revealCost(offset) {
   const start = program.toEditor(offset);
@@ -227,7 +250,9 @@ function buttons() {
   const end = frame && (!frame.next || frame.failure);
   picker.enable(!busy);
   historyPanel.enable(!busy,trace.checked);
-  for (const id of ['step', 'until', 'continue']) byId(id).disabled = busy || playing || !!end;
+  details.enabled(!busy && !playing);
+  byId('out').disabled = busy || playing || !!end || !Number(frame?.depth);
+  for (const id of ['step', 'over', 'until', 'continue']) byId(id).disabled = busy || playing || !!end;
   byId('back').disabled = busy || playing || !frame?.step;
   play.disabled = !playing && (busy || !!end);
   play.textContent = playing ? 'Pause' : 'Play';
@@ -254,6 +279,10 @@ function removePreview() {
 }
 function clear() {
   historyPanel.clear();
+  details.clear();
+  levels.clear();
+  help.pause(null);
+  byId('sessionStatus').textContent = '';
   stop();
   removePreview();
   reports?.clear();
@@ -283,14 +312,19 @@ function numbers(text) {
   return text.split(' ').map(value => Number(Number(value).toFixed(4))).join(' ');
 }
 function inspect(data) {
+  details.show(data,program);
+  const binding=data.trace?.binding;
   data.offset = program.toEditor(data.offset);
+  help.pause(binding?.name?{offset:data.offset,name:binding.name,binding:binding.scope,
+    definition:binding.offset>=0?program.toEditor(binding.offset):undefined}:null);
+  byId('sessionStatus').textContent=data.trace?.cached?'Cached':data.trace?.resumed?'Resumed':'Replayed';
   frame = data;
   historyPanel.capture(data,program);
   view.focus(data.offset);
   if (data.offset >= 0) reveal(program.raw,program.toSource(data.offset));
   const line = data.offset < 0 ? '' : ' · Line ' + program.line(data.offset);
   byId('position').textContent = 'Step ' + data.step + line +
-    (data.hit ? ' · ' + (data.report?.reason || 'Breakpoint') : '') + (data.failure ? ' · Error' : data.next ? ' · Next ' + data.next : ' · Finished');
+    (data.hit ? ' · ' + (data.trace?.reason || data.report?.reason || 'Breakpoint') : '') + (data.failure ? ' · Error' : data.next ? ' · Next ' + data.next : ' · Finished');
   byId('size').textContent = data.count + ' · top first';
   byId('stack').replaceChildren(...data.stack.map(item => textNode('li', item)));
   byId('stack').scrollTop = 0;
@@ -306,10 +340,21 @@ function inspect(data) {
 function advance() {
   seek(frame ? frame.step + Number(byId('speed').value) : 0, [...stops.keys()]);
 }
-function seek(step, targets) {
+function seek(step, targets, maxDepth=-1) {
   if (busy) return;
   const request = profile.checked ? profileRequest(targets !== undefined) : undefined;
   if (request === null) return;
+  const level=Number(languageLevel.value);
+  const watch=debug.checked && targets!==undefined && access.value!=='NONE'
+    ? {access:access.value,key:watchKey.value.trim()} : undefined;
+  if (watch && !watch.key) {
+    pause();
+    byId('debugWatch').open=true;
+    status.className='error';
+    status.textContent='Enter a name, #id or * to watch.';
+    watchKey.focus();
+    return;
+  }
   if (!code.value.trim()) return fail('Enter a PostScript program.');
   busy = true;
   buttons();
@@ -317,7 +362,7 @@ function seek(step, targets) {
   status.className = '';
   status.textContent = 'Rendering…';
   try {
-    const current = worker ??= createWorker(debug.checked || trace.checked || profile.checked
+    const current = worker ??= createWorker(level || debug.checked || trace.checked || profile.checked
       ? './debug-worker.js' : './engine/worker.js');
     timer = setTimeout(() => fail('Time limit reached. Try a simpler program.'), 5000);
     current.onerror = () => {
@@ -355,8 +400,8 @@ function seek(step, targets) {
       status.textContent = data.failure || (debug.checked ? 'Debug preview · ' : profile.checked ? 'Profiled · ' : trace.checked ? 'Inspected · ' : 'Rendered · ') +
         engine.selectedOptions[0].textContent;
     };
-    current.postMessage({id: 1, trace:trace.checked, source: program.raw, engine: engine.value, step,
-      stops: (targets ?? []).map(program.toSource), resume: frame ? frame.step + 1 : 0,
+    current.postMessage({id: 1, level, debug:debug.checked, watch, maxDepth, trace:trace.checked, source: program.raw, engine: engine.value, step,
+      stops: (targets ?? []).map(program.toSource), resume: frame && step>frame.step ? frame.step + 1 : 0,
       ...(request && {profile:request}),
       options: {...viewport(), budget: 100000}});
   } catch (error) {
@@ -381,6 +426,7 @@ function reset() {
   code.value = raw;
   code.scrollTop = code.scrollLeft = 0;
   view.refresh();
+  help.refresh();
   tools.changed();
   showStops();
   const embedded = byId('embedded');
@@ -443,13 +489,19 @@ function changeMode() {
 }
 byId('first').onclick = restart;
 engine.onchange = changeMode;
+languageLevel.onchange = () => {
+  help.refresh();
+  tools.changed();
+  clear();
+  status.textContent = 'Language changed · Render or step to run';
+};
 run.onclick = () => {
   stop();
   seek(100000);
 };
 function debugControls() {
   document.body.classList.toggle('debugging', debug.checked);
-  for (const id of ['controls','inspector','guide','timeline']) byId(id).hidden = !debug.checked;
+  for (const id of ['controls','inspector','guide','timeline','debugWatch']) byId(id).hidden = !debug.checked;
   showStops();
   run.textContent = debug.checked ? 'Run to end' : '▶ Render';
   byId('drawingTools').hidden = !trace.checked;
@@ -471,6 +523,8 @@ trace.onchange = () => {
   status.textContent = trace.checked ? 'Ready · Render to inspect drawings' : 'Ready · Render to update';
 };
 byId('step').onclick = () => seek((frame?.step ?? -1) + 1);
+byId('over').onclick = () => frame ? seek(100000,[...stops.keys()],Number(frame.depth)) : seek(0);
+byId('out').onclick = () => seek(100000,[...stops.keys()],frame.depth-1);
 byId('back').onclick = () => seek(frame.step - 1);
 byId('until').onclick = () => {
   const offset = view.cursor();
@@ -494,6 +548,7 @@ function edit(raw) {
   clear();
   setProgram(raw);
   view.schedule();
+  help.refresh();
   tools.changed();
   if (stops.size) {
     stops.clear();

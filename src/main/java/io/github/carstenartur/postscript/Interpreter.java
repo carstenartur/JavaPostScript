@@ -631,6 +631,35 @@ public final class Interpreter {
         return profile.result(frame, recorder == null ? List.of() : recorder.traces());
     }
 
+    /** Attach a read-only inspector to a fresh, bounded PostScript job. */
+    public DebugSession debugger(String source) {
+        if(source.length()>maxSourceChars)throw error("source limit");
+        return new DebugSession(this,source);
+    }
+
+    DebugSession.Stop seek(State state,String source,DebugSession.Request request,boolean resume) {
+        if(!resume){
+            var cursor=new Lexer.Cursor(source,limit,maxSourceChars);
+            state.input=cursor;
+            state.debug=new DebugTarget(cursor,request.step(),request.resumeFrom(),request.breakpoints());
+            state.observer=new DebugObserver(state);
+            if(state.graphics instanceof DrawingTrace.Recorder recorder)state.debug.recorder=recorder;
+            if(request.profile()!=null){
+                var usage=new ResourceUsage(state.observer::restricted);
+                state.debug.profile=new ProfileCollector(source,limit,request.profile(),usage);
+            }
+        }
+        var debug=state.debug;
+        debug.target=request.step();
+        debug.resumeFrom=request.resumeFrom();
+        debug.breakpoints=request.breakpoints();
+        state.observer.configure(request);
+        var frame=drive(state,debug.source);
+        var marks=debug.recorder==null?List.<DrawingTrace>of():debug.recorder.traces();
+        var report=debug.profile==null?null:debug.profile.result(frame,marks);
+        return new DebugSession.Stop(frame,state.observer.view(),marks,report,resume);
+    }
+
     private DebugFrame replay(State state,String source,int step,int resumeFrom,Set<Integer> breakpoints) {
         return replay(state, source, step, resumeFrom, breakpoints, null);
     }
@@ -643,8 +672,23 @@ public final class Interpreter {
         state.debug=new DebugTarget(cursor,step,resumeFrom,Set.copyOf(breakpoints));
         state.debug.profile=profile;
         if(state.graphics instanceof DrawingTrace.Recorder recorder)state.debug.recorder=recorder;
+        try {return drive(state,cursor);}
+        finally {state.streams.closeFilters();}
+    }
+
+    private DebugFrame drive(State state,Lexer.Cursor cursor) {
         try {
-            try {executeCursor(state,cursor,0);} catch(QuitSignal ignored){/* normal completion */}
+            try {
+                var debug=state.debug;
+                if(debug.pending!=null){
+                    Object item=debug.pending;
+                    debug.pending=null;
+                    int offset=debug.offset;
+                    state.before(item,offset);
+                    runCursorItem(state,item,0,offset,debug.pendingKind);
+                }
+                executeCursor(state,cursor,0);
+            } catch(QuitSignal ignored){/* normal completion */}
             state.streams.finishIo();
             return state.frame(true,null);
         } catch(DebugPause pause) {
@@ -655,8 +699,6 @@ public final class Interpreter {
                 state.debug.calls.addAll(state.debug.faultCalls);
             }
             return state.frame(false,failure.getMessage());
-        } finally {
-            state.streams.closeFilters();
         }
     }
 
@@ -666,10 +708,12 @@ public final class Interpreter {
         DebugPause(DebugFrame frame){super(null,null,false,false);this.frame=frame;}
     }
 
-    private static final class DebugTarget {
+    static final class DebugTarget {
         final Lexer.Cursor source;
-        final int target, resumeFrom;
-        final Set<Integer> breakpoints;
+        int target, resumeFrom;
+        Set<Integer> breakpoints;
+        Object pending;
+        Lexer.Kind pendingKind;
         final ArrayList<DebugCall> calls=new ArrayList<>();
         DrawingTrace.Recorder recorder;
         ProfileCollector profile;
@@ -727,16 +771,31 @@ public final class Interpreter {
                 item=frames.peek().removeLast();
             }
             cursor.consumeTokenSeparator();
-            if(debug!=null)state.before(item,debug.source==cursor?token.offset():-1);
-            try {
-                if (depth==0 && state.graphics.auditing()) state.graphics.sourceOffset=token.offset();
-                state.runSingle(item,depth);
-                if(job!=null && job.selected!=null)return;
+            if(debug!=null){
+                try {state.before(item,debug.source==cursor?token.offset():-1);}
+                catch(DebugPause pause){
+                    // PLRM §3.5. Only a complete root token has no pending Java frames.
+                    if(depth==0 && debug.source==cursor && state.observer!=null){
+                        debug.pending=item;
+                        debug.pendingKind=token.kind();
+                    }
+                    throw pause;
+                }
             }
-            catch(IllegalArgumentException e){throw new IllegalArgumentException(e.getMessage()+" [source offset "+token.offset()+", token "+token.kind()+"]",e);}
+            runCursorItem(state,item,depth,token.offset(),token.kind());
+            if(job!=null && job.selected!=null)return;
         }
         if(frames.size()!=1) throw error("syntaxerror: unclosed procedure");
     }
+    private static void runCursorItem(State state,Object item,int depth,int offset,Lexer.Kind kind) {
+        try {
+            if(depth==0 && state.graphics.auditing())state.graphics.sourceOffset=offset;
+            state.runSingle(item,depth);
+        } catch(IllegalArgumentException e){
+            throw new IllegalArgumentException(e.getMessage()+" [source offset "+offset+", token "+kind+"]",e);
+        }
+    }
+
     private State evaluate(Program program) {
         Objects.requireNonNull(program);
         if(program.level!=languageLevel)throw error("compiled program has a different language profile");
@@ -817,6 +876,7 @@ public final class Interpreter {
         final FontManager fontManager=new FontManager(this,languageLevel);
         final TextOperators textOperators=new TextOperators(this,fontMetrics,languageLevel);
         DebugTarget debug;
+        DebugObserver observer;
 
         private void boundary(ProfileCollector profile, Opcode next, boolean failed) {
             var condition = profile.condition;
@@ -840,6 +900,7 @@ public final class Interpreter {
                 if (resolved instanceof Opcode opcode) op = opcode;
             }
             if (profile != null) boundary(profile, op, false);
+            if(observer!=null && observer.pause(debug.count,debug.calls.size()))debug.hit=true;
             if(debug.count>=debug.target || debug.hit)
                 throw new DebugPause(frame(false,null));
             String name=op!=null?op.text:
@@ -851,6 +912,7 @@ public final class Interpreter {
             if(debug.recorder!=null){
                 debug.recorder.before(name,offset,debug.count);
             }
+            if(observer!=null)observer.begin(item,debug.count,offset);
             debug.count++;
         }
 
@@ -862,6 +924,7 @@ public final class Interpreter {
                 profile.snapshot(allocatedUnits, globalUnits, hardVm, maxLocalVm, maxGlobalVm,
                         glyphBudget.bytes, fontCache.size(), userPaths.userPathBytes, userPaths.userPathMax, graphics);
             }
+            if(observer!=null && observer.finish(done,failure))debug.hit=true;
             var values=new ArrayList<String>();
             for(int i=0;i<Math.min(16,stack.size());i++)values.add(describe(stack.inspect(i)));
             var scopes=new ArrayList<DebugDictionary>();
@@ -895,7 +958,7 @@ public final class Interpreter {
             return s.length()>64?s.substring(0,64)+"…":s;
         }
 
-        private String describe(Object value){
+        String describe(Object value){
             value=ExecutionOverride.data(value);
             if(noAccessObjects.contains(value)||executeOnlyObjects.contains(value))return "<restricted>";
             return switch(value){
@@ -959,6 +1022,7 @@ public final class Interpreter {
             if(start<0||start>target.length()-text.length())throw error("rangecheck");
             clearNativeFonts();
             for(int i=0;i<text.length();i++){tick();target.set(start+i,text.charAt(i)&255);}
+            if(observer!=null)observer.wroteBytes(target,start,text.length());
         }
         private void copyString(PsString source,PsString target,int index){
             if(index<0||index>target.length()-source.length())throw error("rangecheck");
@@ -966,6 +1030,7 @@ public final class Interpreter {
             if(source.length()>remaining)throw error("execution limit");
             remaining-=source.length();
             source.copyTo(0,(byte[])target.storageIdentity(),target.storageOffset()+index,source.length());
+            if(observer!=null)observer.wroteBytes(target,index,source.length());
         }
         PsString prefix(PsString s,int n){return stringView(s,0,n);}
         PsString stringView(PsString s,int start,int n){
@@ -1071,6 +1136,7 @@ public final class Interpreter {
             commands.clear();
             dictionary.commands=commands;
             dictionaries.add(ref);
+            if(observer!=null)observer.scope("enter",dictionary);
         }
         void restoreDictionaries(List<Object> saved){
             commands.clear();
@@ -1079,6 +1145,7 @@ public final class Interpreter {
         }
         void leave(){
             commands.clear();
+            if(observer!=null)observer.scope("leave",currentDictionary());
             dictionaries.removeLast();
         }
         private Object resolve(String name){
@@ -1402,7 +1469,12 @@ public final class Interpreter {
             return (int)n;
         }
         @SuppressWarnings("unchecked")
-        void setArray(List<?> a,int i,Object value) { writable(a);checkGlobalReference(a,value);clearNativeFonts();if(globalObject(a)) ((List<Object>)a).set(i,value);else mutations.set((List<Object>)a,i,value); }
+        void setArray(List<?> a,int i,Object value) {
+            writable(a);checkGlobalReference(a,value);clearNativeFonts();
+            Object old=observer==null?null:a.get(i);
+            if(globalObject(a)) ((List<Object>)a).set(i,value);else mutations.set((List<Object>)a,i,value);
+            if(observer!=null)observer.mutate(a,i,old,value);
+        }
         boolean globalAllocation;
         void allocationMode(boolean shared){
             if(globalAllocation==shared)return;
@@ -1474,10 +1546,13 @@ public final class Interpreter {
                 target.declaredCapacity=next;
             }
             invalidateFontDictionary(target);
+            Object previous=observer==null?null:target.get(key);
             if(globalObject(target))target.put(key,value);else mutations.put(target,key,value);
+            if(observer!=null)observer.write(target,key,previous,value);
         }
         void removeDictionary(Dictionary target,Object key){
             writable(target);invalidateFontDictionary(target);
+            if(observer!=null && target.containsKey(key))observer.write(target,key,target.get(key),null);
             if(globalObject(target)){target.remove(key);return;}
             if(undoLog.active()&&(key instanceof IdentityKey||key instanceof NumericKey)&&target.containsKey(key)){
                 // The caller may have supplied a restricted alias or a different
@@ -1623,6 +1698,7 @@ public final class Interpreter {
         void writeProcedure(Procedure p,int index,Object item){
             checkGlobalReference(p,item);
             clearNativeFonts();
+            if(observer!=null)observer.mutate(p,index,p.body.get(index),item);
             if(globalObject(p))p.sharedCells().set(index,item);
             else mutations.set(p.sharedCells(),index,item);
         }
@@ -2211,6 +2287,7 @@ public final class Interpreter {
                     Object name=lookupKey(pop());
                     var dictionary=containing(name);
                     if(dictionary==null)throw error("undefined: "+name);
+                    if(observer!=null)observer.read(dictionary,name);
                     push(dictionary.get(name));
                 }
                 case DICT_OPEN -> push(Mark.ARRAY);
@@ -2384,6 +2461,7 @@ public final class Interpreter {
                     } else if (target instanceof Dictionary d) {
                         Object name=lookupKey(key);
                         if (!d.containsKey(name)) throw error("undefined: "+name);
+                        if(observer!=null)observer.read(d,name);
                         push(d.get(name));
                     } else throw error("typecheck");
                     } catch(IllegalArgumentException e){
@@ -2398,7 +2476,10 @@ public final class Interpreter {
                         writeProcedure(p,index,item);
                     }
                     else if (target instanceof Dictionary d) {d.writable();putDictionary(d,lookupKey(key),item);}
-                    else if(target instanceof PsString s) {int i=size(key),b=integer(item);if(i>=s.length()||b<0||b>255) throw error("rangecheck");writable(s);clearNativeFonts();s.set(i,b);}
+                    else if(target instanceof PsString s) {int i=size(key),b=integer(item);if(i>=s.length()||b<0||b>255) throw error("rangecheck");writable(s);clearNativeFonts();
+                        int old=observer==null?0:s.get(i);
+                        s.set(i,b);
+                        if(observer!=null)observer.mutate(s,i,(double)old,(double)b);}
                     else if (target instanceof List<?> a) {
                         int i=size(key);
                         if (i>=a.size()) throw error("rangecheck");

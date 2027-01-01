@@ -23,6 +23,12 @@ final class StreamOperators {
     private VirtualFile standardOutput;
     private final Set<Lexer.Cursor> runInputs=Collections.newSetFromMap(new IdentityHashMap<>());
     private boolean reclaimingFilter;
+    String debugFilters(){
+        var names=new ArrayList<String>();
+        for(var f:filters)if(f.isOpen()){names.add(f.filterKind);if(names.size()==12)return String.join(", ",names)+" …";}
+        for(var f:encoders)if(f.isOpen()){names.add(f.filterKind);if(names.size()==12)return String.join(", ",names)+" …";}
+        return names.isEmpty()?"none":String.join(", ",names);
+    }
     void discard(Object value){
         if(value instanceof VirtualFile reusable)reusable.close();
         if(value instanceof DecodeFilter decoder){

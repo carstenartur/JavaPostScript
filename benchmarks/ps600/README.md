@@ -15,6 +15,14 @@ All **1,250 pairs passed** at 600 dpi across 10,095,711,354 pixels.
 Mean page MAE was 0.0839%. Maximum MAE was 1.3591% and maximum
 ink-relative error was 15.2154%. The quality checksum matched PR #316.
 
+### One-off command latency with a cold process
+
+Both programs start from scratch for each input. This measures the cost
+of a standalone conversion including initialization and output. For
+sustained work, use the [persistent process protocol](../PROCESS-SCOPES.md)
+and report that result separately. No timing here estimates repeated
+stepping in the debugger.
+
 | Engine | Total CPU (s) | Median CPU (ms) | Median elapsed (ms) | P95 elapsed (ms) |
 | --- | ---: | ---: | ---: | ---: |
 | Ghostscript 10.05.1 | 515.6 | 283.3 | 371.1 | 1,619.4 |
