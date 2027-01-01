@@ -189,14 +189,14 @@ class DebugSessionTest {
         }
     }
 
-    @Test void callbacksStillReplayAndEarlierBreakpointsRebuild(){
+    @Test void callbacksResumeWithinNestedProcedures(){
         String source="/inner {1 2 add} def /outer {inner 4} def 2 {outer} repeat";
         try(var session=vm.debugger(source)){
             for(int i=0;i<24;i++){
                 var stop=session.seek(Request.at(i));
                 assertEquals(vm.debug(source,i,-1),stop.frame());
                 if(stop.frame().procedures()==3){
-                    assertFalse(session.seek(Request.at(i+1)).resumed());
+                    assertTrue(session.seek(Request.at(i+1)).resumed());
                     return;
                 }
             }

@@ -123,8 +123,14 @@ class Step {
 Step zero precedes execution. Check `frame().failure()` before continuing.
 `frame().next()` and `trace().binding()` identify the next instruction,
 while `trace().op()` and the two snapshots describe the last instruction.
-`resumed()` reports reuse of a suspended cursor. An ordinary step can
-also require a replay. `DebugSession.Request` takes an absolute target,
+`resumed()` reports reuse of a suspended execution. On the JVM a forward
+step can continue inside a loop, handler, font, image or device callback.
+Host services run on a virtual thread during live inspection. Avoid
+thread-affine services and locks held by the client while it waits.
+Use `portableDebugger(source)` for single-threaded inspection with the
+[browser's callback coverage](../demo/README.md). Backward jumps, earlier
+breakpoint windows and drawing or profiling requests can repeat host side
+effects. `DebugSession.Request` takes an absolute target,
 the first eligible stop step, source breakpoints, optional drawing and
 profiling collectors, a watch and an optional maximum call depth. Set
 `resumeFrom` to the current step plus one to skip the current breakpoint.

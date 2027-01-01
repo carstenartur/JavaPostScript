@@ -28,7 +28,10 @@ Eclipse plug-in or native renderer is needed.
 
 The Java breakpoint gives direct access to the code behind each stop.
 For example, set another breakpoint in *OperandStack.duplicate()* and
-enter the procedure in the walkthrough below. A backward seek can re-execute
+enter the procedure in the walkthrough below. For `0 3 {1 add} repeat`,
+step into `add` and continue to the next iteration. Operator breakpoints
+now run on the debugger virtual thread. Resume that thread to deliver the
+next stop to the console. A backward seek can re-execute
 earlier Java statements. Always use trusted inputs and follow the
 [isolation guidance](../../SECURITY.md). The budget and input size limit
 do not sandbox the JVM.

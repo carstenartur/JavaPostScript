@@ -7,15 +7,19 @@ import java.util.Locale;
 /** Compare two ways to inspect every step of a synthetic program. */
 public final class WarmDebug {
     private static final boolean NESTED = Boolean.getBoolean("jps.nested");
-    private static final String PROGRAM = NESTED
+    private static final boolean CALLBACKS = Boolean.getBoolean("jps.callbacks");
+    private static final int DEPTH = CALLBACKS ? 2 : NESTED ? 3 : 0;
+    private static final String PROGRAM = CALLBACKS
+            ? "0 9 {1 1 moveto 2 2 lineto {add add} {add add} {} {} pathforall newpath} repeat"
+            : NESTED
             ? "0 /inc {1 add} def /mid {inc inc inc inc inc} def /outer {mid mid mid} def outer outer outer"
             : "/n 0 def\n" + "/n n 1 add def\n".repeat(25);
-    private static final int LAST = NESTED ? 10 + 3 * (1 + 3 * (1 + 5 * 3)) : 3 + 25 * 5;
+    private static final int LAST = CALLBACKS ? 4 + 9 * 16 : NESTED ? 10 + 3 * (1 + 3 * (1 + 5 * 3)) : 3 + 25 * 5;
     private static final int BATCH = 32, WARM_PAIRS = 10, PAIRS = 12;
     private static volatile long sink;
 
     private static long check(long h, DebugFrame f, int expected) {
-        if (f.failure() != null || f.step() != expected || f.calls().size() > (NESTED ? 3 : 0)
+        if (f.failure() != null || f.step() != expected || f.calls().size() > DEPTH
                 || f.next().isEmpty() != (expected == LAST)) throw new AssertionError(f);
         h = h * 31 + f.step();
         h = h * 31 + f.offset();
@@ -61,7 +65,7 @@ public final class WarmDebug {
                 h = check(h, expected, i);
             }
         }
-        if (NESTED && deepest != 3) throw new AssertionError("Missing nested frame");
+        if (deepest != DEPTH) throw new AssertionError("Missing nested frame");
         System.err.printf(Locale.ROOT, "Matched %d frames, %d resumes, checksum %d%n", LAST + 1, LAST, h);
         return h;
     }

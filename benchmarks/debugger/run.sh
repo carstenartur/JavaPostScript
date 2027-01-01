@@ -10,15 +10,17 @@ if [[ ! -f "$classes/io/github/carstenartur/postscript/DebugSession.class" || ! 
     exit 1
 fi
 
+callbacks=false
 case "${1:-}" in
+    --callbacks) nested=false; callbacks=true ;;
     --nested) nested=true ;;
     '') nested=false ;;
-    *) echo "Usage: $0 [--nested]" >&2; exit 2 ;;
+    *) echo "Usage: $0 [--nested|--callbacks]" >&2; exit 2 ;;
 esac
 out=$(mktemp -d "${TMPDIR:-/tmp}/jps-warm-debug.XXXXXXXX")
 echo "Results in $out"
 cp="$classes:$(cat "$deps")"
-flags=(-Djps.nested="$nested" -Djava.awt.headless=true -Xms384m -Xmx384m -XX:ActiveProcessorCount=2)
+flags=(-Djps.callbacks="$callbacks" -Djps.nested="$nested" -Djava.awt.headless=true -Xms384m -Xmx384m -XX:ActiveProcessorCount=2)
 {
     java -version
     javac -version

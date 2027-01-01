@@ -115,6 +115,29 @@ export async function testDebugSession(page,waitFor,engine) {
   await move('continue','Finished');
   assert.deepEqual(await stack(),['30']);
 
+  await page.fill('#code','0 2 {1 add} repeat 7');
+  await move('first','Step 0 ');
+  await caret(page,'1 add');
+  await move('until','Breakpoint · Next 1');
+  await move('step','Next add');
+  assert.equal(await session(),'Resumed');
+  await move('step','Next 1');
+  assert.equal(await session(),'Resumed');
+  assert.deepEqual(await stack(),['1']);
+  await move('out','Next 7');
+  assert.equal(await session(),'Resumed');
+  assert.deepEqual(await stack(),['2']);
+
+  await page.fill('#code','1 2 moveto 3 4 lineto {add} {mul} {} {} pathforall 9');
+  await move('first','Step 0 ');
+  await caret(page,'add');
+  await move('until','Breakpoint · Next add');
+  await move('step','Next mul');
+  assert.equal(await session(),'Resumed');
+  await move('out','Next 9');
+  assert.equal(await session(),'Resumed');
+  assert.deepEqual(await stack(),['12','3']);
+
   await page.fill('#code','/x 12 def /x 36 def /v 1 array def v 0 x put v 0 get');
   await move('first','Step 0 ');
   await page.click('#debugWatch summary');
