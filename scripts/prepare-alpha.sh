@@ -2,7 +2,7 @@
 # Run in a fresh checkout with JDK 25, Node 24 and Playwright Chromium.
 set -euo pipefail
 version=${1:?expected a release version}
-[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-alpha\.[0-9]+$ ]]
+[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
 grep -Fxq "# JavaPostScript $version" docs/RELEASE-NOTES.md
 jq -e --arg v "$version" '.name == "@carstenhammer/java-postscript" and .version == $v and
     .repository.url == "git+https://github.com/carstenartur/JavaPostScript.git"' browser/package.json
