@@ -1,5 +1,7 @@
 package io.github.carstenartur.postscript;
 
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import io.github.carstenartur.postscript.Interpreter.State;
 import static io.github.carstenartur.postscript.Interpreter.State.*;
@@ -150,7 +152,23 @@ final class ParameterOperators {
         };
     }
 
+    // A virtual printer with a UTC clock. Replays use the same job instant.
+    long calendarMillis=System.currentTimeMillis();
+
+    private Dictionary calendar(){
+        var time=LocalDateTime.ofEpochSecond(Math.floorDiv(calendarMillis,1000L),0,ZoneOffset.UTC);
+        var d=new Dictionary();
+        d.put("Year",(double)time.getYear());
+        d.put("Month",(double)time.getMonthValue());
+        d.put("Day",(double)time.getDayOfMonth());
+        d.put("Hour",(double)time.getHour());
+        d.put("Minute",(double)time.getMinute());
+        d.put("Second",(double)time.getSecond());
+        return d;
+    }
+
     private Dictionary deviceParams(String device){
+        if(device.equals("%Calendar%"))return calendar();
         boolean ram=device.equals("%ram%");
         boolean input=device.equals("%stdin");
         if(!ram&&!input&&!device.equals("%stdout")&&!device.equals("%stderr"))throw error("undefined");

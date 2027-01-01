@@ -61,6 +61,7 @@ public final class DebugSession implements AutoCloseable {
 
     private final Interpreter vm;
     private final String source;
+    private final long calendarMillis=System.currentTimeMillis();
     private Interpreter.State checkpoint;
     private boolean closed;
 
@@ -88,6 +89,7 @@ public final class DebugSession implements AutoCloseable {
                        && request.maxDepth()<0);
         if(!resume)release();
         var state=resume?checkpoint:vm.new State(null,request.drawings());
+        state.parameters.calendarMillis=calendarMillis;
         checkpoint=null;
         try {
             if(keep && driver!=null){
