@@ -60,7 +60,7 @@ final class ColorOperators {
         }
         return new ToneMapping(proc,samples);
     }
-    record Tint(List<String> inks,CalculatorFunction function,Procedure callback){}
+    record Tint(List<String> inks,CalculatorFunction function,Procedure callback,boolean distinct){}
     record ColorDefinition(List<?> source,boolean shared,String type,String alternate,int inputs,int high,double[] lookup,
                            Tint tint,Dictionary cie,ColorDefinition base){
         boolean usesCie(){return cie!=null||base!=null&&base.usesCie();}
@@ -142,9 +142,14 @@ final class ColorOperators {
         else throw error("typecheck: colorant names");
         if(names.isEmpty()||names.size()>32)throw error("rangecheck: colorant count");
         var inks=new ArrayList<String>();
+        boolean distinct=true;
         for(Object entry:names){
             var name=state.dictionaryKey(entry);
-            if(inks.contains(name))throw error("rangecheck: duplicate colorant");
+            // PLRM §4.8.4. The alternate transform consumes one tint per array slot.
+            if(inks.contains(name)){
+                if(!explicit())throw error("rangecheck: duplicate colorant");
+                distinct=false;
+            }
             if(!separation&&outer.languageLevel!=LanguageLevel.COMPATIBILITY&&(name.equals("All")||name.equals("None")))
                 throw error("rangecheck: DeviceN colorant");
             inks.add(name);
@@ -176,7 +181,7 @@ final class ColorOperators {
             range.add(base==null?0d:-Double.MAX_VALUE);
             range.add(base==null?1d:Double.MAX_VALUE);
         }
-        var tint=new Tint(List.copyOf(inks),block==null?null:new CalculatorFunction(domain,range,block),callback);
+        var tint=new Tint(List.copyOf(inks),block==null?null:new CalculatorFunction(domain,range,block),callback,distinct);
         return new ColorDefinition(List.copyOf(a),state.globalObject(a),type,alternate,names.size(),0,null,tint,null,base);
     }
     ColorDefinition customColor(List<?> a){
@@ -451,7 +456,8 @@ final class ColorOperators {
             alternateColor(d.alternate(),alt);
             // Only a device alternate can be paired directly with the
             // original tint procedure in a native PDF color space.
-            if(d.tint()!=null&&d.base()==null&&d.tint().function()!=null){
+            // A repeated name has no unique native plate. Keep the alternate color.
+            if(d.tint()!=null&&d.tint().distinct()&&d.base()==null&&d.tint().function()!=null){
                 var names=d.tint().inks();
                 state.graphics.colors().spot=new GraphicsModel.Spot(names,state.boxed(inputs),d.alternate(),
                         d.tint().function(),d.type().equals("Separation"));

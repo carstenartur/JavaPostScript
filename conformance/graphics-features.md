@@ -83,10 +83,15 @@ the center of a lattice. It must yield one quarter even though the endpoint
 values average to one half. See [shading limits](patterns-shading.md) for
 the color conversion and sampling approximations used by retained drawings.
 
+In Level 3 a DeviceN alternate receives a tint for each entry in the names
+array, even when a name occurs twice (PLRM §4.8.4). Repeated names use
+the alternate representation because native plate lookup by name would
+lose a component. Compatibility mode retains its duplicate-name check.
+
 ## Independent comparison
 
-Ghostscript 10.05.1 agreed on 27 of 40 new language predicates. The other
-cases cover nested Indexed/Separation, duplicate DeviceN names, operands
+Ghostscript 10.05.1 agreed on 28 of 40 new language predicates. The other
+cases cover nested Indexed/Separation, operands
 remaining after stopped form execution, invalid stitching bounds, short
 sample data, recursive and inaccessible pattern bases, missing Domain or N,
 inaccessible function data and a noninteger Size. The project keeps its

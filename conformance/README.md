@@ -152,7 +152,7 @@ Use a hex string for arbitrary bytes. No external fonts or files are needed.
 | --- | ---: | ---: | ---: | ---: |
 | 1 | 1,021 | 822 | 68 | 1,911 |
 | 2 | 1,798 | 1,325 | 135 | 3,258 |
-| 3 | 1,963 | 1,451 | 197 | 3,611 |
+| 3 | 1,965 | 1,449 | 197 | 3,611 |
 
 A predicate must leave exactly one
 Boolean true. A negative case uses stopped and checks the expected error name.
@@ -197,23 +197,24 @@ differences visible. Use a trusted checkout. The command needs an installed
 `gs` and is independent of the product and its dependencies.
 
 The [paired comparison](../docs/CONFORMANCE.md#runtime-comparison-with-ghostscript)
-adds operator dispatch evidence, five compatibility extensions and direct
+adds operator dispatch evidence, five isolated CID cases, five compatibility extensions and direct
 console and termination probes. The result printer comes from systemdict
 so a test redefining `==` cannot hide its own result.
 
-Ghostscript 10.05.1 passed 3,099 of 3,414 shared Level 3 predicates.
-The table below groups the other 315 outcomes. A missing
+Ghostscript 10.05.1 passed 3,112 of 3,414 shared Level 3 predicates.
+See the [Adobe review](../docs/CONFORMANCE.md#adobe-review-of-the-316-original-differences).
+The table below groups the other 302 outcomes. A missing
 result after control transfers to the interpreter's startup code is
 reported separately from a returned false value in the TSV.
 
 | Cases | What differs |
 | ---: | --- |
-| 23 | Composite selection, bitmap and compact CID resources |
+| 17 | Composite selection, bitmap and compact CID resources |
 | 11 | Precise screens and file-backed threshold handling |
 | 8 | External JPEG table input, malformed parameters and restart policy |
 | 29 | Execution, input, resource, file and parameter cases in audit and fileops.audit |
 | 25 | Additional font dictionaries, programs and glyph builders |
-| 17 | Cross-operator graphics and global page callback access |
+| 16 | Cross-operator graphics and global page callback access |
 | 36 | Rendering intent, virtual device inventory and transfer curves |
 | 4 | Spot function sampling on the host lattice |
 | 1 | Access after a custom DefineResource callback (see [named resources](resource-management.md)) |
@@ -228,11 +229,11 @@ reported separately from a returned false value in the TSV.
 | 3 | Virtual mount, input flush and cyclic output (see [file operations](file-operators.md)) |
 | 15 | Parameter values, access and virtual devices (see [parameter groups](interpreter-parameters.md)) |
 | 4 | Binary output graphs and unsupported objects (see [object sequences](object-sequences.md)) |
-| 7 | User path syntax, bounds, cache limit and transformed strokes (see [case groups](user-paths.md)) |
+| 6 | User path syntax, bounds, cache limit and transformed strokes (see [case groups](user-paths.md)) |
 | 8 | Global snapshots, graphics and clipping boundaries, smoothness and null device (see [graphics state](graphics-snapshots.md)) |
 | 3 | Screen query after dictionary installation and invalid type 4 or 5 entries (see [screens](halftones.md)) |
 | 8 | Pattern selection, access checks and missing shading entries (see [case groups](patterns-shading.md)) |
-| 31 | CMap and CID programs including malformed construction, rearrangements and external font registration (see [case groups](cmap-cid.md)) |
+| 26 | CMap and CID programs including malformed construction, rearrangements and external font registration (see [case groups](cmap-cid.md)) |
 | 2 | Missing FontBBox and read-only input for definefont (see [font registration](font-registration.md)) |
 | 1 | Calling a redefined findfont for an already registered selectfont key (see [font derivation](font-derivation.md)) |
 | 1 | Error name for an inaccessible procedure passed to cshow (see the [callback review](text-callbacks.md)) |

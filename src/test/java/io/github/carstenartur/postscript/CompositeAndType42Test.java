@@ -98,6 +98,8 @@ class CompositeAndType42Test {
         assertEquals(9.7,first.point().x(),.00001);assertEquals(9.6,first.point().y(),.00001);
     }
     @Test void embeddedTrueType(){
+        var single=type42().replace("/FontType 42","/FontType 42 /WMode 1");
+        assertEquals(i.execute(type42()+"(A) stringwidth"),i.execute(single+"(A) stringwidth"));
         var width=i.execute(type42()+"(AA) stringwidth");assertEquals(12,width.getFirst(),.05);assertEquals(0,width.getLast());
         var page=i.render(type42()+"0 0 moveto (A) show");
         assertEquals(1,page.drawings().size());assertFalse(page.drawings().getFirst().path().isEmpty());

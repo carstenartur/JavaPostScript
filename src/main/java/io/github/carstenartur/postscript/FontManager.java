@@ -185,7 +185,7 @@ final class FontManager {
             throw error("invalidfont");
         int type=switch(cid){
             case 0 -> {
-                if(!(font.get("FDArray") instanceof List<?>)||!font.containsKey("GlyphData")&&!font.containsKey("GlyphDirectory"))throw error("invalidfont");
+                prepareTypeZeroCid(font);
                 yield 9;
             }
             case 1 -> {
@@ -201,7 +201,49 @@ final class FontManager {
             default -> throw error("invalidfont");
         };
         state.putDictionary(font,"FontType",(double)type);
-        if(!font.containsKey("FontMatrix"))state.putDictionary(font,"FontMatrix",fontArray(1d,0d,0d,1d,0d,0d));
+    }
+
+    // PLRM Tables 5.13 and 5.14. Validate before changing any shared FD dictionary.
+    private void prepareTypeZeroCid(Dictionary font){
+        int count=fontInteger(font.get("CIDCount"));
+        int gd=fontInteger(font.get("GDBytes")),fd=fontInteger(font.get("FDBytes"));
+        if(count<1||count>65536||gd<1||gd>4||fd<0||fd>4||fontInteger(font.get("CIDMapOffset"))<0)
+            throw error("invalidfont: CID offsets");
+        if(font.containsKey("GlyphDirectory")){
+            if(state.cmaps.directoryEntry(font,0)==null)throw error("invalidfont: missing CID 0");
+        }else if(!font.containsKey("GlyphData"))throw error("invalidfont: GlyphData");
+        if(!(font.get("FDArray") instanceof List<?> entries)||entries.isEmpty())throw error("invalidfont: FDArray");
+        state.readable(entries);
+        boolean normalize=!font.containsKey("FontMatrix");
+        var seen=Collections.newSetFromMap(new IdentityHashMap<Dictionary,Boolean>());
+        var adjustments=new ArrayList<Dictionary>();
+        for(Object item:entries){
+            state.tick();
+            if(!(item instanceof Dictionary child))throw error("invalidfont: FDArray");
+            state.readable(child);
+            if(!(child.get("Private") instanceof Dictionary))throw error("invalidfont: Private");
+            fontVector(child.get("FontMatrix"),6);
+            if(normalize&&seen.add(child)){
+                state.writable(child);
+                adjustments.add(child);
+            }
+        }
+        if(normalize)normalizeCidMatrices(font,adjustments);
+    }
+
+    // PLRM p. 375. Keep the composed transform unchanged, including translations.
+    private void normalizeCidMatrices(Dictionary font,List<Dictionary> children){
+        state.writable(font);
+        var scale=new GraphicsModel.Matrix(1000,0,0,1000,0,0);
+        var matrices=new ArrayList<PsArray>();
+        for(var child:children){
+            var matrix=scale.concat(state.matrix(child.get("FontMatrix")));
+            var adjusted=fontArray(state.matrixComponents(matrix));
+            state.checkEntry(child,"FontMatrix",adjusted);
+            matrices.add(adjusted);
+        }
+        state.putDictionary(font,"FontMatrix",fontArray(.001,0d,0d,.001,0d,0d));
+        for(int i=0;i<children.size();i++)state.putDictionary(children.get(i),"FontMatrix",matrices.get(i));
     }
     private void installFontId(Dictionary font){
         if(languageLevel==LanguageLevel.LEVEL_1&&font.containsKey("FID"))throw error("invalidfont");

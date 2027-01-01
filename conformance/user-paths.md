@@ -15,8 +15,8 @@ in §8.2. All examples are original synthetic geometry.
 - Cache storage and eviction are implementation choices. Tests check limits,
   content changes and save boundaries without assuming a particular hit rate.
 
-Ghostscript differs on seven predicates. The suffixes are `setbbox.union`,
-`uappend.relative`, `uappend.repeat`, `ucache.prefix`, `setucacheparams.negative`,
+Ghostscript differs on six predicates. The suffixes are `setbbox.union`,
+`uappend.relative`, `uappend.repeat`, `setucacheparams.negative`,
 `ustrokepath.pen` and `inustroke.region-pen`. These distinguish accumulated
-bounds, path grammar, lower limits and transformed outlines. The external
+bounds, path grammar, lower limits and transformed outlines. The upath prefix test accepts both the executable name and the operator per §8.2. The external
 comparison is diagnostic and does not establish full device equivalence.

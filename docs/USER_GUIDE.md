@@ -533,7 +533,7 @@ python3 scripts/instance-font.py font.ttf wght=650 > target/instance.ps
 ```
 
 Append PostScript such as `/F /Identity-H [/Instance] composefont 10 scalefont setfont`
-and draw two-byte glyph IDs from that font. Identity-V requires vertical metrics.
+and draw two-byte glyph IDs from that font. Identity-V uses vertical metrics when available. With a single set of metrics, both writing modes use that set.
 The resource contains the entire static font. Check its size against the input
 budget, including hex expansion. The helper accepts glyf outlines and an instance
 up to 1,000,000 bytes. It does not interpret axes at runtime, perform shaping,

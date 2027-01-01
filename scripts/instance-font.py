@@ -37,7 +37,12 @@ def resource(font):
     if len(data) > 1_000_000:
         raise ValueError("Instance exceeds the embedded font limit")
     chunks = "\n".join("<" + data[i:i+32000].hex() + ">" for i in range(0, len(data), 32000))
+    head = font["head"]
+    bounds = f"[{head.xMin} {head.yMin} {head.xMax} {head.yMax}]"
     return (f"/Instance << /CIDFontType 2 /CIDCount {len(font.getGlyphOrder())} "
+            f"/CIDFontName /Instance /FontType 42 /FontBBox {bounds} "
+            "/CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> "
+            "/GDBytes 2 /Encoding 256 array /CharStrings << /.notdef 0 >> "
             f"/CIDMap 0 /FontMatrix [1 0 0 1 0 0] /sfnts [\n{chunks}\n] >> /CIDFont defineresource pop")
 
 

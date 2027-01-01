@@ -47,14 +47,14 @@ tables are needed.
   300 and 500. The first charstring ends immediately. The second draws a
   triangle with legs 400 units long. At size 10 the widths are 3 and 5.
   Tests exercise charset formats 0, 1 and 2, FDSelect 0 and 3, direct
-  glyphshow, Identity-H, substitution, transformations, pixels, charpath,
+  glyphshow, local horizontal and vertical CMaps, substitution, transformations, pixels, charpath,
   resource metadata and VM restore. Bad selectors, a bad range sentinel,
   duplicate or excessive CIDs, invalid registry indices and a broken
   charstring fail before either resource is published.
 
 This is a review of the bounded in-memory host implementation. Raw CID
 CFF1 uses custom registry and ordering strings, horizontal widths and
-identity font dictionary matrices. Missing vertical metrics are rejected.
+identity font dictionary matrices. With no second set of metrics the ordinary width is used in both writing modes (PLRM §5.4).
 Device-specific font installation, arbitrary filesystem resources, and
 undocumented Type 14 descriptions remain outside this evidence.
 
