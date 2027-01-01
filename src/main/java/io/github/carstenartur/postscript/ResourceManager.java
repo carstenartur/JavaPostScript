@@ -66,8 +66,16 @@ final class ResourceManager {
         result.removeIf(key->!languageLevel.resource(category,key));
         return result;
     }
-    private void resourceLookup(Opcode op,String category,Object key){
+    private List<Integer> resourceTypes(String category){
         var types=languageLevel.types(category);
+        if(!"FontType".equals(category)||languageLevel.number()<3||!state.fontSets.hasChameleonReader())
+            return types;
+        var result=new ArrayList<>(types);
+        result.add(14);
+        return result;
+    }
+    private void resourceLookup(Opcode op,String category,Object key){
+        var types=resourceTypes(category);
         boolean supported;
         Object instance=key;
         if(types!=null){
@@ -100,7 +108,7 @@ final class ResourceManager {
         String pattern=state.textOperand(state.pop());
         if(!(scratch instanceof PsString str))throw error("typecheck");
         state.writable(str);
-        var types=languageLevel.types(category);
+        var types=resourceTypes(category);
         if(types!=null){
             if(pattern.equals("*"))state.looping(()->{
                 for(int type:types){state.tick();state.push((double)type);state.runProcedure(proc,depth+1);}

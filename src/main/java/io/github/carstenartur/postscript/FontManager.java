@@ -120,7 +120,7 @@ final class FontManager {
                 if(font.containsKey("BuildChar")&&!byCode||font.containsKey("BuildGlyph")&&!byName)
                     throw error("invalidfont");
             }
-            case 1,2,42 -> {
+            case 1,2,14,42 -> {
                 if(type!=1&&level<3||!(font.get("CharStrings") instanceof Dictionary chars))
                     throw error("invalidfont");
                 if(type==1){
@@ -129,9 +129,9 @@ final class FontManager {
                     Object width=font.getOrDefault("StrokeWidth",0d);
                     if(paint==2&&(!PsNumbers.numeric(width)||number(width)<0))throw error("invalidfont");
                 }
-                // Type 2 dictionaries can be reencoded from a loaded CFF face.
-                // A plain dictionary of glyph indices has no backing program.
-                if(type==2&&chars.cffProgram==null)throw error("invalidfont");
+                // Re-encoding must preserve the program that gives meaning to the indices.
+                if((type==2||type==14)&&(chars.indexedProgram==null||chars.indexedProgram.fontType()!=type))
+                    throw error("invalidfont");
                 if(type==42&&!(font.get("sfnts") instanceof List<?>))throw error("invalidfont");
                 if(type==1&&!hostFamilies.containsKey(chars)&&!(font.get("Private") instanceof Dictionary))
                     throw error("invalidfont");

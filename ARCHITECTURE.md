@@ -252,7 +252,14 @@ GlyphBudget accounts for outlines and masks across font formats. Its
 counters are the source for cachestatus and CurFontCache. All of these
 classes are portable Java and are instantiated per job.
 
-CMapOperators owns the job's CIDInit, BitmapFontInit and FontSetInit state,
+FontSetLoader reads bounded binary blocks and resolves a named master
+through the same job-local and global resource directories as findresource.
+FontSetFaces builds the dictionaries before publication. CffOutline and
+ChameleonFont implement FontSetProgram and share the indexed glyph cache.
+The optional [Chameleon reader](conformance/chameleon.md) is supplied by
+the Java host. PostScript code cannot select or install a reader.
+
+CMapOperators owns the job's CIDInit and BitmapFontInit state,
 CMap construction, composition and CID selection. CMapIndex indexes immutable
 mappings and handles invalid byte sequences. The ordinary composite decoder
 in TextOperators receives only replacement bytes for nested mappings.

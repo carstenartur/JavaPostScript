@@ -6,7 +6,7 @@ import static io.github.carstenartur.postscript.Interpreter.State.*;
 import static io.github.carstenartur.postscript.Interpreter.*;
 import io.github.carstenartur.postscript.Interpreter.Dictionary;
 
-/** Execution of Type 1 input and bounded, job-local Type 1 and sfnt caches. */
+/** Type 1 input and job-local caches for native, indexed and embedded glyphs. */
 final class FontPrograms {
     private final State state;
     private final Interpreter outer;
@@ -67,16 +67,16 @@ final class FontPrograms {
     void dependOn(Dictionary target){fontDependencies.add(target);}
     void invalidateFontDictionary(Dictionary target){if(fontDependencies.contains(target))clearNativeFonts();}
     private final Map<FontMetricsProvider.EmbeddedFont,Map<Long,FontMetricsProvider.Glyph>> outlinesByFace=new IdentityHashMap<>();
-    private final Map<CffOutline,Map<Integer,FontMetricsProvider.Glyph>> cffGlyphs=new IdentityHashMap<>();
+    private final Map<FontSetProgram,Map<Integer,FontMetricsProvider.Glyph>> indexedGlyphs=new IdentityHashMap<>();
     private int sfntCount;
-    int faceCount(){return nativeFonts.size()+sfntCount+cffGlyphs.size();}
+    int faceCount(){return nativeFonts.size()+sfntCount+indexedGlyphs.size();}
     void clearNativeFonts(){
         state.glyphBudget.reset(state.fontCache.size(),state.fontCache.upper());
         state.glyphBudget.retain(state.cmaps.bitmapCache,state.stencils);
         if(!nativeFonts.isEmpty())nativeFonts.clear();
         if(!trueTypeFonts.isEmpty())trueTypeFonts.clear();
         if(!outlinesByFace.isEmpty())outlinesByFace.clear();
-        if(!cffGlyphs.isEmpty())cffGlyphs.clear();
+        if(!indexedGlyphs.isEmpty())indexedGlyphs.clear();
         if(!fontDependencies.isEmpty())fontDependencies.clear();
         sfntCount=0;
     }
@@ -118,16 +118,16 @@ final class FontPrograms {
     }
     // CFF indices are local to the immutable face. Cache glyph space
     // before applying a reencoding, metric override, or derived matrix.
-    FontMetricsProvider.Glyph cffGlyph(CffOutline face,int glyph,boolean outline){
-        var cache=cffGlyphs.get(face);
+    FontMetricsProvider.Glyph indexedGlyph(FontSetProgram face,int glyph,boolean outline){
+        var cache=indexedGlyphs.get(face);
         int key=outline?glyph:~glyph;
-        if(glyph<0)throw error("invalidfont: CFF glyph index");
+        if(glyph<0)throw error("invalidfont: FontSet glyph index");
         var result=cache==null?null:cache.get(key);
         if(result==null){
-            result=face.type2Glyph(glyph,outline,state::tick);
+            result=face.glyph(glyph,outline,state::tick);
             if(cache==null&&faceCount()>=GlyphBudget.FACE_LIMIT)clearNativeFonts();
             if(state.glyphBudget.reserve(result.path().size()))
-                cffGlyphs.computeIfAbsent(face,unused->new HashMap<>()).put(key,result);
+                indexedGlyphs.computeIfAbsent(face,unused->new HashMap<>()).put(key,result);
         }
         for(int i=result.path().size();i>0;i--)state.tick();
         return result;

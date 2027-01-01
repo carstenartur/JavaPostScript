@@ -218,7 +218,10 @@ public final class Interpreter {
         transient BitmapFontCache.Glyph bitmapGlyph;
         // Kept with the CharStrings dictionary so scaled and re-encoded copies
         // share the program without exposing host objects as PostScript values.
-        transient CffOutline cffProgram;
+        transient FontSetProgram indexedProgram;
+        transient boolean copiedIndices;
+        transient CffOutline cffProgram; // CID-keyed fonts and their descendants
+        transient ChameleonFont.Master chameleonMaster;
         @Override public Object put(Object key,Object value){
             if(commands!=null)commands.invalidate(key);
             return super.put(key,value);
@@ -238,6 +241,7 @@ public final class Interpreter {
     final int limit;
     final int maxSourceChars,maxImageSamples,maxImagePixels;
     final FontMetricsProvider fontMetrics;
+    final ChameleonDecoder chameleonDecoder;
     final DctDecoder dctDecoder;
     final CmykColorTransform cmykTransform;
     final VirtualFileSystem.Store fileSystem;
@@ -289,12 +293,13 @@ public final class Interpreter {
                        DctDecoder dctDecoder,CmykColorTransform cmykTransform,VirtualFileSystem fileSystem,
                        ClipPathResolver clipResolver,MaskSampling maskSampling,RasterDevice rasterDevice){
         this(limit,fontMetrics,maxSourceChars,maxImageSamples,maxImagePixels,dctDecoder,cmykTransform,
-                fileSystem==null?null:fileSystem.store(),clipResolver,maskSampling,rasterDevice,CopyPageMode.RETAIN_LEVEL_1_2,LanguageLevel.COMPATIBILITY);
+                fileSystem==null?null:fileSystem.store(),clipResolver,maskSampling,rasterDevice,CopyPageMode.RETAIN_LEVEL_1_2,LanguageLevel.COMPATIBILITY,null);
     }
     private Interpreter(int limit,FontMetricsProvider fontMetrics,int maxSourceChars,int maxImageSamples,int maxImagePixels,
                         DctDecoder dctDecoder,CmykColorTransform cmykTransform,VirtualFileSystem.Store fileSystem,
                         ClipPathResolver clipResolver,MaskSampling maskSampling,RasterDevice rasterDevice,
-                        CopyPageMode copyPageMode,LanguageLevel languageLevel){
+                        CopyPageMode copyPageMode,LanguageLevel languageLevel,ChameleonDecoder chameleonDecoder){
+        this.chameleonDecoder=chameleonDecoder;
         this.languageLevel=Objects.requireNonNull(languageLevel);
         this.copyPageMode=Objects.requireNonNull(copyPageMode);
         this.rasterDevice=rasterDevice;
@@ -311,7 +316,14 @@ public final class Interpreter {
      */
     public Interpreter withCopyPageMode(CopyPageMode mode){
         return new Interpreter(limit,fontMetrics,maxSourceChars,maxImageSamples,maxImagePixels,dctDecoder,
-                cmykTransform,fileSystem,clipResolver,maskSampling,rasterDevice,mode,languageLevel);
+                cmykTransform,fileSystem,clipResolver,maskSampling,rasterDevice,mode,languageLevel,chameleonDecoder);
+    }
+
+    /** Enable a trusted, product-specific Type 14 reader for Level 3 jobs on a new interpreter. */
+    public Interpreter withChameleonDecoder(ChameleonDecoder decoder){
+        return new Interpreter(limit,fontMetrics,maxSourceChars,maxImageSamples,maxImagePixels,dctDecoder,
+                cmykTransform,fileSystem,clipResolver,maskSampling,rasterDevice,copyPageMode,languageLevel,
+                Objects.requireNonNull(decoder));
     }
 
     public LanguageLevel languageLevel(){return languageLevel;}
@@ -320,7 +332,7 @@ public final class Interpreter {
     public Interpreter withLanguageLevel(LanguageLevel level){
         var policy=level==LanguageLevel.LEVEL_3?CopyPageMode.ERASE_LEVEL_3:CopyPageMode.RETAIN_LEVEL_1_2;
         return new Interpreter(limit,fontMetrics,maxSourceChars,maxImageSamples,maxImagePixels,dctDecoder,
-                cmykTransform,fileSystem,clipResolver,maskSampling,rasterDevice,policy,level);
+                cmykTransform,fileSystem,clipResolver,maskSampling,rasterDevice,policy,level,chameleonDecoder);
     }
     public List<Double> execute(String source) {
         return executeObjects(source).stream().map(Interpreter::number).toList();
@@ -796,7 +808,7 @@ public final class Interpreter {
         final ResourceManager resourceManager=new ResourceManager(this,limit,languageLevel,dctDecoder);
         final CMapOperators cmaps=new CMapOperators(this,limit,Math.min(maxSourceChars,limit),Math.min(maxImagePixels,maxImageSamples),languageLevel);
         final EncodingVectors encodings=new EncodingVectors();
-        final FontSetLoader fontSets=new FontSetLoader(this,Math.min(maxSourceChars,limit));
+        final FontSetLoader fontSets=new FontSetLoader(this,Math.min(maxSourceChars,limit),chameleonDecoder);
         final FontManager fontManager=new FontManager(this,languageLevel);
         final TextOperators textOperators=new TextOperators(this,fontMetrics,languageLevel);
         DebugTarget debug;
@@ -1973,6 +1985,7 @@ public final class Interpreter {
                                 tick();checkEntry(to,entry.getKey(),entry.getValue());
                             }
                             for(var entry:from.entrySet()){tick();putDictionary(to,entry.getKey(),entry.getValue());}
+                            if(from.indexedProgram!=null)fontSets.copyProgram(from,to);
                             if(languageLevel==LanguageLevel.LEVEL_1&&!isWritable(from))makeReadonly(to);
                             push(result);
                         }

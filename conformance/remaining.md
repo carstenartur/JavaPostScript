@@ -7,15 +7,14 @@ Each line below identifies the level-specific work still preventing a
 | Requirement | Levels | Remaining verification |
 | --- | --- | --- |
 | inventory-review | 1, 2, 3 | Independent human review of the reference and applicable corrections |
-| font-types | 3 | Type 14 names can be rejected, but the interpreter cannot construct a usable Chameleon face. |
-| base-formats | 3 | A working Type 14 master and descriptor reader needs a documented format and valid test data. |
+| font-types | 3 | Verify a Type 14 face from a product sample against an independent implementation. |
+| base-formats | 3 | Verify the binary layout of a matched master and descriptors and implement its reader. |
 
-The two font rows refer to the same unsupported format in different
-parts of the specification. The [PLRM §5.8.1](https://www.adobe.com/jp/print/postscript/pdfs/PLRM.pdf#page=356)
-describes the master and descriptor relationship but explicitly leaves
-their representation undocumented. The virtual machine does not
-advertise Type 14. Rejecting invalid input alone cannot verify it.
-No external implementation or proprietary master has been imported.
+Both font rows depend on the same product-specific binary format.
+[Chameleon tests](chameleon.md) exercise a shared master, two original
+designs and the public PostScript interface with a host-supplied test
+reader. The default VM leaves Type 14 unavailable. The synthetic encoding
+provides no evidence of Adobe binary compatibility.
 The separate [CFF1 Expert encoding and charset tests](font-interactions.md)
 exercise named and encoded glyphs on original, synthetic font sets.
 

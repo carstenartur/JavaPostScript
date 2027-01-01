@@ -9,7 +9,7 @@ import static io.github.carstenartur.postscript.GraphicsModel.*;
 
 /** Bounded Type 2 outlines from embedded OpenType data and CFF1 font sets.
  * Coordinates are unhinted. Charstrings cannot invoke the PostScript VM. */
-final class CffOutline {
+final class CffOutline implements FontSetProgram {
     private final byte[] data;
     private final boolean cff2;
     private final VariationStore store;
@@ -271,7 +271,9 @@ final class CffOutline {
         return new PsArray(codes);
     }
 
-    FontMetricsProvider.Glyph type2Glyph(int glyph,boolean outlines,Runnable tick){
+    @Override public int fontType(){return 2;}
+
+    @Override public FontMetricsProvider.Glyph glyph(int glyph,boolean outlines,Runnable tick){
         if(face==null||glyph<0||glyph>=chars.size())throw invalid();
         int which=fd[glyph];
         var program=new Program(1,local[which]);
