@@ -7,7 +7,7 @@
   <properties>
     <maven.compiler.release>25</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <jps.version>0.1.0</jps.version>
+    <jps.version>0.1.1-SNAPSHOT</jps.version>
   </properties>
   <dependencies>
     <!-- Use the local install from this checkout, which includes DebugSession. -->

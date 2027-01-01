@@ -1,10 +1,10 @@
-<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd"><modelVersion>4.0.0</modelVersion><groupId>io.github.carstenartur</groupId><artifactId>java-postscript</artifactId><version>0.1.0</version><name>JavaPostScript</name><description>Bounded PostScript and EPS interpreter with Java and browser renderers</description><url>https://github.com/carstenartur/JavaPostScript</url>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd"><modelVersion>4.0.0</modelVersion><groupId>io.github.carstenartur</groupId><artifactId>java-postscript</artifactId><version>0.1.1-SNAPSHOT</version><name>JavaPostScript</name><description>Bounded PostScript and EPS interpreter with Java and browser renderers</description><url>https://github.com/carstenartur/JavaPostScript</url>
 <licenses><license><name>MIT License</name><url>https://opensource.org/license/mit</url><distribution>repo</distribution></license></licenses>
 <developers><developer><id>carstenartur</id><name>Carsten Hammer</name><url>https://orcid.org/0009-0005-1047-6381</url></developer></developers>
-<scm><connection>scm:git:https://github.com/carstenartur/JavaPostScript.git</connection><developerConnection>scm:git:https://github.com/carstenartur/JavaPostScript.git</developerConnection><url>https://github.com/carstenartur/JavaPostScript</url><tag>v0.1.0</tag></scm>
+<scm><connection>scm:git:https://github.com/carstenartur/JavaPostScript.git</connection><developerConnection>scm:git:https://github.com/carstenartur/JavaPostScript.git</developerConnection><url>https://github.com/carstenartur/JavaPostScript</url><tag>HEAD</tag></scm>
 <properties>
 <document.version>0.1.0</document.version>
-<project.build.outputTimestamp>2027-01-01T16:46:23Z</project.build.outputTimestamp>
+<project.build.outputTimestamp>2027-01-01T16:46:27Z</project.build.outputTimestamp>
 <maven.compiler.release>25</maven.compiler.release><project.build.sourceEncoding>UTF-8</project.build.sourceEncoding><jmh.include>.*InterpreterBenchmark.*</jmh.include><jmh.iterations>100,1000,10000</jmh.iterations><jmh.parameter>-p=iterations=${jmh.iterations}</jmh.parameter><jmh.forks>3</jmh.forks><jmh.warmup>5</jmh.warmup><jmh.measurements>5</jmh.measurements><jmh.warmupTime>1s</jmh.warmupTime><jmh.measurementTime>1s</jmh.measurementTime><jmh.output>${project.build.directory}/jmh-results.json</jmh.output></properties>
   <dependencyManagement>
     <dependencies>

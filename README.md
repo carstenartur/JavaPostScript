@@ -34,7 +34,7 @@ for workers and fonts.
 
 ## Versions and downloads
 
-AFP, JavaPostScript and Document Core share the same release number. This release is **0.1.0**. Development builds use `-SNAPSHOT`. Download links below identify previously published builds. [Release process](docs/maven-central.md)
+AFP, JavaPostScript and Document Core share the same release number. The next target is **0.1.1**. Development builds use `-SNAPSHOT`. Download links below identify previously published builds. [Release process](docs/maven-central.md)
 
 **Previous release [0.1.0-alpha.6](https://github.com/carstenartur/JavaPostScript/releases/tag/v0.1.0-alpha.6).**
 
