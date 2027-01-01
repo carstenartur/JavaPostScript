@@ -45,7 +45,13 @@ license: MIT
 """
     yield ".zenodo.json", encoded(dict(title=TITLE, description=DESCRIPTION, upload_type="software",
         license="MIT", creators=[dict(name="Hammer, Carsten", orcid=ORCID.split("/")[-1])],
-        keywords=["PostScript", "EPS", "Java", "WebAssembly"]))
+        keywords=["PostScript", "EPS", "Java", "WebAssembly"],
+        related_identifiers=[
+            dict(identifier="10.5281/zenodo.25870650", relation="requires",
+                 scheme="doi", resource_type="software"),
+            dict(identifier=URL + "/blob/main/docs/USER_GUIDE.md", relation="isDocumentedBy",
+                 scheme="url", resource_type="publication-softwaredocumentation"),
+        ]))
     yield "codemeta.json", encoded({
         "@context": "https://doi.org/10.5063/schema/codemeta-2.0", "@type": "SoftwareSourceCode",
         "identifier": f"https://doi.org/{PROJECT_DOI}",

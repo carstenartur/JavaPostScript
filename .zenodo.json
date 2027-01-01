@@ -14,5 +14,19 @@
     "EPS",
     "Java",
     "WebAssembly"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "10.5281/zenodo.25870650",
+      "relation": "requires",
+      "scheme": "doi",
+      "resource_type": "software"
+    },
+    {
+      "identifier": "https://github.com/carstenartur/JavaPostScript/blob/main/docs/USER_GUIDE.md",
+      "relation": "isDocumentedBy",
+      "scheme": "url",
+      "resource_type": "publication-softwaredocumentation"
+    }
   ]
 }
