@@ -115,9 +115,10 @@ final class ResourceManager {
         for(int scope=0;scope<(state.globalAllocation?1:2);scope++){
             var directory=category(category,false,scope==0);
             if(directory==null)continue;
-            for(Object key:directory.keySet()){
+            for(var entry:directory.entrySet()){
+                Object key=entry.getKey();
                 state.tick();
-                if(category.equals("Font")&&!usableFont(directory.get(key)))continue;
+                if(category.equals("Font")&&!usableFont(entry.getValue()))continue;
                 if(key instanceof String name)names.add(name);
                 else if(pattern.equals("*"))others.add(key);
             }
