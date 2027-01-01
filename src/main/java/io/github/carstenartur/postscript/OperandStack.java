@@ -6,7 +6,12 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-/** Null reference denotes a numeric slot. All other slots hold non-null objects. */
+/**
+ * Null reference denotes a numeric slot. All other slots hold non-null objects.
+ *
+ * PLRM §§3.4, 3.5.2 and 3.6.1 specify operand order and stack operations. The split numeric
+ * storage is internal to this implementation.
+ */
 final class OperandStack {
     private final int hardLimit;
     private int limit;

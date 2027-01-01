@@ -3,7 +3,12 @@ package io.github.carstenartur.postscript;
 import java.util.List;
 import java.util.Map;
 
-/** Mutation hooks with no undo allocation when no checkpoint is active. */
+/**
+ * Mutation hooks with no undo allocation when no checkpoint is active.
+ *
+ * PLRM §3.7.3 identifies array and dictionary changes to undo on restore. The caller selects the
+ * VM space and supplies the affected container.
+ */
 final class VmMutations {
     private final VmUndoLog log;
     VmMutations(VmUndoLog log){this.log=log;}

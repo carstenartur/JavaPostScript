@@ -3,7 +3,12 @@ package io.github.carstenartur.postscript;
 import java.util.function.IntSupplier;
 import io.github.carstenartur.postscript.GraphicsModel.Matrix;
 
-/** ImageType 3 stencil with a common, lossless sample grid for separate sources. */
+/**
+ * ImageType 3 stencil with a common, lossless sample grid for separate sources.
+ *
+ * PLRM §4.10.6, Tables 4.22–4.24 specify InterleaveType and the separate data and mask
+ * dictionaries. The shared grid is a renderer choice.
+ */
 record ExplicitImageMask(int interleave, IntSupplier source, boolean inverted, int width, int height, boolean interpolate) {
     boolean perPixel(){return interleave==1;}
     byte opacity(int sample){return (sample!=0)==inverted?(byte)255:0;}

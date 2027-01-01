@@ -1,6 +1,11 @@
 package io.github.carstenartur.postscript;
 
-/** A renderer-independent shading operation with a bounded analytic raster fallback. */
+/**
+ * A renderer-independent shading operation with a bounded analytic raster fallback.
+ *
+ * PLRM §4.9.3, Table 4.11 defines the common shading dictionary entries. The bounded raster is an
+ * output strategy for these shadings.
+ */
 public sealed interface Shading permits ContinuousShading, MeshShading, PatchShading, TransferredShading {
     GraphicsModel.Matrix matrix();
     String colorSpace();

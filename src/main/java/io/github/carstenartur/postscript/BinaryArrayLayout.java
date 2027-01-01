@@ -6,7 +6,12 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import static io.github.carstenartur.postscript.BinaryObjectWriter.BinaryRecord;
 
-/** Relocate literal array bodies after graph discovery, preserving overlapping cells. */
+/**
+ * Relocate literal array bodies after graph discovery, preserving overlapping cells.
+ *
+ * PLRM §3.14.2 and Fig. 3.3 measure array offsets in bytes from the first top-level object.
+ * Relocate views sharing storage together before converting cell indices to offsets.
+ */
 final class BinaryArrayLayout {
     private record View(int first, int size, int body) {}
     private final IdentityHashMap<Object,List<View>> storage = new IdentityHashMap<>();

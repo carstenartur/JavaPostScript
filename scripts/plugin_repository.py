@@ -44,6 +44,7 @@ def classifier(folder, license_bytes):
     out = BytesIO()
     with ZipFile(out, 'w') as archive:
         archive.writestr(ZipInfo('META-INF/LICENSE'), license_bytes)
+        archive.writestr(ZipInfo('META-INF/NOTICE'), (ROOT / 'NOTICE').read_bytes())
         for path in sorted(folder.rglob('*')):
             if path.is_file():
                 archive.writestr(ZipInfo(path.relative_to(folder).as_posix()), path.read_bytes(),

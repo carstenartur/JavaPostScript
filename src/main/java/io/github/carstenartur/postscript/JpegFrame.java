@@ -3,7 +3,13 @@ package io.github.carstenartur.postscript;
 import java.io.ByteArrayOutputStream;
 import java.util.function.IntSupplier;
 
-/** Reads exactly one bounded JPEG through EOI, including progressive scans and stuffed marker bytes. */
+/**
+ * Reads exactly one bounded JPEG through EOI, including progressive scans and stuffed marker
+ * bytes.
+ *
+ * ITU-T T.81, Annex B specifies segment lengths, markers and entropy-coded data. PLRM §3.13.2
+ * requires the filter to respect the boundary in the enclosing input stream.
+ */
 final class JpegFrame {
     record Image(byte[] bytes,int width,int height,int components) {}
     private final IntSupplier input;

@@ -8,7 +8,12 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.function.IntSupplier;
 
-/** Lexical scanner; does not execute or resolve names. */
+/**
+ * Lexical scanner; does not execute or resolve names.
+ *
+ * PLRM §§3.2.1–3.2.2, Table 3.1 define white space, delimiters and literal forms. Section 3.14.1
+ * describes binary tokens and §3.12.2 covers immediately evaluated names.
+ */
 public final class Lexer {
     public enum Kind { NUMBER, NAME, LITERAL_NAME, IMMEDIATE_NAME, STRING, DELIMITER, BINARY }
     public record Token(Kind kind, String text, int offset) {}
@@ -30,6 +35,7 @@ public final class Lexer {
         return new IllegalArgumentException("syntaxerror: " + problem + " at " + start);
     }
     private static boolean digit(char c){return c>='0'&&c<='9';}
+    // PLRM §3.2.2. A regular token must match the entire number grammar to avoid name lookup.
     static boolean numberWord(String word){
         int n=word.length(),p=0;
         if(n==0)return false;
@@ -269,6 +275,8 @@ public final class Lexer {
             for(int j=0;j<size;j++)result=(result<<8)|binaryByte(at+(little?size-1-j:j));
             return result;
         }
+        // PLRM Tables 3.25–3.26. For token 149 the representation selects both
+        // the element width and the byte order of the array length.
         private Token binaryToken(int type,int start){
             long length;
             switch(type){

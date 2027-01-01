@@ -1,6 +1,11 @@
 package io.github.carstenartur.postscript;
 
-/** Per-job Park-Miller sequence with Ghostscript-compatible signed seeds. */
+/**
+ * Per-job Park-Miller sequence with Ghostscript-compatible signed seeds.
+ *
+ * PLRM §8.2 (rand, srand and rrand) specifies repeatability and per-context state. The particular
+ * generator and signed seed mapping are implementation choices.
+ */
 final class PostScriptRandom {
     private static final int MODULUS=2147483647;
     private int state=1;

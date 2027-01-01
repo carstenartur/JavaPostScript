@@ -1,6 +1,11 @@
 package io.github.carstenartur.postscript;
 
-/** Font advances in glyph-space units (1000 units per em for standard fonts). */
+/**
+ * Font advances in glyph-space units (1000 units per em for standard fonts).
+ *
+ * PLRM §5.4 and Figs. 5.6–5.7 distinguish the glyph displacement from its outline and describe
+ * both writing modes.
+ */
 @FunctionalInterface
 public interface FontMetricsProvider {
     /** Marks a font whose charpath outlines cannot be enumerated by PostScript programs. */

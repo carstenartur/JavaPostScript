@@ -6,7 +6,12 @@ import io.github.carstenartur.postscript.Interpreter.State;
 import java.util.Arrays;
 import java.util.List;
 
-/** Build VM dictionaries from decoded data. Only named fonts have indexed CharStrings. */
+/**
+ * Build VM dictionaries from decoded data. Only named fonts have indexed CharStrings.
+ *
+ * PLRM §5.8.1 describes integer glyph selectors in CharStrings. CID-keyed faces instead expose
+ * CIDFontType and CIDSystemInfo entries (§§5.11.2–5.11.3).
+ */
 final class FontSetFaces {
     private final State state;
 

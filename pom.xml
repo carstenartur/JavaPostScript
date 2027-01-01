@@ -33,7 +33,7 @@
     <dependency><groupId>io.github.carstenartur</groupId><artifactId>document-desktop</artifactId></dependency>
     <dependency><groupId>io.github.carstenartur</groupId><artifactId>document-analysis</artifactId></dependency>
     <dependency><groupId>io.github.carstenartur</groupId><artifactId>document-print</artifactId></dependency>
-<dependency><groupId>org.junit.jupiter</groupId><artifactId>junit-jupiter</artifactId><version>6.1.3</version><scope>test</scope></dependency></dependencies><build><resources><resource><directory>src/main/resources</directory></resource><resource><directory>${project.basedir}</directory><targetPath>META-INF</targetPath><includes><include>LICENSE</include></includes></resource></resources><plugins>
+<dependency><groupId>org.junit.jupiter</groupId><artifactId>junit-jupiter</artifactId><version>6.1.3</version><scope>test</scope></dependency></dependencies><build><resources><resource><directory>src/main/resources</directory></resource><resource><directory>${project.basedir}</directory><targetPath>META-INF</targetPath><includes><include>LICENSE</include><include>NOTICE</include></includes></resource></resources><plugins>
   <!-- The command line examples use this Maven-resolved class path, including on Windows. -->
   <plugin>
     <artifactId>maven-dependency-plugin</artifactId>

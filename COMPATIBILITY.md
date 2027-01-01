@@ -14,15 +14,29 @@ notes](docs/CONFORMANCE.md) for verified scope and current limitations.
 
 Each execution starts with fresh interpreter state. Numeric values are stored
 using doubles with a signed 32-bit integer range. Radix literals are
-interpreted as 32-bit patterns. The interpreter reports LanguageLevel 3.
-By default, `copypage` retains marks for older jobs. For Level 3 page clearing,
-use `vm.withCopyPageMode(Interpreter.CopyPageMode.ERASE_LEVEL_3)`.
-Both modes preserve the graphics state. See the [level inventory](docs/CONFORMANCE.md#language-level-inventory).
+interpreted as 32-bit patterns. The default compatibility profile reports
+`languagelevel` 3 and retains marks after `copypage` for older jobs.
+Explicit Levels 2 and 3 report 2 and 3 respectively. Level 1 has no
+`languagelevel` binding. All three profiles preserve graphics parameters
+after `copypage`. See the [level inventory](docs/CONFORMANCE.md#language-level-inventory).
 
 Composite values can be cyclic;
 host code must avoid recursive traversal without cycle detection. Files are
 denied unless a host explicitly configures a virtual named-file policy. Operation,
 allocation and input limits help bound work but are not an OS sandbox.
+
+## Choose a workload
+
+| Workload | What to check |
+| --- | --- |
+| Preview, archive inspection and PS/EPS import | Compare representative pages, including fonts, image filters and bounding boxes. The [600 dpi study](benchmarks/ps600/README.md) covers first pages on a configured JVM. |
+| Level-specific programs | Select the intended profile and test the required operands and error paths. [Level 1 and 2 bindings](conformance/level12.md) have a separate reference check. |
+| Level 3 font sets | CFF1 is built in. [Type 14](conformance/chameleon.md) needs a compatible host reader. Synthetic tests establish the interface only. |
+| Press output and printer control | Verify separations, overprint, screens, trapping and media handling on the target device. The virtual device lacks physical hardware and full in-RIP trapping. |
+| Untrusted input | Isolate execution and configure budgets, external files and resources. Follow the [security guide](SECURITY.md). |
+
+The [five open matrix rows](conformance/remaining.md) include a human
+review for each level. The project claims no Adobe certification.
 
 ## Select a language profile
 
@@ -46,6 +60,25 @@ literals, binary tokens and dictionary delimiters. Later resource families
 and their operators are hidden in earlier profiles. Jobs can still define
 their own names. Level 3 selects page clearing after copypage. An explicit
 `withCopyPageMode` call after profile selection overrides only that policy.
+
+### Inspect built-in resources before running a job
+
+```java
+var vm = new Interpreter(100_000, new PortableTrueType(), 1_000_000,
+        100_000, 100_000, new PortableJpegDecoder())
+        .withLanguageLevel(LanguageLevel.LEVEL_3);
+var resources = vm.capabilities();
+boolean jpeg = resources.filters().contains("DCTDecode");
+boolean fax = resources.filters().contains("CCITTFaxDecode");
+boolean type14 = resources.fontTypes().contains(14);
+```
+
+Here `jpeg` and `fax` are true and `type14` is false. The default constructor
+does not install these image decoders. The immutable inventories describe
+the host configuration and selected profile. They contain no job-defined
+resources or list of actual installed font faces. Level 1 has no named
+resource interface, so all three inventories are empty. Use
+`resources.halftoneTypes()` to inspect the available screen dictionaries.
 
 Profiles are experimental. The [version 1.0 criteria](conformance/README.md)
 also require testing individual operand variants, device behavior, fonts,

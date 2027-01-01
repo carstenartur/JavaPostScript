@@ -1,6 +1,11 @@
 package io.github.carstenartur.postscript;
 
-/** Logical cache costs shared by native outlines, embedded fonts, Type 3 masks and CID bitmaps. */
+/**
+ * Logical cache costs shared by native outlines, embedded fonts, Type 3 masks and CID bitmaps.
+ *
+ * PLRM §5.5 and §8.2 (cachestatus and setcacheparams) describe the observable cache limits. The
+ * byte charges are estimates for this virtual device.
+ */
 final class GlyphBudget {
     static final int ENTRY_LIMIT=5000;
     static final int FACE_LIMIT=200;

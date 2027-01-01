@@ -1,6 +1,11 @@
 package io.github.carstenartur.postscript;
 
-/** Bounds shared by pattern and shading coordinate calculations. */
+/**
+ * Bounds shared by pattern and shading coordinate calculations.
+ *
+ * PLRM §4.9.3, Tables 4.10–4.11 distinguish the pattern matrix and shading BBox. Transform all
+ * corners before forming an axis-aligned extent.
+ */
 final class ShadingPainter {
     private ShadingPainter(){}
     static double[] transformedBounds(double[] box,GraphicsModel.Matrix matrix){

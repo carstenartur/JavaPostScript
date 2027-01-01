@@ -4,6 +4,7 @@ import io.github.carstenartur.postscript.GraphicsModel.*;
 import java.awt.BasicStroke;
 import java.awt.image.BufferedImage;
 
+// PLRM §§4.4 and 7.5.1 guide stroke geometry and scan conversion. Fast paths are local.
 final class PostScriptRasterizer extends io.github.carstenartur.document.desktop.PolygonRasterizer {
     private final ClipWindow clips;
     PostScriptRasterizer(BufferedImage image,double scale,double left,double top){

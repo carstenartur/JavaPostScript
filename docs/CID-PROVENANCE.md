@@ -43,9 +43,13 @@ The reviewed PDF has SHA-256 `f8a51fc50d252dd3fdaead19a32b7110a3d23ceb99758cc407
 
 The [reader](../src/main/java/io/github/carstenartur/postscript/CidData.java)
 uses the project's lexical tables and execution budget. The
-[interpreter](../src/main/java/io/github/carstenartur/postscript/Interpreter.java)
-handles allocation, dictionary scopes and Type 1 integration. The existing
-CIDMap and Type 1 execution paths remain in place.
+[CID operators](../src/main/java/io/github/carstenartur/postscript/CMapOperators.java)
+handle allocation, dictionary scopes and Type 1 integration.
+[FontSetLoader](../src/main/java/io/github/carstenartur/postscript/FontSetLoader.java)
+also uses the byte reader. The existing CIDMap and Type 1 execution paths
+remain in place. [CidGlyphMap](../src/main/java/io/github/carstenartur/postscript/CidGlyphMap.java)
+accepts entries spanning strings, a compatibility allowance beyond PLRM
+Table 5.17.
 
 ## Reproduction
 

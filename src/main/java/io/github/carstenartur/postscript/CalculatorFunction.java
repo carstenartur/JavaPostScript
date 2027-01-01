@@ -3,8 +3,13 @@ package io.github.carstenartur.postscript;
 import java.util.List;
 import java.util.Locale;
 
-/** Isolated, bounded PDF/PostScript Type 4 calculator, with no dictionaries,
- * files, graphics, arbitrary name lookup or looping operators. */
+/**
+ * Isolated, bounded PDF/PostScript Type 4 calculator, with no dictionaries,
+ * files, graphics, arbitrary name lookup or looping operators.
+ *
+ * ISO 32000-1:2008 §7.10.5, Table 42 defines the PDF operator subset. PLRM §3.10 supplies the
+ * function conventions. The local extensions for tint procedures stay inside the interpreter.
+ */
 public record CalculatorFunction(List<Double> domain,List<Double> range,Block body) implements ContinuousShading.Function {
     public sealed interface Instruction permits Literal,Block,Operator,PointAccess,Table,ArrayOp {}
     // PostScript tint procedures can use small local arrays and frozen numeric tables.

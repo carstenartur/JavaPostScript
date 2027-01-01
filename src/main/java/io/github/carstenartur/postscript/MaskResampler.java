@@ -2,7 +2,12 @@ package io.github.carstenartur.postscript;
 
 import io.github.carstenartur.postscript.GraphicsModel.Matrix;
 
-/** Independent pixel-center sampling of ImageType 3 color and coverage. */
+/**
+ * Independent pixel-center sampling of ImageType 3 color and coverage.
+ *
+ * PLRM §4.10.6, Tables 4.23–4.24 give data and mask their own Interpolate settings. Grid size and
+ * the interpolation kernel are implementation choices.
+ */
 final class MaskResampler {
     private MaskResampler(){}
     private static int axis(int source,int mask,double span,boolean smoothColor,boolean smoothMask){

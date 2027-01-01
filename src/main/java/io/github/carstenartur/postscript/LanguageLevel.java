@@ -1,12 +1,12 @@
 package io.github.carstenartur.postscript;
 
-import java.util.List;
 import java.util.Set;
 
 /**
  * Language profiles for the shared interpreter. COMPATIBILITY preserves the
  * historical extension set and page policy. Explicit profiles limit language
  * features independently of file permissions and execution budgets.
+ * PLRM Appendix D.1 defines the levels. Appendix A.3 describes copypage.
  */
 public enum LanguageLevel {
     COMPATIBILITY(3), LEVEL_1(1), LEVEL_2(2), LEVEL_3(3);
@@ -74,18 +74,5 @@ public enum LanguageLevel {
             case "ProcSet" -> !Set.of("CIDInit","ColorRendering","FontSetInit","BitmapFontInit","Trapping").contains(key);
             default -> true;
         };
-    }
-
-    List<Integer> types(String category){
-        if(this==LEVEL_2){
-            switch(category){
-                case "ImageType","PatternType" -> {return List.of(1);}
-                case "FontType" -> {return List.of(0,1,3);}
-                case "FMapType" -> {return List.of(2,3,4,5,6,7,8);}
-                default -> { /* Same supported instances as the current implementation. */ }
-            }
-        }
-        if(this==LEVEL_3&&category.equals("HalftoneType"))return List.of(1,2,3,4,5,6,10,16);
-        return ResourceCapabilities.types(category);
     }
 }

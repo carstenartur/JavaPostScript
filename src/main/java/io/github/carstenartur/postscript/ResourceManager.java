@@ -11,13 +11,13 @@ final class ResourceManager {
     private final State state;
     private final int limit;
     private final LanguageLevel languageLevel;
-    private final DctDecoder dctDecoder;
+    private final ResourceCapabilities capabilities;
 
-    ResourceManager(State state,int limit,LanguageLevel languageLevel,DctDecoder dctDecoder){
+    ResourceManager(State state,int limit,ResourceCapabilities capabilities){
         this.state=state;
         this.limit=limit;
-        this.languageLevel=languageLevel;
-        this.dctDecoder=dctDecoder;
+        this.languageLevel=capabilities.languageLevel();
+        this.capabilities=capabilities;
     }
 
     private final Dictionary resources=new Dictionary(),globalResources=new Dictionary();
@@ -57,25 +57,8 @@ final class ResourceManager {
         }
         return previous[key.length()];
     }
-    private Set<String> builtInResources(String category){
-        if(category.equals("Font"))return FontManager.STANDARD_FONTS;
-        var keys=ResourceCapabilities.named(category,dctDecoder);
-        if(languageLevel!=LanguageLevel.LEVEL_2)return keys;
-        var result=new HashSet<>(keys);
-        if(category.equals("Category"))result.removeIf(key->!languageLevel.category(key));
-        result.removeIf(key->!languageLevel.resource(category,key));
-        return result;
-    }
-    private List<Integer> resourceTypes(String category){
-        var types=languageLevel.types(category);
-        if(!"FontType".equals(category)||languageLevel.number()<3||!state.fontSets.hasChameleonReader())
-            return types;
-        var result=new ArrayList<>(types);
-        result.add(14);
-        return result;
-    }
     private void resourceLookup(Opcode op,String category,Object key){
-        var types=resourceTypes(category);
+        var types=capabilities.types(category);
         boolean supported;
         Object instance=key;
         if(types!=null){
@@ -86,7 +69,7 @@ final class ResourceManager {
                 state.push(false);return;
             }
             String name=resourceName(key);
-            supported=builtInResources(category).contains(name);
+            supported=capabilities.named(category).contains(name);
             if(op==Opcode.FINDRESOURCE&&supported){
                 if(category.equals("IODevice")){
                     var text=state.allocated(new PsString(name.length()));
@@ -108,7 +91,7 @@ final class ResourceManager {
         String pattern=state.textOperand(state.pop());
         if(!(scratch instanceof PsString str))throw error("typecheck");
         state.writable(str);
-        var types=resourceTypes(category);
+        var types=capabilities.types(category);
         if(types!=null){
             if(pattern.equals("*"))state.looping(()->{
                 for(int type:types){state.tick();state.push((double)type);state.runProcedure(proc,depth+1);}
@@ -116,7 +99,7 @@ final class ResourceManager {
             return;
         }
         // Snapshot both directories before user code can mutate them.
-        var names=new TreeSet<>(builtInResources(category));
+        var names=new TreeSet<>(capabilities.named(category));
         var others=new LinkedHashSet<>();
         for(int scope=0;scope<(state.globalAllocation?1:2);scope++){
             var directory=category(category,false,scope==0);
@@ -235,7 +218,7 @@ final class ResourceManager {
     private Object find(String cat,Object key){
         var directory=resourceCategory(cat,key);
         if(directory!=null)return directory.get(key);
-        if(!(key instanceof String name)||!builtInResources(cat).contains(name))throw error("undefinedresource");
+        if(!(key instanceof String name)||!capabilities.named(cat).contains(name))throw error("undefinedresource");
         return switch(cat){
             case "Encoding" -> state.system.get(name);
             case "CMap" -> state.cmaps.cmapResource(name);
@@ -316,7 +299,7 @@ final class ResourceManager {
             }
             case FINDRESOURCE -> state.push(find(cat,key));
             case RESOURCESTATUS -> {
-                if(resourceCategory(cat,key)!=null||key instanceof String name&&builtInResources(cat).contains(name)){
+                if(resourceCategory(cat,key)!=null||key instanceof String name&&capabilities.named(cat).contains(name)){
                     state.push(0d);state.push(-1d);state.push(true);
                 }else state.push(false);
             }

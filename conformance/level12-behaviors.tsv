@@ -1,0 +1,97 @@
+id	levels	section	examples	focus
+feature.scanner	12	3.2	audit.scan.escaped,audit.scan.exponent,audit.scan.nul	Escapes, powers of ten and NUL separators
+feature.extended-syntax	2	3.2	audit.scan.immediate,audit.scan.quoted,audit.scan.bad85	Early binding inside a procedure, dictionary construction and malformed ASCII85
+feature.objects	12	3.3	audit.objects.identity,audit.objects.intervals	An access attribute belongs to a reference while storage can be shared
+feature.packed	2	3.3	seq.packedarray.order,audit.packed.interval,audit.packed.bind.protected	Packed order, interval boundaries and protected binding
+feature.stack	12	3.4	execution.execstack.depth,execution.execstack.interval	Live execution stack depth and destination array view
+feature.execution	12	3.5	audit.execution.dynamic,audit.execution.exit,audit.execution.stop	Dynamic lookup and two different non-local transfers of control
+feature.vm	12	3.7	audit.vm.nested,memory.restore.bytes,memory.restore.view	Nested restore and effects on strings and views
+feature.global	2	3.7	audit.global.aliases,audit.global.directory,memory.setglobal.switch	Shared memory aliases and current allocation mode
+feature.files	12	3.8	fileops.closefile.alias,fileops.currentfile.nested,fileops.read.eof	Closure through an alias, running input selection and EOF
+feature.host-files	12	3.8	fileops.run.code,fileops.audit.device.closed	Authorized named execution and closed virtual channels
+feature.resources	2	3.9	audit.resources.shadow,registry.findresource.custom,registry.resourceforall.once	Resource shadowing, custom lookup and unique enumeration
+feature.startup	12	3.1	fileops.audit.device.start,jobctl.executive.visible	Job start on an authorized input and visibility of the executive
+feature.errors	12	3.11	audit.errors.restore,audit.errors.terminate	Handler replacement across VM restore and error reporting
+feature.binding	12	3.12	audit.binding.cycle,audit.binding.shadow,execution.bind.undo	Cyclic procedures, name shadowing and rollback of binding
+feature.filters-2	2	3.13	audit.encoders.base85,audit.encoders.run,audit.predict.lzw,audit.null.target	ASCII85, run lengths, LZW prediction and NullEncode destinations
+feature.binary	2	3.14	audit.binary.disabled,audit.binary.shared1,audit.binary.shared2,audit.binary.shared3,audit.binary.shared4	Disabled binary recognition and shared data in all four formats
+feature.graphics	12	4.2	joint.clip-frames,style.gsave.nest	Clipping and graphics state under nested saves
+feature.transforms	12	4.3	affine.concat.order,affine.itransform.current,affine.transform.current	Concatenation order, forward and inverse coordinates
+feature.paths	12	4.4	joint.curve-bounds,joint.curve-winding,pathop.pathbbox.controls	Bounds and winding of curves including control points
+feature.painting	12	4.5	ink.stroke.closed,ink.stroke.open,joint.caps,joint.joins	Closing a contour changes joins and end caps
+feature.user-paths	2	4.6	joint.upath-reuse,upaths.uappend.binary,upaths.ufill.preserve	Reuse of encoded paths and preservation of the current path
+feature.forms	2	4.7	joint.form-lifetime,pathform.execform.clip,pathform.execform.nested	Form lifetime, clipping and nesting
+feature.colors	12	4.8	joint.gray-restore,style.setrgbcolor.range	Color range and recovery across graphics saves
+feature.color-spaces	2	4.8	joint.index-endpoints,joint.tile-cie,joint.tint-cie	Indexed endpoints, CIE values and tint conversion
+feature.patterns	2	4.9	joint.tile-1,joint.tile-2,paintops.makepattern.capture	Both paint types and captured pattern state
+feature.images	12	4.10	joint.packed-image,joint.packed-mask,rasterops.image.short	Sub-byte samples, mask polarity and truncated input
+feature.image-dictionaries	2	4.10	joint.planar,joint.planar-short,rasterops.image.filepixels	Multiple sources and uneven plane exhaustion
+feature.text	12	5.1	advance.show.advance,advance.ashow.advance,fontcase.callback-marks	Normal and additional advances, marks made by a callback
+feature.font-dict	12	5.2	register.definefont.identity,fontcase.unnamed	Dictionary identity and a face without FontName
+feature.encoding	12	5.3	fontcase.reencode,fontcase.host-missing	Re-encoding and missing glyph behavior
+feature.metrics	12	5.4	advance.stringwidth.path,fontcase.type1-width,outline.charpath.advance-true	Text measurement and path position
+feature.cache	12	5.5	fontcase.cache-off,fontcase.cache-replay,fontcase.cache-rotate	Disabled cache, replay and transformation
+feature.unique-id	12	5.6	fontcase.id-copy,fontcase.id-conflict,fontcase.id-restore	Font identity under copying, conflict and restore
+feature.font-programs	12	5.7	cacheglyph.setcachedevice.horizontal,fontbuild.nested-path,fontbuild.evict-mask	Builder metrics, nested paths and cache eviction
+feature.base-formats	12	5.8	fontcase.unnamed,fontcase.format-2,fontcase.format-14,fontcase.format-42	Accept a base Type 1 face and reject later font formats
+feature.font-derivation	12	5.9	derive.makefont.snapshot,derive.scalefont.chain,fontcase.reencode	Derived font matrix independence and encoding
+feature.composite	2	5.10	fontcase.escape,fontcase.double,fontcase.nested-position	Modal escape, double escape and the cursor after nested selection
+feature.pages	12	6.1	pageops.copypage.paint,pageops.erasepage.state,pageops.showpage.paint	Transfer marks and retain the correct graphics state
+feature.page-device	2	6.2	deviceinfo.page-edge,page.install,page.reactivate	Request boundaries and reactivation of a saved device
+feature.hardware	2	6.2	deviceinfo.hardware,pageops.setpagedevice.duplex	Report virtual capabilities and handle a request without physical media
+feature.rendering	2	7.1	curves.render.adapt,curves.render.gamut	Adapt input colors before rendering into the device gamut
+feature.conversions	12	7.2	chroma.currenthsbcolor.gray,curves.gray.primary	Gray and primary component conversion
+feature.transfer	12	7.3	chroma.currenttransfer.restore,chroma.settransfer.paint	Transfer state and painted samples
+feature.halftone	12	7.4	halftones.setscreen.roundtrip,halftones.setscreen.callback,lattice.phase	Screen callbacks and phase on a device lattice
+feature.separations	2	4.8	halftones.setoverprint.on,joint.tile-named-ink,joint.tile-no-ink	Overprint state and named or absent inks
+feature.scan-conversion	12	7.5	coverage.edge-clip,coverage.edge-fill,coverage.edge-image	Coverage at clipping, fill and image boundaries
+feature.level-differences	1	A.3	audit.level.copy,audit.copy.level-one,profile.first	Copy the dictionary access attribute and omit languagelevel
+feature.level-differences	2	A.3	audit.level.copy23,audit.copy.merge,profile.second,page.copy.second	Keep destination access, allow dictionary growth and retain page contents
+feature.limits	12	B	audit.limit.small,audit.scan.min	Minimum sizes and the signed numeric boundary
+feature.parameters	2	C	audit.params.ceiling,settings.setdevparams.atomic,settings.setuserparams.restore	Host ceilings, atomic changes and restoration
+feature.standard-encodings	12	E	encoding.standardencoding.names,encoding.standardencoding.slots	Encoding vector names and exact selector positions
+feature.system-names	2	F	audit.names.edge1,audit.names.edge4,audit.names.gap226,audit.names.gap255	System name table endpoints and reserved indices
+feature.inventory-review	12	A	-	Independent human completeness review remains open
+language.copy	1	8.2	seq.copy.stack,seq.copy.array,seq.copy.bytes,entries.copy.protection	Stack duplication, byte and array copying, inherited dictionary protection
+language.copy	2	8.2	seq.copy.stack,seq.copy.packed,entries.copy.expand,entries.copy.gstate	Packed data, growing dictionaries and graphics state
+language.length	1	8.2	seq.length.names,seq.length.composites	Count name bytes and members of composite objects
+language.length	2	8.2	seq.length.composites,seq.length.packed	Include packed arrays in the length operation
+language.get	1	8.2	seq.get.array,entries.get.keys	Array position versus dictionary key
+language.get	2	8.2	array.packed,entries.get.keys	Packed arrays and named dictionary lookup
+language.put	12	8.2	seq.put.array,entries.put.update,entries.put.octet	Array update, dictionary replacement and byte value limits
+language.getinterval	1	8.2	seq.getinterval.array,seq.getinterval.string	Views into array and string storage
+language.getinterval	2	8.2	seq.getinterval.string,seq.getinterval.packed	Intervals of byte strings and packed arrays
+language.putinterval	1	8.2	array.overlap,seq.putinterval.bytes	Overlapping stores into arrays and strings
+language.putinterval	2	8.2	seq.putinterval.bytes,seq.putinterval.packed	Use a packed source alongside byte-string copying
+language.aload	1	8.2	seq.aload.mixed,seq.aload.proc	Ordinary and executable arrays
+language.aload	2	8.2	seq.aload.mixed,seq.aload.packed	Ordinary and packed arrays
+language.forall	1	8.2	seq.forall.order,entries.forall.pairs	Element order and key-value pairs
+language.forall	2	8.2	seq.forall.packed,entries.forall.pairs	Packed traversal and dictionary callbacks
+language.token	12	8.2	fileops.token.string,fileops.token.file	Return an unused string interval or advance a file
+language.status	1	8.2	fileops.status.open	Report whether a file remains open
+language.status	2	8.2	fileops.status.open,fileops.status.length,fileops.status.missing	Distinguish a file object from an existing or absent named file
+language.setcolor	2	8.2	chroma.setcolor.tint,chroma.setcolor.index	Tint and indexed component selection
+language.setscreen	1	8.2	halftones.setscreen.roundtrip,halftones.setscreen.execute	Procedure screen round trip and execution
+language.setscreen	2	8.2	halftones.setscreen.roundtrip,halftones.setscreen.writable	Procedure and dictionary screens
+language.translate	12	8.2	affine.translate.current,affine.translate.explicit	Current matrix versus explicit destination
+language.scale	12	8.2	affine.scale.current,affine.scale.explicit	Current matrix versus explicit destination
+language.rotate	12	8.2	affine.rotate.current,affine.rotate.explicit	Current matrix versus explicit destination
+language.transform	12	8.2	affine.transform.current,affine.transform.explicit	Map a point with the CTM or an operand
+language.dtransform	12	8.2	affine.dtransform.current,affine.dtransform.explicit	Map a vector with the CTM or an operand
+language.itransform	12	8.2	affine.itransform.current,affine.itransform.explicit	Invert a point mapping with the CTM or an operand
+language.idtransform	12	8.2	affine.idtransform.current,affine.idtransform.explicit	Invert a vector mapping with the CTM or an operand
+language.ustrokepath	2	8.2	upaths.ustrokepath.replace,upaths.ustrokepath.pen	Replace path with an outline and transform the pen
+language.rectclip	2	8.2	ink.rectclip.single,ink.rectclip.array,ink.rectclip.binary	Scalar rectangle, array and packed binary data
+language.rectstroke	2	8.2	ink.rectstroke.single,ink.rectstroke.array,ink.rectstroke.pen-single,ink.rectstroke.pen-array	Scalar and array forms with and without a matrix
+language.rectfill	2	8.2	ink.rectfill.single,ink.rectfill.array,ink.rectfill.binary	Scalar rectangle, array and packed binary data
+language.ustroke	2	8.2	upaths.ustroke.preserve,upaths.ustroke.scaled	User path with optional matrix
+language.image	1	8.2	rasterops.image.rows,rasterops.image.short	Operand form with procedure source
+language.image	2	8.2	rasterops.image.rows,rasterops.image.filepixels	Rows from procedures or file data
+language.imagemask	1	8.2	rasterops.imagemask.calls,rasterops.imagemask.reverse	Procedure frequency and mask polarity
+language.imagemask	2	8.2	rasterops.imagemask.repeat,rasterops.imagemask.required	Repeated string and a malformed dictionary
+language.infill	2	8.2	upaths.infill.point,upaths.infill.region	Point or user-path coverage
+language.ineofill	2	8.2	upaths.ineofill.point,upaths.ineofill.region	Point or user-path coverage under even-odd fill
+language.inufill	2	8.2	upaths.inufill.point,upaths.inufill.region	User-path fill against a point or another path
+language.inueofill	2	8.2	upaths.inueofill.point,upaths.inueofill.region	Even-odd user-path fill against a point or another path
+language.inustroke	2	8.2	upaths.inustroke.point,upaths.inustroke.region,upaths.inustroke.pen,upaths.inustroke.region-pen	Point and region with and without a pen matrix
+language.setpattern	2	8.2	paintops.setpattern.color,paintops.setpattern.base	Colored pattern and base color operands

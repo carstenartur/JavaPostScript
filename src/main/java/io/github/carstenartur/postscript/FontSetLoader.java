@@ -20,8 +20,6 @@ final class FontSetLoader {
         this.reader=reader;
     }
 
-    boolean hasChameleonReader(){return reader!=null;}
-
     private Dictionary fontSetInit;
     Dictionary procedureSet(){
         if(fontSetInit==null){

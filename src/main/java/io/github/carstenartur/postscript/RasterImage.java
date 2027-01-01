@@ -4,7 +4,12 @@ import java.util.Arrays;
 import java.util.Objects;
 import io.github.carstenartur.postscript.GraphicsModel.Matrix;
 
-/** Immutable device-independent, row-major raster samples and image-to-page transform. */
+/**
+ * Immutable device-independent, row-major raster samples and image-to-page transform.
+ *
+ * PLRM §§4.10.2–4.10.3 specify the sample order and source coordinate system. The formats here
+ * describe decoded storage for rendering.
+ */
 public final class RasterImage {
     public enum Format { GRAY8(1), RGB8(3), CMYK8(4), MASK8(1), RGBA8(4);
         private final int components;

@@ -3,7 +3,12 @@ package io.github.carstenartur.postscript;
 import java.util.List;
 import static io.github.carstenartur.postscript.GraphicsModel.*;
 
-/** Point classification in flattened page-space paths using the selected winding rule. */
+/**
+ * Point classification in flattened page-space paths using the selected winding rule.
+ *
+ * PLRM §§4.5.2–4.5.3 distinguish the signed winding count from even-odd parity for insideness
+ * tests.
+ */
 final class PathHitTest {
     private PathHitTest(){}
     static boolean contains(List<Segment> path,Point point,boolean evenOdd,Runnable tick){

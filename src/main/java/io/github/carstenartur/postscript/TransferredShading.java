@@ -1,6 +1,11 @@
 package io.github.carstenartur.postscript;
 
-/** A contone shading whose final display samples use the selected transfer functions. */
+/**
+ * A contone shading whose final display samples use the selected transfer functions.
+ *
+ * PLRM §§4.9.3 and 7.3 describe shading evaluation and the later device transfer stage. The
+ * preview applies transfer after rasterizing the underlying shading.
+ */
 public record TransferredShading(Shading base,ToneMapping.Transfer transfer) implements Shading {
     @Override public GraphicsModel.Matrix matrix(){return base.matrix();}
     @Override public String colorSpace(){return "DeviceRGB";}

@@ -7,6 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 
+// PLRM §4.8 identify colorant and overprint semantics for the plate preview.
 /** Explicit colorants, including named inks. Never silently substitute RGB plates. */
 public final class PlateProof {
     private PlateProof() {}

@@ -67,6 +67,9 @@ def check(write=False):
     if re.fullmatch(r"1\.0(?:\.\d+)?(?:\+.*)?", version):
         audit.append("--require-1-0")
     subprocess.run(audit, check=True, stdout=subprocess.DEVNULL)
+    for name in ("audit_level12.py", "reference_links.py"):
+        subprocess.run([sys.executable, str(ROOT / "scripts" / name)], check=True,
+                       stdout=subprocess.DEVNULL)
     for module in PLUGINS:
         descriptor = ET.parse(ROOT / module / "pom.xml")
         if descriptor.findtext("{*}version") != version or descriptor.findtext("{*}artifactId") != module:

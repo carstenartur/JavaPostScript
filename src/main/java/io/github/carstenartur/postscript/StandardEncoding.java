@@ -1,6 +1,11 @@
 package io.github.carstenartur.postscript;
 
-/** Adobe StandardEncoding glyph names, not an operating-system font mapping. */
+/**
+ * Adobe StandardEncoding glyph names, not an operating-system font mapping.
+ *
+ * PLRM §5.3 and Appendix E.6 define the code positions. Adobe Type 1 Font Format v1.1 §6.4 uses
+ * these positions for seac components even if a font has been re-encoded.
+ */
 final class StandardEncoding {
     private StandardEncoding(){}
     private static final String[] NAMES=String.join(" ",

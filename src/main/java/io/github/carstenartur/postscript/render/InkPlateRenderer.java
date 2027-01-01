@@ -6,6 +6,7 @@ import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.Objects;
 
+// PLRM §§4.8 and 7.4 govern colorants, overprinting and screening.
 /** One grayscale plate for a page with explicit native colorants. */
 public final class InkPlateRenderer implements PageRenderer<BufferedImage> {
     static final class PlateLimit extends IllegalArgumentException {

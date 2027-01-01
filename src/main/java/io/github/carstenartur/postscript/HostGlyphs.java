@@ -4,7 +4,12 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 
-/** Map named glyphs to Unicode only for the host outline provider. */
+/**
+ * Map named glyphs to Unicode only for the host outline provider.
+ *
+ * PLRM §5.3 and Appendix E (§§E.5, E.12–E.13) define character names and Symbol codes. The
+ * Unicode mapping belongs to the host, separate from the PostScript encoding vector.
+ */
 final class HostGlyphs {
     private HostGlyphs(){}
     // FontBBox in glyph units from the corresponding URW Base 35 AFM headers.

@@ -241,6 +241,7 @@ public final class Interpreter {
     final int limit;
     final int maxSourceChars,maxImageSamples,maxImagePixels;
     final FontMetricsProvider fontMetrics;
+    private final ResourceCapabilities capabilities;
     final ChameleonDecoder chameleonDecoder;
     final DctDecoder dctDecoder;
     final CmykColorTransform cmykTransform;
@@ -301,6 +302,7 @@ public final class Interpreter {
                         CopyPageMode copyPageMode,LanguageLevel languageLevel,ChameleonDecoder chameleonDecoder){
         this.chameleonDecoder=chameleonDecoder;
         this.languageLevel=Objects.requireNonNull(languageLevel);
+        this.capabilities=new ResourceCapabilities(languageLevel,dctDecoder,chameleonDecoder!=null);
         this.copyPageMode=Objects.requireNonNull(copyPageMode);
         this.rasterDevice=rasterDevice;
         this.maskSampling=Objects.requireNonNull(maskSampling);
@@ -327,6 +329,9 @@ public final class Interpreter {
     }
 
     public LanguageLevel languageLevel(){return languageLevel;}
+
+    /** Inspect the same built-in resource inventory that PLRM §3.9 queries use. */
+    public ResourceCapabilities capabilities(){return capabilities;}
 
     /** Select a profile and its standard copypage policy without sharing job state. */
     public Interpreter withLanguageLevel(LanguageLevel level){
@@ -805,7 +810,7 @@ public final class Interpreter {
         final ImageOperators images=new ImageOperators(this,Interpreter.this);
         final StreamOperators streams=new StreamOperators(this,Interpreter.this);
         final FileOperators files=new FileOperators(this,Interpreter.this);
-        final ResourceManager resourceManager=new ResourceManager(this,limit,languageLevel,dctDecoder);
+        final ResourceManager resourceManager=new ResourceManager(this,limit,capabilities);
         final CMapOperators cmaps=new CMapOperators(this,limit,Math.min(maxSourceChars,limit),Math.min(maxImagePixels,maxImageSamples),languageLevel);
         final EncodingVectors encodings=new EncodingVectors();
         final FontSetLoader fontSets=new FontSetLoader(this,Math.min(maxSourceChars,limit),chameleonDecoder);

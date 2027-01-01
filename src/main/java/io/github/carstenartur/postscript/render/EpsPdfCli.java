@@ -4,6 +4,7 @@ import io.github.carstenartur.postscript.Interpreter;
 import io.github.carstenartur.postscript.eps.EpsReader;
 import java.nio.file.Path;
 
+// Adobe EPSF 3.0 §2.1 supplies the source rectangle for the PDF viewport.
 /** EPS-to-PDF adapter. Bounds are taken from the EPS document. */
 public final class EpsPdfCli {
     private EpsPdfCli(){}

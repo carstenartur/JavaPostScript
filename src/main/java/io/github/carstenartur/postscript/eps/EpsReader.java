@@ -15,6 +15,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Objects;
 
+// Adobe EPSF 3.0 §2.1 and §5.2 distinguish the DSC bounding box from binary wrapper offsets.
 /** Textual DSC EPS programs with explicit bounds, optionally inside a DOS EPS container. */
 public final class EpsReader {
     public record Document(Interpreter.Program program,Viewport viewport) {

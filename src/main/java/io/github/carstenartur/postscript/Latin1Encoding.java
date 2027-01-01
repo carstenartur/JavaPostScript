@@ -2,7 +2,12 @@ package io.github.carstenartur.postscript;
 
 import java.util.Arrays;
 
-/** ISO Latin-1 encoding vector using PostScript glyph names. */
+/**
+ * ISO Latin-1 encoding vector using PostScript glyph names.
+ *
+ * PLRM §5.3 and Appendix E.7 give the PostScript slots, including the glyph names that differ
+ * from a direct Unicode mapping.
+ */
 final class Latin1Encoding {
     private Latin1Encoding(){}
     private static final Object[] TEMPLATE=template();

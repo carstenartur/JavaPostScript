@@ -2,7 +2,12 @@ package io.github.carstenartur.postscript;
 
 import io.github.carstenartur.postscript.GraphicsModel.Color;
 
-/** Host-sampled device link, RGB triplets in C,M,Y,K order with K varying fastest. */
+/**
+ * Host-sampled device link, RGB triplets in C,M,Y,K order with K varying fastest.
+ *
+ * PLRM §§4.8.2 and 7.2.4 define the DeviceCMYK components and their display conversion. This
+ * host-specific grid uses interpolation between sampled RGB values.
+ */
 public final class SampledCmykTransform implements CmykColorTransform {
     private final int steps;
     private final byte[] rgb;

@@ -18,11 +18,14 @@ def verify():
         raise SystemExit(f"Unexpected consumer dependencies: {resolved}")
 
     notice = (metadata.ROOT / "LICENSE").read_bytes()
+    commands = (metadata.ROOT / "NOTICE").read_bytes()
     owners = {}
     for jar in runtime:
         with ZipFile(jar) as archive:
             if jar.name in expected and archive.read("META-INF/LICENSE") != notice:
                 raise SystemExit(f"Review MIT notice before building desktop assemblies: {jar}")
+            if jar.name in expected - core and archive.read("META-INF/NOTICE") != commands:
+                raise SystemExit(f"Incorrect command list notice in {jar}")
             for entry in archive.namelist():
                 if not entry.startswith("io/github/carstenartur/") or not entry.endswith(".class"):
                     continue
@@ -41,6 +44,8 @@ def verify():
         with ZipFile(path) as archive:
             if archive.read("META-INF/LICENSE") != notice:
                 raise SystemExit(f"Incorrect license in {path}")
+            if archive.read("META-INF/NOTICE") != commands:
+                raise SystemExit(f"Incorrect command list notice in {path}")
             for entry in ("META-INF/services/" + service,
                           "META-INF/services/io.github.carstenartur.document.spi.DocumentInput",
                           "io/github/carstenartur/document/Page.class",

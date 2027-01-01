@@ -1,6 +1,11 @@
 package io.github.carstenartur.postscript;
 
-/** Type 1 font cipher primitive, independent of input and interpreter state. */
+/**
+ * Type 1 font cipher primitive, independent of input and interpreter state.
+ *
+ * Adobe Type 1 Font Format v1.1 §§7.1–7.3 specifies the distinct eexec and charstring contexts
+ * used when reading Type 1 fonts.
+ */
 final class Type1Cipher {
     static final int EEXEC_SEED=55665;
     static final int CHARSTRING_SEED=4330;

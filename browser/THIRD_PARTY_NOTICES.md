@@ -1,5 +1,16 @@
 # Third-party notices
 
+PostScript language command list: Copyright © 1985–1999 Adobe Systems Incorporated. All rights reserved.
+
+The command names are used for language interoperability under section 1.5
+of the Adobe PostScript Language Reference, third edition, pages 9–10.
+https://www.adobe.com/jp/print/postscript/pdfs/PLRM.pdf#page=24
+
+PostScript is a registered trademark of Adobe. This independent project
+does not claim Adobe affiliation, endorsement, licensing as an Adobe
+product or certification. The project's MIT license applies to its own
+code. It does not relicense Adobe materials or grant trademark rights.
+
 JavaPostScript and the [Document Core modules](https://github.com/carstenartur/document-core)
 use the same MIT license and copyright notice in the packaged LICENSE.
 Generated

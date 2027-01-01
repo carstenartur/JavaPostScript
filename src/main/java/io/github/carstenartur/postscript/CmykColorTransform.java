@@ -2,7 +2,12 @@ package io.github.carstenartur.postscript;
 
 import java.util.Objects;
 
-/** Optional host-provided conversion of normalized DeviceCMYK components into display RGB. */
+/**
+ * Optional host-provided conversion of normalized DeviceCMYK components into display RGB.
+ *
+ * PLRM §§4.8.2 and 7.2.4 define the color components and the CMYK to RGB conversion. This hook
+ * lets the host choose a calibrated transform.
+ */
 @FunctionalInterface
 public interface CmykColorTransform {
     GraphicsModel.Color toRgb(double cyan,double magenta,double yellow,double black);

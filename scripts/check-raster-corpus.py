@@ -22,6 +22,8 @@ from threading import Lock, Thread
 import zstandard
 from playwright.sync_api import sync_playwright
 
+from raster_fonts import base_fonts
+
 
 parser = argparse.ArgumentParser()
 parser.add_argument('modules', type=Path)
@@ -107,29 +109,6 @@ if args.pin_after is not None and args.pin_after > len(jobs):
 
 def extent(points):
     return (int(points)*25+2)//3
-
-
-def base_fonts(directory):
-    aliases = {'NimbusSansNarrow': 'Helvetica-Narrow', 'NimbusSans': 'Helvetica',
-               'NimbusRoman': 'Times', 'NimbusMonoPS': 'Courier', 'C059': 'NewCenturySchlbk',
-               'URWBookman': 'Bookman', 'StandardSymbolsPS': 'Symbol', 'D050000L': 'ZapfDingbats',
-               'Z003': 'ZapfChancery', 'P052': 'Palatino', 'URWGothic': 'AvantGarde'}
-    data = bytearray()
-    for path in sorted(directory.glob('*.otf')):
-        family, _, style = path.stem.partition('-')
-        if family not in aliases:
-            continue
-        name = aliases[family]
-        if name.startswith(('Courier', 'Helvetica')):
-            style = '' if style == 'Regular' else style.replace('Italic', 'Oblique')
-        elif name == 'Times' and style == 'Regular':
-            style = 'Roman'
-        if style:
-            name += '-' + style.replace('BdIta', 'BoldItalic')
-        font = path.read_bytes()
-        data.extend(f'{name}:{len(font)}:'.encode('ascii'))
-        data.extend(font)
-    return bytes(data)
 
 
 if args.rows < 1 or args.step < 1 or args.start < 0:

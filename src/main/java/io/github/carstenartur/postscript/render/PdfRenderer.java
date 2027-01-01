@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.zip.DeflaterOutputStream;
 
+// ISO 32000-1:2008 §§8.4–8.9 and 11.6 cover path, image and transparency operators.
 /** PDF 1.4 adapter: vector paths, clipping, affine strokes, raster XObjects and soft masks. */
 public final class PdfRenderer implements PageRenderer<byte[]> {
     private final PdfArchive archive;

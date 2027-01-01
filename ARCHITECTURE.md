@@ -20,6 +20,15 @@ Source -> Lexer -> Interpreter -> GraphicsState -> immutable GraphicsModel.Page 
 - Viewport: explicit output bounds in points; adapters must not infer bounds.
 - PageRenderer: typed output adapter contract.
 
+## Resource advertising
+
+`Interpreter.capabilities()` exposes an immutable `ResourceCapabilities`
+snapshot of the language profile, filter names, font types and halftone
+types. `ResourceManager` uses the same rules for implicit resource lookup
+and enumeration. Host decoders contribute capabilities without being called
+during discovery. Mutable resources, scope and restore handling belong to
+the job. See [profile selection](COMPATIBILITY.md#select-a-language-profile).
+
 ## Operator execution
 
 The guarded entry point handles errors and counts each opcode once. It

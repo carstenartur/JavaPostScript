@@ -9,6 +9,7 @@ import java.io.UncheckedIOException;
 import java.util.Objects;
 import java.util.function.Consumer;
 
+// PLRM §6.2 describes the page device. Caller-supplied media override auto-detection.
 /** Adapts the native streaming callback. Input ownership stays with the caller. */
 public final class PostScriptSource {
     private PostScriptSource() {}

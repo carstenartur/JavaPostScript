@@ -1,5 +1,7 @@
 # Measuring interpreter performance
 
+For one new process per input, see the [1,250-document comparison at
+600 dpi](benchmarks/ps600/README.md). It includes startup and PPM output.
 For [the integrated 600 dpi browser checks](docs/document-core.md#pr-217-integration),
 measure opening, strip rendering and transfer separately from PNG encoding.
 The desktop FAST PNG optimizations below affect compressed output and do

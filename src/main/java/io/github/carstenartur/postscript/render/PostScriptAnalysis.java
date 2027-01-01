@@ -13,6 +13,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 
+// PLRM §§4.8.5 and 6.2 supply overprint and page device semantics. Coverage is estimated.
 /** JVM print analysis. Callers own the input and select limits, media defaults and resolution. */
 public final class PostScriptAnalysis {
     private PostScriptAnalysis() {}

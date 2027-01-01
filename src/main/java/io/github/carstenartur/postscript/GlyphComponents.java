@@ -3,7 +3,13 @@ package io.github.carstenartur.postscript;
 import java.util.List;
 import static io.github.carstenartur.postscript.GraphicsModel.*;
 
-/** Place an already decoded component without changing the enclosing glyph's metrics. */
+/**
+ * Place an already decoded component without changing the enclosing glyph's metrics.
+ *
+ * Adobe Type 1 Font Format v1.1 §6.4 (seac) and Adobe Technical Note 5177 Appendix C (legacy
+ * endchar) define separate component placement rules. Callers resolve offsets before appending
+ * the paths.
+ */
 final class GlyphComponents {
     private GlyphComponents(){}
 

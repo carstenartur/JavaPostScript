@@ -1,6 +1,11 @@
 package io.github.carstenartur.postscript;
 
-/** Type 0 FMapType 6 interval lengths and big-endian source codes. */
+/**
+ * Type 0 FMapType 6 interval lengths and big-endian source codes.
+ *
+ * PLRM §5.10.1, Table 5.9 and the SubsVector mapping rules assign each range to a descendant.
+ * Subtract preceding range lengths to obtain its character code.
+ */
 record SubsVector(int selector,int character,int end) {
     static SubsVector decode(String vector,int descendants,String source,int first,int at,Runnable tick){
         if(vector.isEmpty())throw invalid();

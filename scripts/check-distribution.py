@@ -18,8 +18,10 @@ license_bytes = (root / "LICENSE").read_bytes()
 with zipfile.ZipFile(jar) as z:
     if z.read("META-INF/LICENSE") != license_bytes:
         raise SystemExit("Incorrect JAR license")
+    if z.read("META-INF/NOTICE") != (root / "NOTICE").read_bytes():
+        raise SystemExit("Incorrect command list notice")
     metadata = "META-INF/maven/io.github.carstenartur/java-postscript/"
-    allowed = {"META-INF/LICENSE", "META-INF/MANIFEST.MF", metadata+"pom.xml", metadata+"pom.properties"}
+    allowed = {"META-INF/LICENSE", "META-INF/NOTICE", "META-INF/MANIFEST.MF", metadata+"pom.xml", metadata+"pom.properties"}
     # Maven records the optional compile-time module alongside the classes.
     if z.read("META-INF/jpms.args").splitlines() != [b"--add-modules", b"jdk.incubator.vector"]:
         raise SystemExit("Unexpected compiler module arguments")

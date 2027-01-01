@@ -10,6 +10,13 @@ and 8.2 in both explicit profiles supporting these operators.
 - Input byte order follows the token. Output follows setobjectformat.
   Format zero disables binary sequences. The four active formats are
   tested with explicit byte and tag checks on a string-backed filter.
+- On input, an array may refer to top-level or subsidiary records, including
+  itself (PLRM §3.14.2, pp. 166–167). Offsets count bytes from the first
+  top-level record. Nonempty arrays require eight-byte alignment and must
+  end before any string data. A zero length makes the offset irrelevant.
+  [BinaryTopLevelArrayTest](../src/test/java/io/github/carstenartur/postscript/BinaryTopLevelArrayTest.java)
+  checks writes through overlapping arrays and the procedure returned by
+  `token`, malformed ranges, cycles and the reader's nesting limit.
 - Structured output in Levels 2 and 3 uses text names and rejects
   packed arrays and operators. Cycles or nesting beyond 128 array levels
   raise limitcheck. Repeated references to an acyclic subarray are legal.

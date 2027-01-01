@@ -27,11 +27,25 @@ for workers and fonts.
 > [CIDFont review](docs/CID-PROVENANCE.md).
 
 **Experimental release [0.1.0-alpha.6](https://github.com/carstenartur/JavaPostScript/releases/tag/v0.1.0-alpha.6).**
-The interpreter supports a [subset of PostScript Levels 1–3](docs/CONFORMANCE.md).
-**[Version 1.0 goal](conformance/README.md)** · Full PostScript LanguageLevel
-1, 2 and 3 conformance on the JVM, JavaScript and WebAssembly.
-The [language-level inventory](docs/CONFORMANCE.md#language-level-inventory)
-distinguishes names, tested behavior and gaps in the current source tree.
+
+**Current source tree.** JavaPostScript implements a substantial subset of
+PostScript Levels 1–3. The [profiles](COMPATIBILITY.md#select-a-language-profile)
+are experimental. This table describes the [review matrix](conformance/README.md),
+not the features shipped in alpha.6 or a certification by Adobe.
+
+| LanguageLevel | Verified in the reviewed scope | Device feature unavailable | Open |
+| --- | ---: | ---: | ---: |
+| 1 | 262 | 0 | 1 |
+| 2 | 392 | 1 | 1 |
+| 3 | 442 | 2 | 3 |
+
+The [reference check](conformance/level12.md) confirms all 229 Level 1
+bindings and all 342 cumulative Level 2 bindings. Each level still needs
+an independent human review. Two further [open Level 3 requirements](conformance/remaining.md)
+concern [Chameleon](conformance/chameleon.md). A host can supply a reader.
+No Adobe Type 14 binary decoder ships here. Complete conformance across
+the JVM, JavaScript and WebAssembly remains the [version 1.0 goal](conformance/README.md).
+
 Test representative documents for text layout, color and geometry.
 PostScript is executable input. [Isolate untrusted jobs](SECURITY.md).
 
@@ -178,7 +192,14 @@ Allow space for input data, decoded images, the page model and output.
 Browser clients can consume [192-row strips](docs/document-core.md#packed-browser-delivery-and-selected-pages).
 Opening page N still executes the document through page N.
 
-The [integration study](docs/document-core.md#pr-217-integration) compares
+The [JVM reference comparison](benchmarks/ps600/README.md) passed
+**1,250 of 1,250 first pages** at 600 dpi. Of these, 302 matched every RGB
+sample. The run used 35 host fonts, a sampled CMYK transform and recorded
+page geometry. It covers this configuration and these inputs only. Both
+images need visible ink, with mean absolute RGB error at most 2% and
+absolute RGB difference at most 20% of reference ink.
+
+The earlier [integration study](docs/document-core.md#pr-217-integration) compares
 1,250 **first pages** in Chromium Wasm with Ghostscript. A pass requires
 nonblank output, mean absolute RGB error at most 2% and relative ink error
 at most 20%. The separate [continuous JS test](docs/document-core.md#continuous-javascript-run)
@@ -210,7 +231,9 @@ the [alpha.6 citation and BibTeX example](CITATION.md#version-010-alpha6).
 
 ## Licensing
 
-Original source is under the [MIT License](LICENSE). Browser bundles include
+Original source is under the [MIT License](LICENSE). Retain the
+[command list and trademark notice](NOTICE). PostScript is a registered
+trademark of Adobe. This project is independent of Adobe. Browser bundles include
 third-party runtime code. Keep the [notices](browser/THIRD_PARTY_NOTICES.md)
 with the generated files. See [provenance](CLEANROOM.md) and the
 [distribution guide](docs/PUBLICATION.md) for what each artifact includes.

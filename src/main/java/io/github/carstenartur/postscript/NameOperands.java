@@ -5,7 +5,12 @@ import io.github.carstenartur.postscript.Interpreter.Name;
 import io.github.carstenartur.postscript.Interpreter.State;
 import static io.github.carstenartur.postscript.Interpreter.error;
 
-/** Name-valued operands are data even when the executable attribute is set. */
+/**
+ * Name-valued operands are data even when the executable attribute is set.
+ *
+ * PLRM §§3.3.2, 3.3.8 and 3.5.5 distinguish a name used as an operand from a name encountered by
+ * the interpreter for execution.
+ */
 final class NameOperands {
     private NameOperands(){}
 

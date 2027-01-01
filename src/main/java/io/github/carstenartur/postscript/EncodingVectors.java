@@ -1,6 +1,11 @@
 package io.github.carstenartur.postscript;
 
-/** Per-interpreter identities, independent of the language level's visible names. */
+/**
+ * Per-interpreter identities, independent of the language level's visible names.
+ *
+ * PLRM §5.3 and Appendix E, Table E.1 distinguish the two built-in encoding vectors from
+ * font-specific encodings.
+ */
 final class EncodingVectors {
     final PsArray standard=StandardEncoding.create();
     final PsArray latin=Latin1Encoding.create();

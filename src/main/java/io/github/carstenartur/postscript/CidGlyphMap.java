@@ -3,7 +3,12 @@ package io.github.carstenartur.postscript;
 import java.util.List;
 import java.util.function.Consumer;
 
-/** Big-endian CIDFontType 2 entries in one string or a sequence of string blocks. */
+/**
+ * Big-endian CIDFontType 2 entries in one string or a sequence of string blocks.
+ *
+ * PLRM §5.11.3, Table 5.17 specifies GDBytes per TrueType glyph index and whole entries
+ * in each string. This reader also accepts entries split across consecutive strings.
+ */
 final class CidGlyphMap {
     private CidGlyphMap(){}
     private static IllegalArgumentException invalid(){return new IllegalArgumentException("invalidfont: CIDMap");}

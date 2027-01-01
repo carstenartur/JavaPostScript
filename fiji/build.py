@@ -17,7 +17,8 @@ for folder in [Path('src/main/java'), adapter / 'java', Path('fiji/java')]:
 shutil.copyfile('fiji/VectorRgb.java', src / 'io/github/carstenartur/postscript/render/VectorRgb.java')
 resources = target / 'resources'
 (resources / 'META-INF').mkdir(parents=True)
-shutil.copyfile('LICENSE', resources / 'META-INF/LICENSE')
+for name in ('LICENSE', 'NOTICE'):
+    shutil.copyfile(name, resources / 'META-INF' / name)
 # Deliberately omit the automatic ImageIO service descriptor.
 menu = (adapter / 'resources/plugins.config').read_text(encoding='utf-8')
 menu += 'File>Import, "Isolated PostScript or EPS...", io.github.carstenartur.postscript.imageio.IsolatedImporter\n'

@@ -10,6 +10,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Objects;
 
+// PLRM §7.2 describes conversions between device spaces. ICC selection is host policy.
 /** ICC input profile explicitly selected by the host; PostScript cannot load profiles from disk. */
 public final class Java2DCmykColorTransform implements CmykColorTransform {
     private final ICC_ColorSpace source;

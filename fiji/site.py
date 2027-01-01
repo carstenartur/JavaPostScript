@@ -39,6 +39,8 @@ def updater(fiji, client, *args):
 
 def verify_bundle():
     with zipfile.ZipFile(BUNDLE) as jar:
+        if jar.read('META-INF/NOTICE') != Path('NOTICE').read_bytes():
+            raise ValueError('Incorrect command list notice')
         terms = jar.read('META-INF/LICENSE')
         if Path('LICENSE').read_bytes().strip() not in terms:
             raise ValueError('Missing MIT license')

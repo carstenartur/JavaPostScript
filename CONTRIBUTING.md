@@ -11,6 +11,17 @@ Follow [the provenance policy](CLEANROOM.md). Avoid customer documents,
 proprietary fonts, generated third-party prologues and copied interpreter code.
 Report sensitive findings through [the security process](SECURITY.md).
 
+## Maintain specification references
+
+For a language or format change, cite the document and applicable section
+in a comment near the implementation. Connect the class to its report in
+[implementation.tsv](conformance/implementation.tsv). Record the expected
+behavior and test IDs in the [review matrix](conformance/README.md).
+Classify a file as a local helper only if it has no external semantics.
+Run `python3 scripts/reference_links.py` and `python3 scripts/audit_level12.py`
+before submitting. Update the independent index only with a documented
+reference correction. See [reproduction](conformance/level12.md).
+
 ## Provenance in pull requests
 
 - Name the specification, edition and section for changes to language or

@@ -10,8 +10,15 @@ import java.util.List;
 import java.util.Map;
 import io.github.carstenartur.postscript.GraphicsModel.*;
 
-/** Bounded, AWT-free outline reader for glyf-based TrueType sfnt fonts.
- *  Also supports unhinted OpenType CFF1 outlines; unhinted glyf variations use explicit design coordinates. */
+/**
+ * Bounded, AWT-free outline reader for glyf-based TrueType sfnt fonts.
+ * Also supports unhinted OpenType CFF1 outlines; unhinted glyf variations use explicit design
+ * coordinates.
+ *
+ * PLRM §5.8.2 defines the Type 42 wrapper. OpenType 1.9.1 specifies the sfnt directory, loca and
+ * glyf outline offsets and hmtx and vmtx advances. Collection and variation selection are host
+ * extensions.
+ */
 public final class PortableTrueType implements FontMetricsProvider {
     @Override public Point advance(String fontName,String text){throw new IllegalArgumentException("unsupported font metrics: "+fontName);}
     @Override public EmbeddedFont embeddedTrueType(byte[] sfnt){return embeddedTrueType(sfnt,0);}
@@ -233,6 +240,8 @@ public final class PortableTrueType implements FontMetricsProvider {
             for(int i=0;i<count;i++){int stop=u16(p);p+=2;if(stop<=last)throw invalid();stops[i]=last=stop;}
             int n=last+1;if((budget[0]-=n)<0)throw new IllegalArgumentException("limitcheck: glyph points");
             int instructions=u16(p);p+=2;int program=p;check(p,instructions,end);p+=instructions;
+            // OpenType 1.9.1, glyf (simple glyphs). Expand flag runs before consuming
+            // the two delta streams. All x coordinates precede the y coordinates.
             byte[] flags=new byte[n];
             for(int i=0;i<n;){check(p,1,end);int flag=u8(p++),repeat=1;if((flag&8)!=0){check(p,1,end);repeat+=u8(p++);}if(repeat>n-i)throw invalid();for(int j=0;j<repeat;j++)flags[i++]=(byte)flag;}
             int[] xs=new int[n],ys=new int[n];

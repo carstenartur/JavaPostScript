@@ -5,7 +5,12 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Immutable snapshot of Type 1 glyph programs, independent of PostScript VM. */
+/**
+ * Immutable snapshot of Type 1 glyph programs, independent of PostScript VM.
+ *
+ * Adobe Type 1 Font Format v1.1 §§5.12, 6, 7.3 and 8 describe lenIV, CharStrings and shared
+ * Subrs. A cached glyph belongs to this snapshot.
+ */
 final class Type1FontProgram {
     private final Map<String,byte[]> glyphs;
     private final List<byte[]> subrs;
