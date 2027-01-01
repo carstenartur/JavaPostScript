@@ -631,11 +631,6 @@ final class TextOperators {
                 origin.y()+m.b()*advance.x()+m.d()*advance.y());
     }
     // PLRM §8.2. Restore the selected font, but preserve other callback effects.
-    private void invokeTextProcedure(Procedure proc,int depth,Dictionary original){
-        var previous=fonts.rootFont;
-        try{state.runProcedure(proc,depth+1);}
-        finally{fonts.currentFont=original;fonts.rootFont=previous;}
-    }
     private void kernText(int depth){
         String text=state.textOperand(state.pop());
         var proc=state.controlProcedure();
@@ -643,17 +638,19 @@ final class TextOperators {
         if(original==null||number(original.get("FontType"))==0||original.cidLeaf)
             throw error("invalidfont");
         state.graphics.requireCurrent();
-        state.looping(()->{
-            for(int i=0;i<text.length();i++){
-                state.tick();
-                showText(text.substring(i,i+1),depth);
-                if(i+1<text.length()){
-                    state.push((double)text.charAt(i));
-                    state.push((double)text.charAt(i+1));
-                    invokeTextProcedure(proc,depth,original);
-                }
-            }
-        });
+        int[] cursor={0};
+        var root=fonts.rootFont;
+        Runnable restore=()->{fonts.currentFont=original;fonts.rootFont=root;};
+        state.cycle(depth,()->{
+            int i=cursor[0]++;
+            if(i>=text.length())return null;
+            state.tick();
+            showText(text.substring(i,i+1),depth);
+            if(i+1==text.length())return null;
+            state.push((double)text.charAt(i));
+            state.push((double)text.charAt(i+1));
+            return proc;
+        },restore,restore);
     }
     private record CidCallback(Dictionary font,int code,String mapped){}
     private CidCallback cidCallback;
@@ -673,30 +670,33 @@ final class TextOperators {
         var outerRoot=fonts.rootFont;
         var outerCid=cidCallback;
         if(fonts.rootFont==null)fonts.rootFont=original;
-        try{
-            state.looping(()->{
-                for(var unit:mapping.units(text)){
-                    state.tick();
-                    var item=composite?mapping.resolve(original,unit)
-                            :new CompositeChar(original,unit.bytes(),unit.bytes().charAt(0),1);
-                    fonts.currentFont=item.font();
-                    int code=item.code();
-                    if(fonts.currentFont.cidLeaf){
-                        code=unit.bytes().charAt(unit.bytes().length()-1);
-                        cidCallback=new CidCallback(fonts.currentFont,code,item.text());
-                    }
-                    var width=textWidth(item.text(),item.glyph(),depth+1);
-                    state.push((double)code);
-                    state.pushCoordinates(width);
-                    invokeTextProcedure(proc,depth,original);
-                    cidCallback=outerCid;
-                }
-            });
-        }finally{
+        var root=fonts.rootFont;
+        var units=mapping.units(text).iterator();
+        state.cycle(depth,()->{
+            if(!units.hasNext())return null;
+            var unit=units.next();
+            state.tick();
+            var item=composite?mapping.resolve(original,unit)
+                    :new CompositeChar(original,unit.bytes(),unit.bytes().charAt(0),1);
+            fonts.currentFont=item.font();
+            int code=item.code();
+            if(fonts.currentFont.cidLeaf){
+                code=unit.bytes().charAt(unit.bytes().length()-1);
+                cidCallback=new CidCallback(fonts.currentFont,code,item.text());
+            }
+            var width=textWidth(item.text(),item.glyph(),depth+1);
+            state.push((double)code);
+            state.pushCoordinates(width);
+            return proc;
+        },()->{
+            fonts.currentFont=original;
+            fonts.rootFont=root;
+            cidCallback=outerCid;
+        },()->{
             fonts.currentFont=original;
             fonts.rootFont=outerRoot;
             cidCallback=outerCid;
-        }
+        });
     }
     private void ensureTextFont(){
         if(fonts.currentFont==null&&languageLevel!=LanguageLevel.COMPATIBILITY)fonts.currentFont=fonts.activeFont();

@@ -64,13 +64,21 @@ public final class DebugSession implements AutoCloseable {
     private Interpreter.State checkpoint;
     private boolean closed;
 
-    DebugSession(Interpreter vm,String source) {
+    interface Driver {
+        Stop seek(Interpreter vm,Interpreter.State state,String source,Request request,boolean resume);
+        boolean paused();
+        void release();
+    }
+    private final Driver driver;
+
+    DebugSession(Interpreter vm,String source,Driver driver) {
+        this.driver=driver;
         this.vm=vm;
         this.source=source;
     }
 
-    /** Reuse a root cursor or direct procedure chain. Other nested or backward navigation
-     * replays the original input. Never clone a Java call stack or a live file handle. */
+    /** Forward seeks retain the current execution. Backward navigation, earlier
+     * breakpoint windows and fresh collectors start from the original input. */
     public Stop seek(Request request) {
         if(closed)throw new IllegalStateException("debug session closed");
         boolean keep=!request.drawings() && request.profile()==null;
@@ -82,6 +90,11 @@ public final class DebugSession implements AutoCloseable {
         var state=resume?checkpoint:vm.new State(null,request.drawings());
         checkpoint=null;
         try {
+            if(keep && driver!=null){
+                var stop=driver.seek(vm,state,source,request,resume);
+                if(driver.paused())checkpoint=state;
+                return stop;
+            }
             var stop=vm.seek(state,source,request,resume);
             if(keep && (state.debug.pending!=null || state.debug.suspended) && stop.frame().failure()==null)checkpoint=state;
             return stop;
@@ -93,7 +106,10 @@ public final class DebugSession implements AutoCloseable {
     private void release() {
         var old=checkpoint;
         checkpoint=null;
-        if(old!=null)old.streams.closeFilters();
+        if(old!=null){
+            try{if(driver!=null)driver.release();}
+            finally{old.streams.closeFilters();}
+        }
     }
     @Override public void close() {
         closed=true;

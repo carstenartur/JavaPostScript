@@ -551,7 +551,7 @@ public final class BrowserApi {
         if(session==null || sessionLevel!=level || !source.equals(sessionSource)){
             closeDebugger();
             var vm=interpreter(100000).withLanguageLevel(level==0?LanguageLevel.COMPATIBILITY:LanguageLevel.of(level));
-            session=vm.debugger(source);
+            session=vm.portableDebugger(source);
             sessionSource=source;
             sessionLevel=level;
         }

@@ -40,7 +40,7 @@ path-forms.md	PathHitTest,DrawingHitTester,FormOperator,PathOperators
 patterns-shading.md	PatternOperators,ShadingOperators,FunctionReader,CalculatorFunction,ContinuousShading,MeshShading,PatchShading,Shading,ShadingPainter,TransferredShading
 raster-clip.md	DeviceStroke,StrokeAdjustment,PortableStroke,render/ClipWindow,render/RasterClip,render/PostScriptRasterizer
 resource-management.md	ResourceManager,ResourceCapabilities,LanguageLevel,IdiomRecognition
-runtime-boundaries.md	DebugSession,Interpreter,ErrorHandling,Lexer,BinaryTokens,SystemNames,VirtualFileSystem,ResourceManager,ResourceCapabilities,LanguageLevel
+runtime-boundaries.md	DebugSession,LiveDebug,Interpreter,ErrorHandling,Lexer,BinaryTokens,SystemNames,VirtualFileSystem,ResourceManager,ResourceCapabilities,LanguageLevel
 separations.md	SeparationOperators,PageOperators,render/ProcessTrapping,render/PlateProof,render/InkPlateRenderer
 stream-filters.md	StreamOperators,DecodeFilter,EncodeFilter,CompressionEncoder,FaxCodec,DctEncoder
 system-identity.md	Interpreter,JobOperators,ParameterOperators,LanguageLevel

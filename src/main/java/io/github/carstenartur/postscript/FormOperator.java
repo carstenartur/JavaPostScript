@@ -40,17 +40,16 @@ final class FormOperator {
         var font=state.fontManager.selection();
         var fonts=new ArrayList<>(state.fontManager.savedFonts);
         boolean previous=state.patterns.paintingPattern;
-        try{
+        state.scoped(paint,depth,()->{
             state.snapshots.execute(Opcode.GSAVE,depth);
             graphics.concat(matrix);
             graphics.rectClip(new double[]{x,y,w,h});
             state.patterns.paintingPattern=true;
             state.push(form);
-            state.runProcedure(paint,depth+1);
-        }finally{
+        },()->{
             state.patterns.paintingPattern=previous;
             graphics.restoreCheckpoint(saved);
             state.fontManager.restoreSelection(font,fonts);
-        }
+        });
     }
 }

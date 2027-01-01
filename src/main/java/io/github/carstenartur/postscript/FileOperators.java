@@ -135,14 +135,11 @@ final class FileOperators {
                 Object scratch=state.pop();var proc=state.controlProcedure();String pattern=state.textOperand(state.pop());
                 if(!(scratch instanceof PsString str))throw error("typecheck");state.writable(str);
                 if(outer.fileSystem==null)throw error("invalidfileaccess");
-                state.looping(()->{
-                    for(String name:outer.fileSystem.names()){
-                        state.tick();
-                        if(StreamOperators.unnamedDevice(name)||!streams.mounted(name)||!state.resourceManager.matchResource(pattern,name))continue;
-                        if(name.length()>str.length())throw error("rangecheck");
-                        state.writeText(str,0,name);
-                        state.push(state.prefix(str,name.length()));state.runProcedure(proc,depth+1);
-                    }
+                state.enumerate(depth,outer.fileSystem.names().iterator(),name->{
+                    if(StreamOperators.unnamedDevice(name)||!streams.mounted(name)||!state.resourceManager.matchResource(pattern,name))return null;
+                    if(name.length()>str.length())throw error("rangecheck");
+                    state.writeText(str,0,name);
+                    state.push(state.prefix(str,name.length()));return proc;
                 });
             }
             case FLUSHFILE -> {

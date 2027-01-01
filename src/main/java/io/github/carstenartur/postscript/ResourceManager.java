@@ -93,8 +93,8 @@ final class ResourceManager {
         state.writable(str);
         var types=capabilities.types(category);
         if(types!=null){
-            if(pattern.equals("*"))state.looping(()->{
-                for(int type:types){state.tick();state.push((double)type);state.runProcedure(proc,depth+1);}
+            if(pattern.equals("*"))state.enumerate(depth,types.iterator(),type->{
+                state.push((double)type);return proc;
             });
             return;
         }
@@ -110,20 +110,22 @@ final class ResourceManager {
                 else if(pattern.equals("*"))others.add(key);
             }
         }
-        state.looping(()->{
-            for(String key:names){
+        var named=names.iterator();
+        var other=others.iterator();
+        state.cycle(depth,()->{
+            while(named.hasNext()){
+                String key=named.next();
                 state.tick();
                 if(!matchResource(pattern,key))continue;
                 state.writable(str);
                 state.writeText(str,0,key);
                 state.push(state.prefix(str,key.length()));
-                state.runProcedure(proc,depth+1);
+                return proc;
             }
-            for(Object key:others){
-                state.tick();
-                state.push(state.keyObject(key));
-                state.runProcedure(proc,depth+1);
-            }
+            if(!other.hasNext())return null;
+            state.tick();
+            state.push(state.keyObject(other.next()));
+            return proc;
         });
     }
 

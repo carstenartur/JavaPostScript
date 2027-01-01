@@ -36,6 +36,12 @@ procedure three times, verifies a maximum depth of three and requires all
 157 forward transitions to resume. Keep these results separate from the
 default workload below.
 
+## Loops and path callbacks
+
+Run `bash benchmarks/debugger/run.sh --callbacks` for nine iterations
+of `repeat` with two `pathforall` callbacks each. The check compares all
+149 frames and requires 148 resumes at a maximum depth of two.
+
 ## Read the results
 
 The synthetic source defines `/n 0 def` and repeats `/n n 1 add def`
@@ -60,6 +66,6 @@ less time in that pair. The summary computes the median of those paired
 ratios. Inspect the individual JVMs and spread on busy hosts.
 
 This local probe covers forward stepping through dictionary operations
-and arithmetic. Backward seeks and nested execution can require replay.
+and arithmetic or the selected callback workload. Backward seeks can require replay.
 Rendering, browser interactions, cold starts and other interpreters are
 outside its scope.

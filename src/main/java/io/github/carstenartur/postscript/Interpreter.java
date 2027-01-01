@@ -3,6 +3,8 @@ package io.github.carstenartur.postscript;
 import java.util.*;
 import io.github.carstenartur.postscript.GraphicsStateOperators.GState;
 import java.io.InputStream;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 import java.util.function.DoubleBinaryOperator;
 
 /** Bounded experimental interpreter. Each execution starts with fresh state. */
@@ -634,7 +636,13 @@ public final class Interpreter {
     /** Attach a read-only inspector to a fresh, bounded PostScript job. */
     public DebugSession debugger(String source) {
         if(source.length()>maxSourceChars)throw error("source limit");
-        return new DebugSession(this,source);
+        return new DebugSession(this,source,new LiveDebug());
+    }
+
+    /** Single-threaded session for runtimes without JVM virtual threads. */
+    public DebugSession portableDebugger(String source) {
+        if(source.length()>maxSourceChars)throw error("source limit");
+        return new DebugSession(this,source,null);
     }
 
     DebugSession.Stop seek(State state,String source,DebugSession.Request request,boolean resume) {
@@ -649,16 +657,22 @@ public final class Interpreter {
                 state.debug.profile=new ProfileCollector(source,limit,request.profile(),usage);
             }
         }
+        configure(state,request);
         var debug=state.debug;
-        debug.target=request.step();
-        debug.resumeFrom=request.resumeFrom();
-        debug.breakpoints=request.breakpoints();
-        state.observer.configure(request);
         var frame=drive(state,debug.source);
         var marks=debug.recorder==null?List.<DrawingTrace>of():debug.recorder.traces();
         var report=debug.profile==null?null:debug.profile.result(frame,marks);
         return new DebugSession.Stop(frame,state.observer.view(),marks,report,resume);
     }
+
+    private static void configure(State state,DebugSession.Request request){
+        var debug=state.debug;
+        debug.target=request.step();
+        debug.resumeFrom=request.resumeFrom();
+        debug.breakpoints=request.breakpoints();
+        state.observer.configure(request);
+    }
+
 
     private DebugFrame replay(State state,String source,int step,int resumeFrom,Set<Integer> breakpoints) {
         return replay(state, source, step, resumeFrom, breakpoints, null);
@@ -721,8 +735,8 @@ public final class Interpreter {
         int target, resumeFrom;
         Set<Integer> breakpoints;
         // PLRM §3.5. Preserve live procedure cells and the revision at entry.
-        // Operator callbacks have extra Java state and deliberately replay.
-        record Activation(Procedure owner,Instructions body,long revision,Command command,int offset){}
+        // A portable operator retains its cursor and its return action.
+        record Activation(Procedure owner,Instructions body,long revision,Command command,int offset,Consumer<Runnable> continuation){}
         final ArrayList<Activation> frames=new ArrayList<>();
         boolean suspended;
         Object pending;
@@ -890,6 +904,7 @@ public final class Interpreter {
         final FontManager fontManager=new FontManager(this,languageLevel);
         final TextOperators textOperators=new TextOperators(this,fontMetrics,languageLevel);
         DebugTarget debug;
+        java.util.function.BiFunction<DebugFrame,DebugSession.View,DebugSession.Request> suspension;
         DebugObserver observer;
 
         private void boundary(ProfileCollector profile, Opcode next, boolean failed) {
@@ -915,8 +930,14 @@ public final class Interpreter {
             }
             if (profile != null) boundary(profile, op, false);
             if(observer!=null && observer.pause(debug.count,debug.calls.size()))debug.hit=true;
-            if(debug.count>=debug.target || debug.hit)
-                throw new DebugPause(frame(false,null));
+            if(debug.count>=debug.target || debug.hit){
+                var stop=frame(false,null);
+                if(suspension==null)throw new DebugPause(stop);
+                var next=suspension.apply(stop,observer.view());
+                if(next==null)throw new DebugPause(stop);
+                configure(this,next);
+                debug.hit=false;
+            }
             String name=op!=null?op.text:
                     item instanceof Command command?shortText(command.text()):"exec";
             if (profile != null) {
@@ -1130,6 +1151,63 @@ public final class Interpreter {
             exitBoundaries++;
             try{action.run();}
             finally{exitBoundaries--;loopDepth=outer;}
+        }
+        private Command caller(){
+            if(observer==null || suspension!=null || stoppedDepth!=0)return null;
+            if(debug.instruction instanceof Command command)return command;
+            return debug.instruction instanceof Opcode op?Command.of(op.text):null;
+        }
+        private void branch(Procedure proc,int depth){
+            runProcedure(proc,depth+1,caller(),debug==null?-1:debug.offset,null);
+        }
+
+        void scoped(Procedure body,int depth,Runnable prepare,Runnable restore){
+            Consumer<Runnable> scope=action->{
+                try{action.run();}
+                finally{if(debug==null || !debug.suspended)restore.run();}
+            };
+            scope.accept(()->{
+                prepare.run();
+                runProcedure(body,depth+1,caller(),debug==null?-1:debug.offset,scope);
+            });
+        }
+
+        // PLRM §3.5. Advance before entering user code. Resumption first finishes
+        // the interrupted body inside its original exit boundary, then asks for
+        // the next item. No recursive chain accumulates across iterations.
+        void cycle(int depth,Supplier<Procedure> advance){
+            cycle(depth,advance,()->{},()->{});
+        }
+        void cycle(int depth,Supplier<Procedure> advance,Runnable after,Runnable finish){
+            var command=caller();
+            int offset=debug==null?-1:debug.offset;
+            class Cycle implements Consumer<Runnable>{
+                @Override public void accept(Runnable pending){
+                    try{
+                        looping(()->{
+                            if(pending!=null){pending.run();after.run();}
+                            Procedure body;
+                            while((body=advance.get())!=null){
+                                runProcedure(body,depth+1,command,offset,this);
+                                after.run();
+                            }
+                        });
+                    }finally{
+                        if(debug==null || !debug.suspended)finish.run();
+                    }
+                }
+            }
+            new Cycle().accept(null);
+        }
+        <T> void enumerate(int depth,java.util.Iterator<T> items,java.util.function.Function<T,Procedure> prepare){
+            cycle(depth,()->{
+                while(items.hasNext()){
+                    tick();
+                    var body=prepare.apply(items.next());
+                    if(body!=null)return body;
+                }
+                return null;
+            });
         }
         void looping(Runnable action) {
             loopDepth++;
@@ -1391,9 +1469,9 @@ public final class Interpreter {
             else push(value);
         }
         void runProcedure(Procedure p,int depth){
-            runProcedure(p,depth,null);
+            runProcedure(p,depth,null,-1,null);
         }
-        void runProcedure(Procedure p,int depth,Command direct){
+        private void runProcedure(Procedure p,int depth,Command direct,int offset,Consumer<Runnable> continuation){
             if(noAccessObjects.contains(p))throw error("invalidaccess");
             if(p.standardHandler!=null){
                 tick();
@@ -1406,16 +1484,19 @@ public final class Interpreter {
                 if (debug.profile != null) debug.profile.enter(remaining, debug.positions.get(p));
                 if(debug.recorder!=null)debug.recorder.enter(p.body.size());
             }
-            boolean tracked=observer!=null && direct!=null && debug.instruction==direct
+            boolean tracked=observer!=null && suspension==null && direct!=null && debug.profile==null && debug.recorder==null
                     && depth==debug.calls.size() && debug.frames.size()==depth-1
                     && executionFrames.size()==depth && input==debug.source;
-            if(tracked)debug.frames.add(new DebugTarget.Activation(p,p.executable(),p.compiledRevision,direct,debug.offset));
+            if(tracked)debug.frames.add(new DebugTarget.Activation(p,p.executable(),p.compiledRevision,direct,offset,continuation));
             activeProcedure(p,depth,tracked,false);
         }
 
         private void resumeProcedure(int index){
             var frame=debug.frames.get(index);
-            try {activeProcedure(frame.owner(),index+1,true,true);}
+            try {
+                if(frame.continuation()==null)activeProcedure(frame.owner(),index+1,true,true);
+                else frame.continuation().accept(()->activeProcedure(frame.owner(),index+1,true,true));
+            }
             catch(IllegalArgumentException ex){
                 throw new IllegalArgumentException(ex.getMessage()+" [operator "+frame.command().text()+"]",ex);
             }
@@ -1672,7 +1753,7 @@ public final class Interpreter {
                     errors.dispatch("invalidaccess",command,depth,null);
                     return;
                 }
-                if (value instanceof Procedure p) runProcedure(p,depth+1,command);
+                if (value instanceof Procedure p) runProcedure(p,depth+1,debug!=null && debug.instruction==command?command:null,debug==null?-1:debug.offset,null);
                 else if(FileView.executable(value))executeValue(value,depth);
                 else if(value instanceof PsString str&&executableStrings.contains(str))runString(str,depth);
                 else if(value instanceof Opcode op) operator(op,depth);
@@ -2773,12 +2854,19 @@ public final class Interpreter {
             if(fileSystem!=null&&fileSystem.writable("%stdout"))diagnostics.text("Uncaught "+name+"\n");
             throw new QuitSignal();
         }
+        private void indexed(int depth,Procedure body,int length,java.util.function.IntFunction<Object> item){
+            int[] index={0};
+            cycle(depth,()->{
+                if(index[0]>=length)return null;
+                tick();push(item.apply(index[0]++));return body;
+            });
+        }
         private void controlOperator(Opcode opcode,int depth){
             switch(opcode){
                 case EXEC -> {
                     Object value=popReference();
                     if(inaccessibleSource(value))throw error("invalidaccess");
-                    executeValue(value,depth);
+                    if(value instanceof Procedure proc)branch(proc,depth);else executeValue(value,depth);
                 }
                 case STOP -> {if(stoppedDepth==0)uncaughtTransfer("stop");throw new StopSignal();}
                 case STOPPED -> {
@@ -2790,17 +2878,18 @@ public final class Interpreter {
                 }
                 case IF -> {
                     Procedure p=controlProcedure();
-                    if (bool(pop())) runProcedure(p,depth+1);
+                    if (bool(pop())) branch(p,depth);
                 }
                 case IFELSE -> {
                     Procedure no=controlProcedure(),yes=controlProcedure();
-                    runProcedure(bool(pop())?yes:no,depth+1);
+                    branch(bool(pop())?yes:no,depth);
                 }
                 case REPEAT -> {
                     Procedure p=controlProcedure();
                     int count=integer(pop());
                     if(count<0)throw error("rangecheck");
-                    looping(()->{for (int i=0;i<count;i++) { tick(); runProcedure(p,depth+1); }});
+                    int[] left={count};
+                    cycle(depth,()->{if(left[0]--==0)return null;tick();return p;});
                 }
                 case EXIT -> {
                     if(loopDepth==0){
@@ -2811,48 +2900,42 @@ public final class Interpreter {
                 }
                 case LOOP -> {
                     Procedure p=controlProcedure();
-                    looping(()->{while(true) {tick();runProcedure(p,depth+1);}});
+                    cycle(depth,()->{tick();return p;});
                 }
                 case FOR -> {
                     Procedure p=controlProcedure();
                     boolean real=stack.realAtDepth(1)||stack.realAtDepth(2);
                     double end=stack.popNumber(),step=stack.popNumber(),start=stack.popNumber();
-                    looping(()->{
-                        // A sum outside the finite range has already passed
-                        // the finite bound. Only in-range values reach PostScript.
-                        for(double n=start;step>=0?n<=end:n>=end;n+=step) {
-                            tick();
-                            if(stack.size()==stack.limit()){
-                                // Save the current stack, including effects of prior
-                                // iterations, before invoking the overflow handler.
-                                errors.literalOverflow(Opcode.FOR,depth);
-                                return;
-                            }
-                            if(real)stack.pushReal(n);else push(n);
-                            runProcedure(p,depth+1);
+                    double[] next={start};
+                    cycle(depth,()->{
+                        double n=next[0];
+                        if(step>=0?n>end:n<end)return null;
+                        tick();
+                        if(stack.size()==stack.limit()){
+                            errors.literalOverflow(Opcode.FOR,depth);
+                            return null;
                         }
+                        next[0]=n+step;
+                        if(real)stack.pushReal(n);else push(n);
+                        return p;
                     });
                 }
                 case FORALL -> {
                     Procedure p=procedure(pop());Object source=pop();readable(source);
                     if(noAccessObjects.contains(p))throw error("invalidaccess");
                     Object target=source instanceof Procedure proc?proc.body():source;
-                    looping(()->{
-                        if(target instanceof List<?> a) {
-                            for(int i=0;i<a.size();i++) {tick();push(a.get(i));runProcedure(p,depth+1);}
-                        } else if(target instanceof PsString bytes) {
-                            for(int i=0;i<bytes.length();i++){tick();push((double)bytes.get(i));runProcedure(p,depth+1);}
-                        } else if(target instanceof String s) {
-                            for(int i=0;i<s.length();i++) {tick();push((double)s.charAt(i));runProcedure(p,depth+1);}
-                        } else if(target instanceof Dictionary d) {
-                            var keys=new ArrayList<Object>();
-                            for(Object key:d.keySet()) {tick();keys.add(key);}
-                            for(Object key:keys) {
-                                tick();Object value=d.get(key);
-                                if(value!=null) {push(keyObject(key));push(value);runProcedure(p,depth+1);}
-                            }
-                        } else throw error("typecheck");
-                    });
+                    if(target instanceof Dictionary d){
+                        var keys=new ArrayList<Object>();
+                        for(Object key:d.keySet()){tick();keys.add(key);}
+                        enumerate(depth,keys.iterator(),key->{
+                            Object value=d.get(key);
+                            if(value==null)return null;
+                            push(keyObject(key));push(value);return p;
+                        });
+                    }else if(target instanceof List<?> list)indexed(depth,p,list.size(),list::get);
+                    else if(target instanceof PsString bytes)indexed(depth,p,bytes.length(),i->(double)bytes.get(i));
+                    else if(target instanceof String text)indexed(depth,p,text.length(),i->(double)text.charAt(i));
+                    else throw error("typecheck");
                 }
                 default -> throw new AssertionError(opcode);
             }

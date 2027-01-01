@@ -28,15 +28,12 @@ final class PathOperators {
                 var path=state.graphics.normalizedPath();
                 if(path.isEmpty())return;
                 var inverse=state.graphics.inverseMatrix();
-                state.looping(()->{for(var segment:path){
-                    state.tick();
-                    switch(segment){
-                        case GraphicsModel.Move m->{pushPoint(inverse,m.point());state.runProcedure(move,depth+1);}
-                        case GraphicsModel.Line l->{pushPoint(inverse,l.point());state.runProcedure(line,depth+1);}
-                        case GraphicsModel.Curve c->{pushPoint(inverse,c.first());pushPoint(inverse,c.second());pushPoint(inverse,c.end());state.runProcedure(curve,depth+1);}
-                        case GraphicsModel.Close ignored->state.runProcedure(close,depth+1);
-                    }
-                }});
+                state.enumerate(depth,path.iterator(),segment->switch(segment){
+                    case GraphicsModel.Move m->{pushPoint(inverse,m.point());yield move;}
+                    case GraphicsModel.Line l->{pushPoint(inverse,l.point());yield line;}
+                    case GraphicsModel.Curve c->{pushPoint(inverse,c.first());pushPoint(inverse,c.second());pushPoint(inverse,c.end());yield curve;}
+                    case GraphicsModel.Close ignored->close;
+                });
             }
             case FLATTENPATH -> state.graphics.flattenPath();
             case REVERSEPATH -> state.graphics.reversePath();

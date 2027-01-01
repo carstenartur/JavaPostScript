@@ -138,17 +138,23 @@ is inserted in the PostScript source. Public stops contain immutable
 summaries. The browser sends the versioned trace header, optional profile
 and existing frame payload as a single response.
 
-At a complete top-level token the session can keep one suspended state,
-the already scanned instruction and its original cursor. For direct named
-procedure calls the session retains the procedure, entry revision, compiled
-body and calling command at each active depth. The execution stack and
-debugger call indices survive a pause. Resume visits the suspended child
-first and returns to the next cell in each caller. No VM budget is charged
-again for entering an existing frame. A callback such as a loop body,
-an executable string or a handler requires replay because Java locals
-also control its continuation. Backward requests,
-earlier breakpoint windows and collector changes also fall back to fresh
-execution. Closing or replacing a session releases retained filters.
+A JVM `DebugSession` owns at most one paused job. `LiveDebug` runs ordinary
+forward inspection on a virtual thread. Two one-shot futures hand off a
+stop and the next request. The worker waits before dispatch, so nested
+files, loops, error handlers, image sources and graphics cleanup retain
+their Java locals. Close or replacement sends a cancellation, waits for
+unwinding and closes the filters. An earlier breakpoint window, reverse
+navigation or a new drawing or profiling collector starts a fresh job.
+
+The single-threaded `portableDebugger` keeps the scanned token and cursor.
+Each tracked procedure retains the compiled body, entry revision, caller
+and return action. A loop advances its cursor before entering the callback.
+On resume the innermost child returns inside its original loop boundary,
+then the next iteration starts. An `exit` therefore still reaches the
+nearest loop. Form and text callbacks defer graphics or font restoration
+until return or exceptional exit. Untracked Java scopes invalidate the
+whole continuation. See the [browser coverage](demo/README.md) and
+[step comparisons](src/test/java/io/github/carstenartur/postscript/CallbackResumeTest.java).
 The browser may answer an exact step from a cache of at most 24 serialized
 frames and two million UTF-16 code units. Source, language profile and
 viewport are part of the cache identity. Conditional stops, drawing selection

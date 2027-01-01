@@ -215,10 +215,14 @@ userdict. Restricted contents stay hidden. The operand panel shows the top
 remaining budget, line width, RGB and current transformation matrix (CTM).
 
 **Step over** runs through a call. **Step out** returns to its caller.
-A breakpoint or watch can stop either action early. **Resumed** means the worker continued a suspended interpreter, including
-a chain of direct named procedure calls. **Cached**
-shows a previously recorded frame. **Replayed** starts from the original
-source, for example inside a repeat loop or when collecting a profile.
+A breakpoint or watch can stop either action early. **Resumed** means the
+worker continued the live interpreter. JavaScript and WebAssembly support
+direct procedure calls, procedure operands of `exec`, `if` and `ifelse`,
+`repeat`, `loop`, `for`, `forall`, `pathforall`, `resourceforall`,
+`filenameforall`, `kshow`, `cshow` and `execform`. Every enclosing call
+must support continuation. **Cached** shows a recorded frame. **Replayed**
+starts from the original source, for example inside an image data
+procedure, an executable string, a `stopped` scope or a new profile.
 A replay can change time-dependent results. Run to cursor stops on the next visit to
 the selected token, including in a loop. A procedure literal is pushed at
 its closing brace. Generated code may have no source location. An unreachable
