@@ -3,17 +3,9 @@
 <developers><developer><id>carstenartur</id><name>Carsten Hammer</name><url>https://orcid.org/0009-0005-1047-6381</url></developer></developers>
 <scm><connection>scm:git:https://github.com/carstenartur/JavaPostScript.git</connection><developerConnection>scm:git:https://github.com/carstenartur/JavaPostScript.git</developerConnection><url>https://github.com/carstenartur/JavaPostScript</url><tag>HEAD</tag></scm>
 <properties>
-<document.version>0.1.0-alpha.3</document.version>
+<document.version>0.1.0</document.version>
 <project.build.outputTimestamp>2000-01-01T00:00:00Z</project.build.outputTimestamp>
 <maven.compiler.release>25</maven.compiler.release><project.build.sourceEncoding>UTF-8</project.build.sourceEncoding><jmh.include>.*InterpreterBenchmark.*</jmh.include><jmh.iterations>100,1000,10000</jmh.iterations><jmh.parameter>-p=iterations=${jmh.iterations}</jmh.parameter><jmh.forks>3</jmh.forks><jmh.warmup>5</jmh.warmup><jmh.measurements>5</jmh.measurements><jmh.warmupTime>1s</jmh.warmupTime><jmh.measurementTime>1s</jmh.measurementTime><jmh.output>${project.build.directory}/jmh-results.json</jmh.output></properties>
-  <repositories>
-    <repository>
-      <id>document-core-releases</id>
-      <url>https://raw.githubusercontent.com/carstenartur/document-core/maven/</url>
-      <releases><checksumPolicy>fail</checksumPolicy></releases>
-      <snapshots><enabled>false</enabled></snapshots>
-    </repository>
-  </repositories>
   <dependencyManagement>
     <dependencies>
       <dependency>

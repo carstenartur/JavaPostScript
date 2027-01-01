@@ -9,14 +9,6 @@
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <project.build.outputTimestamp>2026-12-31T00:00:00Z</project.build.outputTimestamp>
   </properties>
-  <repositories>
-    <repository>
-      <id>document-core-releases</id>
-      <url>https://raw.githubusercontent.com/carstenartur/document-core/maven/</url>
-      <releases><checksumPolicy>fail</checksumPolicy></releases>
-      <snapshots><enabled>false</enabled></snapshots>
-    </repository>
-  </repositories>
   <dependencies>
     <dependency><groupId>io.github.carstenartur</groupId><artifactId>document-core</artifactId><version>${document.version}</version></dependency>
     <dependency><groupId>io.github.carstenartur</groupId><artifactId>document-render</artifactId><version>${document.version}</version></dependency>

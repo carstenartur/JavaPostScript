@@ -9,14 +9,6 @@
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <jps.version>0.1.0-SNAPSHOT</jps.version>
   </properties>
-  <repositories>
-    <repository>
-      <id>document-core-releases</id>
-      <url>https://raw.githubusercontent.com/carstenartur/document-core/maven/</url>
-      <releases><checksumPolicy>fail</checksumPolicy></releases>
-      <snapshots><enabled>false</enabled></snapshots>
-    </repository>
-  </repositories>
   <dependencies>
     <!-- Use the local install from this checkout, which includes DebugSession. -->
     <dependency>
