@@ -15,8 +15,12 @@ public final class ResourceCapabilities {
     private final LanguageLevel level;
     private final Set<String> filters;
     private final boolean chameleon;
+    private final Set<String> fonts;
 
-    ResourceCapabilities(LanguageLevel level,DctDecoder codec,boolean reader){
+    ResourceCapabilities(LanguageLevel level,DctDecoder codec,boolean reader,FontMetricsProvider provider){
+        var faces=new HashSet<String>();
+        for(String name:FontManager.STANDARD_FONTS)if(provider.supportsStandardFont(name))faces.add(name);
+        fonts=Set.copyOf(faces);
         this.level=level;
         chameleon=level.number()>=3&&reader;
         var names=new HashSet<>(DECODERS);
@@ -97,7 +101,7 @@ public final class ResourceCapabilities {
 
     Set<String> named(String category){
         if(category.equals("Filter"))return filters;
-        if(category.equals("Font"))return FontManager.STANDARD_FONTS;
+        if(category.equals("Font"))return fonts;
         var keys=standardNames(category);
         if(level!=LanguageLevel.LEVEL_2)return keys;
         var visible=new HashSet<>(keys);
@@ -109,7 +113,7 @@ public final class ResourceCapabilities {
     private static Set<String> standardNames(String category){
         return switch(category){
             case "ColorSpaceFamily" -> FAMILIES;
-            case "IODevice" -> Set.of("%ram%","%stdin","%stdout","%stderr","%Calendar%","%JavaPostScript%");
+            case "IODevice" -> Set.of("%ram%","%stdin%","%stdout%","%stderr%","%Calendar%","%JavaPostScript%");
             case "Encoding" -> Set.of("StandardEncoding","ISOLatin1Encoding");
             case "ProcSet" -> Set.of("BitmapFontInit","CIDInit","ColorRendering","FontSetInit","Trapping");
             case "CMap" -> Set.of("Identity-H","Identity-V");

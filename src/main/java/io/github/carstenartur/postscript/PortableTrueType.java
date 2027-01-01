@@ -20,6 +20,7 @@ import io.github.carstenartur.postscript.GraphicsModel.*;
  * extensions.
  */
 public final class PortableTrueType implements FontMetricsProvider {
+    @Override public boolean supportsStandardFont(String name){return false;}
     @Override public Point advance(String fontName,String text){throw new IllegalArgumentException("unsupported font metrics: "+fontName);}
     @Override public EmbeddedFont embeddedTrueType(byte[] sfnt){return embeddedTrueType(sfnt,0);}
     @Override public EmbeddedFont embeddedTrueType(byte[] sfnt,int face){return new Face(sfnt,face,Map.of());}

@@ -85,6 +85,17 @@ final class ResourceManager {
             state.push(0d);state.push(0d);state.push(true);
         }else state.push(false);
     }
+    // findfont may cache a dictionary for encoding/metadata inspection without a host face.
+    private boolean usableFont(Object font){
+        if(!(font instanceof Dictionary d))return true;
+        String face=state.fontManager.hostFamilies.get(d.get("CharStrings"));
+        return face==null||capabilities.named("Font").contains(face);
+    }
+    private boolean available(String category,Object key){
+        var directory=resourceCategory(category,key);
+        if(directory!=null)return !category.equals("Font")||usableFont(directory.get(key));
+        return key instanceof String name&&capabilities.named(category).contains(name);
+    }
     private void enumerateResources(String category,int depth){
         Object scratch=state.pop();
         var proc=state.controlProcedure();
@@ -106,6 +117,7 @@ final class ResourceManager {
             if(directory==null)continue;
             for(Object key:directory.keySet()){
                 state.tick();
+                if(category.equals("Font")&&!usableFont(directory.get(key)))continue;
                 if(key instanceof String name)names.add(name);
                 else if(pattern.equals("*"))others.add(key);
             }
@@ -279,6 +291,12 @@ final class ResourceManager {
             return;
         }
         if(cat.equals("Font")&&opcode!=Opcode.RESOURCESTATUS){
+            if(opcode==Opcode.FINDRESOURCE){
+                Object key=state.lookupKey(state.stack.peek());
+                if(!available(cat,key)&&(resourceCategory(cat,key)!=null||
+                        key instanceof String name&&FontManager.STANDARD_FONTS.contains(name)))
+                    throw error("undefinedresource");
+            }
             state.fontManager.execute(switch(opcode){
                 case DEFINERESOURCE -> Opcode.DEFINEFONT;
                 case UNDEFINERESOURCE -> Opcode.UNDEFINEFONT;
@@ -301,7 +319,7 @@ final class ResourceManager {
             }
             case FINDRESOURCE -> state.push(find(cat,key));
             case RESOURCESTATUS -> {
-                if(resourceCategory(cat,key)!=null||key instanceof String name&&capabilities.named(cat).contains(name)){
+                if(available(cat,key)){
                     state.push(0d);state.push(-1d);state.push(true);
                 }else state.push(false);
             }

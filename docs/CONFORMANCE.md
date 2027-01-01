@@ -493,6 +493,50 @@ implements some standard names as procedures. The script flags previously
 unseen names. This discovery audit measures neither Adobe language coverage
 nor semantic equivalence.
 
+## Runtime comparison with Ghostscript
+
+With JDK 25, Python 3.10+ and Ghostscript on PATH, run from the project root:
+
+```sh
+mvn compile
+gs --version
+python3 scripts/compare-ghostscript.py > target/ghostscript-comparison.tsv
+```
+
+This optional local audit runs the same [inventory program](../scripts/resource-inventory.ps)
+in two separate processes. It inspects system dictionary types, includes ProcSet
+entries and visits every advertised resource category. A dash means that the
+name was absent. Resource rows use 1 for present and 0 for absent. The JVM
+inventory uses the compatibility profile with Java2D metrics and codecs.
+Installed fonts, Ghostscript build options and device configuration affect the
+result. Empty categories still appear in the Category rows.
+
+On Ghostscript 10.05.1 with `-dSAFER -dNODISPLAY`, 372 of the 376 project
+names appeared in both inventories. JavaPostScript additionally exposed
+`defineusername` and three Trapping procedures. Of the 21 additional
+non-dot native names in Ghostscript, `internaldict` was a procedure here
+and the other 20 were absent. See the [extension classifications](ghostscript-classification.tsv).
+The JVM shared all 35 of its standard font names, all 17 filters, all 11
+colour space families and four of its five ProcSets with this installation.
+Ghostscript also listed DevicePixel and ICCBased. Resource names alone do
+not establish behaviour, glyph coverage or an Adobe language level.
+
+The case rows execute the existing Level 3 arithmetic, logic, operand,
+sequence, byte string, affine, attribute, conversion and control flow probes.
+Each case expects a single true result, including expected-error checks.
+Ghostscript scans each program at execution time so that changes to
+`setpacking` affect subsequent procedures. Java uses a fresh Level 3 job.
+Of 777 probes, 771 returned true on both engines. Check differences against
+PLRM §8.2 before changing behaviour:
+
+| Case | Ghostscript 10.05.1 | JavaPostScript |
+| --- | --- | --- |
+| logic.bitshift.sign | Right shift of −1 retains the sign | Vacated bits are zero as specified for bitshift |
+| seq.astore.readonly | Accepts a zero-length read-only target | Checks write access |
+| flag.change.packed-scalar | Loses the executable flag on a packed integer | Preserves the flag |
+| convert.cvi.binary-short and convert.cvr.binary-short | Reports the offending binary token | Reports the conversion operator for the same syntax error |
+| convert.cvrs.type | Reports rangecheck for a string operand | Requires a number and reports typecheck |
+
 References:
 - Adobe PostScript Language Reference, third edition, sections 3.14 and 4.8
   (binary encoding and graphics); operator reference in chapter 8.

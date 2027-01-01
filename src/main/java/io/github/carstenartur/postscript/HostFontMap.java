@@ -75,6 +75,7 @@ public final class HostFontMap implements FontMetricsProvider,AutoCloseable {
             faces.put(java.util.Objects.requireNonNull(entry.getKey()),new Face(entry.getKey(),data,memory));
         }
     }
+    @Override public boolean supportsStandardFont(String name){return faces.containsKey(name);}
     @Override public boolean individualGlyphs(){return true;}
     private Face face(String name){
         var face=faces.get(name);

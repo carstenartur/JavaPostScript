@@ -13,6 +13,25 @@ class ResourceDiscoveryTest {
         assertEquals(List.of(stack), vm.executeStreaming(source), source);
     }
 
+    @Test void fontInventoryTracksMetricsEvenAfterDictionaryLookup(){
+        String query="/Helvetica findfont pop /Helvetica /Font resourcestatus {pop pop true}{false}ifelse "+
+                "0 (Helvetica) {pop 1 add} 32 string /Font resourceforall";
+        both(query,false,0d);
+        both("{ /Helvetica /Font findresource } stopped {clear $error /errorname get /undefinedresource eq} if",true);
+        assertEquals(List.of(false,0d),new Interpreter(100000,new PortableTrueType()).executeObjects(query));
+        var desktop=new Interpreter(100000,new io.github.carstenartur.postscript.render.Java2DFontMetrics());
+        assertEquals(List.of(true,1d),desktop.executeObjects(query+
+                " /Helvetica findfont 12 scalefont setfont 10 10 moveto (Test) show"));
+        both("/Helvetica << /FontType 3 /FontMatrix [1 0 0 1 0 0] >> definefont pop "+query,true,1d);
+    }
+
+    @Test void streamDevicesUseDelimitedNames(){
+        both("(%stdin%) currentdevparams /Type get /Special eq "+
+                "(%ram%) currentdevparams /Type get /FileSystem eq",true,true);
+        both("[(%stdin%) (%stdout%) (%stderr%)] {dup /IODevice findresource eq} forall "+
+                "0 (%std*%) {pop 1 add} 32 string /IODevice resourceforall",true,true,true,3d);
+    }
+
     @Test void integerCapabilitiesHaveNoVmSizeAndMatchOnlyTheWildcard() {
         both("3 /ImageType resourcestatus 7 /ShadingType findresource 1 /FunctionType resourcestatus",
                 0d, 0d, true, 7d, false);

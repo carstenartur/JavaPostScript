@@ -245,7 +245,8 @@ edits and breakpoints.
    language level in the dictionary. **Run to end** draws the same time.
 2. Open **Virtual printer**. Set a name and a serial number. For a repeatable
    rollover, enter 2026-12-31 23:15:09 UTC and offset 60. Restart and finish
-   the program. The local clock reads 2027-01-01 00:15:09. Clear the fixed
+   the program. The local clock reads 2027-01-01 00:15:09.
+   Inspect `weekday` (Friday = 5, Sunday = 0), `clockRunning` and `clockType`. Clear the fixed
    time for the host clock. The offset is fixed in minutes. The form accepts
    printable ASCII names of at most 64 characters. Settings stay in this tab
    and are omitted from shared links.
@@ -256,7 +257,9 @@ edits and breakpoints.
 4. [Interpreter diagnostics](../examples/debugger/interpreter-diagnostics.ps)
    shows the build, limits, usage, resources and operator probes. Inspect
    `fontNames`, `filters` and `colourModels` for up to 64 names each.
-   A font name indicates a resource, not a guarantee of installed outlines.
+   The font list includes standard faces with host metrics and fonts defined
+   by the job. Without host fonts the sample reads `none` before the report
+   defines its own face. Glyph coverage still depends on the supplied data.
    The embedded Type 3 face is limited to the example character set.
 
 All three programs are standalone. Missing optional features print as

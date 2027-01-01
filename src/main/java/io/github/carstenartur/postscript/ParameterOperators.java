@@ -162,6 +162,10 @@ final class ParameterOperators {
     private Dictionary calendar(){
         var time=LocalDateTime.ofEpochSecond(Math.floorDiv(state.job.millis,1000L)+60L*outer.printer.offset,0,ZoneOffset.UTC);
         var d=new Dictionary();
+        d.put("Type",new Name("Special"));
+        d.put("Running",true);
+        // Calendar numbers Sunday as zero, in the printer's local date.
+        d.put("Weekday",(double)(time.getDayOfWeek().getValue()%7));
         d.put("UTCOffsetMinutes",(double)outer.printer.offset);
         d.put("Year",(double)time.getYear());
         d.put("Month",(double)time.getMonthValue());
@@ -211,6 +215,7 @@ final class ParameterOperators {
         boolean input=device.equals("%stdin");
         if(!ram&&!input&&!device.equals("%stdout")&&!device.equals("%stderr"))throw error("undefined");
         var d=new Dictionary();
+        d.put("Type",new Name(ram?"FileSystem":"Special"));
         d.put("Mounted",!ram||state.ramMounted);
         d.put("HasNames",ram);
         d.put("Searchable",ram);

@@ -30,6 +30,7 @@ export async function testPrinter(browser,url,engine) {
     await page.click('#run');
     await status('Finished');
     assert.match(await bindings(),/year = 2027/);
+    assert.match(await bindings(),/weekday = 5/);
     for(const label of ['Printer configuration','Interpreter diagnostics']){
       await page.selectOption('#example',{label});
       await status('Step 0 ');

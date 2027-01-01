@@ -22,6 +22,9 @@
 /userParams /currentuserparams where { pop currentuserparams } { 0 dict } ifelse def
 /page /currentpagedevice where { pop currentpagedevice } { 0 dict } ifelse def
 /calendar (%Calendar%) device def
+/weekday calendar /Weekday field def
+/clockRunning calendar /Running field def
+/clockType calendar /Type field def
 /year calendar /Year field def
 /month calendar /Month field def
 /day calendar /Day field def
@@ -113,6 +116,7 @@ mint 13 face 36 802 moveto (POSTSCRIPT    /    DEVICE REPORT) show
 (Job name) userParams /JobName field row
 (Date Y M D) [year month day] row
 (Time H M S / UTC min) [hour minute second offsetMinutes] row
+(Weekday / running / type) [weekday clockRunning clockType] row
 (02   Media and output) section
 (Page size / pt) page /PageSize field row
 (Resolution / dpi) page /HWResolution field row

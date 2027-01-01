@@ -34,6 +34,14 @@ class PrinterDiagnosticsTest {
         }
     }
 
+    @Test void calendarUsesLocalWeekdayWithSundayZero(){
+        String program="(%Calendar%) currentdevparams begin Weekday Running Type /Special eq end";
+        assertEquals(List.of(5d,true,true),host().executeObjects(program));
+        var sunday=new VirtualPrinter("West",0,-60,Instant.parse("2027-01-04T00:15:00Z").toEpochMilli(),
+                VirtualPrinter.Runtime.JVM);
+        assertEquals(List.of(0d,true,true),host().withPrinter(sunday).executeStreaming(program));
+    }
+
     @Test void printerIdentityAndCapabilities(){
         var vm=host();
         String query="/d "+DEVICE+"def ";

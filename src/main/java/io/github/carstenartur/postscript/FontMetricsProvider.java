@@ -8,6 +8,8 @@ package io.github.carstenartur.postscript;
  */
 @FunctionalInterface
 public interface FontMetricsProvider {
+    /** Whether this provider can measure a standard face. Partial providers should override this. */
+    default boolean supportsStandardFont(String name){return true;}
     /** Marks a font whose charpath outlines cannot be enumerated by PostScript programs. */
     default boolean protectedOutlines(String fontName){return false;}
     /** Map a known name to the face's own character map for painting and measurement. */
