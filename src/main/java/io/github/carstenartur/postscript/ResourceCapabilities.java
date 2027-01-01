@@ -109,7 +109,7 @@ public final class ResourceCapabilities {
     private static Set<String> standardNames(String category){
         return switch(category){
             case "ColorSpaceFamily" -> FAMILIES;
-            case "IODevice" -> Set.of("%ram%","%stdin","%stdout","%stderr");
+            case "IODevice" -> Set.of("%ram%","%stdin","%stdout","%stderr","%Calendar%","%JavaPostScript%");
             case "Encoding" -> Set.of("StandardEncoding","ISOLatin1Encoding");
             case "ProcSet" -> Set.of("BitmapFontInit","CIDInit","ColorRendering","FontSetInit","Trapping");
             case "CMap" -> Set.of("Identity-H","Identity-V");

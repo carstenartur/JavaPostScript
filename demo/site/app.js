@@ -1,4 +1,4 @@
-import printerClock from './engine/printer-clock.js';
+import printers from './engine/printer-examples.js';
 import {createWorker,attach,reveal} from './platform.js';
 import {documentSource, readProgram} from './source.js';
 import { editor } from "./highlight.js";
@@ -73,7 +73,7 @@ restore
   10 10 120 120 rectstroke
   90 rotate
 } repeat`,
-printerClock
+...Object.values(printers)
 ];
 const byId = id => document.getElementById(id);
 const code = byId('code'), image = byId('image'), save = byId('save');
@@ -279,13 +279,14 @@ function removePreview() {
   image.hidden = save.hidden = true;
   save.removeAttribute('href');
 }
-function clear() {
+function clear(keepWorker=false) {
   historyPanel.clear();
   details.clear();
   levels.clear();
   help.pause(null);
   byId('sessionStatus').textContent = '';
-  stop();
+  if(keepWorker===true) pause();
+  else stop();
   removePreview();
   reports?.clear();
   frame = undefined;
@@ -342,8 +343,19 @@ function inspect(data) {
 function advance() {
   seek(frame ? frame.step + Number(byId('speed').value) : 0, [...stops.keys()]);
 }
+const printerFields=['printerName','printerSerial','printerOffset','printerTime'].map(byId);
+for(const field of printerFields) field.oninput=()=>clear();
 function seek(step, targets, maxDepth=-1) {
   if (busy) return;
+  if(printerFields.some(field=>!field.checkValidity())){
+    byId('printerSettings').open=true;
+    printerFields.find(field=>!field.checkValidity()).reportValidity();
+    pause();
+    return;
+  }
+  const [name,serial,offset,time]=printerFields.map(field=>field.value);
+  const printer=printerFields.some(field=>field.value!==field.defaultValue)
+    ? [name,Number(serial),Number(offset),time?String(Date.parse(time+'Z')):''] : null;
   const request = profile.checked ? profileRequest(targets !== undefined) : undefined;
   if (request === null) return;
   const level=Number(languageLevel.value);
@@ -363,10 +375,13 @@ function seek(step, targets, maxDepth=-1) {
   tools.runtime();
   status.className = '';
   status.textContent = 'Rendering…';
+  const needsDevice = printer || /%(Calendar|JavaPostScript)%|\b(productversion|version|revision|currentsystemparams|currentdevparams|serialnumber)\b/.test(program.raw);
   try {
-    const current = worker ??= createWorker(program.raw.includes('(%Calendar%)') || level || debug.checked || trace.checked || profile.checked
+    const current = worker ??= createWorker(needsDevice || level || debug.checked || trace.checked || profile.checked
       ? './debug-worker.js' : './engine/worker.js');
-    timer = setTimeout(() => fail('Time limit reached. Try a simpler program.'), 5000);
+    // The full-page reports draw hundreds of individual Type 3 glyphs.
+    const report=program.raw===printers['interpreter-diagnostics'] || program.raw===printers['printer-configuration'];
+    timer = setTimeout(() => fail('Time limit reached. Try a simpler program.'), report ? 15000 : 5000);
     current.onerror = () => {
       if (current === worker) fail('Renderer unavailable. Try JavaScript or reload.');
     };
@@ -402,7 +417,7 @@ function seek(step, targets, maxDepth=-1) {
       status.textContent = data.failure || (debug.checked ? 'Debug preview · ' : profile.checked ? 'Profiled · ' : trace.checked ? 'Inspected · ' : 'Rendered · ') +
         engine.selectedOptions[0].textContent;
     };
-    current.postMessage({id: 1, level, debug:debug.checked, watch, maxDepth, trace:trace.checked, source: program.raw, engine: engine.value, step,
+    current.postMessage({id: 1, level, printer, debug:debug.checked, watch, maxDepth, trace:trace.checked, source: program.raw, engine: engine.value, step,
       stops: (targets ?? []).map(program.toSource), resume: frame && step>frame.step ? frame.step + 1 : 0,
       ...(request && {profile:request}),
       options: {...viewport(), budget: 100000}});
@@ -489,7 +504,13 @@ function changeMode() {
   clear();
   status.textContent = 'Ready. Only run files you trust.';
 }
-byId('first').onclick = restart;
+byId('first').onclick = () => {
+  // A new job on the same virtual device. A busy worker must be cancelled.
+  if(!worker || busy || !debug.checked) return restart();
+  clear(true);
+  worker.postMessage({restart:true});
+  seek(0);
+};
 engine.onchange = changeMode;
 languageLevel.onchange = () => {
   help.refresh();
@@ -498,7 +519,8 @@ languageLevel.onchange = () => {
   status.textContent = 'Language changed · Render or step to run';
 };
 run.onclick = () => {
-  stop();
+  if(debug.checked) pause();
+  else stop();
   seek(100000);
 };
 function debugControls() {

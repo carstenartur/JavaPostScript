@@ -5,6 +5,8 @@ import io.github.carstenartur.postscript.render.PostScriptSource;
 import io.github.carstenartur.document.DocumentJob;
 import io.github.carstenartur.postscript.Interpreter.MaskSampling;
 import org.teavm.jso.JSExport;
+import io.github.carstenartur.postscript.VirtualPrinter;
+import org.teavm.classlib.PlatformDetector;
 import io.github.carstenartur.postscript.Interpreter;
 import io.github.carstenartur.postscript.ExecutionProfile;
 import io.github.carstenartur.postscript.DebugSession;
@@ -14,6 +16,16 @@ import io.github.carstenartur.document.raster.RasterPage;
 /** Same core as the JVM; browser adapter has no filesystem or desktop codec capabilities. */
 public final class BrowserApi {
     private BrowserApi(){}
+    private static VirtualPrinter printer=printer("JavaPostScript",0,0,null);
+    private static VirtualPrinter printer(String name,int serial,int offset,Long time){
+        var runtime=PlatformDetector.isJavaScript()?VirtualPrinter.Runtime.JavaScript:
+                PlatformDetector.isWebAssemblyGC()?VirtualPrinter.Runtime.WebAssembly:VirtualPrinter.Runtime.JVM;
+        return new VirtualPrinter(name,serial,offset,time,runtime);
+    }
+    @JSExport public static void configurePrinter(String name,int serial,int offset,String time){
+        printer=printer(name,serial,offset,time.isEmpty()?null:Long.valueOf(time));
+        closeDebugger();
+    }
     public static void main(String[] args) {}
     @org.teavm.jso.JSFunctor
     public interface SvgPages extends org.teavm.jso.JSObject { void page(int number,String svg); }
@@ -131,7 +143,7 @@ public final class BrowserApi {
         return new io.github.carstenartur.postscript.Interpreter(budget,
                 provider,1000000,budget,budget,
                 new io.github.carstenartur.postscript.PortableJpegDecoder(),transform,null,
-                new io.github.carstenartur.postscript.PortablePathResolver(),MaskSampling.HONOR_HINT);
+                new io.github.carstenartur.postscript.PortablePathResolver(),MaskSampling.HONOR_HINT).withPrinter(printer);
     }
 
     /** One page, opaque white background, binary RGBA bytes in row-major order. */
@@ -398,7 +410,7 @@ public final class BrowserApi {
                 10_000_000,Math.min(25_000_000,4*pixels),pixels,
                 new io.github.carstenartur.postscript.PortableJpegDecoder(rasterMemory),rasterColors,
                 new io.github.carstenartur.postscript.VirtualFileSystem(java.util.Map.of(),java.util.Set.of("%stdout"),1048576),
-                new io.github.carstenartur.postscript.PortablePathResolver(),MaskSampling.HONOR_HINT,device);
+                new io.github.carstenartur.postscript.PortablePathResolver(),MaskSampling.HONOR_HINT,device).withPrinter(printer);
     }
 
     /** Show one selected paint with its clip on white. Do not disturb the navigation cursor. */

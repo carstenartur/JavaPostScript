@@ -1,63 +1,90 @@
 %!PS-Adobe-3.0
-%%Title: Printer identification and job time
+%%Title: Printer clock
 %%BoundingBox: 0 0 460 156
 %%Pages: 1
 %%EndComments
 %%Page: 1 1
-% Watch the named values in userdict. Read the device only once.
-/printer product def
+% Keep named values in userdict for debugger watches.
+/psLevel /languagelevel where { pop languagelevel } { 1 } ifelse def
+/printer /product where { pop product } { (unknown) } ifelse def
 /psVersion version def
-/psRevision revision def
-/calendar (%Calendar%) currentdevparams def
-/year calendar /Year get def
-/month calendar /Month get def
-/day calendar /Day get def
-/hour calendar /Hour get def
-/minute calendar /Minute get def
-/second calendar /Second get def
-
+/psRevision /revision where { pop revision } { (n/a) } ifelse def
+% Each optional query returns one value or a printable fallback.
+/probe { mark exch stopped { cleartomark (n/a) } { exch pop } ifelse } bind def
+/field { 2 copy known { get } { pop pop (n/a) } ifelse } bind def
+/device { /currentdevparams where {
+  pop 1 dict begin /dev exch def
+  { dev currentdevparams } probe end
+  dup type /dicttype ne { pop 0 dict } if
+} { pop 0 dict } ifelse } def
+/calendar (%Calendar%) device def
+/year calendar /Year field def
+/month calendar /Month field def
+/day calendar /Day field def
+/hour calendar /Hour field def
+/minute calendar /Minute field def
+/second calendar /Second field def
+/offsetMinutes calendar /UTCOffsetMinutes field def
 % Tiny Type 3 face so the browser needs no installed fonts.
+/maskMatrix [1 0 0 -1 0 7] def
 /Stamp 8 dict dup begin
   /FontType 3 def
   /FontMatrix [.1 0 0 .1 0 0] def
   /FontBBox [0 0 5 7] def
   /Encoding StandardEncoding def
   /bits 256 array def
-  (0123456789.: /JavaPostScriptrevUTC-)
-  [ <708898A8C88870> <20602020202070> <708808102040F8>
-    <F00808700808F0> <10305090F81010> <F880F008088870>
-    <708080F0888870> <F8081020404040> <70888870888870>
-    <70888878080870> <00000000003030> <00303000303000>
-    <00000000000000> <08081020408080>
-    <38081010109060> <00007008788878> <00008888885020> <00007008788878>
-    <F08888F0808080> <00007088888870> <000078807008F0> <4040F840404038>
-    <788080700808F0> <00007880808078> <0000B0C0808080> <20006020202070>
-    <0000F088F08080> <4040F840404038> <0000B0C0808080> <00007088F88078>
-    <00008888885020> <88888888888870> <F8202020202020> <78808080808078>
-    <000000F8000000> ]
+  <303132333435363738394142434445464748494a4b4c4d4e4f505152535455565758595a6162636465666768696a6b6c6d6e6f707172737475767778797a202e3a2f2d2b5f2c3e3f255b5d2a3d7c2328292140>
+  [
+    <708898a8c88870> <20602020202070> <708808102040f8> <f00808700808f0> <10305090f81010>
+    <f880f008088870> <708080f0888870> <f8081020404040> <70888870888870> <70888878080870>
+    <708888f8888888> <f08888f08888f0> <78808080808078> <f08888888888f0> <f88080f08080f8>
+    <f88080f0808080> <788080b8888878> <888888f8888888> <70202020202070> <38081010109060>
+    <8890a0c0a09088> <808080808080f8> <88d8a8a8888888> <88c8a898888888> <70888888888870>
+    <f08888f0808080> <70888888a89068> <f08888f0a09088> <788080700808f0> <f8202020202020>
+    <88888888888870> <88888888885020> <888888a8a8a850> <88885020508888> <88885020202020>
+    <f80810204080f8> <00007008788878> <8080f0888888f0> <00007880808078> <08087888888878>
+    <00007088f88078> <304040e0404040> <00007888780870> <8080f088888888> <20006020202070>
+    <10003010109060> <80808890e09088> <60202020202070> <0000d0a8a8a8a8> <0000f088888888>
+    <00007088888870> <0000f088f08080> <00007888780808> <0000b0c0808080> <000078807008f0>
+    <4040f840404038> <00008888889868> <00008888885020> <00008888a8a850> <00008850205088>
+    <00008888780870> <0000f8102040f8> <00000000000000> <00000000003030> <00303000303000>
+    <08081020408080> <000000f8000000> <000020f8200000> <000000000000f8> <00000000302040>
+    <80402010204080> <70880810200020> <c8c81020409898> <70404040404070> <70101010101070>
+    <0020a870a82000> <0000f800f80000> <20202020202020> <0050f850f85000> <10204040402010>
+    <40201010102040> <20202020200020> <7088a8b8808078>
+  ]
   0 1 2 index length 1 sub { dup 3 index exch get exch 2 index exch get bits 3 1 roll put } for
   pop pop
   /BuildChar {
     6 0 setcharwidth
     exch /bits get exch get
-    dup null eq { pop } { 5 7 true [1 0 0 -1 0 7] 5 -1 roll imagemask } ifelse
+    dup null eq { pop <70880810200020> } if
+    psLevel 1 eq { 1 array astore cvx } if
+    5 7 true maskMatrix 5 -1 roll imagemask
   } bind def
 end definefont pop
 
-/number { 12 string cvs show } bind def
-/pair { dup 10 lt { (0) show } if number } bind def
-0.04 0.19 0.27 setrgbcolor
-0 0 460 156 rectfill
-0.38 0.91 0.76 setrgbcolor
-/Stamp findfont 20 scalefont setfont
-24 124 moveto (PostScript   /   UTC) show
-1 setgray
-/Stamp findfont 23 scalefont setfont
-24 86 moveto printer show (   ) show psVersion show
-(   rev. ) show psRevision number
-/Stamp findfont 32 scalefont setfont
-24 32 moveto
-day pair (.) show month pair (.) show year number
-(  ) show hour pair (:) show minute pair (:) show second pair
+/ink { 0.04 0.19 0.27 setrgbcolor } bind def
+/mint { 0.38 0.91 0.76 setrgbcolor } bind def
+/face { /Stamp findfont exch scalefont setfont } bind def
+/box { 4 dict begin /h exch def /w exch def newpath moveto
+  w 0 rlineto 0 h rlineto w neg 0 rlineto closepath fill end } bind def
+/out { dup type /stringtype ne { 64 string cvs } if
+  dup length 48 gt { 0 45 getinterval show (...) } if show } bind def
+/pair { dup 10 lt { (0) show } if out } bind def
+ink 0 0 460 156 box
+mint 16 face 24 122 moveto (PostScript Level ) show psLevel out
+offsetMinutes type /integertype eq {
+  (   /   UTC) show offsetMinutes 0 ne {
+    offsetMinutes 0 gt { (+) } { (-) } ifelse show
+    offsetMinutes abs 60 idiv pair (:) show offsetMinutes abs 60 mod pair
+  } if
+} if
+1 setgray 20 face 24 84 moveto printer out (   ) show psVersion out (   rev. ) show psRevision out
+30 face 24 30 moveto
+[day month year hour minute second] true exch { type /integertype eq and } forall
+{ day pair (.) show month pair (.) show year out
+  (  ) show hour pair (:) show minute pair (:) show second pair }
+{ (Calendar unavailable) show } ifelse
 showpage
 %%EOF

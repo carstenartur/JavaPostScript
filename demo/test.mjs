@@ -1,3 +1,4 @@
+import {testPrinter} from './printer.test.mjs';
 import {testConformance} from '../src/browser/test/conformance.mjs';
 import {testPress} from './press-view.test.mjs';
 import {testForms} from './form-view.test.mjs';
@@ -258,6 +259,7 @@ try {
     await page.uncheck('#debug');
     console.log('Drawing inspection passed',engine);
   }
+  for (const engine of ['js','wasm']) await testPrinter(browser,process.argv[2],engine);
   for (const engine of ['js','wasm']) await testProfile(browser,process.argv[2],engine);
   await testLessons(browser,process.argv[2]);
   await testJobs(page,process.argv[2]);

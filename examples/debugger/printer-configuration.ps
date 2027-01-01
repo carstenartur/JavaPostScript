@@ -1,0 +1,139 @@
+%!PS-Adobe-3.0
+%%Title: Printer configuration
+%%BoundingBox: 0 0 595 842
+%%Pages: 1
+%%EndComments
+%%Page: 1 1
+% Keep named values in userdict for debugger watches.
+/psLevel /languagelevel where { pop languagelevel } { 1 } ifelse def
+/printer /product where { pop product } { (unknown) } ifelse def
+/psVersion version def
+/psRevision /revision where { pop revision } { (n/a) } ifelse def
+% Each optional query returns one value or a printable fallback.
+/probe { mark exch stopped { cleartomark (n/a) } { exch pop } ifelse } bind def
+/field { 2 copy known { get } { pop pop (n/a) } ifelse } bind def
+/device { /currentdevparams where {
+  pop 1 dict begin /dev exch def
+  { dev currentdevparams } probe end
+  dup type /dicttype ne { pop 0 dict } if
+} { pop 0 dict } ifelse } def
+/extra (%JavaPostScript%) device def
+/sys /currentsystemparams where { pop currentsystemparams } { 0 dict } ifelse def
+/userParams /currentuserparams where { pop currentuserparams } { 0 dict } ifelse def
+/page /currentpagedevice where { pop currentpagedevice } { 0 dict } ifelse def
+/calendar (%Calendar%) device def
+/year calendar /Year field def
+/month calendar /Month field def
+/day calendar /Day field def
+/hour calendar /Hour field def
+/minute calendar /Minute field def
+/second calendar /Second field def
+/offsetMinutes calendar /UTCOffsetMinutes field def
+/serial /serialnumber where { pop { serialnumber } probe } { (n/a) } ifelse def
+/caps extra /OutputCapabilities field def
+/caps caps type /dicttype eq { caps } { 0 dict } ifelse def
+/range { caps exch field dup type /arraytype eq { 0 get } if } def
+/processColors { statusdict /processcolors get exec } probe def
+/space /currentcolorspace where { pop currentcolorspace 0 get } { (n/a) } ifelse def
+/ctm matrix currentmatrix def
+% Snapshot the original settings before requesting A4 for this report.
+%%BeginPageSetup
+/setpagedevice where { pop mark { 1 dict dup /PageSize [595 842] put setpagedevice } stopped pop cleartomark } if
+%%EndPageSetup
+% Tiny Type 3 face so the browser needs no installed fonts.
+/maskMatrix [1 0 0 -1 0 7] def
+/Stamp 8 dict dup begin
+  /FontType 3 def
+  /FontMatrix [.1 0 0 .1 0 0] def
+  /FontBBox [0 0 5 7] def
+  /Encoding StandardEncoding def
+  /bits 256 array def
+  <303132333435363738394142434445464748494a4b4c4d4e4f505152535455565758595a6162636465666768696a6b6c6d6e6f707172737475767778797a202e3a2f2d2b5f2c3e3f255b5d2a3d7c2328292140>
+  [
+    <708898a8c88870> <20602020202070> <708808102040f8> <f00808700808f0> <10305090f81010>
+    <f880f008088870> <708080f0888870> <f8081020404040> <70888870888870> <70888878080870>
+    <708888f8888888> <f08888f08888f0> <78808080808078> <f08888888888f0> <f88080f08080f8>
+    <f88080f0808080> <788080b8888878> <888888f8888888> <70202020202070> <38081010109060>
+    <8890a0c0a09088> <808080808080f8> <88d8a8a8888888> <88c8a898888888> <70888888888870>
+    <f08888f0808080> <70888888a89068> <f08888f0a09088> <788080700808f0> <f8202020202020>
+    <88888888888870> <88888888885020> <888888a8a8a850> <88885020508888> <88885020202020>
+    <f80810204080f8> <00007008788878> <8080f0888888f0> <00007880808078> <08087888888878>
+    <00007088f88078> <304040e0404040> <00007888780870> <8080f088888888> <20006020202070>
+    <10003010109060> <80808890e09088> <60202020202070> <0000d0a8a8a8a8> <0000f088888888>
+    <00007088888870> <0000f088f08080> <00007888780808> <0000b0c0808080> <000078807008f0>
+    <4040f840404038> <00008888889868> <00008888885020> <00008888a8a850> <00008850205088>
+    <00008888780870> <0000f8102040f8> <00000000000000> <00000000003030> <00303000303000>
+    <08081020408080> <000000f8000000> <000020f8200000> <000000000000f8> <00000000302040>
+    <80402010204080> <70880810200020> <c8c81020409898> <70404040404070> <70101010101070>
+    <0020a870a82000> <0000f800f80000> <20202020202020> <0050f850f85000> <10204040402010>
+    <40201010102040> <20202020200020> <7088a8b8808078>
+  ]
+  0 1 2 index length 1 sub { dup 3 index exch get exch 2 index exch get bits 3 1 roll put } for
+  pop pop
+  /BuildChar {
+    6 0 setcharwidth
+    exch /bits get exch get
+    dup null eq { pop <70880810200020> } if
+    psLevel 1 eq { 1 array astore cvx } if
+    5 7 true maskMatrix 5 -1 roll imagemask
+  } bind def
+end definefont pop
+
+/ink { 0.04 0.19 0.27 setrgbcolor } bind def
+/mint { 0.38 0.91 0.76 setrgbcolor } bind def
+/face { /Stamp findfont exch scalefont setfont } bind def
+/box { 4 dict begin /h exch def /w exch def newpath moveto
+  w 0 rlineto 0 h rlineto w neg 0 rlineto closepath fill end } bind def
+/out { dup type /stringtype ne { 64 string cvs } if
+  dup length 48 gt { 0 45 getinterval show (...) } if show } bind def
+/title (Printer configuration) def
+/item {
+  dup null eq { pop (default) } if
+  dup () eq { pop (empty) } if out
+} bind def
+/row { /value exch def /label exch def
+  0.94 0.96 0.96 setrgbcolor 32 y 6 sub 531 1 box
+  ink 12 face 36 y moveto label show 220 y moveto
+  value type /arraytype eq {
+    value { item ( ) show } forall
+  } { value item } ifelse
+  /y y 23 sub def } def
+/section { /y y 12 sub def 0 0.41 0.35 setrgbcolor
+  14 face 36 y moveto show /y y 24 sub def } def
+ink 0 730 595 112 box
+mint 13 face 36 802 moveto (POSTSCRIPT    /    DEVICE REPORT) show
+1 setgray 25 face 36 758 moveto title show
+/y 710 def
+(01   Identity) section
+(Printer name) sys /PrinterName field row
+(Interpreter) printer row
+(Version / rev / level) [psVersion psRevision psLevel] row
+(Serial number) serial row
+(Jobs / pages) [extra /JobCount field sys /PageCount field] row
+(Job name) userParams /JobName field row
+(Date Y M D) [year month day] row
+(Time H M S / UTC min) [hour minute second offsetMinutes] row
+(02   Media and output) section
+(Page size / pt) page /PageSize field row
+(Resolution / dpi) page /HWResolution field row
+(Copies / orientation) [page /NumCopies field page /Orientation field] row
+(Duplex / tumble) [page /Duplex field page /Tumble field] row
+(Page offset / pt) page /PageOffset field row
+(Margins) page /Margins field row
+(CTM) ctm row
+(Size range / pt) /PageSize range
+dup type /arraytype eq {
+  [ exch { dup 0 gt 1 index 0.001 lt and { pop (0+) } if } forall ]
+} if row
+(Supported dpi) /HWResolution range row
+(03   Colour) section
+(Process channels) processColors row
+(Active space) space row
+(CMYK ICC / bytes) [extra /CMYKProfile field extra /CMYKProfileBytes field] row
+(Colour models) /resourcestatus where { pop
+  [ [ /DeviceGray /DeviceRGB /DeviceCMYK /DeviceN ] { dup /ColorSpaceFamily resourcestatus
+    { pop pop } { pop } ifelse } forall ]
+} { (n/a) } ifelse row
+ink 11 face 36 30 moveto (n/a = unavailable     |     Values captured before page output) show
+showpage
+%%EOF

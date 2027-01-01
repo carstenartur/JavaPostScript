@@ -43,7 +43,7 @@ resource-management.md	ResourceManager,ResourceCapabilities,LanguageLevel,IdiomR
 runtime-boundaries.md	DebugSession,LiveDebug,Interpreter,ErrorHandling,Lexer,BinaryTokens,SystemNames,VirtualFileSystem,ResourceManager,ResourceCapabilities,LanguageLevel
 separations.md	SeparationOperators,PageOperators,render/ProcessTrapping,render/PlateProof,render/InkPlateRenderer
 stream-filters.md	StreamOperators,DecodeFilter,EncodeFilter,CompressionEncoder,FaxCodec,DctEncoder
-system-identity.md	Interpreter,JobOperators,ParameterOperators,LanguageLevel
+system-identity.md	Interpreter,JobOperators,ParameterOperators,LanguageLevel,VirtualPrinter
 text-callbacks.md	TextOperators,FontManager
 text-positioning.md	TextOperators,FontMetricsProvider,FontPrograms
 transformations.md	GraphicsStateOperators,GraphicsModel,GraphicsState

@@ -1,7 +1,7 @@
 # PostScript playground
 
 [Open the live editor](https://carstenartur.github.io/JavaPostScript/).
-Rendering in Compatibility mode without inspection or profiling uses the pinned npm package `@carstenhammer/java-postscript@0.1.0-alpha.6`. Programs containing the literal `(%Calendar%)`, debugging,
+Rendering in Compatibility mode without inspection or profiling uses the pinned npm package `@carstenhammer/java-postscript@0.1.0-alpha.6`. Printer examples, virtual device queries, non-default printer settings, debugging,
 explicit language profiles, drawing inspection and profiling use the source revision deployed
 to Pages. Editor modes run in a dedicated worker on your device and support
 JavaScript and Wasm GC.
@@ -123,7 +123,7 @@ DOS EPS can wrap the program in a file up to 16 MiB. Only the PostScript
 section enters the editor (still limited to 256 KiB). The file note shows
 its starting byte. Offsets refer to this section. Save the original TIFF
 or WMF preview separately if needed. Preview bytes are never executed.
-The editor rejects programs containing NUL. **Reset** reloads
+The editor rejects programs containing NUL. **Reset source** reloads
 the in-memory original. Selecting another example replaces the current file.
 
 ## Format and check source
@@ -196,7 +196,7 @@ alpha and analytic shadings can differ at pixel boundaries.
    **Back** returns to the previous instruction.
 3. **Play** advances automatically in batches. Choose a larger batch for
    complex drawings. **Pause** stops after the current batch. **Restart**
-   returns to step zero without replacing your edits. **Reset** restores the example.
+   returns to step zero without replacing your edits. **Reset source** restores the example.
 4. **Run to end** shows the completed SVG and final stack. For Stack lab,
    `72.0` is a real number produced by `div`. On errors, go back to inspect
    the operands before the failing instruction.
@@ -223,27 +223,48 @@ direct procedure calls, procedure operands of `exec`, `if` and `ifelse`,
 must support continuation. **Cached** shows a recorded frame. **Replayed**
 starts from the original source, for example inside an image data
 procedure, an executable string, a `stopped` scope or a new profile.
-A replay can change time-dependent results. Run to cursor stops on the next visit to
+A replay can change elapsed times. The calendar remains fixed for the job. Run to cursor stops on the next visit to
 the selected token, including in a loop. A procedure literal is pushed at
 its closing brace. Generated code may have no source location. An unreachable
 target runs to completion or the execution limit.
 
-Use trusted examples only. Each request has a 5-second worker timeout and
+Use trusted examples only. The two unchanged A4 reports have a 15-second worker timeout. Other editor requests have 5 seconds. All use
 a 100,000-unit interpreter budget. Programs can still exhaust browser memory.
 Edits stop playback and clear previous results.
 
-### Printer clock
+### Virtual printer examples
 
-Choose **Printer clock** and enable **Debug**. Open **Watch changes**, select
-**Write**, enter `second` and press **Continue**. The dictionary now shows
-the printer identity and all six date and time fields. **Run to end** draws
-the stamp using a small embedded Type 3 font.
+**↻ Restart** starts the current source again and retains edits and breakpoints.
+In Debug it stops before the first instruction. **Run to end** continues the
+current session and ignores breakpoints and watches. **Reset source** discards
+edits and breakpoints.
 
-The [standalone example](../examples/debugger/printer-clock.ps) reads
-`(%Calendar%) currentdevparams` once. JavaPostScript supplies the UTC job
-start time and keeps it stable during debugger replay. Other printers may
-use local time or lack this device. The product, version and revision
-identify the interpreter. They do not identify a physical printer.
+1. Choose [Printer clock](../examples/debugger/printer-clock.ps) and enable
+   **Debug**. Open **Watch changes**, select **Write**, enter `second` and
+   press **Continue**. Check the date, time, product, version, revision and
+   language level in the dictionary. **Run to end** draws the same time.
+2. Open **Virtual printer**. Set a name and a serial number. For a repeatable
+   rollover, enter 2026-12-31 23:15:09 UTC and offset 60. Restart and finish
+   the program. The local clock reads 2027-01-01 00:15:09. Clear the fixed
+   time for the host clock. The offset is fixed in minutes. The form accepts
+   printable ASCII names of at most 64 characters. Settings stay in this tab
+   and are omitted from shared links.
+3. [Printer configuration](../examples/debugger/printer-configuration.ps)
+   captures the original device before requesting A4 for the report. Inspect
+   `page`, `sys` and `caps`. A virtual device accepts custom sizes within a
+   continuous range. The lower bound 0+ means a positive size in points.
+4. [Interpreter diagnostics](../examples/debugger/interpreter-diagnostics.ps)
+   shows the build, limits, usage, resources and operator probes. Inspect
+   `fontNames`, `filters` and `colourModels` for up to 64 names each.
+   A font name indicates a resource, not a guarantee of installed outlines.
+   The embedded Type 3 face is limited to the example character set.
+
+All three programs are standalone. Missing optional features print as
+`n/a` or an explicit fallback. Level 1 lacks the calendar query. A printer
+without an offset field may use its own local time. No physical printer is
+contacted. Counters belong to a virtual printer. Restarting a paused or
+finished debugger retains that device. Replacing the worker (including a
+mode change, source edit or cancelling a busy job) creates a new device.
 
 ### Follow a value
 
@@ -517,7 +538,7 @@ programs or if an email client truncates the link.
 
 Use these exercises to teach or explore PostScript. Open a link, choose
 **Step**, and watch the operand stack and drawing change. Edit the program
-to try a prediction, then use **Reset** to restore the original exercise.
+to try a prediction, then use **Reset source** to restore the original exercise.
 
 #### Stack and control flow
 

@@ -211,6 +211,7 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
         runs.add(value);
         units+=value.length();
     }
+    VirtualPrinter.Job job;
     private int emitted;
     private boolean atPageBoundary;
     private int suppressPaint;
@@ -244,6 +245,7 @@ sealed class GraphicsState permits DrawingTrace.Recorder {
         else if(pageSink==null)pages.add(page);
         else pageSink.accept(page);
         emitted++;
+        if(job!=null)job.emitted(emitted);
     }
     void finishPages(){if(pageSink!=null&&!atPageBoundary&&(!drawings.isEmpty()||emitted==0)){emitPage();drawings.clear();}}
     void emitCopies(int count){for(int i=0;i<count;i++){tick.run();emitPage();}}
