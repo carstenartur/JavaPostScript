@@ -11,6 +11,7 @@ import re
 import subprocess
 import tempfile
 import time
+from urllib.parse import urlencode
 import urllib.request
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile, ZIP_DEFLATED
@@ -126,7 +127,7 @@ def bundle(args):
         return output.read_bytes()
 
 
-def stage(data, username, password):
+def stage(data, username, password, version):
     token = base64.b64encode(f'{username}:{password}'.encode()).decode()
     boundary = os.urandom(24).hex()
     payload = (f'--{boundary}\r\nContent-Disposition: form-data; name="bundle"; filename="central.zip"\r\n'
@@ -138,7 +139,8 @@ def stage(data, username, password):
         with urllib.request.build_opener(NoRedirect()).open(req, timeout=90) as response:
             return response.read().decode().strip()
 
-    deployment = post('upload?publishingType=USER_MANAGED', payload, 'multipart/form-data; boundary=' + boundary)
+    query = urlencode({'publishingType': 'USER_MANAGED', 'name': f'JavaPostScript {version}'})
+    deployment = post(f'upload?{query}', payload, 'multipart/form-data; boundary=' + boundary)
     check(re.fullmatch('[0-9a-fA-F-]{36}', deployment), 'Unexpected deployment ID')
     print('Central deployment', deployment, flush=True)
     for _ in range(40):
@@ -173,7 +175,7 @@ if __name__ == '__main__':
         check(user and secret, 'Missing Central token')
         data = bundle(args)
         if args.stage:
-            stage(data, user, secret)
+            stage(data, user, secret, args.version)
         else:
             print('Release signing verified. Token presence checked only. No upload.')
     else:
