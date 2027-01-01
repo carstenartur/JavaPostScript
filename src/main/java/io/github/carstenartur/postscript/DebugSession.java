@@ -69,7 +69,7 @@ public final class DebugSession implements AutoCloseable {
         this.source=source;
     }
 
-    /** Reuse a suspended, top-level cursor when possible. A nested or backward seek
+    /** Reuse a root cursor or direct procedure chain. Other nested or backward navigation
      * replays the original input. Never clone a Java call stack or a live file handle. */
     public Stop seek(Request request) {
         if(closed)throw new IllegalStateException("debug session closed");
@@ -83,7 +83,7 @@ public final class DebugSession implements AutoCloseable {
         checkpoint=null;
         try {
             var stop=vm.seek(state,source,request,resume);
-            if(keep && state.debug.pending!=null && stop.frame().failure()==null)checkpoint=state;
+            if(keep && (state.debug.pending!=null || state.debug.suspended) && stop.frame().failure()==null)checkpoint=state;
             return stop;
         } finally {
             if(checkpoint==null)state.streams.closeFilters();

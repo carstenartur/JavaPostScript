@@ -44,6 +44,10 @@ jobs:
           bash integration/desktop/vscode.sh
           browser/node_modules/.bin/playwright install --with-deps chromium
           node vscode/test.mjs
+      - name: Exercise the shared Java launch and breakpoint in Eclipse JDT
+        if: "!cancelled() && steps.desktop.outcome == 'success'"
+        timeout-minutes: 9
+        run: bash integration/desktop/eclipse.sh
       - name: Test the installed ImageIO importer in Fiji
         if: "!cancelled() && steps.desktop.outcome == 'success'"
         timeout-minutes: 14

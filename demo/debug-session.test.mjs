@@ -95,6 +95,25 @@ export async function testDebugSession(page,waitFor,engine) {
   await move('continue','Finished');
   assert.deepEqual(await stack(),['25']);
 
+  await page.fill('#code','/cube {dup square mul} def /square {dup mul} def /outer {cube 1 add} def 3 outer 2 add');
+  await move('first','Step 0 ');
+  await caret(page,'dup mul');
+  await move('until','Breakpoint · Next dup');
+  assert.equal(await page.locator('#calls li').count(),3);
+  await move('step','Next mul');
+  assert.equal(await session(),'Resumed');
+  assert.deepEqual(await stack(),['3','3','3']);
+  await move('out','Next mul');
+  assert.equal(await session(),'Resumed');
+  assert.equal(await page.locator('#calls li').count(),2);
+  assert.deepEqual(await stack(),['9','3']);
+  await move('out','Next 1');
+  assert.equal(await session(),'Resumed');
+  await move('out','Next 2');
+  assert.equal(await session(),'Resumed');
+  await move('continue','Finished');
+  assert.deepEqual(await stack(),['30']);
+
   await page.fill('#code','/x 12 def /x 36 def /v 1 array def v 0 x put v 0 get');
   await move('first','Step 0 ');
   await page.click('#debugWatch summary');

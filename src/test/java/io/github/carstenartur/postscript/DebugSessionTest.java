@@ -142,7 +142,7 @@ class DebugSessionTest {
             assertEquals(0,prior.frame().step());
             var nested=session.seek(Request.at(5));
             assertEquals(1,nested.frame().procedures());
-            assertFalse(session.seek(Request.at(6)).resumed());
+            assertTrue(session.seek(Request.at(6)).resumed());
         }
     }
 
@@ -171,5 +171,36 @@ class DebugSessionTest {
         assertThrows(IllegalArgumentException.class,()->Request.at(-1));
         assertThrows(IllegalArgumentException.class,()->new Watch(Access.WRITE,""));
         assertThrows(IllegalArgumentException.class,()->new Watch(Access.READ,"z".repeat(129)));
+    }
+    @Test void nestedResumePreservesEveryFrameAndErrorContext(){
+        for(String body:List.of("dup mul","dup (oops) add","count execstack","1 add 2 mul")){
+            String source="/inner { "+body+" } def /mid { inner 1 add } def /outer { mid mid } def 3 outer 7";
+            try(var session=vm.debugger(source)){
+                boolean nested=false;
+                for(int i=0;i<60;i++){
+                    var actual=session.seek(Request.at(i));
+                    assertEquals(vm.debug(source,i,-1),actual.frame(),source+" step "+i);
+                    if(i>0)assertTrue(actual.resumed());
+                    nested|=actual.frame().procedures()==3;
+                    if(actual.frame().next().isEmpty()||actual.frame().failure()!=null)break;
+                }
+                assertTrue(nested);
+            }
+        }
+    }
+
+    @Test void callbacksStillReplayAndEarlierBreakpointsRebuild(){
+        String source="/inner {1 2 add} def /outer {inner 4} def 2 {outer} repeat";
+        try(var session=vm.debugger(source)){
+            for(int i=0;i<24;i++){
+                var stop=session.seek(Request.at(i));
+                assertEquals(vm.debug(source,i,-1),stop.frame());
+                if(stop.frame().procedures()==3){
+                    assertFalse(session.seek(Request.at(i+1)).resumed());
+                    return;
+                }
+            }
+            fail("expected nested callback");
+        }
     }
 }

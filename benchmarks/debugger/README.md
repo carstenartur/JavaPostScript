@@ -27,6 +27,15 @@ paths. Each invocation prints a new temporary directory containing
 Keep these files with the revision, machine details and concurrent load
 when sharing a result.
 
+## Three nested procedure calls
+
+Run `bash benchmarks/debugger/run.sh --nested` to inspect 158 stops.
+The outer procedure invokes a middle procedure three times. Each of those
+invokes an increment procedure five times. The benchmark calls the outer
+procedure three times, verifies a maximum depth of three and requires all
+157 forward transitions to resume. Keep these results separate from the
+default workload below.
+
 ## Read the results
 
 The synthetic source defines `/n 0 def` and repeats `/n n 1 add def`

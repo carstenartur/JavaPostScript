@@ -33,6 +33,18 @@ earlier Java statements. Always use trusted inputs and follow the
 [isolation guidance](../../SECURITY.md). The budget and input size limit
 do not sandbox the JVM.
 
+## Desktop regression test
+
+The opt-in desktop job opens the Java editor in an isolated Eclipse SDK
+workbench and launches the shared configuration with JDT. It checks the
+Java breakpoint and the stop variable, resumes the Java thread, then
+sends PostScript breakpoint, continue, next and out commands to the
+console. The multiplication must retain the session and produce 144.
+The test uses the compiled example and project classpath, without m2e.
+On Linux with JDK 25, GTK, Xvfb and xauth, run
+`bash integration/desktop/eclipse.sh` after `mvn -B install`.
+An optional argument supplies the pinned SDK archive locally.
+
 ## Run at the command line
 
 Use JDK 25 in the repository root. The smoke test compiles the example

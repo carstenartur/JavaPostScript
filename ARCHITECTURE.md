@@ -139,8 +139,14 @@ summaries. The browser sends the versioned trace header, optional profile
 and existing frame payload as a single response.
 
 At a complete top-level token the session can keep one suspended state,
-the already scanned instruction and its original cursor. A nested call
-needs live Java frames, so the session replays it. Backward requests,
+the already scanned instruction and its original cursor. For direct named
+procedure calls the session retains the procedure, entry revision, compiled
+body and calling command at each active depth. The execution stack and
+debugger call indices survive a pause. Resume visits the suspended child
+first and returns to the next cell in each caller. No VM budget is charged
+again for entering an existing frame. A callback such as a loop body,
+an executable string or a handler requires replay because Java locals
+also control its continuation. Backward requests,
 earlier breakpoint windows and collector changes also fall back to fresh
 execution. Closing or replacing a session releases retained filters.
 The browser may answer an exact step from a cache of at most 24 serialized
