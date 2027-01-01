@@ -20,6 +20,8 @@ final class StandardEncoding {
         "emdash .notdef .notdef .notdef .notdef .notdef .notdef .notdef .notdef .notdef .notdef .notdef .notdef .notdef .notdef .notdef",
         ".notdef AE .notdef ordfeminine .notdef .notdef .notdef .notdef Lslash Oslash OE ordmasculine .notdef .notdef .notdef .notdef",
         ".notdef ae .notdef .notdef .notdef dotlessi .notdef .notdef lslash oslash oe germandbls .notdef .notdef .notdef .notdef").split(" ");
+    private static final java.util.Set<String> COMPONENTS=java.util.Set.copyOf(java.util.Arrays.asList(NAMES));
+    static boolean componentName(String name){return !name.equals(".notdef")&&COMPONENTS.contains(name);}
     static String component(double code){
         if(!PsNumbers.integral(code)||code<0||code>255||NAMES[(int)code].equals(".notdef"))
             throw new IllegalArgumentException("invalidfont: seac component");

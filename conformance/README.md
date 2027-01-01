@@ -121,7 +121,7 @@ Use a hex string for arbitrary bytes. No external fonts or files are needed.
 | --- | ---: | ---: | ---: | ---: |
 | 1 | 1,019 | 822 | 68 | 1,909 |
 | 2 | 1,796 | 1,325 | 135 | 3,256 |
-| 3 | 1,956 | 1,447 | 197 | 3,600 |
+| 3 | 1,961 | 1,451 | 197 | 3,609 |
 
 A predicate must leave exactly one
 Boolean true. A negative case uses stopped and checks the expected error name.
@@ -165,9 +165,9 @@ local Ghostscript process with no display. It prints a TSV report and keeps
 differences visible. Use a trusted checkout. The command needs an installed
 `gs` and is independent of the product and its dependencies.
 
-Ghostscript 10.05.1 matched 3,091 of 3,403 Level 3 predicates.
+Ghostscript 10.05.1 matched 3,096 of 3,412 Level 3 predicates.
 The earlier 2,958 predicates retained their results, including 163
-differences. Of 445 new predicates, 296 matched. The remaining 149
+differences. Of 454 new predicates, 301 matched. The remaining 153
 differences appear in the first eight rows below. Two earlier readline
 cases needed separate local comparisons after a timeout. Both matched.
 
@@ -177,7 +177,7 @@ cases needed separate local comparisons after a timeout. Both matched.
 | 11 | Precise screens and file-backed threshold handling |
 | 8 | External JPEG table input, malformed parameters and restart policy |
 | 29 | Execution, input, resource, file and parameter cases in audit and fileops.audit |
-| 21 | Additional font dictionaries, programs and glyph builders |
+| 25 | Additional font dictionaries, programs and glyph builders |
 | 17 | Cross-operator graphics and global page callback access |
 | 36 | Rendering intent, virtual device inventory and transfer curves |
 | 4 | Spot function sampling on the host lattice |

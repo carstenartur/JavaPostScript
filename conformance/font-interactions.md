@@ -113,3 +113,20 @@ selection, repeated root escape, missing CID descendant and three invalid
 or incomplete font sets. These observations distinguish host policy,
 unsupported formats and error handling. They do not establish which
 implementation is correct for every case.
+
+## Legacy Type 2 accents
+
+Adobe Technical Note 5177, Appendix C describes the old four-operand
+endchar form with an optional preceding width. The accent.* probes load
+an original four-glyph CFF1 font set. Codes 70 and 71 encode A and acute,
+while 65 selects Aacute. The charstring selects components by StandardEncoding
+codes 65 and 194. A displacement of (-10,100) places a 20-unit accent above
+a 100-unit base. Bounds are (-10,0) to (100,120). Widths are 500 with
+an explicit delta and zero with this font's default. Obsolete dotsection
+markers leave the unhinted path unchanged.
+
+Ghostscript 10.05.1 agrees on all five valid programs. At StartData the
+project validates every glyph and rejects missing, nested, undefined and
+fractional component references with invalidfont. Those four error probes
+differ from the comparator. This evidence concerns name-keyed FontSetInit
+data. It does not extend the format claims for CID, CFF2 or Type 14.

@@ -102,7 +102,8 @@ different procedures, in particular StartData.
   horizontal widths, sparse CID charsets and FDSelect 0 and 3.
   [Predefined CFF1 charsets](../conformance/font-interactions.md) include
   ISOAdobe, Expert and ExpertSubset. ExpertEncoding is selected by a
-  separate Top DICT operand. Synthetic font sets, stroked
+  separate Top DICT operand. Name-keyed CFF1 font sets support legacy
+  accented endchar and dotsection. Synthetic font sets, stroked
   outlines, Chameleon and the virtual font set file system remain outside
   this path. The CIDInit procedure of the same name reads CIDFont data.
 - [Trapping and overprint](../conformance/separations.md) (§§4.8.5, 6.3).
@@ -304,7 +305,7 @@ shared differential predicates.
   accepts OpenType CFF1 outlines (unhinted Type 2, local/global subroutines,
   CID-keyed CFF FDSelect 0/3 parsing). Full PostScript CID resource/CMap
   composition (beyond the bounded CID implementations described
-  below), CFF2 hint variation and CFF1 composite endchar,
+  below), CFF2 hint variation, OpenType CFF1 composite endchar,
   nonstandard CFF FontMatrix, stroked glyph paths, advanced variation metrics, sfnt
   padding variants, and full font-cache/device semantics remain open.
 - Radix notation supports bases 2–36. Values share the double numeric model

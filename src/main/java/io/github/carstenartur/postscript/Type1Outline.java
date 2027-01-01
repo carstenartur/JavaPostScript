@@ -50,14 +50,7 @@ final class Type1Outline {
         var part=new Type1Outline(subrs,remaining,Map.of());
         part.run(bytes,0);
         remaining=part.remaining;
-        var shift=new Matrix(1,0,0,1,dx,dy);
-        for(var segment:part.path)path.add(switch(segment){
-            case Move m -> new Move(shift.apply(m.point().x(),m.point().y()));
-            case Line l -> new Line(shift.apply(l.point().x(),l.point().y()));
-            case Curve c -> new Curve(shift.apply(c.first().x(),c.first().y()),
-                shift.apply(c.second().x(),c.second().y()),shift.apply(c.end().x(),c.end().y()));
-            case Close c -> c;
-        });
+        GlyphComponents.append(path,part.path,dx,dy);
     }
     private void run(byte[] bytes,int depth){
         if(depth>=10||bytes.length>remaining)throw new IllegalArgumentException("charstring limit");

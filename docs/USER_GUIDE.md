@@ -196,6 +196,8 @@ cursor or a writable virtual file.
 Type 1 seac resolves base and accent names through StandardEncoding even
 when the font uses a custom text encoding. The two components must be simple
 glyphs in the same font. See the [accent example](../browser/seac-fixture.ps).
+The same name lookup applies to legacy Type 2 accented endchar in
+name-keyed CFF1 data loaded by FontSetInit. The parent supplies the advance.
 
 ## Polygon preview
 
