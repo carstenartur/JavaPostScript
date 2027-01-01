@@ -1,7 +1,7 @@
 <project xmlns="http://maven.apache.org/POM/4.0.0"><modelVersion>4.0.0</modelVersion><groupId>io.github.carstenartur</groupId><artifactId>java-postscript</artifactId><version>0.1.0-alpha.6</version><name>JavaPostScript</name><description>Bounded PostScript and EPS interpreter with Java and browser renderers</description><url>https://github.com/carstenartur/JavaPostScript</url>
 <licenses><license><name>MIT License</name><url>https://opensource.org/license/mit</url><distribution>repo</distribution></license></licenses>
 <developers><developer><id>carstenartur</id><name>Carsten Hammer</name><url>https://orcid.org/0009-0005-1047-6381</url></developer></developers>
-<scm><connection>scm:git:https://github.com/carstenartur/JavaPostScript.git</connection><url>https://github.com/carstenartur/JavaPostScript</url></scm>
+<scm><connection>scm:git:https://github.com/carstenartur/JavaPostScript.git</connection><developerConnection>scm:git:https://github.com/carstenartur/JavaPostScript.git</developerConnection><url>https://github.com/carstenartur/JavaPostScript</url><tag>HEAD</tag></scm>
 <properties>
 <document.version>0.1.0-alpha.3</document.version>
 <project.build.outputTimestamp>2000-01-01T00:00:00Z</project.build.outputTimestamp>
@@ -34,6 +34,17 @@
     <dependency><groupId>io.github.carstenartur</groupId><artifactId>document-analysis</artifactId></dependency>
     <dependency><groupId>io.github.carstenartur</groupId><artifactId>document-print</artifactId></dependency>
 <dependency><groupId>org.junit.jupiter</groupId><artifactId>junit-jupiter</artifactId><version>6.1.3</version><scope>test</scope></dependency></dependencies><build><resources><resource><directory>src/main/resources</directory></resource><resource><directory>${project.basedir}</directory><targetPath>META-INF</targetPath><includes><include>LICENSE</include><include>NOTICE</include></includes></resource></resources><plugins>
+      <plugin>
+        <artifactId>maven-release-plugin</artifactId>
+        <version>3.1.1</version>
+        <configuration>
+          <tagNameFormat>v@{project.version}</tagNameFormat>
+          <pushChanges>false</pushChanges>
+          <localCheckout>true</localCheckout>
+          <goals>clean install</goals>
+          <releaseProfiles>distribution</releaseProfiles>
+        </configuration>
+      </plugin>
   <!-- The command line examples use this Maven-resolved class path, including on Windows. -->
   <plugin>
     <artifactId>maven-dependency-plugin</artifactId>
@@ -73,4 +84,83 @@
     </executions>
   </plugin>
 </plugins></build></profile>
-</profiles></project>
+
+    <profile>
+      <id>distribution</id>
+      <build><plugins>
+        <plugin><artifactId>maven-source-plugin</artifactId><version>3.3.1</version>
+          <executions><execution><id>sources</id><goals><goal>jar-no-fork</goal></goals></execution></executions>
+        </plugin>
+        <plugin><artifactId>maven-javadoc-plugin</artifactId><version>3.12.0</version>
+          <configuration><doclint>all,-missing</doclint><notimestamp>true</notimestamp></configuration>
+          <executions><execution><id>javadoc</id><goals><goal>jar</goal></goals></execution></executions>
+        </plugin>
+      </plugins></build>
+    </profile>
+    <profile>
+      <id>maven-central</id>
+      <properties>
+        <central.skipUpload>true</central.skipUpload>
+      </properties>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-enforcer-plugin</artifactId>
+            <version>3.8.0</version>
+            <executions>
+              <execution>
+                <id>require-central-release</id>
+                <phase>validate</phase>
+                <goals>
+                  <goal>enforce</goal>
+                </goals>
+                <configuration>
+                  <rules>
+                    <requireMavenVersion>
+                      <version>[3.9,4)</version>
+                      <message>The Central publishing extension requires Maven 3.9.x or 3.10.x; Maven 4 is not supported.</message>
+                    </requireMavenVersion>
+                    <requireReleaseVersion />
+                    <requireReleaseDeps />
+                  </rules>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
+          <plugin>
+            <groupId>org.sonatype.central</groupId>
+            <artifactId>central-publishing-maven-plugin</artifactId>
+            <version>0.12.0</version>
+            <extensions>true</extensions>
+            <configuration>
+              <publishingServerId>central</publishingServerId>
+              <skipUpload>${central.skipUpload}</skipUpload>
+              <autoPublish>false</autoPublish>
+              <waitUntil>validated</waitUntil>
+              <waitForPublishCompletion>false</waitForPublishCompletion>
+              <ignorePublishedComponents>false</ignorePublishedComponents>
+            </configuration>
+          </plugin>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-gpg-plugin</artifactId>
+            <version>3.2.8</version>
+            <configuration>
+              <bestPractices>true</bestPractices>
+              <signer>bc</signer>
+            </configuration>
+            <executions>
+              <execution>
+                <id>sign-central-artifacts</id>
+                <phase>verify</phase>
+                <goals>
+                  <goal>sign</goal>
+                </goals>
+              </execution>
+            </executions>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles></project>
