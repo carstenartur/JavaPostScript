@@ -1,7 +1,7 @@
 report	classes
 arrays-strings.md	ObjectOperators,PsArray,PsString,PackedArray,Interpreter
 cache-status.md	FontCacheParameters,GlyphBudget,Type3GlyphCache
-cmap-cid.md	CMapOperators,CMapIndex,CidData,CidGlyphMap,BitmapFontCache,CompositeMapping
+cmap-cid.md	CMapOperators,CMapIndex,CidData,CidGlyphMap,BitmapFontCache,CompositeMapping,font/FontProgram
 color-transformations.md	ColorOperators,CieColor,ColorAdaptation,SampledCmykTransform,ToneMapping,CmykColorTransform,render/Java2DCmykColorTransform
 control-flow.md	ExecutionOperators,ExecutionStack,Interpreter,ErrorHandling
 conversions.md	ObjectOperators,PsNumbers,NameOperands,Lexer
@@ -16,7 +16,7 @@ font-derivation.md	FontManager,FontPrograms,TextOperators
 font-directory.md	FontManager,HostFontMap,HostGlyphs,FontMetricsProvider
 font-interactions.md	FontSetLoader,FontSetFaces,FontSetProgram,CffOutline,CffStandardStrings,FontManager,FontPrograms,TextOperators
 font-parameters.md	FontCacheParameters,FontManager
-font-programs.md	Type1FontProgram,EexecInput,Type1Cipher,Type1Outline,FontPrograms
+font-programs.md	Type1FontProgram,EexecInput,Type1Cipher,Type1Outline,FontPrograms,font/FontProgram
 font-registration.md	FontManager,FontPrograms,ResourceManager
 font-repertoire.md	HostGlyphs,HostFontMap,EncodingVectors,render/Java2DFontMetrics
 font-traversal.md	CMapOperators,CompositeMapping,SubsVector,GlyphComponents,CffOutline,PortableTrueType,GlyphVariations

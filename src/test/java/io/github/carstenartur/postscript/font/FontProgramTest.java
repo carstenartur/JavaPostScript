@@ -17,6 +17,7 @@ class FontProgramTest {
         assertEquals(1600, callback.metrics(600,0,0,0,200,700,25,-900,300,800,2)[9]);
         var others = FontProgram.otherSubrs("/OtherSubrs [{} {} {} {} {2 div}] def");
         assertArrayEquals(new double[]{2.5}, others.get(4).evaluate(new double[]{5}));
+        assertArrayEquals(new double[]{0, -2, 1.25}, FontProgram.cDevProc("/CDevProc {}").evaluate(new double[]{-0.0, -2, 1.25}));
     }
 
     @Test void isolationAndLimits() throws IOException {

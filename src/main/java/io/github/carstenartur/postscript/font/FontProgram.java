@@ -103,7 +103,7 @@ public final class FontProgram {
         var code = new StringBuilder();
         for (double input : inputs) {
             checked(input);
-            if (input == (int)input) code.append((int)input);
+            if (isInteger(input)) code.append((int)input);
             else code.append(input);
             code.append(' ');
         }
@@ -126,6 +126,11 @@ public final class FontProgram {
     private static double number(Object value) throws IOException {
         if (!(value instanceof Number n)) throw new IOException("Expected numeric font operand");
         return checked(n.doubleValue());
+    }
+
+    // PLRM §3.3.2. Preserve integers exactly, including either sign of zero.
+    private static boolean isInteger(double value) {
+        return Double.compare(Math.abs(value), Math.abs((int)value)) == 0;
     }
 
     private static double checked(double x) throws IOException {
@@ -193,7 +198,7 @@ public final class FontProgram {
         var entries = new HashMap<Integer,Metric>();
         for (int i = 0; i < stack.size(); i += 2) {
             double id = number(stack.get(i));
-            if (id < 0 || id >= count || id != (int)id || entries.containsKey((int)id))
+            if (id < 0 || id >= count || !isInteger(id) || entries.containsKey((int)id))
                 throw new IOException("Invalid or duplicate Metrics2 CID");
             if (!(stack.get(i+1) instanceof List<?> v) || v.size() != 4) throw new IOException("Metrics2 array");
             entries.put((int)id, new Metric(number(v.get(0)), number(v.get(1)), number(v.get(2)), number(v.get(3))));
