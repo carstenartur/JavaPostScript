@@ -27,3 +27,26 @@ installation. The host passes bytes to a container and accepts bounded raw
 pixels. It never retries in Fiji. Keep the kernel and Docker patched. A user
 with access to the Docker socket has powerful host privileges. Never grant
 socket access just to open a file. Use a disposable VM for hostile material.
+
+## Downloaded font callbacks
+
+Use `io.github.carstenartur.postscript.font.FontProgram` for pre-extracted,
+comment-free CIDFont dictionary text (up to 65,536 characters). This opt-in API
+accepts numeric CDevProc and custom OtherSubrs, plus literal and generated
+Metrics2 tables. It does not evaluate the surrounding resource. It rebuilds
+a restricted token stream, including numeric dictionary keys and bounded
+control flow, before starting a fresh interpreter. Each callback has 2,048
+steps and each table has 131,072. Invalid inputs and results raise IOException.
+Discard a rejected resource and enforce aggregate job limits in the host.
+
+For example, `FontProgram.metrics2(header, 4).entries().get(3).wx()` gives
+150 for this synthetic PLRM §5.9.2 initializer.
+
+```postscript
+/Metrics2 2 dict dup begin
+  2 1 3 { [1 index 50 mul -1000 300 800] def } for
+end def
+```
+
+Only the restricted entry points apply these rules. Direct use of Interpreter
+remains general-purpose. The process isolation advice above still applies.
